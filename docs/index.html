@@ -606,6 +606,14 @@ body.timing .hist.wcard{scroll-margin-bottom:calc(140px + env(safe-area-inset-bo
 .hday:active:not(:disabled),.hf:active,.whead:active{transform:scale(.97)}
 }
 @media(prefers-reduced-motion:reduce){.wbody,.wcard.open .wbody,.wchev,.hday,.hf{transition:none!important}.hcg,.hday{animation:none!important}}
+/* end week */
+.ew{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.ewc{margin:0 0 12px}
+.ewb,.ewu{min-height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--field);color:var(--ink);font:700 15px Barlow,sans-serif;cursor:pointer;flex:1 1 auto}
+.ewb.arm{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.ewu{flex:0 1 auto;background:none;color:var(--mute)}
+.ewm{align-self:center}
+.ewmsg{flex:1 0 100%;margin:0;color:var(--ok);font-weight:700}
 /* program tab */
 .phead{display:flex;align-items:center;gap:14px;background:var(--card);border-radius:14px;padding:16px 14px 14px;margin:0 0 12px;box-shadow:inset 0 4px 0 var(--bc)}
 .phx{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:2px}
@@ -885,7 +893,9 @@ const isLogged=d=>!!(d&&d.ex&&Object.keys(d.ex).length);
 const doneThisWeek=(k,W)=>Object.values(S.sessions).find(d=>d.s===k&&sW(d)===W&&isLogged(d));
 function planFor(k,wk){const p=prog(),day=p.days.find(d=>d.k===k);if(!day)return [];return p.ppl&&B1[k]?pplPlan(wk,k):p.periodize?periodize(day.ex,wk):day.ex.map(e=>({n:e.n,sets:e.sets,reps:e.reps,rpe:null}))}
 // A week is complete when every day that has exercises that week has a finished session with sets.
-function weekDone(W){const ds=prog().days.filter(d=>planFor(d.k,wkOf(W)).length);if(!ds.length)return false;const ss=Object.values(S.sessions);return ds.every(d=>ss.some(x=>x.s===d.k&&sW(x)===W&&isLogged(x)&&!x.live))}
+// Weeks the lifter ended by hand with the End week button (profile.endW). They count as complete, so the app moves on.
+const endedW=()=>(S.profile&&Array.isArray(S.profile.endW)?S.profile.endW:[]);
+function weekDone(W){if(endedW().includes(W))return true;const ds=prog().days.filter(d=>planFor(d.k,wkOf(W)).length);if(!ds.length)return false;const ss=Object.values(S.sessions);return ds.every(d=>ss.some(x=>x.s===d.k&&sW(x)===W&&isLogged(x)&&!x.live))}
 // Current week: the calendar week, moved on past every week that is already complete.
 function curW(){let c=wOf(iso(today()));for(let i=0;i<520&&weekDone(c);i++)c++;return c}
 // Week shown in the Workout tab: picked week (view.W), else the saved session's week, else the current week for today.
@@ -904,6 +914,20 @@ function nextDay(){
   for(let j=0;j<days.length;j++){const k=days[(i0+j)%days.length].k;if(!doneThisWeek(k,W))return k}
   return days[i0].k;
 }
+
+// End week / Undo. Ending week W marks it complete (profile.endW) so Home, Workout, Program and reports all move to W+1.
+// Tap once to arm, again to confirm. The last week ended by hand can be reopened (Undo) at any time.
+let ewMsg='';
+const wkLabel=W=>'Week '+(prog().periodize?wkOf(W):W);
+function endWeekHTML(W,live,card){
+  const e=endedW(),last=e.length?Math.max(...e):0,und=last&&last===W-1?`<button class="ewu" data-wkundo="${last}">Undo · reopen ${wkLabel(last)}</button>`:'';
+  const arm=armed==='endw'+W,btn=live?`<span class="meta ewm">Finish your workout to end the week.</span>`:`<button class="ewb${arm?' arm':''}" data-wkend="${W}">${arm?`Tap again: end ${wkLabel(W)}, start ${wkLabel(W+1)}`:`End ${wkLabel(W)} → start ${wkLabel(W+1)}`}</button>`;
+  return `<div class="ew${card?' ewc':''}">${ewMsg?`<p class="meta ewmsg" role="status">${esc(ewMsg)}</p>`:''}${btn}${und}</div>`}
+async function endWeek(W){const e=endedW().filter(x=>x!==W);e.push(W);e.sort((a,b)=>a-b);armed=null;ewMsg=`${wkLabel(W)} ended. You're on ${wkLabel(W+1)} now.`;view.W=null;view.date=iso(today());progSel=null;await putProfile({endW:e})}
+async function reopenWeek(W){armed=null;ewMsg=`${wkLabel(W)} reopened. You're back on it.`;view.W=null;view.date=iso(today());progSel=null;await putProfile({endW:endedW().filter(x=>x!==W)})}
+document.addEventListener('click',async e=>{const b=e.target.closest&&e.target.closest('[data-wkend],[data-wkundo]');if(!b||b.disabled)return;e.preventDefault();e.stopPropagation();
+  if(b.dataset.wkundo){await reopenWeek(+b.dataset.wkundo);return}
+  const W=+b.dataset.wkend;if(armed!=='endw'+W){armed='endw'+W;ewMsg='';render();return}await endWeek(W)},true);
 
 async function putProfile(patch){const p=Object.assign({start:startISO(),unit:unit(),swaps:swaps(),program:prog(),timer:tm()},S.profile||{},patch);S.profile=p;saveLocal();render();if(mode==='db'){try{await profRef.set(p)}catch(e){flash='Could not save settings.';render()}}}
 let autoAt='';
@@ -1033,7 +1057,7 @@ function warmHTML(x,i,sg,pw,id,open){
 const weekStartISO=W=>{const d=new Date(startISO()+'T00:00');d.setDate(d.getDate()+(W-1)*7);return iso(d)};
 function weekReport(RW){
   const all=Object.values(S.sessions).filter(d=>d.ex&&Object.keys(d.ex).length);
-  const inW=all.filter(d=>wOf(d.date)===RW),prev=all.filter(d=>wOf(d.date)===RW-1);
+  const inW=all.filter(d=>sW(d)===RW),prev=all.filter(d=>sW(d)===RW-1);
   const ws=weekStartISO(RW),we=weekStartISO(RW+1);
   const vol=a=>a.reduce((t,d)=>t+Object.values(d.ex).flat().reduce((x,q)=>x+(+q.w||0)*(+q.r||0),0),0);
   const nsets=a=>a.reduce((t,d)=>t+Object.values(d.ex).flat().length,0);
@@ -1055,7 +1079,7 @@ function weekReport(RW){
   return {RW,ws,inW,done,planned,v,pv,sets:nsets(inW),mins,lifts,prs,stalls,rAvg,focus};
 }
 function reportHTML(RW){
-  const r=weekReport(RW),u=unit(),cur=wOf(iso(today()));
+  const r=weekReport(RW),u=unit(),cur=curW();
   const vch=r.pv?Math.round((r.v/r.pv-1)*100):null;
   const rows=r.lifts.sort((a,b)=>(b.pct??-999)-(a.pct??-999)).slice(0,6).map(l=>`<tr><td>${esc(l.n)}</td><td class="num">${Math.round(l.bt)} ${u}</td><td class="num ${l.pct==null?'':l.pct>0.5?'up':l.pct<-0.5?'down':''}">${l.pct==null?'first time':(l.pct>0?'+':'')+l.pct.toFixed(1)+'%'}</td></tr>`).join('');
   return `<section class="report"><div class="rhead"><button class="btn" data-rw="${RW-1}" aria-label="Previous week"${RW<=1?' disabled':''}>‹</button><div><h2>Week ${prog().periodize?wkOf(RW):RW} report</h2><div class="meta">${fmtD(r.ws)} – ${RW===cur?'today':fmtD((()=>{const d=new Date(weekStartISO(RW+1)+'T00:00');d.setDate(d.getDate()-1);return iso(d)})())}</div></div><button class="btn" data-rw="${RW+1}" aria-label="Next week"${RW>=cur?' disabled':''}>›</button></div>
@@ -1161,7 +1185,7 @@ function renderToday(){
   if(!isToday)st.push(`<button class="stp" data-wtoday="1">${view.date>iso(today())?`Looking ahead to ${fmtD(view.date)}`:`Viewing ${fmtD(view.date)}`} · <b>back to today</b></button>`);
   else if(W!==CW)st.push(`<button class="stp" data-wtoday="1">${W>CW?'Looking ahead to':'Viewing'} Week ${p.periodize?wk:W} · <b>back to this week</b></button>`);
   if(rt&&isToday){const v=readyScore(rt),adj=readyAdj();st.push(`<button class="stp${v>=4.5?' good':adj<0?' warn':''}" data-rchange="1">Readiness ${v.toFixed(1)}/5 · ${adj<0?`targets −${-adj} RPE`:v>=4.5?'PR day':'normal targets'}</button>`)}
-  {const td=today().getDay(),cw=wOf(iso(today())),rw=td===0?cw:cw-1;if((td===0||td===1)&&rw>=1&&isToday&&Object.values(S.sessions).some(d=>wOf(d.date)===rw))st.push(`<button class="stp good" data-report="${rw}">Week ${prog().periodize?wkOf(rw):rw} report ready →</button>`)}
+  {const td=today().getDay(),rw=curW()-1;if((td===0||td===1)&&rw>=1&&isToday&&Object.values(S.sessions).some(d=>sW(d)===rw))st.push(`<button class="stp good" data-report="${rw}">Week ${prog().periodize?wkOf(rw):rw} report ready →</button>`)}
   const act=Object.entries(pains()).filter(([k,v])=>v&&v.lvl>0).sort((a,b)=>b[1].lvl-a[1].lvl);
   if(act.length)st.push(`<button class="stp pain" data-gobody="1">${act.map(([k,v])=>esc(painLabel(k)[0].toUpperCase()+painLabel(k).slice(1))+' '+v.lvl+'/10').join(', ')} · adjusted →</button>`);
   if(live){const age=Date.now()-saved.start;st.unshift(`<button class="stp live" data-wend="1"><span class="dot"></span><span id="wlive">${age>4*36e5?`Started ${Math.floor(age/36e5)}h ago, still going?`:'In progress '+mmss(age/1000)}</span> · ${armed==='wend'?'tap again to end':'End'}</button>`)}
@@ -1479,7 +1503,7 @@ function renderHome(){
     ${done?`<p class="hmeta" style="margin:10px 0 0">Today you did ${esc(done.dn||'a workout')}${done.dur?' in '+done.dur+' min':''}.</p>`:''}</section>`}
   // ---- this week
   const ws=weekStartISO(cW),days=Array.from({length:7},(_,i)=>{const d=new Date(ws+'T00:00');d.setDate(d.getDate()+i);return iso(d)});
-  const weekLogs=logged.filter(d=>wOf(d.date)===cW);
+  const weekLogs=logged.filter(d=>sW(d)===W&&!d.live);
   const wkStrip=`<div class="wk">${days.map(dt=>{const ss=logged.filter(d=>d.date===dt),dd=new Date(dt+'T00:00');return `<div class="wd${dt===td?' today':''}${dt>td?' future':''}"><span class="wl">${dd.toLocaleDateString(undefined,{weekday:'narrow'})}</span><span class="wn">${dd.getDate()}</span><span class="wdots">${ss.slice(0,2).map(d=>`<i style="background:${dayColor(d.s)}"></i>`).join('')||'<i class="none"></i>'}</span></div>`}).join('')}</div>`;
   // streak: consecutive weeks (ending this week or last) with >=min(3,days) workouts
   const need=Math.min(3,p.days.length||3);let streak=0;for(let w=cW-(weekLogs.length>=need?0:1);w>=1;w--){if(logged.filter(d=>wOf(d.date)===w).length>=need)streak++;else break}
@@ -1494,10 +1518,10 @@ function renderHome(){
     block=`<section class="hcard"><div class="hct"><b>Week ${wk} of 15</b><span class="meta">${BNAME[blk(wk)]}${wk===5||wk===10?' deload':wk===15?' test week':''}</span></div><div class="bar15">${Array.from({length:15},(_,i)=>`<i class="b${blk(i+1)}${i+1<wk?' past':i+1===wk?' now':''}"></i>`).join('')}</div><div class="meta" style="margin-top:6px">${nb.t} ${left===1?'next week':'in '+left+' weeks'}</div></section>`}
   // pains + report shortcuts
   const act=Object.entries(pains()).filter(([kk,v])=>v&&v.lvl>0);
-  const tdw=today().getDay(),rw=tdw===0?cW:cW-1,hasRep=rw>=1&&logged.some(d=>wOf(d.date)===rw);
+  const rw=W-1,hasRep=rw>=1&&logged.some(d=>sW(d)===rw);
   $('#main').innerHTML=hero+`
-  <section class="hcard"><div class="hct"><b>This week</b><span class="meta">${weekLogs.length}${p.days.length?' of '+p.days.length:''} workouts</span></div>${wkStrip}
-  <div class="hstats"><div><b>${streak}</b><span>week streak</span></div><div><b>${Math.round(vol).toLocaleString()}</b><span>${u} lifted</span></div><div><b>${weekLogs.reduce((a,d)=>a+(d.dur||0),0)}</b><span>minutes</span></div></div></section>
+  <section class="hcard"><div class="hct"><b>This week</b><span class="meta">${wkLabel(W)} · ${weekLogs.length}${p.days.length?' of '+p.days.length:''} workouts</span></div>${wkStrip}
+  <div class="hstats"><div><b>${streak}</b><span>week streak</span></div><div><b>${Math.round(vol).toLocaleString()}</b><span>${u} lifted</span></div><div><b>${weekLogs.reduce((a,d)=>a+(d.dur||0),0)}</b><span>minutes</span></div></div>${endWeekHTML(W,!!L)}</section>
   ${bwHomeHTML()}
   ${block}
   <section class="hcard"><div class="hct"><b>Recent records</b><button class="small" data-gotab="progress" data-pseg="lifts">All progress →</button></div>${prs.length?prs.slice(0,3).map(r=>`<div class="hpr"><span class="thumb">${exPic(r.n)}</span><span><b>${esc(r.n)}</b><span class="meta">${fmtD(r.date)} · est. 1RM ${Math.round(r.v)} ${u}</span></span><span class="up">+${((r.v/r.prev-1)*100).toFixed(1)}%</span></div>`).join(''):'<p class="meta" style="margin:4px 0 0">No new records in the last 3 weeks yet. They show up here when a lift beats its best.</p>'}</section>
@@ -1531,17 +1555,17 @@ function editProg(fn){
 }
 
 /* ---------- program tab ---------- */
-// Current program week (1-15). swap to curW() after PR #10 merges
-const progNowWk=()=>wkOf(wOf(iso(today())));
+// Current program week (1-15): the same week Home and the Workout tab use.
+const progNowWk=()=>wkOf(curW());
 // Selected week in the timeline, open swap panel ("di.ei"), swap pick, dropdown open, week-change direction, first paint after opening the tab
 let progSel=null,progSwap=null,progPick=null,progDd=false,progAnim='',progFresh=true;
 const PBC=['','#d8342c','#2a63d4','#e0a800'];
 // A day counts as done in calendar week W only when a session with sets exists and it is not still in progress.
-const progDone=(k,W)=>Object.values(S.sessions).find(d=>d.s===k&&wOf(d.date)===W&&d.live!==true&&d.ex&&Object.keys(d.ex).length);
+const progDone=(k,W)=>Object.values(S.sessions).find(d=>d.s===k&&sW(d)===W&&d.live!==true&&d.ex&&Object.keys(d.ex).length);
 // Days that have lifts in program week wk (week 15 drops days without a test lift; other weeks keep every day, as before).
 const progActive=(p,wk)=>wk===15&&(p.ppl||p.periodize)?p.days.filter(d=>progRows(p,d,15).length):p.days;
-// Was program week wk (before the current week now) fully done in this cycle? Every day with lifts needs an ended session that week.
-const progWeekDone=(p,wk,now)=>{const W=wOf(iso(today()))-(now-wk),a=progActive(p,wk);return W>=1&&a.length>0&&a.every(d=>progDone(d.k,W))};
+// Was program week wk (before the current week now) done in this cycle? Same rule the rest of the app uses (weekDone).
+const progWeekDone=(p,wk,now)=>{const W=curW()-(now-wk);return W>=1&&weekDone(W)};
 const progCalm=()=>!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
 const progTag=wk=>wk===5||wk===10?'deload':wk===15?'test week':'';
 const progNext=wk=>({4:'Deload',5:'Strength block',9:'Deload',10:'Peak block',14:'Test week',15:'New cycle'})[wk]||'';
@@ -1553,14 +1577,14 @@ const PARR=d=>`<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true
 function progHeadHTML(p,per,now){
   const nm=p.name.replace(/ · 15-week blocks/,'');
   if(!per)return `<section class="phead" style="--bc:var(--ink)"><div class="phx"><span class="pey">Your plan</span><h2>${esc(nm)}</h2><div class="meta">${p.days.length} day${p.days.length===1?'':'s'} a week · same sets and reps every week</div></div></section>`;
-  const W=wOf(iso(today())),act=progActive(p,now),days=act.length||1,done=act.filter(d=>progDone(d.k,W)).length;
+  const W=curW(),act=progActive(p,now),days=act.length||1,done=act.filter(d=>progDone(d.k,W)).length;
   const f=Math.max(0,Math.min(1,(now-1+done/days)/15)),pct=Math.round(f*100),b=blk(now),bc=PBC[b],R=40,C=2*Math.PI*R;
   const nb=now<5?{w:5,t:'Deload'}:now<6?{w:6,t:'Strength block'}:now<10?{w:10,t:'Deload'}:now<11?{w:11,t:'Peak block'}:now<15?{w:15,t:'Test week'}:{w:16,t:'New cycle'},left=nb.w-now;
   const ticks=[1/3,2/3].map(t=>{const a=t*2*Math.PI-Math.PI/2;return `<line class="prt" x1="${(50+Math.cos(a)*34).toFixed(1)}" y1="${(50+Math.sin(a)*34).toFixed(1)}" x2="${(50+Math.cos(a)*46).toFixed(1)}" y2="${(50+Math.sin(a)*46).toFixed(1)}"/>`}).join('');
   const ring=`<svg class="pring${progFresh?' fresh':''}" viewBox="0 0 100 100" role="img" aria-label="Week ${now} of 15, ${pct}% through the block" data-pct="${pct}" style="--rc:${C.toFixed(2)}"><circle class="prk" cx="50" cy="50" r="${R}"/><circle class="prf" cx="50" cy="50" r="${R}" stroke-dasharray="${C.toFixed(2)}" stroke-dashoffset="${(C*(1-f)).toFixed(2)}" transform="rotate(-90 50 50)"/>${ticks}<text x="50" y="41" text-anchor="middle" class="prw">Wk </text><text x="50" y="67" text-anchor="middle" class="prn"><tspan>${now}</tspan><tspan class="prd">/15</tspan></text></svg>`;
   return `<section class="phead" style="--bc:${bc}">${ring}<div class="phx"><span class="pey">${BNAME[b]} block${progTag(now)?' · '+progTag(now):''}</span><h2>${esc(nm)}</h2>
   <div class="meta">${done} of ${act.length} workout${act.length===1?'':'s'} done this week</div>
-  <span class="pnx" style="--nc:${PBC[blk(nb.w>15?1:nb.w)]}"><i></i>${esc(nb.t)} ${left===1?'next week':'in '+left+' weeks'}</span></div></section>`;
+  <span class="pnx" style="--nc:${PBC[blk(nb.w>15?1:nb.w)]}"><i></i>${esc(nb.t)} ${left===1?'next week':'in '+left+' weeks'}</span></div></section>${endWeekHTML(curW(),!!liveSess(),true)}`;
 }
 function progTimelineHTML(now,N,p){
   const grp=b=>{let s='';for(let w=b*5-4;w<=b*5;w++){const t=progTag(w),bc=PBC[b],ok=w<now&&progWeekDone(p,w,now);
@@ -1588,7 +1612,7 @@ function progSwapHTML(d,x){
 }
 function progWeekHTML(p,per,N,now){
   if(!p.days.length)return `<div class="empty">No days in your program yet. Add one below.</div>`;
-  const nxW=N===15?1:N+1,W=wOf(iso(today())),b=blk(N),t=progTag(N),nb=per?progNext(N):'';
+  const nxW=N===15?1:N+1,W=curW(),b=blk(N),t=progTag(N),nb=per?progNext(N):'';
   const rel=N===now?'This week':N===now+1?'Next week':N>now?`In ${N-now} weeks`:N===now-1?'Last week':`${now-N} weeks ago`;
   let h=`<div class="pweek${progAnim?' '+progAnim:''}" id="pweek">`;
   h+=per?`<div class="pwh"><h2>Week ${N} · ${BNAME[b]}${t?' '+t:''}</h2><span class="ptag">${rel}</span></div>`:`<div class="pwh"><h2>Your week</h2><span class="ptag">${p.days.length} day${p.days.length===1?'':'s'}</span></div>`;
@@ -1742,14 +1766,14 @@ function renderProgress(){
   const list=Object.keys(names).sort((a,b)=>(MAIN.indexOf(b)>-1)-(MAIN.indexOf(a)>-1)||names[b]-names[a]);
   const seg=view.pseg||'lifts',segH=`<div class="seg" role="tablist" aria-label="Progress views">${[['lifts','Lifts'],['body','Body'],['report','Report']].map(([k,l])=>`<button role="tab" aria-selected="${k===seg}" data-pseg="${k}">${l}</button>`).join('')}</div>`;
   if(seg==='body'){$('#main').innerHTML=segH+bwHTML();mountBw();return}
-  if(seg==='report'){if(!view.rw)view.rw=wOf(iso(today()));$('#main').innerHTML=segH+reportHTML(view.rw);return}
+  if(seg==='report'){if(!view.rw)view.rw=curW();$('#main').innerHTML=segH+reportHTML(view.rw);return}
   if(!list.length){$('#main').innerHTML=segH+`<div class="empty">Log your first workout and your lifts will show up here as trend lines and records.</div>`;return}
   if(!view.lift||!names[view.lift])view.lift=list[0];
   const pts=points(view.lift),u=unit();
   const top=list.filter(n=>points(n).length).slice(0,6);
   const prs=top.map(n=>{const p=points(n).reduce((a,b)=>b.v>a.v?b:a);return `<div class="pr"><span>${esc(n)}</span><b>${Math.round(p.v)} ${u}</b><span>est. 1RM · ${esc(p.w)}×${esc(p.r)}</span></div>`}).join('');
   const sess=Object.values(S.sessions).filter(d=>Object.keys(d.ex||{}).length),wk7=sess.filter(d=>(today()-new Date(d.date+'T00:00'))/864e5<7).length,mins=sess.reduce((a,d)=>a+(d.dur||0),0);
-  if(!view.rw)view.rw=wOf(iso(today()));
+  if(!view.rw)view.rw=curW();
   $('#main').innerHTML=segH+`<h2 class="sh">All time</h2><div class="prs"><div class="pr"><span>Workouts logged</span><b>${sess.length}</b><span>${wk7} in the last 7 days</span></div><div class="pr"><span>Time trained</span><b>${Math.floor(mins/60)}h ${mins%60}m</b><span>from the workout clock</span></div></div>
   ${prs?`<h2 class="sh">Best estimated 1-rep maxes</h2><div class="prs">${prs}</div>`:''}
   <label for="lift">Lift</label><select id="lift">${list.map(n=>`<option${n===view.lift?' selected':''}>${esc(n)}</option>`).join('')}</select>
@@ -2065,7 +2089,7 @@ $('#main').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target&&/^(bww|b
 const unfocus=()=>{const a=document.activeElement;if(a&&a.blur&&a.matches&&a.matches('#main input,#main textarea'))a.blur()};
 document.addEventListener('focusout',()=>setTimeout(()=>{if(pendingRender)render()},0));
 document.querySelector('.gear').addEventListener('click',()=>{unfocus();flush();view.swap=null;view.tab='settings';armed=null;flash='';render();window.scrollTo(0,0)});
-$('#tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;window.scrollTo(0,0);unfocus();flush();view.swap=null;view.tab=b.dataset.tab;armed=null;flash='';view.bwFlash=false;render()});
+$('#tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;window.scrollTo(0,0);unfocus();flush();view.swap=null;view.tab=b.dataset.tab;armed=null;flash='';ewMsg='';view.bwFlash=false;render()});
 $('#main').addEventListener('input',e=>{const t=e.target;
   if(t.dataset.f&&view.tab==='today'){const P=curPlan(),id=vid(),n=P[+t.dataset.i].n;const d=(draft[id]=draft[id]||{}),a=(d[n]=d[n]||[]);a[+t.dataset.k]=Object.assign({},a[+t.dataset.k],{[t.dataset.f]:t.value});
     clearTimeout(asTimer);asTimer=setTimeout(autosave,1200)}

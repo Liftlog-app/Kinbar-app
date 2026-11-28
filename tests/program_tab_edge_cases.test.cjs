@@ -164,10 +164,12 @@ const errs=[],bugs=[];
  {const program={name:'Two day',periodize:true,days:[{k:'dA',n:'Day A',c:'#e0a800',ex:[{n:'Back squat',sets:4,reps:'6–8'},{n:'Leg curl',sets:3,reps:'10'}]},{k:'dB',n:'Day B',c:'#2a63d4',ex:[]}]};
   const ss={'2026-11-23_dA':{date:'2026-11-23',s:'dA',ex:{'Back squat':[{w:100,r:6,e:8}]},updated:1}};
   const w=make({profile:{start:'2026-11-09',unit:'kg',program},sessions:ss}),d=w.document;await sleep(100);await tab(d,'program');
-  must(txt(d.querySelector('.pring'))==='Wk 3/15','2-day periodized plan: week 3');
-  must(/Done/.test(txt(d.querySelector('.pday[data-pday="0"] .pdm'))),'past-date log inside this week counts as Done');
-  must(d.querySelector('.pring').getAttribute('data-pct')===String(Math.round((2+1/2)/15*100)),'ring counts 1 of 2 days ('+d.querySelector('.pring').getAttribute('data-pct')+'%)');
-  must(/1 of 2 workouts done/.test(txt(d.querySelector('.phead'))),'header: 1 of 2 workouts done');
+  // Day B has no exercises, so logging Day A finishes calendar Week 3 and the app moves on to Week 4,
+  // on the Program tab too (it now follows the same current week as Home and Workout, 2026-11-28).
+  must(txt(d.querySelector('.pring'))==='Wk 4/15','2-day periodized plan: Week 3 done, now week 4');
+  must(txt(d.querySelector('[data-ptl="3"] small'))==='✓','past-date log finished Week 3 (timeline ✓)');
+  must(d.querySelector('.pring').getAttribute('data-pct')===String(Math.round(3/15*100)),'ring at the start of week 4 ('+d.querySelector('.pring').getAttribute('data-pct')+'%)');
+  must(/0 of 2 workouts done/.test(txt(d.querySelector('.phead'))),'header: 0 of 2 workouts done');
   for(const k of [5,6,10,11,15]){d.querySelector(`[data-ptl="${k}"]`).click();await sleep(5);clean(d,'2-day week '+k);must(/No exercises yet/.test(txt(d.querySelector('.pday[data-pday="1"]'))),`empty periodized day in week ${k}`)}
   // week 11: swap the main lift on a periodized custom plan renames ex[0]
   d.querySelector('[data-ptl="11"]').click();await sleep(10);rows(d,0)[0].querySelector('[data-pswap]').click();await sleep(10);
