@@ -4,6 +4,7 @@ Nheil and testers: add a line here any time (newest at the top), or tell Claude 
 
 Format: `- YYYY-MM-DD · who · what happened or what you want · (status)`
 
+- 2026-11-30 · Nheil · Bought ironsong.app, then decided "song" is misleading. **Name not final; rename on hold** · (roadmap item N on hold)
 - 2026-11-30 · Nheil · Picked the new name **Ironsong** (domain ironsong.app) · (queued as roadmap item N for the 2026-12-05 run with the domain/email work)
 - 2026-11-30 · Nheil · Wants a new app name not taken on either store, with .com or .app free · (researched: see ops/research/naming.md)
 - 2026-11-27 · Nheil · Wants research on ways to monetize the app · (done 2026-11-28: `ops/research/monetization.md`. PL planned Pro groundwork in the roadmap; nothing paid is built. 3 pricing/pledge questions for Nheil are under Blocked)

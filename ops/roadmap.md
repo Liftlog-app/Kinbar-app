@@ -159,7 +159,7 @@ R. **Research: ways to monetize Lift Log.** **Done 2026-11-28** → `ops/researc
 0. **Bug: no Start Workout button after Week 1 / no auto-advance.** **Built as PR #10, in QA** (This week, PR A).
 1. **Bug: Home week bar Peak columns.** **Done, PR #6 merged.**
 2. **Program tab.** **This week, PR B.**
-N. **Rename the app to Ironsong** (Nheil, 2026-11-30). **Do it in the Saturday 2026-12-05 run, together with item 3 (domain + email), using `ironsong.app`.** Coder + Designer, one PR (`agent/rename-ironsong`).
+N. **Rename the app: ON HOLD, name not final** (Nheil, 2026-11-30). Nheil bought ironsong.app, then decided "song" is misleading. **Do NOT rename in the 2026-12-05 run unless `ops/feedback.md` has a newer final-name note.** Write item 3's email guide so the domain name is a fill-in. The steps below still apply once a name is chosen (read "Ironsong" as the chosen name). Originally: rename to Ironsong in the 2026-12-05 run, together with item 3, using `ironsong.app`. Coder + Designer, one PR (`agent/rename-ironsong`).
    - **First check:** has Nheil bought ironsong.app? Look for a note in `ops/feedback.md`. If not, still make the rename PR, but leave any `ironsong.app` URL in the app out until he confirms, and list it under "Needs Nheil".
    - **Change only what people see:**
      - app name and `<title>` in `src/index.html`, plus wordmark, onboarding, Settings/About text and share text
