@@ -1,5 +1,70 @@
 # New app name: research
 
+## Kinbar full check (2026-11-30)
+
+**Asked by:** Nheil, who is leaning toward **Kinbar** with the slogan "Never lift alone". **Checked by:** the Researcher, 2026-11-30. These are web checks and a smell test, not legal advice. Registry/RDAP lookups were **not** used, because they were wrong before (ironcue.app).
+
+### Verdict: GO WITH CAUTION (the name is fine, but the .com isn't realistic)
+
+- **The name looks clear for a fitness app.** No app, gym, supplement or clothing brand called Kinbar turned up, and the only exact KINBAR trademark is dead. Nothing negative came up in the languages checked.
+- **kinbar.com is effectively out of reach.** It's listed on Spaceship for **$44,888** (buy now), or $8,500 down plus $1,516.16/month for 24 months. Plan on **kinbar.app** (if free) instead, and don't count on owning the .com.
+- **Two caution points:** (1) a live **KIN** trademark (Kin AI ApS, classes 9 and 42) covers AI *coaching* software, close to what Lift Log does; (2) a Gainesville, FL cocktail bar uses the domain **kin.bar**, and "bar" reads as a pub to many people.
+- *Opinion:* "Kinbar" + "Never lift alone" works well together, since the "kin" (a partner who lifts with you) is what the slogan is about. A real trademark search before any money goes into branding is the main step left.
+
+### Check results
+
+| # | Check | Result | Source |
+|---|---|---|---|
+| 1a | kinbar.com | **For sale on Spaceship.** Buy now **$44,888**. Lease to own: $8,500 down, then $1,516.16/month × 24. "Make offer" is allowed above an undisclosed minimum. The page's promo line says "$49,888", which doesn't match the buy-now price | https://kinbar.com |
+| 1b | www.kinbar.com | Same Spaceship listing and prices | https://www.kinbar.com |
+| 1c | kinbar.app | **No response** (the fetch tool couldn't reach the site). This fits "unregistered", but **does not prove it** | https://kinbar.app |
+| 1d | kinbar.co | **No response.** Same caveat | https://kinbar.co |
+| 1e | Search "kinbar.com" | No indexed listing or sale price found (results were kitesurf bars and unrelated "Kin" pages). The price above comes from the site itself | web search, 2026-11-30 |
+| 2a | `"Kinbar" app` / `site:apps.apple.com` | **No app named Kinbar.** Results were near names: Kinba, Kin App, KinJoin (family check-in), Kinmart, "Kinara Indian Cuisine & Bar", Kbar (karaoke) | https://apps.apple.com/ca/app/kinba/id6504902328 · https://apps.apple.com/us/app/id6751610070 · https://apps.apple.com/app/id819275887 |
+| 2b | `"Kinbar" site:play.google.com` | **No app or developer named Kinbar.** Close developer names: Kinba, Pinbar, Kinwave, Kinzo, kinstar | https://play.google.com/store/apps/developer?id=Kinba |
+| 2c | `"Kin bar" app` | No "Kin Bar" app. Many **"Kin…"** apps: Kin App, "Kin: Personal AI Advisors", Kin habits (Product Hunt), Kinship Barbers Lounge, **KinBond** (family care and meds, filed under *Health & Fitness*) | https://apps.apple.com/us/app/-/id6473448146 · https://www.producthunt.com/products/kin-habits?page=2 · https://apps.apple.com/app/id6761715031 · https://apps.apple.com/app/id6443903656 |
+| 2d | Close names: Kinba, KinBar, Kin Bar, Kinbr, Kynbar | **Kinba**: a kids' money app (Finance, ages 8–14, by Kinba Pty Ltd), too new to show ratings, so low confusion risk for a lifting app. Kinbr / Kynbar: nothing found. "Kyn" is an unrelated App Store app | https://apps.apple.com/ca/app/kinba/id6504902328 · https://apps.apple.com/no/app/kyn/id6746087356 |
+| 3a | `"Kinbar"` on its own | No business or brand. Results were places with similar names (Kinwar, Kimar in Syria, Zinbar, Kinbin in Myanmar) | web search, 2026-11-30 |
+| 3b | Kinbar + gym / fitness / protein / supplement | **Nothing.** Only generic protein-bar pages came up | web search, 2026-11-30 |
+| 3c | "Kin Bar" restaurant / cocktail bar | **Kin Cocktail Bar & Lounge**, Gainesville FL (opened Nov 2023, a single small venue). Its website is **kin.bar**. A "Kin" bar in Edinburgh (UK) also exists. Different field, so low risk, but kin.bar will show up when people search "kin bar" | https://www.visitgainesville.com/things-to-do/attractions/kin-cocktail-bar-lounge/ · https://www.theskinny.co.uk/whats-on/edinburgh/pubs-bars/kin |
+| 3d | Kinbar + clothing / apparel / brand | No Kinbar brand. Only "Kin Apparel" and other Kin… shops came up | https://kinapparel.org/pages/about-us |
+| 4a | KINBAR trademark (US serial 86145364) | **Dead.** Owner Lai Li Min (Fuzhou, Jiangxi, China). Filed 2013-12-17, registered 2014-07-22, class 9. **Cancelled 2021-02-26** under Section 8 (no declaration of use filed at 6 years). The goods text wasn't shown | https://markinton.com/trademark/kinbar-86145364 |
+| 4b | Other "KINBAR"-like marks | Search hits: KINEBAR, KINBEAR, KINGBAR, KINBOR, KINBAI, KINABA, KITBAR. KINABA (filed 2025) is class 8 hand tools, unrelated. The others weren't opened | https://trademarks.justia.com/904/30/kinbear-90430479.html · https://trademark.justia.com/990/34/kinaba-99034905.html |
+| 4c | **KIN (live, classes 9 + 42)** | **Kin AI ApS**, registered 2026-05-26 (Reg. 8268455). Covers downloadable AI software for virtual assistance and **coaching**, plus SaaS for AI coaching. **Flag:** this is in class 9 and close to "app that coaches every set". "Kinbar" adds "bar" and is a different word, so it's probably distinguishable, but that's a guess | https://markinton.com/trademark/kin-79421239 |
+| 4d | Other KIN marks | A **KIN ATHLETIC** filing (serial 99760191) appeared in a search about fitness classes. **Couldn't open it** (Justia blocked automated reading), so its classes and status are unknown. Also KIN (class 20, furniture, registered 2021), unrelated. Many other KIN marks exist | https://trademarks.justia.com/997/60/kin-99760191.html · https://trademarks.justia.com/882/07/kin-88207496.html |
+| 5 | Handles: Instagram, TikTok, X `@kinbar` | **Blocked**: all three sites refuse automated reading. A web search for "@kinbar" found no Kinbar account (results were Kibar, Kinsta_ward and other near names). **Not verified** | https://www.instagram.com/kinbar/ · https://www.tiktok.com/@kinbar · https://x.com/kinbar |
+| 6a | Meaning: "kinbar" | No dictionary or slang entry found in a meaning/slang search | web search, 2026-11-30 |
+| 6b | Meaning: "kin" | English: family or relatives (good fit). Also an online fandom term for identifying with a character (minor). **Turkish: *kin* = grudge, wish for revenge** (mildly negative, but only as a separate word). No vulgar meanings listed | https://en.wiktionary.com/wiki/kin |
+| 6c | Sound and spelling | *Opinion:* KIN-bar is easy to say. When heard, it may be written "Kin Bar", "Kinbarr" or "Kenbar", or confused with "K-Bar" (the Ka-Bar knife brand) or "cinnabar". Spanish, Tagalog, Hindi and Arabic weren't covered by the sources found; nothing bad is known, but **unverified** | — |
+
+### Risks (most important first)
+
+1. **The .com costs $44,888.** Using kinbar.app means some people will type kinbar.com and land on a for-sale page. A broker could also raise the price once the brand is visible.
+2. **KIN (Kin AI ApS) trademark in classes 9 and 42**, covering AI coaching software. It's probably distinguishable from "Kinbar" (a guess, not legal advice), but this is the mark a lawyer or a USPTO search should look at first.
+3. **KIN ATHLETIC filing (status unknown).** It may be a fitness or clothing mark. Check it at USPTO.
+4. **"bar" reads as a pub**, and the kin.bar cocktail bar in Gainesville owns that exact phrase as a domain. The barbell meaning needs to show in the logo and tagline. *Opinion:* "Never lift alone" helps with this.
+5. **Crowded "Kin…" space**: Kin App, Kin AI, KinBond, KinJoin, Kinba. Store search for "kin" will be noisy, so users must type the full "kinbar".
+6. **Handles weren't verified.**
+
+### Before you buy (Nheil, about 15 minutes)
+
+1. **Namecheap:** search **kinbar.app** (watch for a "premium" price) and **kinbar.com** (it should show as taken or for sale). Also open both in your browser.
+2. **.com sale price:** open kinbar.com in your browser. On 2026-11-30 it showed **$44,888** buy-now on Spaceship. Decide whether you'd ever pay that; a "make offer" is possible but has a hidden minimum. *Opinion:* skip it for now and launch on kinbar.app.
+3. **Stores:** on your phone, search "Kinbar" and "Kin bar" in the **App Store** and **Google Play**.
+4. **Handles:** check and grab **@kinbar** on Instagram, TikTok, YouTube and X the same day. Backups: @kinbar.app, @kinbarapp, @kinbarlift.
+5. **Optional but recommended:** search https://tmsearch.uspto.gov for "KINBAR", "KIN BAR" and "KIN", and open **KIN ATHLETIC (99760191)** and **KIN (Kin AI ApS, Reg. 8268455)**. Focus on classes 9, 41, 42, 25 and 5.
+6. Buy the domain and claim the handles on the **same day** you decide.
+
+### What couldn't be checked
+
+- Whether kinbar.app and kinbar.co are registered: neither site responded, and no registry lookups were used.
+- Instagram, TikTok and X handles: all blocked automated reading.
+- Google Play's own search: only `site:play.google.com` web searches were run.
+- KIN ATHLETIC and several other KIN trademark pages: Justia blocked them partway through. No USPTO search was done.
+- Meanings in Spanish, Tagalog, Hindi and Arabic: no source covered them.
+
+---
+
 ## Round 2 (2026-11-30)
 
 **Why a round 2:** LiftCue and IronCue (round 1's top two) turned out to be live lifting apps, and a registry lookup had wrongly reported ironcue.app as free. This round goes for more distinctive, brandable names, and **every domain result below comes from loading the site, not from a registry**. A site that doesn't load is *not* proof the domain is free. Nheil does the final domain check himself.
