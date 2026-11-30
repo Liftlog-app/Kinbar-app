@@ -159,6 +159,23 @@ R. **Research: ways to monetize Lift Log.** **Done 2026-11-28** → `ops/researc
 0. **Bug: no Start Workout button after Week 1 / no auto-advance.** **Built as PR #10, in QA** (This week, PR A).
 1. **Bug: Home week bar Peak columns.** **Done, PR #6 merged.**
 2. **Program tab.** **This week, PR B.**
+N. **Rename the app to Ironsong** (Nheil, 2026-11-30). **Do it in the Saturday 2026-12-05 run, together with item 3 (domain + email), using `ironsong.app`.** Coder + Designer, one PR (`agent/rename-ironsong`).
+   - **First check:** has Nheil bought ironsong.app? Look for a note in `ops/feedback.md`. If not, still make the rename PR, but leave any `ironsong.app` URL in the app out until he confirms, and list it under "Needs Nheil".
+   - **Change only what people see:**
+     - app name and `<title>` in `src/index.html`, plus wordmark, onboarding, Settings/About text and share text
+     - Android launcher label (`app_name` / manifest label) and iPhone display name (`CFBundleDisplayName` in `project.yml`/Info.plist)
+     - README, and the store-listing drafts in `ops/marketing/` (text only; the Marketer stays paused)
+   - **Must NOT change:**
+     - Android `applicationId` `com.nheil.liftlog` and the iPhone `PRODUCT_BUNDLE_IDENTIFIER` (changing them makes a new app that can't update over the old one)
+     - the `liftlog.v1`, `liftlog.auth` and `liftlog.cloud` storage keys (renaming them wipes users' data)
+     - the signing key, the GitHub repo name and the GitHub Pages URL (a domain can point there later)
+   - **Item 3 (email setup):** write it for ironsong.app, with the sender name "Ironsong" and branded email templates.
+   - **Acceptance:**
+     - A test that boots the app and checks the visible name and title are "Ironsong".
+     - Existing `liftlog.v1` data still loads.
+     - All tests pass.
+     - Designer screenshots of Home and the header at 390 px, dark and light.
+
 3. **Domain + email (SMTP) setup for launch.** **Schedule: do this in the Saturday 2026-12-05 team run, NOT the 2026-11-28 run** (Nheil, 2026-11-26).
    - **Why:** Supabase's built-in mailer only reaches Nheil's own address, 2 emails/hour. Real users can't get "confirm your email" or "reset password" emails until a real email service is connected. A domain also gives the Google Play privacy-policy page and the brand a home.
    - **Agents can't buy, sign up or pay.** So this run produces a ready-to-follow kit and drafts, and Nheil does the account steps.
