@@ -4,6 +4,7 @@ Nheil and testers: add a line here any time (newest at the top), or tell Claude 
 
 Format: `- YYYY-MM-DD · who · what happened or what you want · (status)`
 
+- 2026-11-30 · Nheil · Wants a new app name not taken on either store, with .com or .app free · (researched: see ops/research/naming.md)
 - 2026-11-27 · Nheil · Wants research on ways to monetize the app · (done 2026-11-28: `ops/research/monetization.md`. PL planned Pro groundwork in the roadmap; nothing paid is built. 3 pricing/pledge questions for Nheil are under Blocked)
 - 2026-11-27 · Nheil · Only Week 1 workouts have a Start Workout button. After finishing every workout in a week, Home and Workout should move on to the next week · (built 2026-11-28 as PR #10, in QA; awaiting Nheil's merge)
 - 2026-11-24 · Nheil · Hold off on the Marketer in every run until he says so · (active: Marketer paused)
