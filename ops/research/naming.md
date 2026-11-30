@@ -5,7 +5,7 @@
 
 > **Domains can be registered by anyone at any moment.** Recheck right before buying, and buy soon. Several names on this list were first registered in 2025–2026, which shows how fast these go.
 
-> **Update 2026-11-30 (after this research): LiftCue is OUT.** liftcue.com is a live AI strength-training app called **Liftcue** for iOS and Android ("Every lifter needs a spotter"): AI set-weight suggestions, routines, free tracking plus paid Premium/Elite. It's almost the same pitch as ours, so using the name would be confusing and a trademark risk. Store web searches missed it. **Before picking any finalist, open its .com in a browser and search both stores by hand.** ironcue.com and ghostset.com didn't load when checked (likely no live site), but that isn't confirmed.
+> **Update 2026-11-30 (after this research): LiftCue is OUT.** liftcue.com is a live AI strength-training app called **Liftcue** for iOS and Android ("Every lifter needs a spotter"): AI set-weight suggestions, routines, free tracking plus paid Premium/Elite. It's almost the same pitch as ours, so using the name would be confusing and a trademark risk. Store web searches missed it. **Before picking any finalist, open its .com in a browser and search both stores by hand.** **IronCue is OUT too:** ironcue.app is a live landing page for **Ironcue**, a coming-soon workout log for Android and iPhone that suggests what to lift next. So the .app registry checks in this file were wrong at least once. **Treat every "free" domain here as unverified until Nheil searches it at a registrar.** GhostSet, LiftPace, PlateLine and BarCue .app sites didn't load on 2026-11-30, which fits being unregistered but doesn't prove it.
 
 ## Result in one line
 
