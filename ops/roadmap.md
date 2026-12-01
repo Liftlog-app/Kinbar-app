@@ -258,7 +258,8 @@ Nheil picked these as the premium features to build toward the Pro tier. Build t
 2. **"Only got X minutes"** (easy to medium): pick 20/30/45/60 min and today's workout shrinks to fit, keeping the main lifts' work sets and dropping accessories and extra sets first. Uses rest times to estimate length. Saved sessions keep their normal format.
 3. **Cut coach** (medium): grows the **Cut guard** item above. Links the bodyweight trend to main-lift e1RM, warns when strength drops during a cut and offers to trim training volume to protect strength. Training guidance only: no calorie, macro or diet advice. Must be live before 2027-02-15.
 4. **Ghost race a friend** (medium, needs accounts, which are now merged): race a friend's numbers set by set, like the current ghost race against your own past. Needs a sharing design on top of PR #8.
-5. **Velocity Coach** (hard, headline feature after launch): film a set, track the bar path and rep speed on the device, estimate reps left from slow-down, and draw the bar path on the video for sharing. Must run on the phone with no uploads. Start with a research spike on camera access in the Android/iPhone web views.
+5. **AI program import** (medium, Nheil 2026-12-01): paste, photograph or describe a program and AI fills Program Builder 2.0 as an editable draft. Server-side AI key in a Supabase function, validation against the program format, per-user limits. Right after launch, Pro.
+6. **Velocity Coach** (hard, headline feature after launch): film a set, track the bar path and rep speed on the device, estimate reps left from slow-down, and draw the bar path on the video for sharing. Must run on the phone with no uploads. Start with a research spike on camera access in the Android/iPhone web views.
 
 ## Next
 

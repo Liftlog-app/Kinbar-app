@@ -2,6 +2,7 @@
 
 Newest first. Each entry: date, decision, why.
 
+- **2026-12-01 · Program Builder 2.0 is a launch Must, and AI program import is a Pro feature right after launch (Nheil).** Users can build any program; AI only fills the builder as an editable draft from pasted text, a photo or a description, through Kinbar's own Supabase function (AI key server-side only, input-only data, server-side validation, per-user limits, disclosed). Why: a builder plus Kinbar's coaching is more accurate and trustworthy than a chatbot plan, and AI import costs money per use, so it fits Pro. CLAUDE.md rule 3 updated with the exception.
 - **2026-12-01 · Nheil wants to see how the app is used: privacy-friendly usage analytics are allowed (CLAUDE.md rule 3 updated).** Anonymous usage counts through one approved tool, with a Settings switch and disclosure in the privacy policy. Still no ad networks, cross-app tracking, selling data, personal or workout/health content, or session recordings. Why: Nheil needs to know which features get used and where people drop off, and this keeps the "your data is yours" promise. Tool to pick: Aptabase (privacy-first, built for apps) or PostHog with autocapture and recordings off, or our own event counts in Supabase.
 - **2026-12-01 · Expo prototype built on agent/expo-prototype to compare with the HTML app; not merged; decision after Nheil's scorecard.**
 - **2026-11-30 · Ironsong is on hold.** Nheil bought ironsong.app ($7.68, 1 year) but feels "song" is misleading for a lifting app. Don't rename until he confirms a final name.
