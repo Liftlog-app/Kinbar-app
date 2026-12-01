@@ -38,7 +38,8 @@ gh api "repos/Liftlog-app/Lift-log/actions/runs?branch=agent/<slug>&per_page=3" 
 
 1. **App code changes go through pull requests.** Work on a branch named `agent/<short-feature-name>`, open a PR, and stop. Never push app code to `main`, never merge a PR. Nheil reviews and merges.
 2. Notes in `ops/`, `.claude/` and `CLAUDE.md` may be committed straight to `main` (they don't trigger app builds).
-3. Keep the app one self-contained file. No frameworks, no new network calls to third-party servers, no tracking.
+3. Keep the app one self-contained file. No frameworks and no new network calls to third-party servers, except the approved usage analytics below. No ad networks, no cross-app tracking, no selling data.
+   - **Usage analytics (Nheil, 2026-12-01):** allowed through ONE approved privacy-friendly analytics tool only. Anonymous counts of how the app is used (screens opened, features used, workouts started and finished, crashes). Never names, emails, workout contents or health/pain data. No advertising IDs, no session recordings. An on/off switch in Settings, and it's disclosed in the privacy policy and store privacy labels. The tool is chosen and added in its own PR.
 4. Mobile first: design for a 390 px wide phone in both dark and light mode. Tap targets at least 44 px. Follow the existing look: Barlow / Barlow Condensed type, plate colours (Push red `#d8342c`, Pull blue `#2a63d4`, Legs yellow `#e0a800`), cards with 14 px corners.
 5. Never break existing data, tests, or the start/end workout, rest timer, RPE suggestion, plateau, readiness, pain-log and ghost features.
 6. Be honest in reports: say what you could not do or verify.
