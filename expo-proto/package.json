@@ -1,0 +1,32 @@
+{
+  "name": "expo-proto",
+  "version": "1.0.0",
+  "main": "index.js",
+  "dependencies": {
+    "@expo-google-fonts/barlow": "^0.4.1",
+    "@expo-google-fonts/barlow-condensed": "^0.4.1",
+    "expo": "~58.1.0",
+    "expo-font": "~58.0.12",
+    "expo-haptics": "~58.0.8",
+    "expo-keep-awake": "~58.0.4",
+    "expo-notifications": "~58.1.10",
+    "expo-status-bar": "~58.0.5",
+    "react": "19.3.0",
+    "react-native": "0.88.1",
+    "react-native-safe-area-context": "~5.11.1"
+  },
+  "scripts": {
+    "start": "expo start",
+    "android": "expo start --android",
+    "ios": "expo start --ios",
+    "test": "jest"
+  },
+  "private": true,
+  "devDependencies": {
+    "jest": "^30.5.2",
+    "jest-expo": "^58.0.16"
+  },
+  "jest": {
+    "preset": "jest-expo"
+  }
+}
