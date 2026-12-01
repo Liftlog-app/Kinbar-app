@@ -1,5 +1,7 @@
 # Roadmap
 
+> **2026-12-01: Expo rebuild in progress** (see `ops/rebuild-plan.md`, daily weekday runs). The HTML app in `src/` is frozen: bug fixes only, no new features, until the switch-over.
+
 Owned by the Product Lead. Newest decisions at the top of each section.
 
 ## This week (2026-W48 run 2, planned 2026-11-28)
