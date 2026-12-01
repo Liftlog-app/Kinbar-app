@@ -126,6 +126,13 @@ Sources: [SensAI pricing article (competitor source), prices checked 2026-09-08]
 
 ## Others to watch (not researched in depth yet)
 
+**2026-11-30 additions** (from `standout-features.md`):
+- **Hevy:** the July 2026 update says single vs double weight logging is the most-raised request; injury management in Trainer and gym tagging are planned. Full-detail Strava sync since June 2026. [Hevy](https://www.hevyapp.com/community-updates/july-26/) · checked 2026-11-30
+- **RP Hypertrophy:** $34.99/mo, $299.99/yr; 4.4 from 340 ratings; v1.11.0 (Nov 18). Complaints: no per-side sets, mesocycles start on Monday, no calendar of past workouts, price. [App Store](https://apps.apple.com/us/app/rp-hypertrophy/id1555614554) · checked 2026-11-30
+- **Liftosaur:** $4.99/mo, $39.99/yr, $99.99 lifetime; 4.9 from 460 ratings. Scriptable progression (Liftoscript); praised for flexibility and the lifetime option. [App Store](https://apps.apple.com/us/app/liftosaur/id1661880849) · checked 2026-11-30
+- **Alpha Progression:** $12.99/mo, $79.99/yr (14-day trial); 4.9 from ~2.3K ratings; v7.7.1 added CSV export. Per-set recommendations and periodization are Pro only; the privacy label lists tracking. [App Store](https://apps.apple.com/us/app/gym-workout-alpha-progression/id1462277793) · checked 2026-11-30
+- **New social and AI entrants** (LiftCrew AI with live group sessions, Gym Buds, Gymspot, SYNCT, TrackStrength, GymStreak): see the table in `standout-features.md` §1. Most show 0–6 ratings.
+
 - **Alpha Progression:** per-set weight and rep targets, optional RIR, planned deloads; $12.99/mo or $79.99/yr with a permanent free version. [Alpha Progression blog (competitor source)](https://alphaprogression.com/en/blog/alpha-progression-vs-juggernautai) · checked 2026-11-24
 - **SensAI:** $6.99/mo or $69.99/yr, no free tier. [SensAI (competitor source)](https://www.sensai.fit/blog/fitness-app-pricing-free-tier-comparison) · checked 2026-11-24
 - Candidates for next cycle: Dr. Muscle, RP Hypertrophy, Caliber, FitNotes (free Android favourite), Cora.
