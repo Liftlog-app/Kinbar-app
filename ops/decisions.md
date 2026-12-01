@@ -2,6 +2,7 @@
 
 Newest first. Each entry: date, decision, why.
 
+- **2026-12-01 · Saturday weekly team cycle paused (Nheil)** until a good portion of the Expo rebuild is done. The weekday rebuild runs continue. The domain + email setup kit (roadmap item 3) waits with it.
 - **2026-12-01 · Rebuild Kinbar in Expo, in small daily steps (Nheil).** One step per weekday run from `ops/rebuild-plan.md`, each ending in a PR Nheil merges; commit and push often so a run cut off by usage limits loses little. HTML app frozen except bug fixes until the switch-over. Why: prototype scorecard 23 vs 15; small runs fit usage limits and keep reviews easy.
 - **2026-12-01 · Mobbin is the UI reference (Nheil).** Designer looks up how shipped apps handle a pattern on Mobbin before redesigning, cites references, and builds in Kinbar's own look. Patterns, never copies of another app's screens or branding.
 - **2026-12-01 · Lift Rank is a launch Must (Nheil).** Percentile per lift and an overall tier from estimated 1RM, bodyweight, sex and optional age, against a bundled offline snapshot: "vs gym lifters" (FitnessVolt open strength data incl. Symmetric Strength, CC BY 4.0, attribution link required) or "vs competitive powerlifters" (OpenPowerlifting, public domain, attribution encouraged). Private by default, labelled as an estimate, never pushes max testing, sources credited in About. No public leaderboard. Also 2026-12-01: no in-app social feed for now (Nheil).
