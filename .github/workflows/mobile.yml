@@ -7,7 +7,7 @@ name: Kinbar mobile (Expo)
 on:
   pull_request:
     # src/index.html too: mobile/src/coach/core.js is copied from it and a test checks they match.
-    paths: ["mobile/**", "src/index.html", ".github/workflows/mobile.yml"]
+    paths: ["mobile/**", "src/index.html", "docs/img/ex/**", ".github/workflows/mobile.yml"]
   push:
     branches: [main]
     paths: ["mobile/**", ".github/workflows/mobile.yml"]

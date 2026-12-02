@@ -208,6 +208,7 @@ describe('S4 equivalence with the HTML app', () => {
           same(`${tag} phWeights ${x.n}`, K.phWeights(x, ks, 4, id + '|' + x.n, 100), H.phWeights(x, hs, 4, id + '|' + x.n, 100));
           same(`${tag} alts ${x.n}`, K.alts(x.n), H.alts(x.n));
           same(`${tag} isBarbell ${x.n}`, K.isBarbell(x.n), H.isBarbell(x.n));
+          same(`${tag} equipOf ${x.n}`, K.equipOf(x.n), H.equipOf(x.n));
           same(`${tag} painHits ${x.n}`, K.painHits(x.n).map((h) => [h.k, h.lvl]), H.painHits(x.n).map((h) => [h.k, h.lvl]));
           if (i === 0) {
             // deload and back-off buttons change the placeholder weights

@@ -5,8 +5,8 @@
 // coaching maths they call (suggest, phWeights, sessionDoc, ...) is the copied core.
 
 // One exercise card. draft: what the lifter typed for this exercise ([{w, r, e}] strings),
-// extra: sets added with "+ Add set". Mirrors renderToday, without the parts later steps
-// add (warm-ups, ghost, plateau hints and swaps: S7 and S8; deload/back-off buttons: S8).
+// extra: sets added with "+ Add set". Mirrors renderToday: S5 sets and suggestions, S7
+// warm-ups, plate math, the ghost race and swaps. Plateau hints, deload and back-off are S8.
 export function cardModel(coach, x, i, id, saved, draft = [], extra = 0) {
   const sv = (saved && saved.ex && (saved.ex[x.n] || (x.orig && saved.ex[x.orig]))) || [];
   const dr = draft || [];
@@ -23,9 +23,13 @@ export function cardModel(coach, x, i, id, saved, draft = [], extra = 0) {
   const sg = coach.suggest(x, todaySets, last);
   const ph = coach.phWeights(x, sg, n, id + '|' + x.n, pw);
   const reps0 = coach.repsFor(x, 0);
+  // Ghost: the same lift last time (or last cycle), set by set.
+  const g = coach.ghostFor(x.n, id);
   const rows = [];
   for (let k = 0; k < n; k++) {
+    const gw = val(k, 'w') !== '' ? val(k, 'w') : ph[k];
     rows.push({
+      ghost: g ? coach.ghostCell(g, k, gw, val(k, 'r')) : null,
       k,
       w: String(val(k, 'w')),
       r: String(val(k, 'r')),
@@ -42,9 +46,77 @@ export function cardModel(coach, x, i, id, saved, draft = [], extra = 0) {
     rows,
     sg,
     target: x.reps ? `${x.sets} × ${x.reps} @ RPE ${coach.rpeFor(x)}` : 'Extra exercise',
-    suggestion: reps0 && sg ? { w: sg.w(0), reps: reps0, multi: String(x.reps).includes(',') } : null,
+    suggestion: reps0 && sg
+      ? { w: sg.w(0), reps: reps0, multi: String(x.reps).includes(','), plates: coach.isBarbell(x.n) ? coach.plateText(sg.w(0)) : '' }
+      : null,
     needsFirstSet: !!reps0 && !sg,
+    ghostLabel: g ? g.lab : '',
+    // Warm-ups only before the first work set is logged, as in the HTML app.
+    warm: !x.test && !x.extra && !todaySets.length ? warmList(coach, x, sg ? sg.w(0) : pw, id) : null,
+    canSwap: !x.extra && !x.porig,
   };
+}
+
+// Warm-up sets up to the work weight, with what to load: [{ key, w, r, bar, plates }].
+// The HTML app's warmHTML. null when there are none (not a barbell lift, or too light).
+export function warmList(coach, x, work, id) {
+  const ws = coach.warmups(x, work);
+  if (!ws.length) return null;
+  const bar = coach.gear().bar;
+  return {
+    work: +work,
+    sets: ws.map(([w, r], j) => ({ key: `${id}|${x.n}|${j}`, w, r, bar: w === bar, plates: coach.plateText(w) })),
+  };
+}
+
+// Ghost race totals across the cards ("Ghost race: 2 won · 1 tied · 1 behind").
+export function raceTotals(cards) {
+  const t = { win: 0, tie: 0, lose: 0 };
+  for (const c of cards) for (const row of (c && c.rows) || []) if (row.ghost && t[row.ghost.cls] != null) t[row.ghost.cls]++;
+  return t.win + t.tie + t.lose ? t : null;
+}
+
+// Swap choices for an exercise: the alternatives for its original lift, minus the current one.
+export function swapOptions(coach, x) {
+  const base = x.orig || x.n;
+  return coach.alts(base).filter((o) => o !== x.n).map((n) => ({ n, equip: coach.equipOf(n) || 'Exercise' }));
+}
+
+// Swap exercise x on day k to name (or back to the original when name is the original).
+// Returns the profile patch to save, like the HTML app's swapgo / swapreset handler:
+// the built-in PPL plan keeps swaps in profile.swaps; any other program is edited directly
+// (editProg turns a PPL program into a custom copy with the swaps written in).
+export function swapPatch(coach, k, x, name) {
+  const base = x.orig || x.n;
+  const p = coach.prog();
+  if (p.ppl && coach.B1[k]) {
+    const sw = { ...coach.swaps() };
+    const key = k + '|' + base;
+    if (name !== base) sw[key] = name;
+    else delete sw[key];
+    return { swaps: sw };
+  }
+  if (!name) return null;
+  const q = JSON.parse(JSON.stringify(p));
+  const di = q.days.findIndex((d) => d.k === k);
+  if (di < 0) return null;
+  const edit = (prog) => {
+    const ex = prog.days[di].ex.find((z) => z.n === x.n);
+    if (ex) ex.n = name;
+  };
+  if (q.ppl) {
+    const sw = coach.swaps();
+    q.days.forEach((d) => d.ex.forEach((e) => {
+      const key = d.k + '|' + e.n;
+      if (sw[key]) e.n = sw[key];
+    }));
+    q.ppl = false;
+    q.name = 'Push Pull Legs (custom) · 15-week blocks';
+    edit(q);
+    return { program: q, swaps: {} };
+  }
+  edit(q);
+  return { program: q };
 }
 
 // collect(): sets with reps > 0 become { w, r, e?, t? }. A blank weight uses the

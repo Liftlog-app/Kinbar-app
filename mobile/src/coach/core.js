@@ -248,6 +248,7 @@ function warmups(x,work){
   for(const [f,r] of [[.4,5],[.6,3],[.8,2]]){const w=roundW(work*f,x.n);if(w>out[out.length-1][0]&&w<work)out.push([w,r])}
   return out;
 }
+function equipOf(n){if(/\bDB\b|dumbbell/i.test(n))return 'Dumbbells';if(/landmine|t-bar/i.test(n))return 'Landmine';if(/trap-bar/i.test(n))return 'Trap bar';if(/band/i.test(n))return 'Band';if(/cable|rope|pushdown|face pull|pulldown|crunch/i.test(n))return 'Cable';if(/machine|pec deck|leg press|leg curl|leg extension|hack|seated calf|leg-press/i.test(n))return 'Machine';if(/pull-up|chin|dips|push-up|hanging|nordic|plank|ab wheel|sissy|spanish/i.test(n))return 'Bodyweight';if(isBarbell(n))return 'Barbell';return ''}
 const weekStartISO=W=>{const d=new Date(startISO()+'T00:00');d.setDate(d.getDate()+(W-1)*7);return iso(d)};
 function weekReport(RW){
   const all=Object.values(S.sessions).filter(d=>d.ex&&Object.keys(d.ex).length);
@@ -297,6 +298,6 @@ const PHOTOS={"Bench press":"Barbell_Bench_Press_-_Medium_Grip","DB bench press"
     sW, isLogged, doneThisWeek, planFor, endedW, weekDone, curW, vW, vid, nextDay, wkLabel, sessionDoc, liveSess,
     lastFor, defRpe, readyToday, readyScore, readyAdj, rpeFor, rpeFactor,
     plateau, ghostFor, ghostCell, phWeights, repsFor, barStep, roundW, bestEst, suggest,
-    isBarbell, gear, plateText, warmups, weekStartISO, weekReport,
+    isBarbell, gear, plateText, warmups, equipOf, weekStartISO, weekReport,
   };
 }
