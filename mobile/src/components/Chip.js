@@ -2,6 +2,7 @@ import React from 'react';
 import { Pressable } from 'react-native';
 import { useTheme } from '../theme';
 import { Text } from './Text';
+import { tap } from '../device/haptics';
 
 // Selectable chip (filters, RPE picks, options). selected shows the inverted fill.
 // Inside a radio group pass role="radio"; default is a toggle-style button.
@@ -11,7 +12,10 @@ export function Chip({ label, selected = false, onPress, role = 'button', disabl
   return (
     <Pressable
       testID={testID}
-      onPress={disabled ? undefined : onPress}
+      onPress={disabled ? undefined : (e) => {
+        tap();
+        if (onPress) onPress(e);
+      }}
       disabled={disabled}
       accessibilityRole={role}
       accessibilityLabel={label}

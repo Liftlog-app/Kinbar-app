@@ -29,10 +29,16 @@ module.exports = {
         'android.permission.SYSTEM_ALERT_WINDOW',
         'android.permission.READ_EXTERNAL_STORAGE',
         'android.permission.WRITE_EXTERNAL_STORAGE',
+        // Rest-timer alerts use normal scheduled notifications. Google Play only allows
+        // exact alarms for alarm-clock and calendar apps, so never ask for them.
+        'android.permission.SCHEDULE_EXACT_ALARM',
+        'android.permission.USE_EXACT_ALARM',
       ],
     },
     web: { favicon: './assets/favicon.png' },
     plugins: [
+      // Rest-over notification: white Progress bar mark in the status bar, Kinbar red accent.
+      ['expo-notifications', { icon: './assets/notification-icon.png', color: '#d8342c' }],
       [
         'expo-splash-screen',
         {
