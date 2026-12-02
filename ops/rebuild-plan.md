@@ -26,7 +26,7 @@ Owner: Nheil. Decided 2026-12-01 after the prototype scorecard (Expo 23 vs HTML 
 - [x] **S5 Workout A** · PR #21 · Needs: S2, S3, S4 · start/end workout, log sets (weight, reps, RPE), next-weight suggestions, workout clock.
 - [~] **S6 Workout B** · PR #22 · Needs: S5 · rest timer with locked-phone notification, haptics, keep awake (check Google Play's exact-alarm policy; fall back to a normal scheduled notification).
 - [~] **S7 Workout C** · PR #23 (stacked on #22) · Needs: S5 · warm-up sets, plate math, ghost race, exercise swaps with photos (copy `docs/img/ex` images).
-- [ ] **S8 Workout D** · Needs: S5 · readiness check, plateau fixer, pain-aware swaps.
+- [~] **S8 Workout D** · PR #24 (stacked on #23) · Needs: S5 · readiness check, plateau fixer, pain-aware swaps.
 - [ ] **S9 Home** · Needs: S5 · today's workout, week bar, End week with Undo, streak, recent records, weekly coach report.
 - [ ] **S10 Program (current)** · Needs: S4, S2 · presets, the current editor, the 15-week PPL plan, timeline and swaps, as today.
 - [ ] **S11 Program Builder 2.0, part 1** · Needs: S10 · blocks/weeks/days, weekday or rotation schedule, per-exercise sets, reps or ranges, RPE or % of max, rest, notes, progression rules; data model with a migration from today's custom programs.
