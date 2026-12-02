@@ -331,3 +331,15 @@ export function exSummary(e, unit) {
   if (e.rest) bits.push(`${e.rest} s rest`);
   return bits.join(' · ');
 }
+
+// Swap from the Program tab's week view: rename that lift in the block running this week.
+export function builderSwapPatch(coach, di, ei, name) {
+  const p = toV2(coach.prog());
+  if (!name) return null;
+  const { bi } = blockAt(p, coach.wkOf(coach.curW()));
+  return build.field(coach, bi, di, ei, 'n', name);
+}
+
+// "Open in Program Builder" for a 15-week periodized plan: same days and lifts (your swaps
+// written in), the automatic blocks turned off.
+export const convertPatch = (coach) => editV2(coach, () => {});
