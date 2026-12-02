@@ -156,6 +156,18 @@ export function collectEx(coach, cards) {
   return ex;
 }
 
+// The week the Workout tab shows for day k today. The HTML app looks up today's session
+// for a day by date only, so after "End week" the same day's workout from the week just
+// ended (same calendar date) would open again, with its typed sets, and get overwritten.
+// When that session is finished and from an earlier week than the current one, pick the
+// current week instead, so today's workout is a fresh one.
+export function todayWeek(coach, todayIso, k) {
+  const s = coach.__data().sessions[coach.sidFor(todayIso, k)];
+  if (!s || s.live === true) return null;
+  const W = coach.curW();
+  return coach.sW(s) < W ? W : null;
+}
+
 // startWorkout(): the session for this day becomes live with a start time. Returns the
 // [id, doc] to save. Ending another live workout first is the caller's job (liveSess).
 export function startDoc(coach, now) {

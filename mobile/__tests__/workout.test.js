@@ -180,6 +180,24 @@ describe('S5 Workout screen', () => {
     expect(f.props.accessibilityLabel).toBe('Bench press, set 1 weight');
   });
 
+  test('after End week, the same day on the same date starts fresh, not with last week\'s typed sets', async () => {
+    const wk1 = {
+      date: '2026-12-02', W: 1, wk: 1, s: 'pushA', dn: 'Push A', start: T0 - 36e5, end: T0 - 6e5, dur: 50, updated: T0 - 6e5,
+      ex: { 'Bench press': [{ w: 200, r: 5, e: 8, t: 8 }] },
+    };
+    const store = await openWorkout({ profile: { start: '2026-12-01', unit: 'lb', endW: [1] }, sessions: { '2026-12-02_pushA': wk1 } });
+    await fireEvent.press(screen.getByTestId('day-pushA'));
+    expect(screen.getByTestId('w-0-0').props.value).toBe(''); // nothing carried over as typed text
+    expect(screen.getByTestId('w-0-0').props.placeholder).not.toBe(''); // last weight is the hint
+    await fireEvent.press(screen.getByTestId('start'));
+    await type('r-0-0', '6');
+    await advance(1300);
+    const s = store.get().sessions;
+    expect(s['2026-12-02_pushA']).toEqual(wk1); // last week's workout is untouched
+    expect(s['2026-12-02_pushA_w2']).toMatchObject({ live: true, W: 2, pw: 2 });
+    expect(s['2026-12-02_pushA_w2'].ex['Bench press'][0].r).toBe(6);
+  });
+
   test('last weight lifted is only a hint: starting a workout fills nothing in', async () => {
     const last = {
       date: '2026-11-23', W: 1, wk: 1, s: 'pushA', dn: 'Push A', updated: 1,
