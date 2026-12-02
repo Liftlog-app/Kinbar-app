@@ -5,6 +5,8 @@
 // no gradient. To keep it sharp at every size, the geometry is drawn as polygons with
 // tight corners and every horizontal/vertical edge is snapped to whole output pixels
 // (symmetrically around the centre, so the mark stays mirror-even).
+// Modelled on the simplest top fitness/utility app icons: one colour, few bold parts,
+// high contrast, readable as a 16 px favicon.
 //
 // The PNGs in assets/ are committed, so this only needs to run when the mark changes:
 //   cd mobile && node scripts/make-brand-assets.js
@@ -15,18 +17,18 @@ const path = require('path');
 const IRON = '#0B0C0E';
 const CHALK = '#FFFFFF';
 
-// Mark geometry from the brand sheet (1024 box). Visual centre is (512, 527).
+// Mark geometry (1024 box), simplified for legibility at tiny sizes: one plate per side,
+// a heavier bar, and a 45° chevron (45° edges render as clean pixel stairs) with a clear
+// gap above the plates so the parts never merge at 16–48 px. Visual centre is (512, 500).
 const CX = 512;
-const CY = 527;
-// Chevron: centreline 342,470 → 512,316 → 682,470, 84 wide, mitred apex, square-cut feet.
-const CHEVRON = { apex: [512, 316], foot: [682, 470], width: 84 };
-// Bar and plates. r is a small corner radius (brand-sheet units) that keeps edges crisp.
+const CY = 500;
+// Chevron: centreline 364,418 → 512,270 → 660,418, 112 wide, mitred apex, square-cut feet.
+const CHEVRON = { apex: [512, 270], foot: [660, 418], width: 112 };
+// Bar and plates. r is a small corner radius (in 1024 units) that keeps edges crisp.
 const RECTS = [
-  { x: 150, y: 604, w: 724, h: 52, r: 6 }, // bar
-  { x: 196, y: 480, w: 76, h: 300, r: 8 }, // inner plates
-  { x: 752, y: 480, w: 76, h: 300, r: 8 },
-  { x: 132, y: 540, w: 48, h: 180, r: 6 }, // outer plates
-  { x: 844, y: 540, w: 48, h: 180, r: 6 },
+  { x: 132, y: 594, w: 760, h: 76, r: 8 }, // bar
+  { x: 196, y: 484, w: 124, h: 296, r: 12 }, // plates
+  { x: 704, y: 484, w: 124, h: 296, r: 12 },
 ];
 
 // Snap a coordinate to whole pixels, rounding away from the centre so both halves match.
@@ -92,15 +94,15 @@ ${bg ? `<rect width="${size}" height="${size}" fill="${bg}"/>\n` : ''}${markPath
 }
 
 // Android 12+ splash icons are cropped to a centre circle the same way, so splash uses 0.62.
-// Android adaptive icons crop to the inner 66% circle: the mark (760×506 at scale 1,
-// diagonal ~913) at 0.6 has a ~548 px diagonal, inside the 676 px safe circle.
+// Android adaptive icons crop to the inner 66% circle: the mark (760×589 at scale 1,
+// diagonal ~962) at 0.6 has a ~577 px diagonal, inside the 676 px safe circle.
 const ASSETS = [
   { file: 'icon.png', size: 1024, bg: IRON, fill: CHALK, scale: 0.82 },
   { file: 'android-icon-foreground.png', size: 1024, fill: CHALK, scale: 0.6 }, // on Iron
   { file: 'android-icon-monochrome.png', size: 1024, fill: CHALK, scale: 0.6 },
   { file: 'splash-icon.png', size: 1024, fill: CHALK, scale: 0.62 }, // on Iron (dark)
   { file: 'splash-icon-light.png', size: 1024, fill: IRON, scale: 0.62 }, // on Chalk (light)
-  { file: 'favicon.png', size: 48, bg: IRON, fill: CHALK, scale: 0.82 },
+  { file: 'favicon.png', size: 48, bg: IRON, fill: CHALK, scale: 0.94 }, // no mask, so fill more of it
 ];
 
 async function main() {
