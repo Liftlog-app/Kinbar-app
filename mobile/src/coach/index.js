@@ -1,0 +1,34 @@
+import { createCoach } from './core';
+
+// Kinbar coaching logic (rebuild step S4). core.js is the HTML app's own code, copied
+// unchanged by scripts/sync-coach.js, so suggestions, plateaus, ghosts, warm-ups, plates,
+// pain swaps, readiness and the weekly report give the same answers in both apps.
+//
+//   const coach = createCoach({ data: store.get(), view: { date: '2026-12-02', k: 'pushA' } });
+//   coach.suggest(x, todaySets, coach.lastFor(x.n, id, date)).w(0)
+//   coach.set({ data }) after the saved data changes; coach.set({ view }) when the day changes.
+//
+// data is the saved { profile, sessions } (see src/data). view holds the HTML app's
+// Workout-tab state: date (YYYY-MM-DD), k (day key), W (picked week, optional).
+// now (optional) replaces the clock, e.g. in tests.
+export { createCoach };
+
+// Two rules that are inline in the HTML app's event handlers, as plain functions.
+// Rest after a set: main lift (first exercise) uses the main timer, others the normal
+// one, scaled by rpeFactor when "adapt" is on. Same as the HTML app's change handler.
+export function restFor(coach, exIndex, rpe) {
+  const t = coach.tm();
+  const base = exIndex === 0 ? t.main : t.rest;
+  const ev = parseFloat(rpe);
+  const f = t.adapt && ev > 0 ? coach.rpeFactor(ev) : 1;
+  return {
+    sec: Math.round(base * f),
+    why: f > 1 ? `longer: RPE ${ev} set` : f < 1 ? `shorter: RPE ${ev} set` : '',
+  };
+}
+
+// A set is a PR when its estimated 1RM beats the previous best by more than 0.5 %,
+// the same test the HTML app's history uses.
+export function isPR(coach, set, bestBefore) {
+  return +set.w > 0 && +set.r > 0 && bestBefore > 0 && coach.estSet(set) > bestBefore * 1.005;
+}
