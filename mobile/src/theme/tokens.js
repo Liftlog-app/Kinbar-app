@@ -32,6 +32,7 @@ export const colors = {
     onSecondary: brand.chalk,
     danger: '#FF6B66',
     ok: '#5BD68A', // ghost race: beat last time
+    warn: '#F2B33D', // readiness lowered targets, pain notes (S8)
     onDanger: brand.iron,
     focus: '#8FB4FF',
     overlay: 'rgba(0,0,0,0.6)',
@@ -50,6 +51,7 @@ export const colors = {
     onSecondary: brand.iron,
     danger: '#C4231C',
     ok: '#1E7D45',
+    warn: '#8A5A00',
     onDanger: brand.chalk,
     focus: '#2A63D4',
     overlay: 'rgba(11,12,14,0.45)',

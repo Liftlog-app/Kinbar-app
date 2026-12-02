@@ -6,7 +6,8 @@ import { useTheme } from '../theme';
 import { Button, Card, Chip, Text } from '../components';
 import { useData, useStore } from '../data';
 import { createCoach } from '../coach';
-import { cardModel, collectEx, endDoc, liveText, raceTotals, startDoc, swapPatch, weekLine } from './logic';
+import { cardModel, collectEx, endDoc, liveText, painKey, painStatus, raceTotals, readyChip, readyPatch, startDoc, swapPatch, weekLine } from './logic';
+import { CardNote, ReadinessCard, StatusChip } from './coachParts';
 import { ExercisePhoto, GhostLine, SwapSheet, WarmUp } from './parts';
 import { getRestTimer } from './appRest';
 import { restView, useRestState } from './rest';
@@ -19,7 +20,10 @@ const AUTOSAVE_MS = 1200; // same delay as the HTML app
 // see the next-weight suggestion and the workout clock, end the workout. Typed sets save
 // automatically, like the HTML app. S6 adds the rest timer (starts when you enter reps),
 // keeps the screen on during a workout or rest, and buzzes on presses. Warm-ups, plates,
-// ghost race and swaps are S7; readiness, plateau fixes and pain notes are S8.
+// ghost race and swaps are S7. S8: the readiness check (lowers targets on a bad day, offers a
+// PR set on a great one), plateau fixes (small jumps, back-off set, swap, deload) and
+// pain-aware swaps with "Do it anyway". Deload, back-off and pain overrides last for this
+// workout only and are not saved, as in the HTML app.
 export function WorkoutScreen({ now = () => Date.now(), restTimer }) {
   const rest = restTimer || getRestTimer();
   const t = useTheme();
@@ -31,7 +35,13 @@ export function WorkoutScreen({ now = () => Date.now(), restTimer }) {
 
   // HTML app view state: today, and the day the lifter picked (default: the next day due).
   const [pickedK, setPickedK] = useState(null);
-  coach.set({ data, view: { tab: 'today', date: todayIso, k: null, W: null } });
+  // The HTML app's in-memory deloadNow / backoff / painOver maps ("<session id>|<exercise>").
+  const [deloadNow, setDeloadNow] = useState({});
+  const [backoff, setBackoff] = useState({});
+  const [painOver, setPainOver] = useState({});
+  const [rd, setRd] = useState(null); // readiness answers before "Set my targets"
+  const [rdSkip, setRdSkip] = useState(false);
+  coach.set({ data, deloadNow, backoff, painOver, view: { tab: 'today', date: todayIso, k: null, W: null } });
   const days = coach.prog().days;
   const k = pickedK && days.some((d) => d.k === pickedK) ? pickedK : coach.nextDay();
   coach.set({ view: { k } });
@@ -55,7 +65,11 @@ export function WorkoutScreen({ now = () => Date.now(), restTimer }) {
   const draft = drafts[id] || {};
   const extra = extras[id] || {};
 
-  const cards = plan.map((x, i) => (x.skip ? { i, x, skipped: true } : cardModel(coach, x, i, id, saved, draft[x.n], extra[x.n] || 0)));
+  const cards = plan.map((x, i) =>
+    x.skip
+      ? { i, x, skipped: true }
+      : cardModel(coach, x, i, id, saved, draft[x.n], extra[x.n] || 0, { dl: !!deloadNow[id + '|' + x.n], bo: !!backoff[id + '|' + x.n] }),
+  );
 
   // Autosave, as in the HTML app: 1.2 s after the last keystroke, if any set has reps.
   const timer = useRef(null);
@@ -121,6 +135,37 @@ export function WorkoutScreen({ now = () => Date.now(), restTimer }) {
     });
     setFlash('');
     await store.putProfile(patch);
+  }
+
+  // Readiness: "Set my targets" saves today's answers to the profile; tapping the chip
+  // clears them and shows the questions again with the old answers picked.
+  async function saveReady() {
+    const patch = readyPatch(todayIso, rd);
+    if (!patch) return;
+    setRd(null);
+    await store.putProfile(patch);
+  }
+  async function changeReady() {
+    const r = coach.readyToday();
+    setRd(r ? { sl: r.sl, so: r.so, en: r.en } : {});
+    setRdSkip(false);
+    await store.putProfile({ ready: null });
+  }
+
+  // Plateau fixes and pain overrides, for this workout only (not saved).
+  function plateauAction(c) {
+    const key = id + '|' + c.x.n;
+    const a = c.plat && c.plat.action;
+    if (a === 'backoff') setBackoff((m) => ({ ...m, [key]: true }));
+    else if (a === 'deload') setDeloadNow((m) => ({ ...m, [key]: !m[key] }));
+    else if (a === 'swap') {
+      flush();
+      setSwapI(c.i);
+    }
+  }
+  function painOverride(x) {
+    flush();
+    setPainOver((m) => ({ ...m, [painKey(id, x)]: true }));
   }
 
   function pickDay(k2) {
@@ -208,6 +253,9 @@ export function WorkoutScreen({ now = () => Date.now(), restTimer }) {
   const canStart = !live && !(saved && saved.end) && plan.some((z) => !z.skip);
   const race = raceTotals(cards);
   const u = coach.unit();
+  const rchip = readyChip(coach);
+  const pains = painStatus(coach);
+  const askReady = !coach.readyToday() && !rdSkip && plan.length > 0;
 
   return (
     <View style={{ flex: 1, backgroundColor: t.colors.bg }}>
@@ -236,6 +284,32 @@ export function WorkoutScreen({ now = () => Date.now(), restTimer }) {
           ) : null}
         </Card>
 
+        {rchip || pains ? (
+          <View style={{ gap: t.space.sm }}>
+            {rchip ? (
+              <StatusChip
+                text={rchip.text}
+                tone={rchip.tone}
+                icon={rchip.tone === 'good' ? 'flash-outline' : 'pulse-outline'}
+                onPress={changeReady}
+                hint="Answer the readiness questions again"
+                testID="ready-chip"
+              />
+            ) : null}
+            {pains ? <StatusChip text={`${pains} · adjusted`} tone="warn" icon="bandage-outline" testID="pain-chip" /> : null}
+          </View>
+        ) : null}
+
+        {askReady ? (
+          <ReadinessCard
+            value={rd || {}}
+            color={color}
+            onPick={(k2, v) => setRd((r) => ({ ...(r || {}), [k2]: v }))}
+            onSave={saveReady}
+            onSkip={() => setRdSkip(true)}
+          />
+        ) : null}
+
         {!plan.length ? (
           <Text tone="muted">
             {coach.prog().periodize && coach.wkOf(coach.vW()) === 15
@@ -246,9 +320,9 @@ export function WorkoutScreen({ now = () => Date.now(), restTimer }) {
 
         {cards.map((c) =>
           c.skipped ? (
-            <Card key={c.i} testID={`card-${c.i}`} style={{ opacity: 0.8, gap: t.space.xs }}>
-              <Text variant="heading">{c.x.n}</Text>
-              <Text tone="muted">{c.x.pain}</Text>
+            <Card key={c.i} testID={`card-${c.i}`} style={{ gap: t.space.sm }}>
+              <Text variant="heading" tone="muted">{c.x.n}</Text>
+              <CardNote kind="pain" text={c.x.pain} action="Do it anyway" onAction={() => painOverride(c.x)} testID={`pain-${c.i}`} />
             </Card>
           ) : (
             <ExerciseCard
@@ -264,6 +338,8 @@ export function WorkoutScreen({ now = () => Date.now(), restTimer }) {
               }}
               onType={onType}
               onSetDone={onSetDone}
+              onPlateau={() => plateauAction(c)}
+              onPainOverride={() => painOverride(c.x)}
               onAddSet={() =>
                 setExtras((all) => {
                   const e = { ...(all[id] || {}) };
@@ -310,9 +386,9 @@ export function WorkoutScreen({ now = () => Date.now(), restTimer }) {
   );
 }
 
-function ExerciseCard({ card, coach, unit, wuDone, onToggleWu, onSwap, onType, onSetDone, onAddSet }) {
+function ExerciseCard({ card, coach, unit, wuDone, onToggleWu, onSwap, onType, onSetDone, onAddSet, onPlateau, onPainOverride }) {
   const t = useTheme();
-  const { x, rows, suggestion, needsFirstSet, target, warm, ghostLabel, canSwap } = card;
+  const { x, rows, suggestion, needsFirstSet, target, warm, ghostLabel, canSwap, plat, up, pr } = card;
   return (
     <Card testID={`card-${card.i}`} style={{ gap: t.space.sm }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.md }}>
@@ -337,7 +413,20 @@ function ExerciseCard({ card, coach, unit, wuDone, onToggleWu, onSwap, onType, o
         {x.orig ? ' · swapped from ' + x.orig : ''}
         {ghostLabel ? ' · ghost: ' + ghostLabel : ''}
       </Text>
-      {x.pain ? <Text tone="muted">{x.pain}</Text> : null}
+      {x.pain ? (
+        <CardNote
+          kind="pain"
+          text={x.pain}
+          action={x.mild ? '' : x.porig ? `Use ${x.porig} anyway` : 'Ignore'}
+          onAction={onPainOverride}
+          testID={`pain-${card.i}`}
+        />
+      ) : null}
+      {plat ? (
+        <CardNote kind="plat" title={plat.title} text={plat.fix} action={plat.actionLabel} onAction={onPlateau} testID={`plat-${card.i}`} />
+      ) : up ? (
+        <CardNote kind="up" text={up} testID={`up-${card.i}`} />
+      ) : null}
       {suggestion ? (
         <Text testID={`suggest-${card.i}`}>
           Suggested: <Text variant="bodyStrong">{suggestion.w} {unit}</Text> × {suggestion.reps}
@@ -347,6 +436,7 @@ function ExerciseCard({ card, coach, unit, wuDone, onToggleWu, onSwap, onType, o
       ) : needsFirstSet ? (
         <Text tone="muted">Log one set and the rest get weight suggestions.</Text>
       ) : null}
+      {pr ? <CardNote kind="pr" title="PR chance:" text={pr.text.replace(/^PR chance: /, '')} testID={`pr-${card.i}`} /> : null}
       {warm ? <WarmUp warm={warm} unit={unit} done={wuDone} onToggle={onToggleWu} testID={`warm-${card.i}`} /> : null}
       <View style={{ flexDirection: 'row', gap: t.space.sm, alignItems: 'center' }}>
         <View style={{ width: 28 }} />
@@ -358,7 +448,7 @@ function ExerciseCard({ card, coach, unit, wuDone, onToggleWu, onSwap, onType, o
         <React.Fragment key={row.k}>
         <View style={{ flexDirection: 'row', gap: t.space.sm, alignItems: 'center' }}>
           <Text variant="bodyStrong" tone={row.done ? 'default' : 'muted'} style={{ width: 28, textAlign: 'center' }}>
-            {row.done ? '✓' : row.k + 1}
+            {row.done ? '✓' : row.label}
           </Text>
           <SetField
             label={`${x.n}, set ${row.k + 1} weight`}
