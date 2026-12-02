@@ -1,4 +1,5 @@
-import { createCoach } from './core';
+import { createCoach as createCore } from './core';
+import { hooks } from '../program/builder';
 
 // Kinbar coaching logic (rebuild step S4). core.js is the HTML app's own code, copied
 // unchanged by scripts/sync-coach.js, so suggestions, plateaus, ghosts, warm-ups, plates,
@@ -11,14 +12,18 @@ import { createCoach } from './core';
 // data is the saved { profile, sessions } (see src/data). view holds the HTML app's
 // Workout-tab state: date (YYYY-MM-DD), k (day key), W (picked week, optional).
 // now (optional) replaces the clock, e.g. in tests.
-export { createCoach };
+// Program Builder 2.0 (S11) plugs in through three hooks; they do nothing for other programs.
+export function createCoach(ctx = {}) {
+  return createCore({ hooks, ...ctx });
+}
 
 // Two rules that are inline in the HTML app's event handlers, as plain functions.
 // Rest after a set: main lift (first exercise) uses the main timer, others the normal
 // one, scaled by rpeFactor when "adapt" is on. Same as the HTML app's change handler.
-export function restFor(coach, exIndex, rpe) {
+// A Builder 2.0 exercise with its own rest (x.rest, seconds) uses that as the base.
+export function restFor(coach, exIndex, rpe, x) {
   const t = coach.tm();
-  const base = exIndex === 0 ? t.main : t.rest;
+  const base = x && x.rest > 0 ? x.rest : exIndex === 0 ? t.main : t.rest;
   const ev = parseFloat(rpe);
   const f = t.adapt && ev > 0 ? coach.rpeFactor(ev) : 1;
   return {

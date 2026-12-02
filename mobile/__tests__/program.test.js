@@ -132,27 +132,30 @@ describe('S10 Program screen', () => {
     expect(store.get().profile.endW).toEqual([]);
   });
 
-  test('custom program: edit sets, add an exercise, move it up, remove a day (tap twice)', async () => {
+  test('custom program opens in the Builder: edit sets, add an exercise, move it up, remove a day (tap twice)', async () => {
     const store = await openProgram(MINE);
     expect(screen.getByTestId('program-meta').props.children).toBe('1 day a week · same sets and reps every week');
-    await leave('edit-sets-0-0', '5');
+    await leave('bex-sets-0-0', '5');
     await act(async () => {});
-    expect(store.get().profile.program.days[0].ex[0].sets).toBe(5);
-    await fireEvent.press(screen.getByTestId('edit-addex-0'));
+    const p = () => store.get().profile.program;
+    expect(p().days[0].ex[0].sets).toBe(5); // the old shape stays valid
+    expect(p().v).toBe(2); // first edit migrated it
+    expect(p().blocks[0].days.a[0]).toEqual({ n: 'Bench press', sets: 5, reps: '8' });
+    await fireEvent.press(screen.getByTestId('bex-add-0'));
     await act(async () => {});
-    expect(store.get().profile.program.days[0].ex).toHaveLength(3);
-    await fireEvent.press(screen.getByTestId('edit-up-0-2'));
+    expect(p().days[0].ex).toHaveLength(3);
+    await fireEvent.press(screen.getByTestId('bex-up-0-2'));
     await act(async () => {});
-    expect(store.get().profile.program.days[0].ex[1].n).toBe('New exercise');
-    await leave('edit-n-0-1', 'Face pull');
+    expect(p().days[0].ex[1].n).toBe('New exercise');
+    await leave('bex-n-0-1', 'Face pull');
     await act(async () => {});
-    expect(store.get().profile.program.days[0].ex[1].n).toBe('Face pull');
-    await fireEvent.press(screen.getByTestId('edit-delday-0'));
-    expect(store.get().profile.program.days).toHaveLength(1);
-    await fireEvent.press(screen.getByTestId('edit-delday-0'));
+    expect(p().days[0].ex[1].n).toBe('Face pull');
+    await fireEvent.press(screen.getByTestId('bday-del-0'));
+    expect(p().days).toHaveLength(1);
+    await fireEvent.press(screen.getByTestId('bday-del-0'));
     await act(async () => {});
-    expect(store.get().profile.program.days).toHaveLength(0);
-    expect(screen.getByText('No days in your program yet. Add one below.')).toBeTruthy();
+    expect(p().days).toHaveLength(0);
+    expect(p().blocks[0].days).toEqual({});
   });
 
   test('switch to a preset (tap twice)', async () => {

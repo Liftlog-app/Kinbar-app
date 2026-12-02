@@ -239,7 +239,7 @@ export function WorkoutScreen({ now = () => Date.now(), restTimer }) {
   function onSetDone(i, k2, field, value) {
     const card = cards[i];
     if (!card || card.skipped) return;
-    if (field === 'r' && +value > 0 && coach.tm().auto) rest.afterSet(coach, i, k2, card.rows[k2] && card.rows[k2].e);
+    if (field === 'r' && +value > 0 && coach.tm().auto) rest.afterSet(coach, i, k2, card.rows[k2] && card.rows[k2].e, card.x);
     if (field === 'e') rest.readapt(coach, i, k2, value);
   }
 
@@ -428,6 +428,7 @@ function ExerciseCard({ card, coach, unit, wuDone, onToggleWu, onSwap, onType, o
           Suggested: <Text variant="bodyStrong">{suggestion.w} {unit}</Text> × {suggestion.reps}
           {suggestion.multi ? ' (per-set targets below)' : ''}
           {suggestion.plates ? <Text tone="muted">{'\n'}Load: {suggestion.plates}</Text> : null}
+          {suggestion.why ? <Text tone="muted" testID={`why-${card.i}`}>{'\n'}{suggestion.why}</Text> : null}
         </Text>
       ) : needsFirstSet ? (
         <Text tone="muted">Log one set and the rest get weight suggestions.</Text>

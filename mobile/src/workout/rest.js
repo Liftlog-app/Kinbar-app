@@ -25,10 +25,11 @@ export function startRest(sec, meta, now) {
 }
 
 // Rest for a set just logged (exercise i, set k), from the lifter's timer settings.
-export function restAfterSet(coach, i, k, rpe, now) {
+// x (optional): the plan entry; a Builder 2.0 exercise's own rest replaces the timer setting.
+export function restAfterSet(coach, i, k, rpe, now, x) {
   const t = coach.tm();
-  const base = i === 0 ? t.main : t.rest;
-  const { sec, why } = restFor(coach, i, rpe);
+  const base = x && x.rest > 0 ? x.rest : i === 0 ? t.main : t.rest;
+  const { sec, why } = restFor(coach, i, rpe, x);
   return startRest(sec, { base, i, k, why }, now);
 }
 
@@ -95,7 +96,7 @@ export function createRestTimer({ now = () => Date.now(), onChange = () => {}, o
       return () => subs.delete(fn);
     },
     start: (sec, meta) => set(startRest(sec, meta, now())),
-    afterSet: (coach, i, k, rpe) => set(restAfterSet(coach, i, k, rpe, now())),
+    afterSet: (coach, i, k, rpe, x) => set(restAfterSet(coach, i, k, rpe, now(), x)),
     adjust: (d) => set(adjustRest(T, d, now())),
     readapt: (coach, i, k, rpe) => set(readaptRest(coach, T, i, k, rpe, now())),
     stop: () => set(stopRest()),

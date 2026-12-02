@@ -8,6 +8,9 @@ import { useData, useStore } from '../data';
 import { createCoach } from '../coach';
 import { ExercisePhoto, SwapSheet } from '../workout/parts';
 import { endWeekModel, endWeekPatch, reopenWeekPatch } from '../home/logic';
+import { EditField, IconBtn } from './fields';
+import { BuilderEditor } from './BuilderEditor';
+import { builderSwapPatch, canBuild, convertPatch, isBuilder } from './builder';
 import { edits, editorDays, headModel, nowWeek, presetList, programSwapPatch, switchPatch, timelineModel, weekViewModel } from './logic';
 
 const onColor = (c) => (/e0a800|e06a1a|eab|ffd/i.test(String(c)) ? '#13161b' : '#fff');
@@ -74,6 +77,7 @@ export function ProgramScreen({ now = () => Date.now() }) {
         <Text variant="label" tone="muted">{head.per ? head.eyebrow : 'Your plan'}</Text>
         <Text variant="title" testID="program-name">{head.name}</Text>
         <Text tone="muted" testID="program-meta">{head.meta}</Text>
+        {head.week ? <Text variant="bodyStrong" testID="program-b2-week">{head.week}</Text> : null}
         {head.per ? (
           <>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
@@ -227,7 +231,32 @@ export function ProgramScreen({ now = () => Date.now() }) {
         ))}
       </View>
 
-      <Editor coach={coach} p={p} days={model.days} armed={armed} setArmed={setArmed} save={save} />
+      {canBuild(p) ? (
+        <BuilderEditor coach={coach} armed={armed} setArmed={setArmed} save={save} />
+      ) : (
+        <>
+          <Editor coach={coach} p={p} days={model.days} armed={armed} setArmed={setArmed} save={save} />
+          <Card style={{ gap: t.space.sm }} testID="builder-convert">
+            <Text variant="bodyStrong">Want blocks, weekdays, % of max or your own progression?</Text>
+            <Text tone="muted">Open this plan in the Program Builder. Your days and lifts stay; the automatic 15-week blocks turn off.</Text>
+            <Button
+              label={armed === 'conv' ? 'Confirm: open in Program Builder' : 'Open in Program Builder'}
+              variant={armed === 'conv' ? 'danger' : 'outline'}
+              block
+              onPress={async () => {
+                if (armed !== 'conv') {
+                  setArmed('conv');
+                  return;
+                }
+                setArmed(null);
+                setSel(null);
+                await save(convertPatch(coach));
+              }}
+              testID="builder-convert-btn"
+            />
+          </Card>
+        </>
+      )}
 
       <Presets coach={coach} pick={pick} setPick={setPick} armed={armed} setArmed={setArmed} onSwitch={async (id) => {
         setSel(null);
@@ -244,63 +273,10 @@ export function ProgramScreen({ now = () => Date.now() }) {
         onSwap={async (name) => {
           const s = swap;
           setSwap(null);
-          await save(programSwapPatch(coach, s.di, swapRow.x, s.ei, name));
+          await save(isBuilder(p) ? builderSwapPatch(coach, s.di, s.ei, name) : programSwapPatch(coach, s.di, swapRow.x, s.ei, name));
         }}
       />
     </ScrollView>
-  );
-}
-
-// Text field that saves when you leave it (the HTML app saves on "change").
-function EditField({ value, onCommit, label, keyboardType, style, testID, maxLength }) {
-  const t = useTheme();
-  const [v, setV] = useState(String(value ?? ''));
-  const [focused, setFocused] = useState(false);
-  return (
-    <TextInput
-      testID={testID}
-      accessibilityLabel={label}
-      value={v}
-      onChangeText={setV}
-      onFocus={() => setFocused(true)}
-      onBlur={() => setFocused(false)}
-      onEndEditing={(e) => {
-        const nv = e && e.nativeEvent && typeof e.nativeEvent.text === 'string' ? e.nativeEvent.text : v;
-        if (nv !== String(value ?? '')) onCommit(nv);
-      }}
-      keyboardType={keyboardType}
-      maxLength={maxLength}
-      style={[
-        {
-          minHeight: t.tap,
-          borderWidth: focused ? 2 : 1,
-          borderColor: focused ? t.colors.focus : t.colors.border,
-          borderRadius: t.radius.md,
-          backgroundColor: t.colors.surfaceAlt,
-          color: t.colors.text,
-          paddingHorizontal: t.space.sm,
-          ...t.type('body'),
-        },
-        style,
-      ]}
-    />
-  );
-}
-
-function IconBtn({ name, label, onPress, disabled, testID, color }) {
-  const t = useTheme();
-  return (
-    <Pressable
-      onPress={disabled ? undefined : onPress}
-      disabled={disabled}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ disabled: !!disabled }}
-      testID={testID}
-      style={({ pressed }) => ({ width: t.tap, height: t.tap, alignItems: 'center', justifyContent: 'center', opacity: disabled ? 0.3 : pressed ? 0.6 : 1 })}
-    >
-      <Ionicons name={name} size={20} color={color || t.colors.text} />
-    </Pressable>
   );
 }
 
