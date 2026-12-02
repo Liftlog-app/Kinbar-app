@@ -292,7 +292,7 @@ const PHOTOS={"Bench press":"Barbell_Bench_Press_-_Medium_Grip","DB bench press"
     __view: () => view,
     __data: () => S,
     COLORS, SESS, ORDER, B1, B2, B3MAIN, B3W, RPE, TEST, MAIN, LOWER, BNAME, PRESETS, ALTS, ALL, AREAS, SPOTS, GEAR, PHOTOS,
-    fromPreset, alts, topRep, blk, iso, today, monday, fmtD, mmss, e1, estSet,
+    newKey, fromPreset, alts, topRep, blk, iso, today, monday, fmtD, mmss, e1, estSet,
     prog, swaps, startISO, unit, tm, wOf, wkOf, dayColor, pplPlan, periodize, sidFor,
     pains, painLabel, painCol, painHits, painAdjust, curPlan,
     sW, isLogged, doneThisWeek, planFor, endedW, weekDone, curW, vW, vid, nextDay, wkLabel, sessionDoc, liveSess,

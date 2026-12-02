@@ -28,8 +28,8 @@ describe('S2 app shell', () => {
     for (const tab of TABS) {
       const button = screen.getByTestId(`tab-${tab.name}`);
       await fireEvent.press(button);
-      if (tab.name === 'Workout' || tab.name === 'Home') {
-        // Built in S5 and S9: the real screens replace the placeholders.
+      if (['Workout', 'Home', 'Program'].includes(tab.name)) {
+        // Built in S5, S9 and S10: the real screens replace the placeholders.
         expect(await screen.findByTestId(`screen-${tab.name}`)).toBeTruthy();
       } else {
         expect(await screen.findByRole('header', { name: tab.title })).toBeTruthy();

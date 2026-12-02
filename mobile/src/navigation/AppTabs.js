@@ -7,6 +7,7 @@ import { PlaceholderScreen } from '../screens/PlaceholderScreen';
 import { MoreScreen } from '../screens/MoreScreen';
 import { WorkoutScreen } from '../workout/WorkoutScreen';
 import { HomeScreen } from '../home/HomeScreen';
+import { ProgramScreen } from '../program/ProgramScreen';
 import { TABS } from './tabs';
 
 const Tab = createBottomTabNavigator();
@@ -31,7 +32,7 @@ export function navTheme(t) {
 }
 
 function screenFor(tab) {
-  const Screen = { More: MoreScreen, Workout: WorkoutScreen, Home: HomeScreen }[tab.name] || PlaceholderScreen;
+  const Screen = { More: MoreScreen, Workout: WorkoutScreen, Home: HomeScreen, Program: ProgramScreen }[tab.name] || PlaceholderScreen;
   return function TabScreen() {
     return <Screen tab={tab} />;
   };
