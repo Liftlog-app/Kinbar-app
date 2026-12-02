@@ -22,6 +22,16 @@ npm test               # runs tests/*.test.cjs against src/index.html
 
 Each test file loads the app in jsdom with a fixed date and fake data, clicks through a feature and prints results. A test fails if it crashes or the page logs errors. When you add a feature, add `tests/<feature>.test.cjs` that exercises it and checks the important outcome (throw an Error if it is wrong).
 
+## Mobile app (Expo rebuild, `mobile/`)
+
+The new native Kinbar app, built step by step from `ops/rebuild-plan.md`. The HTML app above keeps shipping until the switch-over step.
+
+- Expo SDK 58, React Native 0.88, plain JavaScript, Jest (`jest-expo` + `@testing-library/react-native`). Entry `mobile/index.js` → `mobile/App.js`; config in `mobile/app.config.js`.
+- Dev app ID `com.nheil.kinbar.dev` (name "Kinbar"), so dev builds install next to Lift Log (`com.nheil.liftlog`) and never touch its data. The real ID is set only at the switch-over.
+- Commands: `cd mobile && npm install && npm test`. `npx expo start` runs it in Expo Go.
+- CI: `.github/workflows/mobile.yml` runs the Jest tests on PRs touching `mobile/**`. Pushes to `main` touching `mobile/**` also build a dev APK and publish a prerelease `kinbar-dev-N` on the Releases page. The APK is signed with the public dev key `mobile/keys/kinbar-dev.keystore` (password `android`, alias `androiddebugkey`) so each dev APK updates the last one. It is a throwaway dev key, never use it for store builds. `build.yml` ignores `mobile/**` and `expo-proto/**`, so mobile changes don't make HTML app builds.
+- Never commit the generated `mobile/android` or `mobile/ios` folders (`expo prebuild` makes them in CI).
+
 ## GitHub from Claude sessions
 
 `gh pr …` and other GraphQL-based commands are blocked here. Use the REST API through `gh api`:
