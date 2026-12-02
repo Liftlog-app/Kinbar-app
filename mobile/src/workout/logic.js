@@ -169,10 +169,16 @@ export function collectEx(coach, cards) {
 // When that session is finished and from an earlier week than the current one, pick the
 // current week instead, so today's workout is a fresh one.
 export function todayWeek(coach, todayIso, k) {
-  const s = coach.__data().sessions[coach.sidFor(todayIso, k)];
-  if (!s || s.live === true) return null;
+  const ss = Object.values(coach.__data().sessions).filter((d) => d.date === todayIso && d.s === k);
+  if (!ss.length || ss.some((d) => d.live === true)) return null;
   const W = coach.curW();
-  return coach.sW(s) < W ? W : null;
+  return ss.some((d) => coach.sW(d) < W) ? W : null;
+}
+
+// Day chips: only the days with lifting in the week shown (the picked day always stays).
+export function weekDays(coach, k) {
+  const wk = coach.wkOf(coach.vW());
+  return coach.prog().days.filter((d) => d.k === k || coach.planFor(d.k, wk).length);
 }
 
 // startWorkout(): the session for this day becomes live with a start time. Returns the

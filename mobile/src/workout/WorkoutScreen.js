@@ -6,7 +6,7 @@ import { useTheme } from '../theme';
 import { Button, Card, Chip, Text } from '../components';
 import { useData, useStore } from '../data';
 import { createCoach } from '../coach';
-import { cardModel, collectEx, endDoc, liveText, painKey, painStatus, raceTotals, readyChip, readyPatch, startWorkout, swapPatch, todayWeek, weekLine } from './logic';
+import { cardModel, collectEx, endDoc, liveText, painKey, painStatus, raceTotals, readyChip, readyPatch, startWorkout, swapPatch, todayWeek, weekDays, weekLine } from './logic';
 import { CardNote, ReadinessCard, StatusChip } from './coachParts';
 import { ExercisePhoto, GhostLine, SwapSheet, WarmUp } from './parts';
 import { getRestTimer } from './appRest';
@@ -262,7 +262,7 @@ export function WorkoutScreen({ now = () => Date.now(), restTimer }) {
         keyboardShouldPersistTaps="handled"
       >
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: t.space.sm }} accessibilityRole="tablist">
-          {days.map((d) => (
+          {weekDays(coach, k).map((d) => (
             <Chip key={d.k} label={d.n} role="radio" selected={d.k === k} onPress={() => pickDay(d.k)} testID={`day-${d.k}`} />
           ))}
         </ScrollView>
