@@ -5,13 +5,16 @@
 export const BLOCK_COLOR = ['', '#d8342c', '#2a63d4', '#e0a800'];
 export const progTag = (wk) => (wk === 5 || wk === 10 ? 'deload' : wk === 15 ? 'test week' : '');
 export const progNext = (wk) => ({ 4: 'Deload', 5: 'Strength block', 9: 'Deload', 10: 'Peak block', 14: 'Test week', 15: 'New cycle' })[wk] || '';
-export const setsText = (x) => `${x.sets} × ${x.reps}${x.rpe ? ' · RPE ' + x.rpe : ''}`;
+export const setsText = (x) => `${x.sets} × ${x.reps}${x.pct ? ' · ' + x.pct + '% of max' : x.rpe ? ' · RPE ' + x.rpe : ''}`;
+// Builder 2.0 programs (src/program/builder.js). Inlined test to avoid an import cycle.
+const isB2 = (p) => !!(p && p.v === 2 && !p.ppl && !p.periodize && Array.isArray(p.blocks) && p.blocks.length);
 
 export const isPeriodized = (p) => !!(p.ppl || p.periodize);
 export const nowWeek = (coach) => coach.wkOf(coach.curW());
 
 // The plan for one day in one program week, without pain adjustments.
 export function progRows(coach, p, d, wk) {
+  if (isB2(p)) return coach.planFor(d.k, wk);
   if (p.ppl && coach.B1[d.k]) return coach.pplPlan(wk, d.k);
   if (p.periodize) return coach.periodize(d.ex || [], wk);
   return (d.ex || []).map((e) => ({ n: e.n, sets: e.sets, reps: e.reps, rpe: null }));
@@ -28,6 +31,23 @@ const progWeekDone = (coach, wk, now) => {
 export function headModel(coach) {
   const p = coach.prog();
   const name = p.name.replace(/ · 15-week blocks/, '');
+  if (isB2(p)) {
+    const now = nowWeek(coach);
+    const total = p.blocks.reduce((a, b) => a + (b.weeks || 1), 0);
+    let w = now;
+    let b = p.blocks[0];
+    for (const x of p.blocks) {
+      if (w <= (x.weeks || 1)) { b = x; break; }
+      w -= x.weeks || 1;
+    }
+    return {
+      per: false,
+      b2: true,
+      name,
+      meta: `${p.days.length} day${p.days.length === 1 ? '' : 's'} · ${p.sched === 'weekdays' ? 'weekday schedule' : 'rotation'} · ${total}-week cycle`,
+      week: total > 1 ? `Week ${now} of ${total} · ${b.name}${(b.weeks || 1) > 1 ? `, week ${w} of ${b.weeks}` : ''}` : '',
+    };
+  }
   if (!isPeriodized(p)) return { per: false, name, meta: `${p.days.length} day${p.days.length === 1 ? '' : 's'} a week · same sets and reps every week` };
   const now = nowWeek(coach);
   const W = coach.curW();
@@ -83,6 +103,7 @@ export function changeChips(x, nx) {
     if (+x.sets !== +y.sets) o.push({ dir: +y.sets > +x.sets ? 'up' : 'dn', text: `Sets ${x.sets} → ${y.sets}` });
     if (String(x.reps) !== String(y.reps)) o.push({ dir: '', text: `Reps ${x.reps} → ${y.reps}` });
     if (x.rpe && y.rpe && x.rpe !== y.rpe) o.push({ dir: y.rpe > x.rpe ? 'up' : 'dn', text: `RPE ${x.rpe} → ${y.rpe}` });
+    if (x.pct && y.pct && x.pct !== y.pct) o.push({ dir: y.pct > x.pct ? 'up' : 'dn', text: `${x.pct}% → ${y.pct}%` });
   }
   return o;
 }
@@ -93,6 +114,34 @@ export function weekViewModel(coach, N) {
   const per = isPeriodized(p);
   const now = nowWeek(coach);
   const W = coach.curW();
+  if (isB2(p)) {
+    const total = p.blocks.reduce((a, b) => a + (b.weeks || 1), 0);
+    const nxN = (now % total) + 1;
+    return {
+      per: false,
+      N: now,
+      title: total > 1 ? `Week ${now} of ${total}` : 'Your week',
+      tag: `${p.days.length} day${p.days.length === 1 ? '' : 's'}`,
+      banner: null,
+      days: p.days.map((d, di) => {
+        const rows = progRows(coach, p, d, now);
+        const nx = total > 1 ? progRows(coach, p, d, nxN) : null;
+        const sets = rows.reduce((a, x) => a + (+x.sets || 0), 0);
+        const done = rows.length && progDone(coach, d.k, W);
+        return {
+          di,
+          k: d.k,
+          name: d.n,
+          color: d.c,
+          meta: done ? 'Done ✓' : rows.length ? `${rows.length} lift${rows.length === 1 ? '' : 's'} · ${sets} sets` : 'Rest this week',
+          done: !!done,
+          empty: rows.length ? '' : 'No exercises this week. Add some in the Builder below.',
+          rows: rows.map((x, ei) => ({ ei, x, text: setsText(x), chips: changeChips(x, nx) })),
+          newNext: nx ? nx.filter((y) => !rows.some((x) => x.n === y.n)).map((y) => y.n) : [],
+        };
+      }),
+    };
+  }
   if (!per) N = 1;
   const nxW = N === 15 ? 1 : N + 1;
   const b = coach.blk(N);
