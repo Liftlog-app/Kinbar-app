@@ -6,7 +6,8 @@ name: Kinbar mobile (Expo)
 # so each new dev APK installs over the last one.
 on:
   pull_request:
-    paths: ["mobile/**", ".github/workflows/mobile.yml"]
+    # src/index.html too: mobile/src/coach/core.js is copied from it and a test checks they match.
+    paths: ["mobile/**", "src/index.html", ".github/workflows/mobile.yml"]
   push:
     branches: [main]
     paths: ["mobile/**", ".github/workflows/mobile.yml"]
