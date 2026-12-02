@@ -25,7 +25,7 @@ describe('theme tokens', () => {
     const c = colors[mode];
     test(`${mode}: text colours pass WCAG AA (4.5:1) on every background`, () => {
       for (const bg of [c.bg, c.surface, c.surfaceAlt]) {
-        for (const fg of [c.text, c.textMuted]) {
+        for (const fg of [c.text, c.textMuted, c.hint]) {
           const r = contrast(fg, bg);
           if (r < 4.5) throw new Error(`${mode} ${fg} on ${bg} is ${r.toFixed(2)}:1`);
         }

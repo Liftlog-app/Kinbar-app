@@ -179,4 +179,23 @@ describe('S5 Workout screen', () => {
     expect(f.props.style.minHeight).toBeGreaterThanOrEqual(44);
     expect(f.props.accessibilityLabel).toBe('Bench press, set 1 weight');
   });
+
+  test('last weight lifted is only a hint: starting a workout fills nothing in', async () => {
+    const last = {
+      date: '2026-11-23', W: 1, wk: 1, s: 'pushA', dn: 'Push A', updated: 1,
+      ex: { 'Bench press': [{ w: 200, r: 5, e: 8, t: 8 }, { w: 200, r: 5, e: 8, t: 8 }] },
+    };
+    const store = await openWorkout({ profile: { start: '2026-11-23', unit: 'lb' }, sessions: { '2026-11-23_pushA': last } });
+    await fireEvent.press(screen.getByTestId('day-pushA'));
+    await fireEvent.press(screen.getByTestId('start'));
+    const f = screen.getByTestId('w-0-0');
+    expect(f.props.value).toBe(''); // nothing typed for the lifter
+    expect(f.props.placeholder).not.toBe(''); // last weight shows as the hint
+    const flat = (st) => Object.assign({}, ...[].concat(st).flat(Infinity).filter(Boolean));
+    expect(flat(f.props.style).fontFamily).toBe('Barlow_400Regular'); // dim, not bold like typed text
+    expect(f.props.placeholderTextColor).not.toBe(flat(f.props.style).color);
+    expect(store.get().sessions['2026-12-02_pushA'].ex).toEqual({});
+    await type('w-0-0', '205');
+    expect(flat(screen.getByTestId('w-0-0').props.style).fontFamily).toBe('Barlow_600SemiBold');
+  });
 });

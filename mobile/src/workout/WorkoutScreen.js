@@ -481,7 +481,9 @@ function ExerciseCard({ card, coach, unit, wuDone, onToggleWu, onSwap, onType, o
   );
 }
 
-// Compact number field for the set grid: 44 px tall, suggestion shown as the placeholder.
+// Compact number field for the set grid: 44 px tall. The suggestion (from the last weight
+// lifted) is only a placeholder hint: dim and regular weight, so it never looks typed.
+// Nothing is filled in until the lifter types; a blank weight still logs the hint.
 function SetField({ label, value, placeholder, keyboardType, onChangeText, onEndEditing, testID }) {
   const t = useTheme();
   const [focused, setFocused] = useState(false);
@@ -491,7 +493,7 @@ function SetField({ label, value, placeholder, keyboardType, onChangeText, onEnd
       accessibilityLabel={label}
       value={value}
       placeholder={placeholder}
-      placeholderTextColor={t.colors.textMuted}
+      placeholderTextColor={t.colors.hint}
       keyboardType={keyboardType}
       onChangeText={onChangeText}
       onFocus={() => setFocused(true)}
@@ -508,7 +510,7 @@ function SetField({ label, value, placeholder, keyboardType, onChangeText, onEnd
         backgroundColor: t.colors.surfaceAlt,
         color: t.colors.text,
         textAlign: 'center',
-        ...t.type('bodyStrong'),
+        ...t.type(value ? 'bodyStrong' : 'body'),
       }}
     />
   );
