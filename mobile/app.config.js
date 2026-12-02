@@ -32,5 +32,17 @@ module.exports = {
       ],
     },
     web: { favicon: './assets/favicon.png' },
+    plugins: [
+      [
+        'expo-splash-screen',
+        {
+          // Progress bar mark, matching the phone's light or dark setting.
+          image: './assets/splash-icon-light.png',
+          backgroundColor: '#FFFFFF',
+          imageWidth: 200,
+          dark: { image: './assets/splash-icon.png', backgroundColor: '#0B0C0E' },
+        },
+      ],
+    ],
   },
 };

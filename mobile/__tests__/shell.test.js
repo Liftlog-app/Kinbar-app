@@ -1,0 +1,89 @@
+import fs from 'fs';
+import path from 'path';
+import { StyleSheet } from 'react-native';
+import { render, screen, fireEvent } from '@testing-library/react-native';
+import App from '../App';
+import { TABS } from '../src/navigation/tabs';
+import { navTheme } from '../src/navigation/AppTabs';
+import { makeTheme } from '../src/theme/tokens';
+
+const config = require('../app.config.js').expo;
+const root = path.join(__dirname, '..');
+
+// Width and height from a PNG header.
+function pngSize(file) {
+  const b = fs.readFileSync(path.join(root, file));
+  expect(b.toString('ascii', 1, 4)).toBe('PNG');
+  return [b.readUInt32BE(16), b.readUInt32BE(20)];
+}
+
+describe('S2 app shell', () => {
+  test('five tabs in order: Home, Workout, Program, History, More', () => {
+    expect(TABS.map((t) => t.name)).toEqual(['Home', 'Workout', 'Program', 'History', 'More']);
+  });
+
+  test('opens on Home, every tab is reachable and says which step fills it', async () => {
+    await render(<App />);
+    expect(await screen.findByRole('header', { name: 'Home' })).toBeTruthy();
+    for (const tab of TABS) {
+      const button = screen.getByTestId(`tab-${tab.name}`);
+      await fireEvent.press(button);
+      expect(await screen.findByRole('header', { name: tab.title })).toBeTruthy();
+      expect(screen.getByText(`Coming in step ${tab.step}`)).toBeTruthy();
+      expect(screen.getByTestId(`tab-${tab.name}`).props.accessibilityState).toMatchObject({ selected: true });
+    }
+  });
+
+  test('tab buttons are at least 44 px tall', async () => {
+    await render(<App />);
+    await screen.findByRole('header', { name: 'Home' });
+    for (const tab of TABS) {
+      // The button fills its tab item (flex 1), and the item has the 44 px minimum.
+      const item = screen.getByTestId(`tab-${tab.name}`).parent;
+      expect(StyleSheet.flatten(item.props.style).minHeight).toBeGreaterThanOrEqual(44);
+    }
+  });
+
+  test('More keeps the appearance switch and it changes the theme', async () => {
+    await render(<App />);
+    await fireEvent.press(await screen.findByTestId('tab-More'));
+    const light = await screen.findByRole('radio', { name: 'Light' });
+    await fireEvent.press(light);
+    expect(screen.getByRole('radio', { name: 'Light' }).props.accessibilityState.checked).toBe(true);
+    // Light mode: screen background is Chalk; dark mode: Iron.
+    const bg = () => StyleSheet.flatten(screen.getByTestId('screen-More').props.style).backgroundColor;
+    expect(bg()).toBe('#FFFFFF');
+    await fireEvent.press(screen.getByRole('radio', { name: 'Dark' }));
+    expect(bg()).toBe('#0B0C0E');
+  });
+
+  test('navigation theme uses the Kinbar tokens in both modes', () => {
+    for (const mode of ['dark', 'light']) {
+      const t = makeTheme(mode);
+      const n = navTheme(t);
+      expect(n.dark).toBe(mode === 'dark');
+      expect(n.colors.background).toBe(t.colors.bg);
+      expect(n.colors.card).toBe(t.colors.surface);
+      expect(n.colors.text).toBe(t.colors.text);
+    }
+  });
+});
+
+describe('S2 app icon and splash', () => {
+  test('icon files exist at full size', () => {
+    expect(pngSize(config.icon)).toEqual([1024, 1024]);
+    expect(pngSize(config.android.adaptiveIcon.foregroundImage)).toEqual([1024, 1024]);
+    expect(pngSize(config.android.adaptiveIcon.monochromeImage)).toEqual([1024, 1024]);
+    expect(config.android.adaptiveIcon.backgroundColor).toBe('#0B0C0E');
+  });
+
+  test('splash shows the mark on Iron in dark mode and on Chalk in light mode', () => {
+    const entry = config.plugins.find((p) => Array.isArray(p) && p[0] === 'expo-splash-screen');
+    expect(entry).toBeTruthy();
+    const opts = entry[1];
+    expect(opts.backgroundColor).toBe('#FFFFFF');
+    expect(opts.dark.backgroundColor).toBe('#0B0C0E');
+    for (const img of [opts.image, opts.dark.image]) expect(pngSize(img)).toEqual([1024, 1024]);
+    expect(opts.imageWidth).toBeGreaterThanOrEqual(150);
+  });
+});

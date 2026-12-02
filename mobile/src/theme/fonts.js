@@ -1,4 +1,5 @@
 import { useFonts } from 'expo-font';
+import Ionicons from '@expo/vector-icons/Ionicons';
 // Per-weight imports so only these five font files ship (the package index pulls in all of them).
 import { Barlow_400Regular } from '@expo-google-fonts/barlow/400Regular';
 import { Barlow_600SemiBold } from '@expo-google-fonts/barlow/600SemiBold';
@@ -15,6 +16,7 @@ export function useKinbarFonts() {
     Barlow_700Bold,
     BarlowCondensed_600SemiBold,
     BarlowCondensed_700Bold,
+    ...Ionicons.font, // tab bar icons
   });
   return { ready: loaded || !!error, loaded: loaded && !error };
 }

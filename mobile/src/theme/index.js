@@ -1,3 +1,3 @@
 export * from './tokens';
-export { ThemeProvider, useTheme } from './ThemeProvider';
+export { ThemeProvider, useTheme, useAppearance } from './ThemeProvider';
 export { useKinbarFonts } from './fonts';

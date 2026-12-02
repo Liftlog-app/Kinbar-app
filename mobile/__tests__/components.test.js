@@ -4,7 +4,6 @@ import { render, screen, fireEvent } from '@testing-library/react-native';
 import { ThemeProvider } from '../src/theme';
 import { colors } from '../src/theme/tokens';
 import { Button, Card, Chip, Input, Sheet, Text } from '../src/components';
-import { Gallery } from '../App';
 
 const wrap = (ui, scheme = 'dark') => render(<ThemeProvider scheme={scheme}>{ui}</ThemeProvider>);
 const flat = (el) => StyleSheet.flatten(typeof el.props.style === 'function' ? el.props.style({ pressed: false }) : el.props.style);
@@ -90,19 +89,5 @@ describe('components', () => {
     expect(screen.getByText('Inside')).toBeTruthy();
     await fireEvent.press(screen.getAllByRole('button', { name: 'Close' }).at(-1));
     expect(onClose).toHaveBeenCalled();
-  });
-
-  test('Gallery: theme switch, RPE pick, weight error and sheet', async () => {
-    let scheme = 'system';
-    const setScheme = (s) => { scheme = s; };
-    await wrap(<Gallery scheme={scheme} setScheme={setScheme} />);
-    await fireEvent.press(screen.getByRole('radio', { name: 'Light' }));
-    expect(scheme).toBe('light');
-    await fireEvent.press(screen.getByRole('radio', { name: '9' }));
-    expect(screen.getByRole('radio', { name: '9' }).props.accessibilityState.checked).toBe(true);
-    await fireEvent.changeText(screen.getByLabelText('Weight'), '0');
-    expect(screen.getByText('Enter a weight above 0')).toBeTruthy();
-    await fireEvent.press(screen.getByRole('button', { name: 'Open sheet' }));
-    expect(screen.getByText(/Sheets slide up/)).toBeTruthy();
   });
 });
