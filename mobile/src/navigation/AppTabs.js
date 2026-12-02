@@ -5,6 +5,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useTheme } from '../theme';
 import { PlaceholderScreen } from '../screens/PlaceholderScreen';
 import { MoreScreen } from '../screens/MoreScreen';
+import { WorkoutScreen } from '../workout/WorkoutScreen';
 import { TABS } from './tabs';
 
 const Tab = createBottomTabNavigator();
@@ -29,7 +30,7 @@ export function navTheme(t) {
 }
 
 function screenFor(tab) {
-  const Screen = tab.name === 'More' ? MoreScreen : PlaceholderScreen;
+  const Screen = tab.name === 'More' ? MoreScreen : tab.name === 'Workout' ? WorkoutScreen : PlaceholderScreen;
   return function TabScreen() {
     return <Screen tab={tab} />;
   };

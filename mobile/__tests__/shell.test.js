@@ -22,14 +22,19 @@ describe('S2 app shell', () => {
     expect(TABS.map((t) => t.name)).toEqual(['Home', 'Workout', 'Program', 'History', 'More']);
   });
 
-  test('opens on Home, every tab is reachable and says which step fills it', async () => {
+  test('opens on Home, every tab is reachable, placeholders say which step fills them', async () => {
     await render(<App />);
     expect(await screen.findByRole('header', { name: 'Home' })).toBeTruthy();
     for (const tab of TABS) {
       const button = screen.getByTestId(`tab-${tab.name}`);
       await fireEvent.press(button);
-      expect(await screen.findByRole('header', { name: tab.title })).toBeTruthy();
-      expect(screen.getByText(`Coming in step ${tab.step}`)).toBeTruthy();
+      if (tab.name === 'Workout') {
+        // Built in S5: the real Workout screen replaces the placeholder.
+        expect(await screen.findByTestId('screen-Workout')).toBeTruthy();
+      } else {
+        expect(await screen.findByRole('header', { name: tab.title })).toBeTruthy();
+        expect(screen.getByText(`Coming in step ${tab.step}`)).toBeTruthy();
+      }
       expect(screen.getByTestId(`tab-${tab.name}`).props.accessibilityState).toMatchObject({ selected: true });
     }
   });
