@@ -31,6 +31,7 @@ The new native Kinbar app, built step by step from `ops/rebuild-plan.md`. The HT
 - Commands: `cd mobile && npm install && npm test`. `npx expo start` runs it in Expo Go.
 - CI: `.github/workflows/mobile.yml` runs the Jest tests on PRs touching `mobile/**`. Pushes to `main` touching `mobile/**` also build a dev APK and publish a prerelease `kinbar-dev-N` on the Releases page. The APK is signed with the public dev key `mobile/keys/kinbar-dev.keystore` (password `android`, alias `androiddebugkey`) so each dev APK updates the last one. It is a throwaway dev key, never use it for store builds. `build.yml` ignores `mobile/**` and `expo-proto/**`, so mobile changes don't make HTML app builds.
 - Never commit the generated `mobile/android` or `mobile/ios` folders (`expo prebuild` makes them in CI).
+- Coaching logic (`mobile/src/coach/core.js`) is copied unchanged from `src/index.html` by `node scripts/sync-coach.js` (run in `mobile/`). After changing any of those functions in `src/index.html`, re-run it in the same PR; `mobile/__tests__/coach.test.js` fails until you do, and it also checks both apps give the same answers.
 
 ## GitHub from Claude sessions
 
