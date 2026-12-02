@@ -26,6 +26,7 @@ export const colors = {
     border: brand.graphite,
     text: brand.chalk,
     textMuted: '#A3AAB4',
+    hint: '#868D97', // placeholder hints (last / suggested weight), dimmer than typed text
     primary: brand.chalk, // main action: chalk on iron
     onPrimary: brand.iron,
     secondary: brand.graphite,
@@ -45,6 +46,7 @@ export const colors = {
     border: '#D3D6DB',
     text: brand.iron,
     textMuted: '#555C66',
+    hint: '#62686F',
     primary: brand.iron,
     onPrimary: brand.chalk,
     secondary: '#E8EAED',
