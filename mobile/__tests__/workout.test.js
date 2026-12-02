@@ -242,3 +242,14 @@ describe('S5 Workout screen', () => {
     expect(flat(screen.getByTestId('w-0-0').props.style).fontFamily).toBe('Barlow_600SemiBold');
   });
 });
+
+describe('Open-style Workout (2026-12-02)', () => {
+  test('day strip, glow and set counts use the day plate colour', async () => {
+    await openWorkout({ profile: { start: '2026-11-16', unit: 'lb' }, sessions: {} });
+    const glow = screen.getByTestId('glow-day');
+    expect(glow.props.style.experimental_backgroundImage).toMatch(/^radial-gradient\(/);
+    const picked = screen.getAllByRole('radio').find((r) => r.props.accessibilityState.checked);
+    expect(picked).toBeTruthy();
+    expect(screen.getByTestId('sets-done').props.children).toBe(0);
+  });
+});

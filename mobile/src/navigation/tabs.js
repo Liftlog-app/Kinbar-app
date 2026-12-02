@@ -1,5 +1,6 @@
-// The five main tabs (rebuild plan S2). Each placeholder says which step fills it,
-// so testers know the empty screens are expected.
+// The app's screens (rebuild plan S2). Only Home, Workout and More show in the tab bar
+// (Nheil, 2026-12-02); Program and History are hidden tabs opened from More.
+// Each placeholder says which step fills it, so testers know empty screens are expected.
 export const TABS = [
   {
     name: 'Home',
@@ -18,6 +19,8 @@ export const TABS = [
   {
     name: 'Program',
     icon: 'calendar',
+    hidden: true,
+    sub: 'Presets, your plan and swaps',
     step: 'S10',
     title: 'Program',
     blurb: 'Presets, the 15-week PPL plan, your own programs and exercise swaps.',
@@ -25,6 +28,8 @@ export const TABS = [
   {
     name: 'History',
     icon: 'time',
+    hidden: true,
+    sub: 'Past workouts and records',
     step: 'S13',
     title: 'History',
     blurb: 'Month calendar, workout cards, monthly summary and search.',
@@ -37,3 +42,7 @@ export const TABS = [
     blurb: 'Body and pain log, Lift Rank, and Settings with units, plates and backup.',
   },
 ];
+
+// The tabs in the bar, and the screens opened from More.
+export const BAR_TABS = TABS.filter((t) => !t.hidden);
+export const MORE_LINKS = TABS.filter((t) => t.hidden);

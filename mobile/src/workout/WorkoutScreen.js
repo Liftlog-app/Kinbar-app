@@ -2,8 +2,9 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AppState, Pressable, ScrollView, TextInput, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useTheme } from '../theme';
-import { Button, Card, Chip, Text } from '../components';
+import { useTheme, inkOn } from '../theme';
+import { Button, Text } from '../components';
+import { tap } from '../device/haptics';
 import { useData, useStore } from '../data';
 import { createCoach } from '../coach';
 import { cardModel, collectEx, endDoc, liveText, painKey, painStatus, raceTotals, readyChip, readyPatch, startWorkout, swapPatch, todayWeek, weekDays, weekLine } from './logic';
@@ -253,32 +254,68 @@ export function WorkoutScreen({ now = () => Date.now(), restTimer }) {
   const pains = painStatus(coach);
   const askReady = !coach.readyToday() && !rdSkip && plan.length > 0;
 
+  // Open-style header numbers: exercises, sets and sets logged today.
+  const shown = cards.filter((c) => !c.skipped);
+  const setsTotal = shown.reduce((n, c) => n + c.rows.length, 0);
+  const setsDone = shown.reduce((n, c) => n + c.rows.filter((r) => r.done).length, 0);
+  const pill = { borderRadius: t.radius.pill };
+
   return (
     <View style={{ flex: 1, backgroundColor: t.colors.bg }}>
+      {/* The day's plate colour glows behind the header, like Open's soft colour fields. */}
+      <View
+        testID="glow-day"
+        pointerEvents="none"
+        style={{
+          position: 'absolute',
+          top: -160,
+          left: -140,
+          right: -140,
+          height: 640,
+          experimental_backgroundImage: `radial-gradient(circle at 50% 50%, ${alpha(color, t.mode === 'dark' ? 0.5 : 0.22)} 0%, ${alpha(color, t.mode === 'dark' ? 0.16 : 0.07)} 45%, ${alpha(color, 0)} 72%)`,
+        }}
+      />
       <ScrollView
         testID="screen-Workout"
-        style={{ flex: 1, backgroundColor: t.colors.bg }}
-        contentContainerStyle={{ padding: t.space.lg, paddingTop: insets.top + t.space.lg, paddingBottom: t.space.xxl + (resting ? 96 : 0), gap: t.space.lg }}
+        style={{ flex: 1 }}
+        contentContainerStyle={{ paddingHorizontal: t.space.xl, paddingTop: insets.top + t.space.lg, paddingBottom: t.space.xxl + (resting ? 96 : 0), gap: t.space.lg }}
         keyboardShouldPersistTaps="handled"
       >
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: t.space.sm }} accessibilityRole="tablist">
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: t.space.md }} accessibilityRole="tablist">
           {weekDays(coach, k).map((d) => (
-            <Chip key={d.k} label={d.n} role="radio" selected={d.k === k} onPress={() => pickDay(d.k)} testID={`day-${d.k}`} />
+            <DayDot key={d.k} day={d} color={coach.dayColor(d.k)} selected={d.k === k} onPress={() => pickDay(d.k)} />
           ))}
         </ScrollView>
 
-        <Card style={{ borderLeftWidth: 6, borderLeftColor: color, gap: t.space.sm }}>
-          <Text variant="title">{dn}</Text>
-          <Text tone="muted" testID="week-line">{weekLine(coach, saved, true)}</Text>
-          {live ? (
-            <View style={{ gap: t.space.sm }}>
-              <Text variant="bodyStrong" testID="live-clock" accessibilityLiveRegion="polite">{liveText(coach, saved.start, now())}</Text>
-              <Button label={armed === 'end' ? 'Tap again to end' : 'End workout'} variant={armed === 'end' ? 'danger' : 'secondary'} block onPress={end} testID="end-top" />
+        <View style={{ gap: t.space.xs, marginTop: t.space.md }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
+            <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: color, boxShadow: `0 0 10px ${alpha(color, 0.9)}` }} />
+            <Text variant="eyebrow" tone="muted" testID="week-line" style={{ flex: 1 }}>{weekLine(coach, saved, true)}</Text>
+          </View>
+          <Text variant="hero">{dn}</Text>
+        </View>
+
+        {plan.length ? (
+          <View style={{ borderTopWidth: 1, borderTopColor: t.colors.border, paddingTop: t.space.md, gap: t.space.lg }}>
+            <View style={{ flexDirection: 'row' }}>
+              <Stat value={shown.length} label="Exercises" />
+              <Stat value={setsTotal} label="Sets" />
+              <Stat value={setsDone} label="Done" testID="sets-done" />
             </View>
-          ) : canStart ? (
-            <Button label={saved ? 'Start timing this workout' : 'Start workout'} block onPress={start} testID="start" />
-          ) : null}
-        </Card>
+            <View style={{ height: 3, borderRadius: 2, backgroundColor: t.colors.border, overflow: 'hidden' }} accessible={false}>
+              <View style={{ height: 3, width: `${setsTotal ? Math.round((setsDone / setsTotal) * 100) : 0}%`, backgroundColor: color }} />
+            </View>
+          </View>
+        ) : null}
+
+        {live ? (
+          <View style={{ gap: t.space.sm }}>
+            <Text variant="stat" testID="live-clock" accessibilityLiveRegion="polite">{liveText(coach, saved.start, now())}</Text>
+            <Button label={armed === 'end' ? 'Tap again to end' : 'End workout'} variant={armed === 'end' ? 'danger' : 'outline'} block onPress={end} testID="end-top" style={pill} />
+          </View>
+        ) : canStart ? (
+          <Button label={saved ? 'Start timing this workout' : 'Start workout'} block onPress={start} testID="start" style={pill} />
+        ) : null}
 
         {rchip || pains ? (
           <View style={{ gap: t.space.sm }}>
@@ -316,16 +353,17 @@ export function WorkoutScreen({ now = () => Date.now(), restTimer }) {
 
         {cards.map((c) =>
           c.skipped ? (
-            <Card key={c.i} testID={`card-${c.i}`} style={{ gap: t.space.sm }}>
-              <Text variant="heading" tone="muted">{c.x.n}</Text>
+            <View key={c.i} testID={`card-${c.i}`} style={{ gap: t.space.sm, borderTopWidth: 1, borderTopColor: t.colors.border, paddingTop: t.space.lg }}>
+              <Text variant="name" tone="muted" accessibilityRole="header">{c.x.n}</Text>
               <CardNote kind="pain" text={c.x.pain} action="Do it anyway" onAction={() => painOverride(c.x)} testID={`pain-${c.i}`} />
-            </Card>
+            </View>
           ) : (
             <ExerciseCard
               key={c.i + '|' + c.x.n}
               card={c}
               coach={coach}
               unit={u}
+              color={color}
               wuDone={wuDone}
               onToggleWu={(key) => setWuDone((m) => ({ ...m, [key]: !m[key] }))}
               onSwap={() => {
@@ -348,7 +386,7 @@ export function WorkoutScreen({ now = () => Date.now(), restTimer }) {
         )}
 
         {race ? (
-          <Text variant="bodyStrong" testID="ghost-race">
+          <Text variant="eyebrow" testID="ghost-race" style={{ borderTopWidth: 1, borderTopColor: t.colors.border, paddingTop: t.space.lg }}>
             Ghost race: {race.win} won · {race.tie} tied · {race.lose} behind
           </Text>
         ) : null}
@@ -356,9 +394,9 @@ export function WorkoutScreen({ now = () => Date.now(), restTimer }) {
         {plan.length ? (
           <View style={{ gap: t.space.sm }}>
             {live ? (
-              <Button label={armed === 'end' ? 'End workout: tap again to confirm' : 'End workout'} variant={armed === 'end' ? 'danger' : 'primary'} block onPress={end} testID="end-bottom" />
+              <Button label={armed === 'end' ? 'End workout: tap again to confirm' : 'End workout'} variant={armed === 'end' ? 'danger' : 'primary'} block onPress={end} testID="end-bottom" style={pill} />
             ) : (
-              <Button label={`Save ${dn}`} variant="secondary" block onPress={saveNow} testID="save" />
+              <Button label={`Save ${dn}`} variant="outline" block onPress={saveNow} testID="save" style={pill} />
             )}
             <Text variant="caption" tone="muted" testID="save-note" accessibilityLiveRegion="polite">
               {flash || (savedAt ? `Saves automatically as you type · last saved ${savedAt}` : 'Saves automatically as you type')}
@@ -382,14 +420,69 @@ export function WorkoutScreen({ now = () => Date.now(), restTimer }) {
   );
 }
 
-function ExerciseCard({ card, coach, unit, wuDone, onToggleWu, onSwap, onType, onSetDone, onAddSet, onPlateau, onPainOverride }) {
+// "#d8342c" + alpha 0.5 → "#d8342c80". Other colour formats pass through unchanged.
+function alpha(c, a) {
+  if (!/^#[0-9a-f]{6}$/i.test(c || '')) return c;
+  return c + Math.round(a * 255).toString(16).padStart(2, '0');
+}
+
+// One day in the day strip: its name in small capitals over a round button in the day's
+// plate colour. The picked day is filled and glows; the others are outlined.
+function DayDot({ day, color, selected, onPress }) {
+  const t = useTheme();
+  return (
+    <Pressable
+      onPress={() => {
+        tap();
+        onPress();
+      }}
+      accessibilityRole="radio"
+      accessibilityLabel={day.n}
+      accessibilityState={{ checked: selected }}
+      testID={`day-${day.k}`}
+      style={({ pressed }) => ({ minWidth: t.tap, alignItems: 'center', gap: t.space.sm, opacity: pressed ? 0.7 : 1 })}
+    >
+      <Text variant="eyebrow" tone={selected ? 'default' : 'muted'} numberOfLines={1}>{day.n}</Text>
+      <View
+        style={{
+          width: 40,
+          height: 40,
+          borderRadius: 20,
+          borderWidth: 1.5,
+          borderColor: color,
+          backgroundColor: selected ? color : 'transparent',
+          alignItems: 'center',
+          justifyContent: 'center',
+          ...(selected ? { boxShadow: `0 0 18px ${alpha(color, 0.7)}` } : null),
+        }}
+      >
+        <Text variant="bodyStrong" style={{ color: selected ? inkOn(color) : color }}>{(day.n || '?').trim().charAt(0).toUpperCase()}</Text>
+      </View>
+    </Pressable>
+  );
+}
+
+// Big light number over a small capital label (Open's practice stats).
+function Stat({ value, label, testID }) {
+  return (
+    <View style={{ flex: 1 }}>
+      <Text variant="stat" testID={testID}>{value}</Text>
+      <Text variant="eyebrow" tone="muted">{label}</Text>
+    </View>
+  );
+}
+
+// Exercise section, Open style: no filled card, a hairline on top, the name in light
+// type, small capitals for the target, underline fields for the sets. Logged sets take
+// the day's plate colour.
+function ExerciseCard({ card, coach, unit, color, wuDone, onToggleWu, onSwap, onType, onSetDone, onAddSet, onPlateau, onPainOverride }) {
   const t = useTheme();
   const { x, rows, suggestion, needsFirstSet, target, warm, ghostLabel, canSwap, plat, up, pr } = card;
   return (
-    <Card testID={`card-${card.i}`} style={{ gap: t.space.sm }}>
+    <View testID={`card-${card.i}`} style={{ gap: t.space.sm, borderTopWidth: 1, borderTopColor: t.colors.border, paddingTop: t.space.lg, marginTop: t.space.sm }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.md }}>
-        <ExercisePhoto coach={coach} name={x.n} testID={`photo-${card.i}`} />
-        <Text variant="heading" style={{ flex: 1 }}>{x.n}</Text>
+        <ExercisePhoto coach={coach} name={x.n} size={48} radius={4} testID={`photo-${card.i}`} />
+        <Text variant="name" accessibilityRole="header" style={{ flex: 1 }}>{x.n}</Text>
         {canSwap ? (
           <Pressable
             onPress={onSwap}
@@ -397,13 +490,13 @@ function ExerciseCard({ card, coach, unit, wuDone, onToggleWu, onSwap, onType, o
             accessibilityLabel={`Swap ${x.n}`}
             testID={`swap-${card.i}`}
             hitSlop={4}
-            style={({ pressed }) => ({ width: t.tap, height: t.tap, alignItems: 'center', justifyContent: 'center', borderRadius: t.radius.md, opacity: pressed ? 0.6 : 1 })}
+            style={({ pressed }) => ({ width: t.tap, height: t.tap, alignItems: 'center', justifyContent: 'center', borderRadius: t.tap / 2, borderWidth: 1, borderColor: alpha(color, 0.45), opacity: pressed ? 0.6 : 1 })}
           >
-            <Ionicons name="swap-horizontal" size={22} color={t.colors.text} />
+            <Ionicons name="swap-horizontal" size={20} color={t.colors.text} />
           </Pressable>
         ) : null}
       </View>
-      <Text tone="muted">
+      <Text variant="eyebrow" tone="muted">
         {target}
         {x.note ? ' · ' + x.note : ''}
         {x.orig ? ' · swapped from ' + x.orig : ''}
@@ -424,8 +517,8 @@ function ExerciseCard({ card, coach, unit, wuDone, onToggleWu, onSwap, onType, o
         <CardNote kind="up" text={up} testID={`up-${card.i}`} />
       ) : null}
       {suggestion ? (
-        <Text testID={`suggest-${card.i}`}>
-          Suggested: <Text variant="bodyStrong">{suggestion.w} {unit}</Text> × {suggestion.reps}
+        <Text tone="muted" testID={`suggest-${card.i}`}>
+          Suggested: <Text variant="bodyStrong" style={{ color: t.mode === 'dark' ? lift(color) : t.colors.text }}>{suggestion.w} {unit} × {suggestion.reps}</Text>
           {suggestion.multi ? ' (per-set targets below)' : ''}
           {suggestion.plates ? <Text tone="muted">{'\n'}Load: {suggestion.plates}</Text> : null}
           {suggestion.why ? <Text tone="muted" testID={`why-${card.i}`}>{'\n'}{suggestion.why}</Text> : null}
@@ -435,16 +528,16 @@ function ExerciseCard({ card, coach, unit, wuDone, onToggleWu, onSwap, onType, o
       ) : null}
       {pr ? <CardNote kind="pr" title="PR chance:" text={pr.text.replace(/^PR chance: /, '')} testID={`pr-${card.i}`} /> : null}
       {warm ? <WarmUp warm={warm} unit={unit} done={wuDone} onToggle={onToggleWu} testID={`warm-${card.i}`} /> : null}
-      <View style={{ flexDirection: 'row', gap: t.space.sm, alignItems: 'center' }}>
-        <View style={{ width: 28 }} />
-        <Text variant="label" tone="muted" style={{ flex: 1 }}>Weight ({unit})</Text>
-        <Text variant="label" tone="muted" style={{ flex: 1 }}>Reps</Text>
-        <Text variant="label" tone="muted" style={{ flex: 1 }}>RPE</Text>
+      <View style={{ flexDirection: 'row', gap: t.space.lg, alignItems: 'center', marginTop: t.space.xs }}>
+        <Text variant="eyebrow" tone="muted" style={{ width: 28 }}>Set</Text>
+        <Text variant="eyebrow" tone="muted" style={{ flex: 1 }} accessibilityLabel={`Weight (${unit})`}>{unit}</Text>
+        <Text variant="eyebrow" tone="muted" style={{ flex: 1 }}>Reps</Text>
+        <Text variant="eyebrow" tone="muted" style={{ flex: 1 }}>RPE</Text>
       </View>
       {rows.map((row) => (
         <React.Fragment key={row.k}>
-        <View style={{ flexDirection: 'row', gap: t.space.sm, alignItems: 'center' }}>
-          <Text variant="bodyStrong" tone={row.done ? 'default' : 'muted'} style={{ width: 28, textAlign: 'center' }}>
+        <View style={{ flexDirection: 'row', gap: t.space.lg, alignItems: 'flex-end' }}>
+          <Text variant="bodyStrong" style={{ width: 28, paddingBottom: t.space.sm, color: row.done ? color : t.colors.hint }}>
             {row.done ? '✓' : row.label}
           </Text>
           <SetField
@@ -452,6 +545,8 @@ function ExerciseCard({ card, coach, unit, wuDone, onToggleWu, onSwap, onType, o
             value={row.w}
             placeholder={row.phW}
             keyboardType="decimal-pad"
+            done={row.done}
+            color={color}
             onChangeText={(v) => onType(x.n, row.k, 'w', v)}
             testID={`w-${card.i}-${row.k}`}
           />
@@ -460,6 +555,8 @@ function ExerciseCard({ card, coach, unit, wuDone, onToggleWu, onSwap, onType, o
             value={row.r}
             placeholder={row.phR}
             keyboardType="number-pad"
+            done={row.done}
+            color={color}
             onChangeText={(v) => onType(x.n, row.k, 'r', v)}
             onEndEditing={(v) => onSetDone(card.i, row.k, 'r', v)}
             testID={`r-${card.i}-${row.k}`}
@@ -469,6 +566,8 @@ function ExerciseCard({ card, coach, unit, wuDone, onToggleWu, onSwap, onType, o
             value={row.e}
             placeholder={row.phE}
             keyboardType="decimal-pad"
+            done={row.done}
+            color={color}
             onChangeText={(v) => onType(x.n, row.k, 'e', v)}
             onEndEditing={(v) => onSetDone(card.i, row.k, 'e', v)}
             testID={`e-${card.i}-${row.k}`}
@@ -477,17 +576,39 @@ function ExerciseCard({ card, coach, unit, wuDone, onToggleWu, onSwap, onType, o
         <GhostLine ghost={row.ghost} testID={`ghost-${card.i}-${row.k}`} />
         </React.Fragment>
       ))}
-      <Button label="+ Add set" variant="ghost" size="sm" onPress={onAddSet} testID={`add-${card.i}`} />
-    </Card>
+      <Pressable
+        onPress={() => {
+          tap();
+          onAddSet();
+        }}
+        accessibilityRole="button"
+        accessibilityLabel="+ Add set"
+        testID={`add-${card.i}`}
+        style={({ pressed }) => ({ minHeight: t.tap, justifyContent: 'center', alignSelf: 'flex-start', opacity: pressed ? 0.6 : 1 })}
+      >
+        <Text variant="eyebrow">+ Add set</Text>
+      </Pressable>
+    </View>
   );
 }
 
-// Compact number field for the set grid: 44 px tall. The suggestion (from the last weight
-// lifted) is only a placeholder hint: dim and regular weight, so it never looks typed.
-// Nothing is filled in until the lifter types; a blank weight still logs the hint.
-function SetField({ label, value, placeholder, keyboardType, onChangeText, onEndEditing, testID }) {
+// Plate colours are dark-ish for text on black; this lifts them toward white so the
+// suggested weight stays readable (red #d8342c → about #ff6a60).
+function lift(c) {
+  if (!/^#[0-9a-f]{6}$/i.test(c || '')) return c;
+  const n = [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
+  const m = Math.max(...n) || 1;
+  return '#' + n.map((v) => Math.min(255, Math.round((v / m) * 255 * 0.85 + 45)).toString(16).padStart(2, '0')).join('');
+}
+
+// Set field, Open style: an underline instead of a box, 44 px tall. The suggestion (from
+// the last weight lifted) is only a placeholder hint: dim and regular weight, so it never
+// looks typed. Nothing is filled in until the lifter types; a blank weight still logs the
+// hint. The underline turns the day's colour while focused or once the set is logged.
+function SetField({ label, value, placeholder, keyboardType, done, color, onChangeText, onEndEditing, testID }) {
   const t = useTheme();
   const [focused, setFocused] = useState(false);
+  const lit = focused || done;
   return (
     <TextInput
       testID={testID}
@@ -504,14 +625,15 @@ function SetField({ label, value, placeholder, keyboardType, onChangeText, onEnd
       selectTextOnFocus
       style={{
         flex: 1,
+        flexBasis: 0,
+        minWidth: 0,
         minHeight: t.tap,
-        borderWidth: focused ? 2 : 1,
-        borderColor: focused ? t.colors.focus : t.colors.border,
-        borderRadius: t.radius.md,
-        backgroundColor: t.colors.surfaceAlt,
+        borderBottomWidth: lit ? 2 : 1,
+        borderBottomColor: lit ? color : t.colors.border,
         color: t.colors.text,
-        textAlign: 'center',
-        ...t.type(value ? 'bodyStrong' : 'body'),
+        paddingVertical: t.space.xs,
+        paddingHorizontal: 0,
+        ...t.type(value ? 'fieldStrong' : 'field'),
       }}
     />
   );

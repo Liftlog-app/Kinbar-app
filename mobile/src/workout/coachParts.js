@@ -1,8 +1,8 @@
 import React from 'react';
 import { Pressable, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useTheme } from '../theme';
-import { Button, Card, Text } from '../components';
+import { useTheme, inkOn } from '../theme';
+import { Button, Text } from '../components';
 import { READY_QS } from './logic';
 
 // Pieces of the Workout tab added in rebuild step S8: the readiness check, the status chips,
@@ -13,14 +13,14 @@ export function ReadinessCard({ value = {}, color, onPick, onSave, onSkip }) {
   const t = useTheme();
   const ready = !!(value.sl && value.so && value.en);
   return (
-    <Card testID="ready-card" style={{ gap: t.space.md, borderLeftWidth: 6, borderLeftColor: color }}>
+    <View testID="ready-card" style={{ gap: t.space.lg, borderTopWidth: 1, borderTopColor: t.colors.border, paddingTop: t.space.lg }}>
       <View style={{ gap: t.space.xs }}>
-        <Text variant="heading">How ready are you today?</Text>
+        <Text variant="name" accessibilityRole="header">How ready are you today?</Text>
         <Text tone="muted">Your targets and suggested weights adjust to how you feel.</Text>
       </View>
       {READY_QS.map(([k, label, lo, hi]) => (
         <View key={k} style={{ gap: t.space.xs }}>
-          <Text variant="bodyStrong">{label}</Text>
+          <Text variant="eyebrow">{label}</Text>
           <View accessibilityRole="radiogroup" accessibilityLabel={label} style={{ flexDirection: 'row', gap: t.space.sm }}>
             {[1, 2, 3, 4, 5].map((v) => {
               const on = value[k] === v;
@@ -37,14 +37,14 @@ export function ReadinessCard({ value = {}, color, onPick, onSave, onSkip }) {
                     minHeight: t.tap,
                     alignItems: 'center',
                     justifyContent: 'center',
-                    borderRadius: t.radius.md,
-                    borderWidth: on ? 2 : 1,
-                    borderColor: on ? t.colors.text : t.colors.border,
-                    backgroundColor: on ? t.colors.primary : t.colors.surfaceAlt,
+                    borderRadius: t.radius.pill,
+                    borderWidth: 1,
+                    borderColor: on ? color || t.colors.text : t.colors.border,
+                    backgroundColor: on ? color || t.colors.primary : 'transparent',
                     opacity: pressed ? 0.7 : 1,
                   })}
                 >
-                  <Text variant="bodyStrong" style={{ color: on ? t.colors.onPrimary : t.colors.text }}>{v}</Text>
+                  <Text variant="bodyStrong" style={{ color: on ? (color ? inkOn(color) : t.colors.onPrimary) : t.colors.text }}>{v}</Text>
                 </Pressable>
               );
             })}
@@ -54,13 +54,13 @@ export function ReadinessCard({ value = {}, color, onPick, onSave, onSkip }) {
       ))}
       <View style={{ flexDirection: 'row', gap: t.space.sm }}>
         <View style={{ flex: 2 }}>
-          <Button label="Set my targets" block disabled={!ready} onPress={onSave} testID="rd-save" />
+          <Button label="Set my targets" block disabled={!ready} onPress={onSave} testID="rd-save" style={{ borderRadius: t.radius.pill }} />
         </View>
         <View style={{ flex: 1 }}>
-          <Button label="Skip" variant="secondary" block onPress={onSkip} testID="rd-skip" />
+          <Button label="Skip" variant="outline" block onPress={onSkip} testID="rd-skip" style={{ borderRadius: t.radius.pill }} />
         </View>
       </View>
-    </Card>
+    </View>
   );
 }
 
@@ -110,7 +110,7 @@ export function CardNote({ kind, title, text, action, onAction, testID }) {
   return (
     <View
       testID={testID}
-      style={{ flexDirection: 'row', gap: t.space.sm, padding: t.space.sm, borderRadius: t.radius.md, backgroundColor: t.colors.surfaceAlt, borderLeftWidth: 4, borderLeftColor: bar }}
+      style={{ flexDirection: 'row', gap: t.space.sm, paddingVertical: t.space.xs, paddingLeft: t.space.md, borderLeftWidth: 2, borderLeftColor: bar }}
     >
       {icon ? <Ionicons name={icon} size={20} color={bar} style={{ marginTop: 2 }} /> : null}
       <View style={{ flex: 1, gap: t.space.xs }}>
@@ -120,7 +120,7 @@ export function CardNote({ kind, title, text, action, onAction, testID }) {
         </Text>
         {action ? (
           <View style={{ alignSelf: 'flex-start' }}>
-            <Button label={action} variant="secondary" size="sm" onPress={onAction} testID={testID && `${testID}-btn`} />
+            <Button label={action} variant="outline" size="sm" onPress={onAction} testID={testID && `${testID}-btn`} style={{ borderRadius: t.radius.pill }} />
           </View>
         ) : null}
       </View>

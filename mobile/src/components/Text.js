@@ -2,7 +2,7 @@ import React from 'react';
 import { Text as RNText } from 'react-native';
 import { useTheme } from '../theme';
 
-// <Text variant="body|bodyStrong|display|title|heading|label|caption|number" tone="default|muted|danger|inverse">
+// <Text variant="body|bodyStrong|display|title|heading|label|caption|number|hero|name|eyebrow|stat|field" tone="default|muted|danger|inverse">
 export function Text({ variant = 'body', tone = 'default', style, accessibilityRole, ...rest }) {
   const t = useTheme();
   const color = {
@@ -11,7 +11,7 @@ export function Text({ variant = 'body', tone = 'default', style, accessibilityR
     danger: t.colors.danger,
     inverse: t.colors.onPrimary,
   }[tone] || t.colors.text;
-  const isHeading = ['display', 'title', 'heading'].includes(variant);
+  const isHeading = ['display', 'title', 'heading', 'hero'].includes(variant);
   return (
     <RNText
       accessibilityRole={accessibilityRole || (isHeading ? 'header' : undefined)}

@@ -11,7 +11,7 @@ import { swapOptions } from './logic';
 // Exercise photo (Free Exercise DB, public domain). animate flips between the start and
 // end position like the HTML app's swap preview. No photo (a custom exercise): a plain
 // barbell tile instead of the HTML app's drawn figure.
-export function ExercisePhoto({ coach, name, size = 44, animate = false, testID }) {
+export function ExercisePhoto({ coach, name, size = 44, radius, animate = false, testID }) {
   const t = useTheme();
   const id = coach.PHOTOS[name];
   const files = id && PHOTO_FILES[id];
@@ -21,7 +21,7 @@ export function ExercisePhoto({ coach, name, size = 44, animate = false, testID 
     const h = setInterval(() => setF((n) => 1 - n), 1200);
     return () => clearInterval(h);
   }, [animate, files]);
-  const box = { width: size, height: size, borderRadius: t.radius.md, overflow: 'hidden', backgroundColor: t.colors.surfaceAlt };
+  const box = { width: size, height: size, borderRadius: radius != null ? radius : t.radius.md, overflow: 'hidden', backgroundColor: t.colors.surfaceAlt };
   if (!files) {
     return (
       <View testID={testID} style={[box, { alignItems: 'center', justifyContent: 'center' }]} accessible={false}>

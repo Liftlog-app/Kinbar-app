@@ -17,7 +17,7 @@ describe('theme tokens', () => {
     expect(brand.iron).toBe('#0B0C0E');
     expect(brand.chalk).toBe('#FFFFFF');
     expect(brand.graphite).toBe('#2B2F36');
-    expect(colors.dark.bg).toBe(brand.iron);
+    expect(colors.dark.bg).toBe('#000000'); // true black (Nheil, 2026-12-02)
     expect(colors.light.bg).toBe(brand.chalk);
   });
 
