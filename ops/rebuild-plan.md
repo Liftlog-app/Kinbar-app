@@ -24,7 +24,7 @@ Owner: Nheil. Decided 2026-12-01 after the prototype scorecard (Expo 23 vs HTML 
 - [x] **S3 Data layer** · PR #18 · Needs: S0 · on-device storage with the same `{profile, sessions}` shape as `liftlog.v1`, read/write API, tests.
 - [x] **S4 Coaching logic** · PR #20 · Needs: S0 · port all pure logic from `src/index.html` (from `expo-proto/coach.js` plus readiness, plateau, periodize, pplPlan, warm-ups, plates, ghost) with equivalence tests against the HTML app.
 - [x] **S5 Workout A** · PR #21 · Needs: S2, S3, S4 · start/end workout, log sets (weight, reps, RPE), next-weight suggestions, workout clock.
-- [ ] **S6 Workout B** · Needs: S5 · rest timer with locked-phone notification, haptics, keep awake (check Google Play's exact-alarm policy; fall back to a normal scheduled notification).
+- [~] **S6 Workout B** · PR #22 · Needs: S5 · rest timer with locked-phone notification, haptics, keep awake (check Google Play's exact-alarm policy; fall back to a normal scheduled notification).
 - [ ] **S7 Workout C** · Needs: S5 · warm-up sets, plate math, ghost race, exercise swaps with photos (copy `docs/img/ex` images).
 - [ ] **S8 Workout D** · Needs: S5 · readiness check, plateau fixer, pain-aware swaps.
 - [ ] **S9 Home** · Needs: S5 · today's workout, week bar, End week with Undo, streak, recent records, weekly coach report.
