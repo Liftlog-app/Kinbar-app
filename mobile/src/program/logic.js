@@ -243,7 +243,7 @@ export const edits = {
       if (a && j >= 0 && j < a.length) [a[ei], a[j]] = [a[j], a[ei]];
     }),
   removeEx: (coach, di, ei) => editProgram(coach, (p) => { p.days[di].ex.splice(ei, 1); }),
-  addEx: (coach, di) => editProgram(coach, (p) => { p.days[di].ex.push({ n: 'New exercise', sets: 3, reps: '8–12' }); }),
+  addEx: (coach, di, n = 'New exercise') => editProgram(coach, (p) => { p.days[di].ex.push({ n: String(n).slice(0, 60), sets: 3, reps: '8–12' }); }),
   removeDay: (coach, di) => editProgram(coach, (p) => { p.days.splice(di, 1); }),
   addDay: (coach) =>
     editProgram(coach, (p) => {
@@ -257,4 +257,21 @@ export function presetList(coach) {
 }
 export function switchPatch(coach, id) {
   return { program: coach.fromPreset(id), swaps: {} };
+}
+
+// Rename the plan or a day. Only the name changes: the plan keeps its type (the 15-week PPL
+// plan stays the PPL plan) and everything else, so renaming never changes your workouts.
+export function renamePlanPatch(coach, v) {
+  v = String(v).trim().slice(0, 40);
+  if (!v) return null;
+  const p = JSON.parse(JSON.stringify(coach.prog()));
+  p.name = v;
+  return { program: p };
+}
+export function renameDayPatch(coach, di, v) {
+  v = String(v).trim().slice(0, 30);
+  const p = JSON.parse(JSON.stringify(coach.prog()));
+  if (!v || !p.days[di]) return null;
+  p.days[di].n = v;
+  return { program: p };
 }

@@ -2,10 +2,11 @@ import React, { useState } from 'react';
 import { Pressable, TextInput } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useTheme } from '../theme';
+import { Text } from '../components';
 
 // Shared Program editor fields (S10 editor and S11 Builder 2.0).
 // Text field that saves when you leave it (the HTML app saves on "change").
-export function EditField({ value, onCommit, label, keyboardType, style, testID, maxLength, placeholder }) {
+export function EditField({ value, onCommit, label, keyboardType, style, testID, maxLength, placeholder, autoFocus, onDone }) {
   const t = useTheme();
   const [v, setV] = useState(String(value ?? ''));
   const [focused, setFocused] = useState(false);
@@ -20,7 +21,9 @@ export function EditField({ value, onCommit, label, keyboardType, style, testID,
       onEndEditing={(e) => {
         const nv = e && e.nativeEvent && typeof e.nativeEvent.text === 'string' ? e.nativeEvent.text : v;
         if (nv !== String(value ?? '')) onCommit(nv);
+        if (onDone) onDone();
       }}
+      autoFocus={autoFocus}
       keyboardType={keyboardType}
       maxLength={maxLength}
       placeholder={placeholder}
@@ -59,3 +62,35 @@ export function IconBtn({ name, label, onPress, disabled, testID, color }) {
   );
 }
 
+
+// A name with a pencil: tap the pencil (or the name) to rename it in place.
+export function RenameRow({ value, label, onCommit, variant = 'heading', maxLength = 30, testID, style }) {
+  const t = useTheme();
+  const [on, setOn] = useState(false);
+  if (on) {
+    return (
+      <EditField
+        value={value}
+        label={label}
+        maxLength={maxLength}
+        autoFocus
+        style={[{ flex: 1 }, style]}
+        onCommit={onCommit}
+        onDone={() => setOn(false)}
+        testID={`${testID}-field`}
+      />
+    );
+  }
+  return (
+    <Pressable
+      onPress={() => setOn(true)}
+      accessibilityRole="button"
+      accessibilityLabel={`${value}. ${label}`}
+      testID={testID}
+      style={({ pressed }) => [{ flex: 1, minHeight: t.tap, flexDirection: 'row', alignItems: 'center', gap: t.space.xs, opacity: pressed ? 0.6 : 1 }, style]}
+    >
+      <Text variant={variant} style={{ flexShrink: 1 }}>{value}</Text>
+      <Ionicons name="pencil" size={16} color={t.colors.textMuted} />
+    </Pressable>
+  );
+}

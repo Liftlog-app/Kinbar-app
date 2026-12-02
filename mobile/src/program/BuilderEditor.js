@@ -3,7 +3,9 @@ import { View } from 'react-native';
 import { useTheme } from '../theme';
 import { Button, Card, Chip, Text } from '../components';
 import { ExercisePhoto } from '../workout/parts';
-import { EditField, IconBtn } from './fields';
+import { EditField, IconBtn, RenameRow } from './fields';
+import { ExerciseButton, ExercisePicker } from './ExercisePicker';
+import { renameDayPatch } from './logic';
 import { PROGS, WEEKDAYS, WEEKDAY_NAMES, build, builderModel, exSummary } from './builder';
 
 // Program Builder 2.0, part 1 (S11): schedule (rotation or weekdays), blocks of weeks, and
@@ -14,8 +16,10 @@ export function BuilderEditor({ coach, armed, setArmed, save }) {
   const t = useTheme();
   const [bi, setBi] = useState(0);
   const [open, setOpen] = useState(null); // 'di|ei' of the exercise whose details are open
+  const [picker, setPicker] = useState(null); // { di, ei } to change a lift, { di } to add one
   const m = builderModel(coach, bi);
   const u = coach.unit();
+  const pickEx = picker && picker.ei != null && m.days[picker.di] ? m.days[picker.di].ex[picker.ei] : null;
   const arm = (key, fn) => async () => {
     if (armed !== key) {
       setArmed(key);
@@ -78,7 +82,7 @@ export function BuilderEditor({ coach, armed, setArmed, save }) {
       {m.days.map((d) => (
         <Card key={d.k} style={{ gap: t.space.sm, borderLeftWidth: 6, borderLeftColor: d.c }} testID={`bday-${d.di}`}>
           <View style={{ flexDirection: 'row', gap: t.space.sm, alignItems: 'center' }}>
-            <EditField key={'dn' + d.n} value={d.n} label="Day name" maxLength={30} style={{ flex: 1 }} onCommit={(v) => save(build.dayName(coach, d.di, v))} testID={`bday-name-${d.di}`} />
+            <RenameRow key={'dn' + d.n} value={d.n} label="Rename day" onCommit={(v) => save(renameDayPatch(coach, d.di, v))} testID={`bday-name-${d.di}`} />
             <Button
               label={armed === 'bday' + d.di ? 'Confirm' : 'Remove'}
               variant={armed === 'bday' + d.di ? 'danger' : 'outline'}
@@ -117,7 +121,7 @@ export function BuilderEditor({ coach, armed, setArmed, save }) {
               <View key={rk} style={{ gap: t.space.xs, paddingTop: t.space.xs, borderTopWidth: ei ? 1 : 0, borderTopColor: t.colors.border }} testID={`bex-${d.di}-${ei}`}>
                 <View style={{ flexDirection: 'row', gap: t.space.sm, alignItems: 'center' }}>
                   <ExercisePhoto coach={coach} name={e.n} />
-                  <EditField value={e.n} label="Exercise name" maxLength={60} style={{ flex: 1 }} onCommit={f('n')} testID={`bex-n-${d.di}-${ei}`} />
+                  <ExerciseButton name={e.n} onPress={() => setPicker({ di: d.di, ei })} testID={`bex-n-${d.di}-${ei}`} />
                 </View>
                 <View style={{ flexDirection: 'row', gap: t.space.sm, alignItems: 'center' }}>
                   <Text variant="caption" tone="muted">Sets</Text>
@@ -175,10 +179,23 @@ export function BuilderEditor({ coach, armed, setArmed, save }) {
               </View>
             );
           })}
-          <Button label="+ Add exercise" variant="ghost" size="sm" onPress={() => save(build.addEx(coach, m.bi, d.di))} testID={`bex-add-${d.di}`} />
+          <Button label="+ Add exercise" variant="ghost" size="sm" onPress={() => setPicker({ di: d.di })} testID={`bex-add-${d.di}`} />
         </Card>
       ))}
       <Button label="+ Add day" variant="outline" block onPress={() => save(build.addDay(coach))} testID="bday-add" />
+      <ExercisePicker
+        coach={coach}
+        visible={!!picker}
+        current={pickEx ? pickEx.n : null}
+        title={pickEx ? `Change ${pickEx.n}` : picker ? `Add to ${m.days[picker.di] ? m.days[picker.di].n : 'day'}` : ''}
+        extra={m.days.flatMap((d) => d.ex.map((e) => e.n))}
+        onClose={() => setPicker(null)}
+        onPick={async (n) => {
+          const pk = picker;
+          setPicker(null);
+          await save(pk.ei != null ? build.field(coach, m.bi, pk.di, pk.ei, 'n', n) : build.addEx(coach, m.bi, pk.di, n));
+        }}
+      />
     </View>
   );
 }
