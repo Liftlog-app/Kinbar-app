@@ -6,7 +6,7 @@ import { useTheme } from '../theme';
 import { Button, Card, Sheet, Text } from '../components';
 import { useData, useStore } from '../data';
 import { createCoach } from '../coach';
-import { startWorkout } from '../workout/logic';
+import { startWorkout, todayWeek } from '../workout/logic';
 import { openWorkoutDay } from '../workout/nav';
 import { ExercisePhoto } from '../workout/parts';
 import { blockModel, endWeekModel, endWeekPatch, heroModel, recentRecords, reopenWeekPatch, reportModel, tilesModel, weekModel } from './logic';
@@ -63,7 +63,7 @@ export function HomeScreen({ now = () => Date.now() }) {
     nav.navigate('Workout');
   }
   async function startNow(k) {
-    coach.set({ view: { date: td, k, W: null } });
+    coach.set({ view: { date: td, k, W: todayWeek(coach, td, k) } });
     await startWorkout(store, coach, now());
     goWorkout(k);
   }
