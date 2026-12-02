@@ -6,10 +6,11 @@ import { useTheme } from '../theme';
 import { Button, Card, Chip, Text } from '../components';
 import { useData, useStore } from '../data';
 import { createCoach } from '../coach';
-import { cardModel, collectEx, endDoc, liveText, painKey, painStatus, raceTotals, readyChip, readyPatch, startDoc, swapPatch, weekLine } from './logic';
+import { cardModel, collectEx, endDoc, liveText, painKey, painStatus, raceTotals, readyChip, readyPatch, startWorkout, swapPatch, weekLine } from './logic';
 import { CardNote, ReadinessCard, StatusChip } from './coachParts';
 import { ExercisePhoto, GhostLine, SwapSheet, WarmUp } from './parts';
 import { getRestTimer } from './appRest';
+import { useWorkoutDayRequest } from './nav';
 import { restView, useRestState } from './rest';
 import { RestBar } from './RestBar';
 import { useKeepAwakeWhile } from '../device/keepAwake';
@@ -35,6 +36,8 @@ export function WorkoutScreen({ now = () => Date.now(), restTimer }) {
 
   // HTML app view state: today, and the day the lifter picked (default: the next day due).
   const [pickedK, setPickedK] = useState(null);
+  // Home's Start / Preview / Continue pick the day shown here.
+  useWorkoutDayRequest((k2) => pickDay(k2));
   // The HTML app's in-memory deloadNow / backoff / painOver maps ("<session id>|<exercise>").
   const [deloadNow, setDeloadNow] = useState({});
   const [backoff, setBackoff] = useState({});
@@ -178,15 +181,8 @@ export function WorkoutScreen({ now = () => Date.now(), restTimer }) {
 
   async function start() {
     flush();
-    const other = coach.liveSess();
-    if (other && other[0] !== id) {
-      const ended = endDoc(other[1], now());
-      if (ended) await store.putSession(other[0], ended);
-      else await store.delSession(other[0]);
-    }
-    const [sid, doc] = startDoc(coach, now());
     setFlash('');
-    await store.putSession(sid, doc);
+    await startWorkout(store, coach, now());
   }
 
   async function end() {

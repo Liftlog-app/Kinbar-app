@@ -323,3 +323,18 @@ export function painStatus(coach) {
 export function painKey(id, x) {
   return id + '|' + (x.porig || x.n);
 }
+
+// Start the workout for the coach's current view (day and date): any other live workout
+// is ended first (or removed if it has no sets), as the HTML app's startWorkout.
+export async function startWorkout(store, coach, now) {
+  const id = coach.vid();
+  const other = coach.liveSess();
+  if (other && other[0] !== id) {
+    const ended = endDoc(other[1], now);
+    if (ended) await store.putSession(other[0], ended);
+    else await store.delSession(other[0]);
+  }
+  const [sid, doc] = startDoc(coach, now);
+  await store.putSession(sid, doc);
+  return sid;
+}

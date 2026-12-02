@@ -6,6 +6,7 @@ import { useTheme } from '../theme';
 import { PlaceholderScreen } from '../screens/PlaceholderScreen';
 import { MoreScreen } from '../screens/MoreScreen';
 import { WorkoutScreen } from '../workout/WorkoutScreen';
+import { HomeScreen } from '../home/HomeScreen';
 import { TABS } from './tabs';
 
 const Tab = createBottomTabNavigator();
@@ -30,7 +31,7 @@ export function navTheme(t) {
 }
 
 function screenFor(tab) {
-  const Screen = tab.name === 'More' ? MoreScreen : tab.name === 'Workout' ? WorkoutScreen : PlaceholderScreen;
+  const Screen = { More: MoreScreen, Workout: WorkoutScreen, Home: HomeScreen }[tab.name] || PlaceholderScreen;
   return function TabScreen() {
     return <Screen tab={tab} />;
   };
