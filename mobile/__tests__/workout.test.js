@@ -180,6 +180,49 @@ describe('S5 Workout screen', () => {
     expect(f.props.accessibilityLabel).toBe('Bench press, set 1 weight');
   });
 
+  test('after End week, the same day on the same date starts fresh, not with last week\'s typed sets', async () => {
+    const wk1 = {
+      date: '2026-12-02', W: 1, wk: 1, s: 'pushA', dn: 'Push A', start: T0 - 36e5, end: T0 - 6e5, dur: 50, updated: T0 - 6e5,
+      ex: { 'Bench press': [{ w: 200, r: 5, e: 8, t: 8 }] },
+    };
+    const store = await openWorkout({ profile: { start: '2026-12-01', unit: 'lb', endW: [1] }, sessions: { '2026-12-02_pushA': wk1 } });
+    await fireEvent.press(screen.getByTestId('day-pushA'));
+    expect(screen.getByTestId('w-0-0').props.value).toBe(''); // nothing carried over as typed text
+    expect(screen.getByTestId('w-0-0').props.placeholder).not.toBe(''); // last weight is the hint
+    await fireEvent.press(screen.getByTestId('start'));
+    await type('r-0-0', '6');
+    await advance(1300);
+    const s = store.get().sessions;
+    expect(s['2026-12-02_pushA']).toEqual(wk1); // last week's workout is untouched
+    expect(s['2026-12-02_pushA_w2']).toMatchObject({ live: true, W: 2, pw: 2 });
+    expect(s['2026-12-02_pushA_w2'].ex['Bench press'][0].r).toBe(6);
+  });
+
+  test('after ending weeks 1 and 2 today, Push A shows week 3: header, empty fields, fresh session', async () => {
+    const wk1 = {
+      date: '2026-12-02', W: 1, wk: 1, s: 'pushA', dn: 'Push A', start: T0 - 36e5, end: T0 - 36e5 + 6e4, dur: 1, updated: T0 - 3e6,
+      ex: { 'Bench press': [{ w: 200, r: 8, e: 6, t: 7 }, { w: 200, r: 8, e: 6, t: 7 }] },
+    };
+    const store = await openWorkout({ profile: { start: '2026-11-30', unit: 'lb', endW: [1, 2] }, sessions: { '2026-12-02_pushA': wk1 } });
+    await fireEvent.press(screen.getByTestId('day-pushA'));
+    expect(screen.getByTestId('week-line').props.children).toMatch(/^Week 3 · Hypertrophy/);
+    expect(screen.getByTestId('w-0-0').props.value).toBe('');
+    await fireEvent.press(screen.getByTestId('start'));
+    expect(store.get().sessions['2026-12-02_pushA_w3']).toMatchObject({ live: true, W: 3 });
+    expect(store.get().sessions['2026-12-02_pushA']).toEqual(wk1);
+    // with both sessions saved today, it still opens the week-3 one
+    await fireEvent.press(screen.getByTestId('day-pullA'));
+    await fireEvent.press(screen.getByTestId('day-pushA'));
+    expect(screen.getByTestId('week-line').props.children).toMatch(/^Week 3/);
+  });
+
+  test('day chips list only the days with lifting in the week shown', async () => {
+    // start 15 weeks back: this is week 15, test week (Push A, Legs A, Pull B only)
+    await openWorkout({ profile: { start: '2026-08-26', unit: 'lb' }, sessions: {} });
+    const chips = screen.getAllByTestId(/^day-/).map((c) => c.props.testID);
+    expect(chips).toEqual(['day-pushA', 'day-legsA', 'day-pullB']);
+  });
+
   test('last weight lifted is only a hint: starting a workout fills nothing in', async () => {
     const last = {
       date: '2026-11-23', W: 1, wk: 1, s: 'pushA', dn: 'Push A', updated: 1,
