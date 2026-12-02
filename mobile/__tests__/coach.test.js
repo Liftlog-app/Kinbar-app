@@ -91,6 +91,8 @@ function makeData(variant, seed) {
       : variant % 3 === 0 ? { lowback: { lvl: 8 } } : {},
     gear: variant === 5 ? { [unit]: { bar: 15, plates: [20, 10, 5, 1.25] } } : undefined,
   };
+  // variant 8: a profile with no saved program (the app falls back to the PPL preset)
+  if (variant === 8) delete profile.program;
   const sessions = {};
   const start = new Date(2026, 7, 17);
   for (let w = 0; w < 15; w++) {
@@ -141,12 +143,12 @@ describe('S4 equivalence with the HTML app', () => {
   });
   afterAll(() => H && H.close());
 
-  const variants = process.env.COACH_ONE ? [0] : [0, 1, 2, 3, 4, 5, 6, 7];
+  const variants = process.env.COACH_ONE ? [0] : [0, 1, 2, 3, 4, 5, 6, 7, 8];
   for (const variant of variants) {
     test(`profile variant ${variant}: same answers`, () => {
       const data = makeData(variant, 1000 + variant);
       const K = createCoach({ now: () => NOW, data });
-      const days = data.profile.program.days;
+      const days = K.prog().days;
       let checks = 0;
       const same = (label, a, b) => {
         checks++;
@@ -183,6 +185,9 @@ describe('S4 equivalence with the HTML app', () => {
         }
         const kp = K.curPlan();
         same(`${tag} curPlan`, kp, H.curPlan());
+        same(`${tag} liveSess`, K.liveSess(), H.liveSess());
+        const exSample = { [kp[0] ? kp[0].n : 'Bench press']: [{ w: 100, r: 8, e: 8, t: 8 }] };
+        same(`${tag} sessionDoc`, K.sessionDoc(exSample), H.sessionDoc(exSample));
         const id = K.vid();
         kp.forEach((x, i) => {
           const todaySets = (data.sessions[id] && data.sessions[id].ex && data.sessions[id].ex[x.n]) || [];

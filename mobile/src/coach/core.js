@@ -91,6 +91,7 @@ const fmtD=s=>new Date(s+'T00:00').toLocaleDateString(undefined,{weekday:'short'
 const mmss=s=>{s=Math.max(0,Math.round(s));const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(x).padStart(2,'0')};
 const e1=(w,r,rpe)=>w*(1+(r+10-(rpe||10))/30);
 const estSet=x=>e1(+x.w||0,+x.r||0,+x.e||+x.t||10);
+let defProg=null;
 const prog=()=>(S.profile&&S.profile.program)||(defProg=defProg||fromPreset('ppl'));
 const swaps=()=>(S.profile&&S.profile.swaps)||{};
 const startISO=()=>(S.profile&&S.profile.start)||monday();
@@ -182,6 +183,13 @@ function nextDay(){
   return days[i0].k;
 }
 const wkLabel=W=>'Week '+(prog().periodize?wkOf(W):W);
+function sessionDoc(ex){
+  const id=vid(),old=S.sessions[id],W=vW(),day=prog().days.find(d=>d.k===view.k);
+  const doc={date:view.date,W,wk:wkOf(W),s:view.k,dn:day?day.n:(old&&old.dn)||view.k,ex,updated:Date.now()};if(W!==wOf(view.date))doc.pw=W;
+  if(old){for(const f of ['start','end','dur','live'])if(old[f]!=null)doc[f]=old[f]}
+  doc.act=old&&JSON.stringify(old.ex||{})===JSON.stringify(ex)?(old.act||old.updated||Date.now()):Date.now();const rt=readyToday();if(rt)doc.rd={sl:rt.sl,so:rt.so,en:rt.en};return [id,doc];
+}
+const liveSess=()=>Object.entries(S.sessions).find(([k,d])=>d.live===true);
 function lastFor(name,exceptId,beforeDate){
   let best=null;
   for(const [id,d] of Object.entries(S.sessions)){if(id===exceptId||!d.ex||!d.ex[name]||!d.ex[name].length)continue;if(beforeDate&&d.date>beforeDate)continue;if(!best||d.date>best.date||(d.date===best.date&&(d.updated||0)>(best.updated||0)))best=d}
@@ -279,11 +287,14 @@ const PHOTOS={"Bench press":"Barbell_Bench_Press_-_Medium_Grip","DB bench press"
 
   return {
     set,
+    // Read-only views of the context, for callers that port the HTML app's handlers.
+    __view: () => view,
+    __data: () => S,
     COLORS, SESS, ORDER, B1, B2, B3MAIN, B3W, RPE, TEST, MAIN, LOWER, BNAME, PRESETS, ALTS, ALL, AREAS, SPOTS, GEAR, PHOTOS,
     fromPreset, alts, topRep, blk, iso, today, monday, fmtD, mmss, e1, estSet,
     prog, swaps, startISO, unit, tm, wOf, wkOf, dayColor, pplPlan, periodize, sidFor,
     pains, painLabel, painCol, painHits, painAdjust, curPlan,
-    sW, isLogged, doneThisWeek, planFor, endedW, weekDone, curW, vW, vid, nextDay, wkLabel,
+    sW, isLogged, doneThisWeek, planFor, endedW, weekDone, curW, vW, vid, nextDay, wkLabel, sessionDoc, liveSess,
     lastFor, defRpe, readyToday, readyScore, readyAdj, rpeFor, rpeFactor,
     plateau, ghostFor, ghostCell, phWeights, repsFor, barStep, roundW, bestEst, suggest,
     isBarbell, gear, plateText, warmups, weekStartISO, weekReport,

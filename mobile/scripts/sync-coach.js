@@ -18,12 +18,14 @@ const NAMES = [
   // Dates and estimates
   'iso', 'today', 'monday', 'fmtD', 'mmss', 'e1', 'estSet',
   // Profile getters and weeks
-  'prog', 'swaps', 'startISO', 'unit', 'tm', 'wOf', 'wkOf', 'dayColor',
+  'defProg', 'prog', 'swaps', 'startISO', 'unit', 'tm', 'wOf', 'wkOf', 'dayColor',
   'pplPlan', 'periodize', 'sidFor',
   // Pain-aware swaps
   'AREAS', 'SPOTS', 'pains', 'painLabel', 'painCol', 'painOver', 'painHits', 'painAdjust', 'curPlan',
   // Week tracking
   'sW', 'isLogged', 'doneThisWeek', 'planFor', 'endedW', 'weekDone', 'curW', 'vW', 'vid', 'nextDay', 'wkLabel',
+  // Workout sessions (the saved record built from logged sets)
+  'sessionDoc', 'liveSess',
   // Suggestions, readiness, plateau, ghost
   'lastFor', 'defRpe', 'deloadNow', 'readyToday', 'readyScore', 'readyAdj', 'rpeFor', 'rpeFactor',
   'plateau', 'ghostFor', 'ghostCell', 'phWeights', 'repsFor', 'barStep', 'roundW', 'bestEst', 'suggest',
@@ -98,11 +100,14 @@ ${extract(html)}
 
   return {
     set,
+    // Read-only views of the context, for callers that port the HTML app's handlers.
+    __view: () => view,
+    __data: () => S,
     COLORS, SESS, ORDER, B1, B2, B3MAIN, B3W, RPE, TEST, MAIN, LOWER, BNAME, PRESETS, ALTS, ALL, AREAS, SPOTS, GEAR, PHOTOS,
     fromPreset, alts, topRep, blk, iso, today, monday, fmtD, mmss, e1, estSet,
     prog, swaps, startISO, unit, tm, wOf, wkOf, dayColor, pplPlan, periodize, sidFor,
     pains, painLabel, painCol, painHits, painAdjust, curPlan,
-    sW, isLogged, doneThisWeek, planFor, endedW, weekDone, curW, vW, vid, nextDay, wkLabel,
+    sW, isLogged, doneThisWeek, planFor, endedW, weekDone, curW, vW, vid, nextDay, wkLabel, sessionDoc, liveSess,
     lastFor, defRpe, readyToday, readyScore, readyAdj, rpeFor, rpeFactor,
     plateau, ghostFor, ghostCell, phWeights, repsFor, barStep, roundW, bestEst, suggest,
     isBarbell, gear, plateText, warmups, weekStartISO, weekReport,
