@@ -29,7 +29,7 @@ Owner: Nheil. Decided 2026-12-01 after the prototype scorecard (Expo 23 vs HTML 
 - [x] **S8 Workout D** · PR #24 · Needs: S5 · readiness check, plateau fixer, pain-aware swaps.
 - [x] **S9 Home** · PR #25 · Needs: S5 · today's workout, week bar, End week with Undo, streak, recent records, weekly coach report.
 - [x] **S10 Program (current)** · PR #26 · Needs: S4, S2 · presets, the current editor, the 15-week PPL plan, timeline and swaps, as today.
-- [ ] **S11 Program Builder 2.0, part 1** · Needs: S10 · blocks/weeks/days, weekday or rotation schedule, per-exercise sets, reps or ranges, RPE or % of max, rest, notes, progression rules; data model with a migration from today's custom programs.
+- [~] **S11 Program Builder 2.0, part 1** · PR #28 · Needs: S10 · blocks/weeks/days, weekday or rotation schedule, per-exercise sets, reps or ranges, RPE or % of max, rest, notes, progression rules; data model with a migration from today's custom programs.
 - [ ] **S12 Program Builder 2.0, part 2** · Needs: S11 · copy a day or week, repeat a week, drag to reorder, supersets, custom exercises, weekly volume warnings, share by link or QR code.
 - [ ] **S13 History** · Needs: S3, S2 · month calendar, workout cards, monthly summary, search, delete.
 - [ ] **S14 Body** · Needs: S3, S2 · pain log with body map and disclaimer, bodyweight and cut tracker.
