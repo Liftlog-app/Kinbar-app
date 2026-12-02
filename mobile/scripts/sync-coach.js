@@ -30,7 +30,7 @@ const NAMES = [
   'lastFor', 'defRpe', 'deloadNow', 'readyToday', 'readyScore', 'readyAdj', 'rpeFor', 'rpeFactor',
   'plateau', 'ghostFor', 'ghostCell', 'phWeights', 'repsFor', 'barStep', 'roundW', 'bestEst', 'suggest',
   // Barbell, plates, warm-ups
-  'isBarbell', 'GEAR', 'gear', 'plateText', 'warmups',
+  'isBarbell', 'GEAR', 'gear', 'plateText', 'warmups', 'equipOf',
   // Weekly coach report (numbers and focus lines; the HTML around it is not copied)
   'weekStartISO', 'weekReport',
   // Exercise photo ids (Free Exercise DB, public domain)
@@ -110,7 +110,7 @@ ${extract(html)}
     sW, isLogged, doneThisWeek, planFor, endedW, weekDone, curW, vW, vid, nextDay, wkLabel, sessionDoc, liveSess,
     lastFor, defRpe, readyToday, readyScore, readyAdj, rpeFor, rpeFactor,
     plateau, ghostFor, ghostCell, phWeights, repsFor, barStep, roundW, bestEst, suggest,
-    isBarbell, gear, plateText, warmups, weekStartISO, weekReport,
+    isBarbell, gear, plateText, warmups, equipOf, weekStartISO, weekReport,
   };
 }
 `;

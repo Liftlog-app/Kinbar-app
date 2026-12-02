@@ -51,7 +51,7 @@ describe('S5 workout logic', () => {
     expect(empty.needsFirstSet).toBe(true);
     expect(empty.rows.map((r) => r.phW)).toEqual(['', '', '']);
     const one = cardModel(coach, x, 0, 'id', null, [{ w: '200', r: '5', e: '8' }]);
-    expect(one.suggestion).toEqual({ w: 185, reps: 8, multi: false });
+    expect(one.suggestion).toEqual({ w: 185, reps: 8, multi: false, plates: '45 + 25 per side' });
     expect(one.rows[1].phW).toBe('185');
     expect(one.rows[1].phR).toBe('8');
     expect(one.rows[1].phE).toBe('8');

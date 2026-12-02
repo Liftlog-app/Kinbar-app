@@ -1,11 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AppState, ScrollView, TextInput, View } from 'react-native';
+import { AppState, Pressable, ScrollView, TextInput, View } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme';
 import { Button, Card, Chip, Text } from '../components';
 import { useData, useStore } from '../data';
 import { createCoach } from '../coach';
-import { cardModel, collectEx, endDoc, liveText, startDoc, weekLine } from './logic';
+import { cardModel, collectEx, endDoc, liveText, raceTotals, startDoc, swapPatch, weekLine } from './logic';
+import { ExercisePhoto, GhostLine, SwapSheet, WarmUp } from './parts';
 import { getRestTimer } from './appRest';
 import { restView, useRestState } from './rest';
 import { RestBar } from './RestBar';
@@ -48,6 +50,8 @@ export function WorkoutScreen({ now = () => Date.now(), restTimer }) {
   const [armed, setArmed] = useState(null);
   const [flash, setFlash] = useState('');
   const [savedAt, setSavedAt] = useState('');
+  const [wuDone, setWuDone] = useState({}); // ticked warm-up sets (not saved, like the HTML app)
+  const [swapI, setSwapI] = useState(null); // card whose swap sheet is open
   const draft = drafts[id] || {};
   const extra = extras[id] || {};
 
@@ -99,8 +103,29 @@ export function WorkoutScreen({ now = () => Date.now(), restTimer }) {
     timer.current = setTimeout(autosave, AUTOSAVE_MS);
   }
 
+  // Swap an exercise (or back to the original) for every workout of this day, as the
+  // HTML app's swapgo / swapreset: typed sets move to the new name; past logs stay.
+  async function doSwap(i, name) {
+    flush();
+    const x = plan[i];
+    setSwapI(null);
+    if (!x || !name) return;
+    const patch = swapPatch(coach, k, x, name);
+    if (!patch) return;
+    setDrafts((all) => {
+      const d = all[id];
+      if (!d || !d[x.n] || name === x.n) return all;
+      const nd = { ...d, [name]: d[x.n] };
+      delete nd[x.n];
+      return { ...all, [id]: nd };
+    });
+    setFlash('');
+    await store.putProfile(patch);
+  }
+
   function pickDay(k2) {
     flush();
+    setSwapI(null);
     setPickedK(k2);
     setArmed(null);
     setFlash('');
@@ -181,6 +206,7 @@ export function WorkoutScreen({ now = () => Date.now(), restTimer }) {
   useKeepAwakeWhile(live || restT.end > 0);
 
   const canStart = !live && !(saved && saved.end) && plan.some((z) => !z.skip);
+  const race = raceTotals(cards);
   const u = coach.unit();
 
   return (
@@ -228,7 +254,14 @@ export function WorkoutScreen({ now = () => Date.now(), restTimer }) {
             <ExerciseCard
               key={c.i + '|' + c.x.n}
               card={c}
+              coach={coach}
               unit={u}
+              wuDone={wuDone}
+              onToggleWu={(key) => setWuDone((m) => ({ ...m, [key]: !m[key] }))}
+              onSwap={() => {
+                flush();
+                setSwapI(c.i);
+              }}
               onType={onType}
               onSetDone={onSetDone}
               onAddSet={() =>
@@ -241,6 +274,12 @@ export function WorkoutScreen({ now = () => Date.now(), restTimer }) {
             />
           ),
         )}
+
+        {race ? (
+          <Text variant="bodyStrong" testID="ghost-race">
+            Ghost race: {race.win} won · {race.tie} tied · {race.lose} behind
+          </Text>
+        ) : null}
 
         {plan.length ? (
           <View style={{ gap: t.space.sm }}>
@@ -259,30 +298,56 @@ export function WorkoutScreen({ now = () => Date.now(), restTimer }) {
         ) : null}
       </ScrollView>
       <RestBar timer={rest} now={now} coach={coach} />
+      <SwapSheet
+        coach={coach}
+        x={swapI != null ? plan[swapI] : null}
+        dayName={dn}
+        visible={swapI != null && !!plan[swapI]}
+        onClose={() => setSwapI(null)}
+        onSwap={(name) => doSwap(swapI, name)}
+      />
     </View>
   );
 }
 
-function ExerciseCard({ card, unit, onType, onSetDone, onAddSet }) {
+function ExerciseCard({ card, coach, unit, wuDone, onToggleWu, onSwap, onType, onSetDone, onAddSet }) {
   const t = useTheme();
-  const { x, rows, suggestion, needsFirstSet, target } = card;
+  const { x, rows, suggestion, needsFirstSet, target, warm, ghostLabel, canSwap } = card;
   return (
     <Card testID={`card-${card.i}`} style={{ gap: t.space.sm }}>
-      <Text variant="heading">{x.n}</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.md }}>
+        <ExercisePhoto coach={coach} name={x.n} testID={`photo-${card.i}`} />
+        <Text variant="heading" style={{ flex: 1 }}>{x.n}</Text>
+        {canSwap ? (
+          <Pressable
+            onPress={onSwap}
+            accessibilityRole="button"
+            accessibilityLabel={`Swap ${x.n}`}
+            testID={`swap-${card.i}`}
+            hitSlop={4}
+            style={({ pressed }) => ({ width: t.tap, height: t.tap, alignItems: 'center', justifyContent: 'center', borderRadius: t.radius.md, opacity: pressed ? 0.6 : 1 })}
+          >
+            <Ionicons name="swap-horizontal" size={22} color={t.colors.text} />
+          </Pressable>
+        ) : null}
+      </View>
       <Text tone="muted">
         {target}
         {x.note ? ' · ' + x.note : ''}
         {x.orig ? ' · swapped from ' + x.orig : ''}
+        {ghostLabel ? ' · ghost: ' + ghostLabel : ''}
       </Text>
       {x.pain ? <Text tone="muted">{x.pain}</Text> : null}
       {suggestion ? (
         <Text testID={`suggest-${card.i}`}>
           Suggested: <Text variant="bodyStrong">{suggestion.w} {unit}</Text> × {suggestion.reps}
           {suggestion.multi ? ' (per-set targets below)' : ''}
+          {suggestion.plates ? <Text tone="muted">{'\n'}Load: {suggestion.plates}</Text> : null}
         </Text>
       ) : needsFirstSet ? (
         <Text tone="muted">Log one set and the rest get weight suggestions.</Text>
       ) : null}
+      {warm ? <WarmUp warm={warm} unit={unit} done={wuDone} onToggle={onToggleWu} testID={`warm-${card.i}`} /> : null}
       <View style={{ flexDirection: 'row', gap: t.space.sm, alignItems: 'center' }}>
         <View style={{ width: 28 }} />
         <Text variant="label" tone="muted" style={{ flex: 1 }}>Weight ({unit})</Text>
@@ -290,7 +355,8 @@ function ExerciseCard({ card, unit, onType, onSetDone, onAddSet }) {
         <Text variant="label" tone="muted" style={{ flex: 1 }}>RPE</Text>
       </View>
       {rows.map((row) => (
-        <View key={row.k} style={{ flexDirection: 'row', gap: t.space.sm, alignItems: 'center' }}>
+        <React.Fragment key={row.k}>
+        <View style={{ flexDirection: 'row', gap: t.space.sm, alignItems: 'center' }}>
           <Text variant="bodyStrong" tone={row.done ? 'default' : 'muted'} style={{ width: 28, textAlign: 'center' }}>
             {row.done ? '✓' : row.k + 1}
           </Text>
@@ -321,6 +387,8 @@ function ExerciseCard({ card, unit, onType, onSetDone, onAddSet }) {
             testID={`e-${card.i}-${row.k}`}
           />
         </View>
+        <GhostLine ghost={row.ghost} testID={`ghost-${card.i}-${row.k}`} />
+        </React.Fragment>
       ))}
       <Button label="+ Add set" variant="ghost" size="sm" onPress={onAddSet} testID={`add-${card.i}`} />
     </Card>

@@ -31,6 +31,7 @@ export const colors = {
     secondary: brand.graphite,
     onSecondary: brand.chalk,
     danger: '#FF6B66',
+    ok: '#5BD68A', // ghost race: beat last time
     onDanger: brand.iron,
     focus: '#8FB4FF',
     overlay: 'rgba(0,0,0,0.6)',
@@ -48,6 +49,7 @@ export const colors = {
     secondary: '#E8EAED',
     onSecondary: brand.iron,
     danger: '#C4231C',
+    ok: '#1E7D45',
     onDanger: brand.chalk,
     focus: '#2A63D4',
     overlay: 'rgba(11,12,14,0.45)',
