@@ -6,14 +6,20 @@ import { Button, Card, Chip, Text } from '../components';
 import { useData, useStore } from '../data';
 import { createCoach } from '../coach';
 import { cardModel, collectEx, endDoc, liveText, startDoc, weekLine } from './logic';
+import { getRestTimer } from './appRest';
+import { restView, useRestState } from './rest';
+import { RestBar } from './RestBar';
+import { useKeepAwakeWhile } from '../device/keepAwake';
 
 const AUTOSAVE_MS = 1200; // same delay as the HTML app
 
 // Workout tab (rebuild step S5): pick the day, start the workout, log weight × reps @ RPE,
 // see the next-weight suggestion and the workout clock, end the workout. Typed sets save
-// automatically, like the HTML app. Rest timer is S6; warm-ups, plates, ghost race and swaps
-// are S7; readiness, plateau fixes and pain notes are S8.
-export function WorkoutScreen({ now = () => Date.now() }) {
+// automatically, like the HTML app. S6 adds the rest timer (starts when you enter reps),
+// keeps the screen on during a workout or rest, and buzzes on presses. Warm-ups, plates,
+// ghost race and swaps are S7; readiness, plateau fixes and pain notes are S8.
+export function WorkoutScreen({ now = () => Date.now(), restTimer }) {
+  const rest = restTimer || getRestTimer();
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const store = useStore();
@@ -159,86 +165,105 @@ export function WorkoutScreen({ now = () => Date.now() }) {
     return () => clearInterval(h);
   }, [live]);
 
+  // Rest timer: entering reps for a set starts it (if "auto" is on, the default), and an RPE
+  // typed for that set within a minute makes it longer or shorter. As the HTML app's
+  // change handler; a field "changes" when you leave it.
+  const restT = useRestState(rest);
+  const resting = restView(restT, now()).running || restView(restT, now()).alarm;
+  function onSetDone(i, k2, field, value) {
+    const card = cards[i];
+    if (!card || card.skipped) return;
+    if (field === 'r' && +value > 0 && coach.tm().auto) rest.afterSet(coach, i, k2, card.rows[k2] && card.rows[k2].e);
+    if (field === 'e') rest.readapt(coach, i, k2, value);
+  }
+
+  // Screen stays on while a workout is live or rest is counting down.
+  useKeepAwakeWhile(live || restT.end > 0);
+
   const canStart = !live && !(saved && saved.end) && plan.some((z) => !z.skip);
   const u = coach.unit();
 
   return (
-    <ScrollView
-      testID="screen-Workout"
-      style={{ flex: 1, backgroundColor: t.colors.bg }}
-      contentContainerStyle={{ padding: t.space.lg, paddingTop: insets.top + t.space.lg, paddingBottom: t.space.xxl, gap: t.space.lg }}
-      keyboardShouldPersistTaps="handled"
-    >
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: t.space.sm }} accessibilityRole="tablist">
-        {days.map((d) => (
-          <Chip key={d.k} label={d.n} role="radio" selected={d.k === k} onPress={() => pickDay(d.k)} testID={`day-${d.k}`} />
-        ))}
-      </ScrollView>
+    <View style={{ flex: 1, backgroundColor: t.colors.bg }}>
+      <ScrollView
+        testID="screen-Workout"
+        style={{ flex: 1, backgroundColor: t.colors.bg }}
+        contentContainerStyle={{ padding: t.space.lg, paddingTop: insets.top + t.space.lg, paddingBottom: t.space.xxl + (resting ? 96 : 0), gap: t.space.lg }}
+        keyboardShouldPersistTaps="handled"
+      >
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: t.space.sm }} accessibilityRole="tablist">
+          {days.map((d) => (
+            <Chip key={d.k} label={d.n} role="radio" selected={d.k === k} onPress={() => pickDay(d.k)} testID={`day-${d.k}`} />
+          ))}
+        </ScrollView>
 
-      <Card style={{ borderLeftWidth: 6, borderLeftColor: color, gap: t.space.sm }}>
-        <Text variant="title">{dn}</Text>
-        <Text tone="muted" testID="week-line">{weekLine(coach, saved, true)}</Text>
-        {live ? (
-          <View style={{ gap: t.space.sm }}>
-            <Text variant="bodyStrong" testID="live-clock" accessibilityLiveRegion="polite">{liveText(coach, saved.start, now())}</Text>
-            <Button label={armed === 'end' ? 'Tap again to end' : 'End workout'} variant={armed === 'end' ? 'danger' : 'secondary'} block onPress={end} testID="end-top" />
-          </View>
-        ) : canStart ? (
-          <Button label={saved ? 'Start timing this workout' : 'Start workout'} block onPress={start} testID="start" />
-        ) : null}
-      </Card>
-
-      {!plan.length ? (
-        <Text tone="muted">
-          {coach.prog().periodize && coach.wkOf(coach.vW()) === 15
-            ? 'Test week: no lifting on this day. Do light cardio or technique work.'
-            : 'No exercises on this day yet.'}
-        </Text>
-      ) : null}
-
-      {cards.map((c) =>
-        c.skipped ? (
-          <Card key={c.i} testID={`card-${c.i}`} style={{ opacity: 0.8, gap: t.space.xs }}>
-            <Text variant="heading">{c.x.n}</Text>
-            <Text tone="muted">{c.x.pain}</Text>
-          </Card>
-        ) : (
-          <ExerciseCard
-            key={c.i + '|' + c.x.n}
-            card={c}
-            unit={u}
-            onType={onType}
-            onAddSet={() =>
-              setExtras((all) => {
-                const e = { ...(all[id] || {}) };
-                e[c.x.n] = (e[c.x.n] || 0) + 1;
-                return { ...all, [id]: e };
-              })
-            }
-          />
-        ),
-      )}
-
-      {plan.length ? (
-        <View style={{ gap: t.space.sm }}>
+        <Card style={{ borderLeftWidth: 6, borderLeftColor: color, gap: t.space.sm }}>
+          <Text variant="title">{dn}</Text>
+          <Text tone="muted" testID="week-line">{weekLine(coach, saved, true)}</Text>
           {live ? (
-            <Button label={armed === 'end' ? 'End workout: tap again to confirm' : 'End workout'} variant={armed === 'end' ? 'danger' : 'primary'} block onPress={end} testID="end-bottom" />
+            <View style={{ gap: t.space.sm }}>
+              <Text variant="bodyStrong" testID="live-clock" accessibilityLiveRegion="polite">{liveText(coach, saved.start, now())}</Text>
+              <Button label={armed === 'end' ? 'Tap again to end' : 'End workout'} variant={armed === 'end' ? 'danger' : 'secondary'} block onPress={end} testID="end-top" />
+            </View>
+          ) : canStart ? (
+            <Button label={saved ? 'Start timing this workout' : 'Start workout'} block onPress={start} testID="start" />
+          ) : null}
+        </Card>
+
+        {!plan.length ? (
+          <Text tone="muted">
+            {coach.prog().periodize && coach.wkOf(coach.vW()) === 15
+              ? 'Test week: no lifting on this day. Do light cardio or technique work.'
+              : 'No exercises on this day yet.'}
+          </Text>
+        ) : null}
+
+        {cards.map((c) =>
+          c.skipped ? (
+            <Card key={c.i} testID={`card-${c.i}`} style={{ opacity: 0.8, gap: t.space.xs }}>
+              <Text variant="heading">{c.x.n}</Text>
+              <Text tone="muted">{c.x.pain}</Text>
+            </Card>
           ) : (
-            <Button label={`Save ${dn}`} variant="secondary" block onPress={saveNow} testID="save" />
-          )}
-          <Text variant="caption" tone="muted" testID="save-note" accessibilityLiveRegion="polite">
-            {flash || (savedAt ? `Saves automatically as you type · last saved ${savedAt}` : 'Saves automatically as you type')}
-          </Text>
-          <Text variant="caption" tone="muted">
-            RPE is how hard a set felt: 10 = no reps left, 9 = 1 left, 8 = 2 left. Suggested weights come from your estimated max and each set's target RPE, and update as you log. Leave weight blank to use the suggestion.
-          </Text>
-        </View>
-      ) : null}
-    </ScrollView>
+            <ExerciseCard
+              key={c.i + '|' + c.x.n}
+              card={c}
+              unit={u}
+              onType={onType}
+              onSetDone={onSetDone}
+              onAddSet={() =>
+                setExtras((all) => {
+                  const e = { ...(all[id] || {}) };
+                  e[c.x.n] = (e[c.x.n] || 0) + 1;
+                  return { ...all, [id]: e };
+                })
+              }
+            />
+          ),
+        )}
+
+        {plan.length ? (
+          <View style={{ gap: t.space.sm }}>
+            {live ? (
+              <Button label={armed === 'end' ? 'End workout: tap again to confirm' : 'End workout'} variant={armed === 'end' ? 'danger' : 'primary'} block onPress={end} testID="end-bottom" />
+            ) : (
+              <Button label={`Save ${dn}`} variant="secondary" block onPress={saveNow} testID="save" />
+            )}
+            <Text variant="caption" tone="muted" testID="save-note" accessibilityLiveRegion="polite">
+              {flash || (savedAt ? `Saves automatically as you type · last saved ${savedAt}` : 'Saves automatically as you type')}
+            </Text>
+            <Text variant="caption" tone="muted">
+              RPE is how hard a set felt: 10 = no reps left, 9 = 1 left, 8 = 2 left. Suggested weights come from your estimated max and each set's target RPE, and update as you log. Leave weight blank to use the suggestion.
+            </Text>
+          </View>
+        ) : null}
+      </ScrollView>
+      <RestBar timer={rest} now={now} coach={coach} />
+    </View>
   );
 }
 
-function ExerciseCard({ card, unit, onType, onAddSet }) {
+function ExerciseCard({ card, unit, onType, onSetDone, onAddSet }) {
   const t = useTheme();
   const { x, rows, suggestion, needsFirstSet, target } = card;
   return (
@@ -283,6 +308,7 @@ function ExerciseCard({ card, unit, onType, onAddSet }) {
             placeholder={row.phR}
             keyboardType="number-pad"
             onChangeText={(v) => onType(x.n, row.k, 'r', v)}
+            onEndEditing={(v) => onSetDone(card.i, row.k, 'r', v)}
             testID={`r-${card.i}-${row.k}`}
           />
           <SetField
@@ -291,6 +317,7 @@ function ExerciseCard({ card, unit, onType, onAddSet }) {
             placeholder={row.phE}
             keyboardType="decimal-pad"
             onChangeText={(v) => onType(x.n, row.k, 'e', v)}
+            onEndEditing={(v) => onSetDone(card.i, row.k, 'e', v)}
             testID={`e-${card.i}-${row.k}`}
           />
         </View>
@@ -301,7 +328,7 @@ function ExerciseCard({ card, unit, onType, onAddSet }) {
 }
 
 // Compact number field for the set grid: 44 px tall, suggestion shown as the placeholder.
-function SetField({ label, value, placeholder, keyboardType, onChangeText, testID }) {
+function SetField({ label, value, placeholder, keyboardType, onChangeText, onEndEditing, testID }) {
   const t = useTheme();
   const [focused, setFocused] = useState(false);
   return (
@@ -315,6 +342,7 @@ function SetField({ label, value, placeholder, keyboardType, onChangeText, testI
       onChangeText={onChangeText}
       onFocus={() => setFocused(true)}
       onBlur={() => setFocused(false)}
+      onEndEditing={onEndEditing ? (e) => onEndEditing(e && e.nativeEvent ? e.nativeEvent.text : value) : undefined}
       maxFontSizeMultiplier={1.4}
       selectTextOnFocus
       style={{

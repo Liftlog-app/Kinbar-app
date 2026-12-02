@@ -2,6 +2,7 @@ import React from 'react';
 import { ActivityIndicator, Pressable, View } from 'react-native';
 import { useTheme } from '../theme';
 import { Text } from './Text';
+import { tap } from '../device/haptics';
 
 // variant: primary | secondary | outline | ghost | danger. size: md (52) | sm (44, the minimum).
 export function Button({
@@ -22,7 +23,10 @@ export function Button({
   return (
     <Pressable
       testID={testID}
-      onPress={inactive ? undefined : onPress}
+      onPress={inactive ? undefined : (e) => {
+        tap();
+        if (onPress) onPress(e);
+      }}
       disabled={inactive}
       accessibilityRole="button"
       accessibilityLabel={label}

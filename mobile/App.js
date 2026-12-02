@@ -7,6 +7,8 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ThemeProvider, useTheme, useKinbarFonts } from './src/theme';
 import { AppTabs } from './src/navigation/AppTabs';
 import { DataProvider, getAppStore } from './src/data';
+import { bindHaptics } from './src/device/haptics';
+import { bindRestSound, getRestTimer, useRestTicker } from './src/workout/appRest';
 
 // Keep the native splash (Progress bar mark) up until fonts and saved data are ready, then fade it out.
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -21,6 +23,11 @@ export default function App({ store = getAppStore() }) {
     return () => {
       live = false;
     };
+  }, [store]);
+  // Haptics and the rest-timer sound follow the saved settings.
+  useEffect(() => {
+    bindRestSound(store);
+    return bindHaptics(store);
   }, [store]);
   const ready = fontsReady && dataReady;
   useEffect(() => {
@@ -40,6 +47,7 @@ export default function App({ store = getAppStore() }) {
 
 function Shell() {
   const t = useTheme();
+  useRestTicker(getRestTimer());
   return (
     <View style={{ flex: 1, backgroundColor: t.colors.bg }}>
       <StatusBar style={t.mode === 'dark' ? 'light' : 'dark'} />

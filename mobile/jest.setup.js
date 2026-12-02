@@ -12,3 +12,31 @@ jest.mock('expo-sqlite/kv-store', () => {
   };
   return { __esModule: true, default: api, Storage: api, AsyncStorage: api };
 });
+
+// Phone features (S6): haptics, keep-awake and notifications are native; tests record calls.
+jest.mock('expo-haptics', () => ({
+  selectionAsync: jest.fn(async () => {}),
+  impactAsync: jest.fn(async () => {}),
+  notificationAsync: jest.fn(async () => {}),
+  NotificationFeedbackType: { Success: 'success', Warning: 'warning', Error: 'error' },
+  ImpactFeedbackStyle: { Light: 'light', Medium: 'medium', Heavy: 'heavy' },
+}));
+jest.mock('expo-keep-awake', () => ({
+  activateKeepAwakeAsync: jest.fn(async () => {}),
+  deactivateKeepAwake: jest.fn(),
+}));
+jest.mock('expo-notifications', () => {
+  let n = 0;
+  return {
+    setNotificationHandler: jest.fn(),
+    setNotificationChannelAsync: jest.fn(async () => null),
+    getPermissionsAsync: jest.fn(async () => ({ granted: true, canAskAgain: true })),
+    requestPermissionsAsync: jest.fn(async () => ({ granted: true })),
+    scheduleNotificationAsync: jest.fn(async () => `n${++n}`),
+    cancelScheduledNotificationAsync: jest.fn(async () => {}),
+    AndroidImportance: { HIGH: 4, DEFAULT: 3 },
+    AndroidNotificationVisibility: { PUBLIC: 1 },
+    IosAuthorizationStatus: { PROVISIONAL: 3 },
+    SchedulableTriggerInputTypes: { TIME_INTERVAL: 'timeInterval' },
+  };
+});
