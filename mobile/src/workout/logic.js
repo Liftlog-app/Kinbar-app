@@ -4,6 +4,8 @@
 // handlers and touch the page, so they are ported here by hand as plain functions; the
 // coaching maths they call (suggest, phWeights, sessionDoc, ...) is the copied core.
 
+import { ruleWeight } from '../program/builder';
+
 // One exercise card. draft: what the lifter typed for this exercise ([{w, r, e}] strings),
 // extra: sets added with "+ Add set". Mirrors renderToday: S5 sets and suggestions, S7
 // warm-ups, plate math, the ghost race and swaps; S8 plateau fixes (deload / back-off set),
@@ -27,7 +29,10 @@ export function cardModel(coach, x0, i, id, saved, draft = [], extra = 0, opts =
     if (w !== '' && +r > 0) todaySets.push({ w, r, e: val(k, 'e'), t: coach.rpeFor(x) });
   }
   const sg = coach.suggest(x, todaySets, last);
-  const ph = coach.phWeights(x, sg, n, id + '|' + x.n, pw);
+  // Builder 2.0 progression rules (% of max, weekly add, rep range) set the weight for every
+  // set; Kinbar's RPE coaching (the default) stays the HTML app's phWeights.
+  const rule = dl ? null : ruleWeight(coach, x, last);
+  const ph = rule ? Array.from({ length: n }, () => rule.w) : coach.phWeights(x, sg, n, id + '|' + x.n, pw);
   const reps0 = coach.repsFor(x, 0);
   // Ghost: the same lift last time (or last cycle), set by set.
   const g = coach.ghostFor(x.n, id);
@@ -53,17 +58,19 @@ export function cardModel(coach, x0, i, id, saved, draft = [], extra = 0, opts =
     x,
     rows,
     sg,
-    target: x.reps ? `${x.sets} × ${x.reps} @ RPE ${coach.rpeFor(x)}` : 'Extra exercise',
-    suggestion: reps0 && sg
+    target: x.reps ? `${x.sets} × ${x.reps} @ ${x.pct ? x.pct + '% of max' : 'RPE ' + coach.rpeFor(x)}` : 'Extra exercise',
+    suggestion: reps0 && rule
+      ? { w: rule.w, reps: reps0, multi: String(x.reps).includes(','), plates: coach.isBarbell(x.n) ? coach.plateText(rule.w) : '', why: rule.why }
+      : reps0 && sg
       ? { w: sg.w(0), reps: reps0, multi: String(x.reps).includes(','), plates: coach.isBarbell(x.n) ? coach.plateText(sg.w(0)) : '' }
       : null,
-    needsFirstSet: !!reps0 && !sg,
+    needsFirstSet: !!reps0 && !sg && !rule,
     ghostLabel: g ? g.lab : '',
     // Warm-ups only before the first work set is logged (and not on a deload), as in the HTML app.
-    warm: !dl && !x.test && !x.extra && !todaySets.length ? warmList(coach, x, sg ? sg.w(0) : pw, id) : null,
+    warm: !dl && !x.test && !x.extra && !todaySets.length ? warmList(coach, x, rule ? rule.w : sg ? sg.w(0) : pw, id) : null,
     // Plateau fix, or else "you hit the top of the rep range: add weight" (renderToday's hint).
     plat: platHint(coach, coach.plateau(x.n, coach.__view().date), x, { dl, bo }),
-    up: upHint(coach, x, last),
+    up: rule ? '' : upHint(coach, x, last),
     pr: prChance(coach, x, sg, i),
     dl,
     bo,
