@@ -1,13 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
-<defs><linearGradient id="chrome" gradientUnits="userSpaceOnUse" x1="512" y1="274" x2="512" y2="780">
-<stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#7C838D"/></linearGradient></defs>
-
-<g transform="translate(512 512) scale(1) translate(-512 -527)">
-<polyline points="342,470 512,316 682,470" fill="none" stroke="url(#chrome)" stroke-width="84" stroke-linecap="round" stroke-linejoin="round"/>
-<rect x="150" y="604" width="724" height="52" rx="26" fill="url(#chrome)"/>
-<rect x="196" y="480" width="76" height="300" rx="24" fill="url(#chrome)"/>
-<rect x="752" y="480" width="76" height="300" rx="24" fill="url(#chrome)"/>
-<rect x="132" y="540" width="48" height="180" rx="18" fill="url(#chrome)"/>
-<rect x="844" y="540" width="48" height="180" rx="18" fill="url(#chrome)"/>
-</g>
+<polygon points="512,244 710,424 654,486 512,358 370,486 314,424" fill="#FFFFFF"/>
+<rect x="150" y="589" width="724" height="52" rx="6" fill="#FFFFFF"/>
+<rect x="196" y="465" width="76" height="300" rx="8" fill="#FFFFFF"/>
+<rect x="752" y="465" width="76" height="300" rx="8" fill="#FFFFFF"/>
+<rect x="132" y="525" width="48" height="180" rx="6" fill="#FFFFFF"/>
+<rect x="844" y="525" width="48" height="180" rx="6" fill="#FFFFFF"/>
 </svg>
