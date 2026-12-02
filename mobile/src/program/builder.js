@@ -241,10 +241,10 @@ export const build = {
     if (n === (b.weeks || 1)) return false;
     b.weeks = n;
   }),
-  addEx: (coach, bi, di) => editV2(coach, (p) => {
+  addEx: (coach, bi, di, n = 'New exercise') => editV2(coach, (p) => {
     const d = p.days[di];
     if (!d || !p.blocks[bi]) return false;
-    (p.blocks[bi].days[d.k] = p.blocks[bi].days[d.k] || []).push({ n: 'New exercise', sets: 3, reps: '8–12' });
+    (p.blocks[bi].days[d.k] = p.blocks[bi].days[d.k] || []).push({ n: String(n).slice(0, 60), sets: 3, reps: '8–12' });
   }),
   removeEx: (coach, bi, di, ei) => editV2(coach, (p) => {
     const a = p.blocks[bi] && p.days[di] && p.blocks[bi].days[p.days[di].k];

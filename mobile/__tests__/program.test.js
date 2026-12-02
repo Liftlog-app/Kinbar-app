@@ -142,12 +142,12 @@ describe('S10 Program screen', () => {
     expect(p().v).toBe(2); // first edit migrated it
     expect(p().blocks[0].days.a[0]).toEqual({ n: 'Bench press', sets: 5, reps: '8' });
     await fireEvent.press(screen.getByTestId('bex-add-0'));
+    await fireEvent.press(screen.getByTestId('pick-cat-upper'));
+    await fireEvent.press(screen.getByTestId('pick-ex-Face pull'));
     await act(async () => {});
     expect(p().days[0].ex).toHaveLength(3);
+    expect(p().days[0].ex[2].n).toBe('Face pull');
     await fireEvent.press(screen.getByTestId('bex-up-0-2'));
-    await act(async () => {});
-    expect(p().days[0].ex[1].n).toBe('New exercise');
-    await leave('bex-n-0-1', 'Face pull');
     await act(async () => {});
     expect(p().days[0].ex[1].n).toBe('Face pull');
     await fireEvent.press(screen.getByTestId('bday-del-0'));

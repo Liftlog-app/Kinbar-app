@@ -8,10 +8,11 @@ import { useData, useStore } from '../data';
 import { createCoach } from '../coach';
 import { ExercisePhoto, SwapSheet } from '../workout/parts';
 import { endWeekModel, endWeekPatch, reopenWeekPatch } from '../home/logic';
-import { EditField, IconBtn } from './fields';
+import { EditField, IconBtn, RenameRow } from './fields';
+import { ExerciseButton, ExercisePicker } from './ExercisePicker';
 import { BuilderEditor } from './BuilderEditor';
 import { builderSwapPatch, canBuild, convertPatch, isBuilder } from './builder';
-import { edits, editorDays, headModel, nowWeek, presetList, programSwapPatch, switchPatch, timelineModel, weekViewModel } from './logic';
+import { renameDayPatch, renamePlanPatch, edits, editorDays, headModel, nowWeek, presetList, programSwapPatch, switchPatch, timelineModel, weekViewModel } from './logic';
 
 const onColor = (c) => (/e0a800|e06a1a|eab|ffd/i.test(String(c)) ? '#13161b' : '#fff');
 
@@ -75,7 +76,7 @@ export function ProgramScreen({ now = () => Date.now() }) {
 
       <Card testID="program-head" style={{ gap: t.space.sm, borderTopWidth: 6, borderTopColor: head.per ? head.color : t.colors.text }}>
         <Text variant="label" tone="muted">{head.per ? head.eyebrow : 'Your plan'}</Text>
-        <Text variant="title" testID="program-name">{head.name}</Text>
+        <RenameRow key={'pn' + head.name} value={head.name} label="Rename plan" variant="title" maxLength={40} onCommit={(v) => save(renamePlanPatch(coach, v))} testID="program-name" />
         <Text tone="muted" testID="program-meta">{head.meta}</Text>
         {head.week ? <Text variant="bodyStrong" testID="program-b2-week">{head.week}</Text> : null}
         {head.per ? (
@@ -184,8 +185,8 @@ export function ProgramScreen({ now = () => Date.now() }) {
         {!week.days.length ? <Text tone="muted">No days in your program yet. Add one below.</Text> : null}
         {week.days.map((d) => (
           <Card key={d.k + d.di} testID={`pday-${d.di}`} style={{ gap: t.space.sm, borderLeftWidth: 6, borderLeftColor: d.color }}>
-            <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' }}>
-              <Text variant="heading">{d.name}</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: t.space.sm }}>
+              <RenameRow key={'pd' + d.name} value={d.name} label="Rename day" onCommit={(v) => save(renameDayPatch(coach, d.di, v))} testID={`pday-name-${d.di}`} />
               <Text variant={d.done ? 'bodyStrong' : 'body'} tone={d.done ? 'default' : 'muted'}>{d.meta}</Text>
             </View>
             {d.rows.length ? (
@@ -282,6 +283,8 @@ export function ProgramScreen({ now = () => Date.now() }) {
 
 function Editor({ coach, p, days, armed, setArmed, save }) {
   const t = useTheme();
+  const [picker, setPicker] = useState(null); // { di, ei } to change a lift, { di } to add one
+  const pickEx = picker && picker.ei != null && days[picker.di] ? days[picker.di].ex[picker.ei] : null;
   return (
     <View style={{ gap: t.space.md }} testID="program-editor">
       <Text variant="heading">Edit plan</Text>
@@ -292,7 +295,7 @@ function Editor({ coach, p, days, armed, setArmed, save }) {
       {days.map((d, di) => (
         <Card key={d.k} style={{ gap: t.space.sm, borderLeftWidth: 6, borderLeftColor: d.c }} testID={`edit-day-${di}`}>
           <View style={{ flexDirection: 'row', gap: t.space.sm, alignItems: 'center' }}>
-            <EditField key={d.n} value={d.n} label="Day name" maxLength={30} style={{ flex: 1 }} onCommit={(v) => save(edits.dayName(coach, di, v))} testID={`edit-dayname-${di}`} />
+            <RenameRow key={'en' + d.n} value={d.n} label="Rename day" onCommit={(v) => save(renameDayPatch(coach, di, v))} testID={`edit-dayname-${di}`} />
             <Button
               label={armed === 'day' + di ? 'Confirm' : 'Remove'}
               variant={armed === 'day' + di ? 'danger' : 'outline'}
@@ -312,7 +315,7 @@ function Editor({ coach, p, days, armed, setArmed, save }) {
             <View key={`${ei}|${e.n}|${e.sets}|${e.reps}`} style={{ gap: t.space.xs, paddingTop: t.space.xs, borderTopWidth: ei ? 1 : 0, borderTopColor: t.colors.border }}>
               <View style={{ flexDirection: 'row', gap: t.space.sm, alignItems: 'center' }}>
                 <ExercisePhoto coach={coach} name={e.n} />
-                <EditField value={e.n} label="Exercise name" maxLength={60} style={{ flex: 1 }} onCommit={(v) => save(edits.field(coach, di, ei, 'n', v))} testID={`edit-n-${di}-${ei}`} />
+                <ExerciseButton name={e.n} onPress={() => setPicker({ di, ei })} testID={`edit-n-${di}-${ei}`} />
               </View>
               <View style={{ flexDirection: 'row', gap: t.space.sm, alignItems: 'center' }}>
                 <Text variant="caption" tone="muted">Sets</Text>
@@ -326,10 +329,23 @@ function Editor({ coach, p, days, armed, setArmed, save }) {
               </View>
             </View>
           ))}
-          <Button label="+ Add exercise" variant="ghost" size="sm" onPress={() => save(edits.addEx(coach, di))} testID={`edit-addex-${di}`} />
+          <Button label="+ Add exercise" variant="ghost" size="sm" onPress={() => setPicker({ di })} testID={`edit-addex-${di}`} />
         </Card>
       ))}
       <Button label="+ Add day" variant="outline" block onPress={() => save(edits.addDay(coach))} testID="edit-addday" />
+      <ExercisePicker
+        coach={coach}
+        visible={!!picker}
+        current={pickEx ? pickEx.n : null}
+        title={pickEx ? `Change ${pickEx.n}` : picker ? `Add to ${days[picker.di] ? days[picker.di].n : 'day'}` : ''}
+        extra={days.flatMap((d) => d.ex.map((e) => e.n))}
+        onClose={() => setPicker(null)}
+        onPick={async (n) => {
+          const pk = picker;
+          setPicker(null);
+          await save(pk.ei != null ? edits.field(coach, pk.di, pk.ei, 'n', n) : edits.addEx(coach, pk.di, n));
+        }}
+      />
     </View>
   );
 }
