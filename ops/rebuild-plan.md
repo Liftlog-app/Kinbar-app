@@ -18,6 +18,8 @@ Owner: Nheil. Decided 2026-12-01 after the prototype scorecard (Expo 23 vs HTML 
 
 ## Steps
 
+> **Paused (Nheil, 2026-12-02):** no new steps for now. We polish one tab at a time, the tab Nheil picks, before going back to the steps below.
+
 - [x] **S0 Setup** · PR #15 · Needs: none · `mobile/` Expo project (app name "Kinbar", dev app ID `com.nheil.kinbar.dev`), Jest, `.github/workflows/mobile.yml` (tests on PRs touching `mobile/**`; on pushes to `main` touching `mobile/**`, build a debug-signed dev APK and publish a prerelease `kinbar-dev-N`), add `mobile/**` and `expo-proto/**` to `paths-ignore` in `build.yml`, and a "Mobile app" section in `CLAUDE.md`.
 - [x] **S1 Theme and components** · PR #16 · Needs: S0 · tokens from the brand sheet, Barlow fonts, base components (React Native Reusables style: Button, Card, Text, Input, Sheet, Chip), dark and light.
 - [x] **S2 App shell** · PR #17 · Needs: S1 · tab navigation (Home, Workout, Program, History, More), placeholder screens, chrome Progress bar app icon and splash.
