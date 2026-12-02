@@ -6,11 +6,17 @@
 
 // One exercise card. draft: what the lifter typed for this exercise ([{w, r, e}] strings),
 // extra: sets added with "+ Add set". Mirrors renderToday: S5 sets and suggestions, S7
-// warm-ups, plate math, the ghost race and swaps. Plateau hints, deload and back-off are S8.
-export function cardModel(coach, x, i, id, saved, draft = [], extra = 0) {
+// warm-ups, plate math, the ghost race and swaps; S8 plateau fixes (deload / back-off set),
+// the "add weight" hint and the PR-chance line. opts.dl / opts.bo: this lift is deloaded /
+// has a back-off set today. They must match the deloadNow / backoff maps given to
+// coach.set(), because the copied phWeights reads those for the placeholders.
+export function cardModel(coach, x0, i, id, saved, draft = [], extra = 0, opts = {}) {
+  const dl = !!opts.dl;
+  const bo = !!opts.bo;
+  const x = dl ? Object.assign({}, x0, { sets: Math.ceil(x0.sets / 2), note: 'Plateau deload: ~60% weight' }) : x0;
   const sv = (saved && saved.ex && (saved.ex[x.n] || (x.orig && saved.ex[x.orig]))) || [];
   const dr = draft || [];
-  const n = Math.max(x.sets || 0, sv.length, dr.length) + extra;
+  const n = Math.max((x.sets || 0) + (bo ? 1 : 0), sv.length, dr.length) + extra;
   const last = coach.lastFor(x.n, id, coach.__view().date);
   const pw = last && last.sets[0] ? last.sets[0].w : '';
   const val = (k, f) => (dr[k] && dr[k][f] != null ? dr[k][f] : sv[k] && sv[k][f] != null ? sv[k][f] : '');
@@ -27,15 +33,17 @@ export function cardModel(coach, x, i, id, saved, draft = [], extra = 0) {
   const g = coach.ghostFor(x.n, id);
   const rows = [];
   for (let k = 0; k < n; k++) {
+    const isB = bo && k === n - 1; // the back-off set: last row, "B", reps "max"
     const gw = val(k, 'w') !== '' ? val(k, 'w') : ph[k];
     rows.push({
       ghost: g ? coach.ghostCell(g, k, gw, val(k, 'r')) : null,
       k,
+      label: isB ? 'B' : String(k + 1),
       w: String(val(k, 'w')),
       r: String(val(k, 'r')),
       e: String(val(k, 'e')),
       phW: ph[k] === '' || ph[k] == null ? '' : String(ph[k]),
-      phR: coach.repsFor(x, k) ? String(coach.repsFor(x, k)) : '',
+      phR: isB ? 'max' : coach.repsFor(x, k) ? String(coach.repsFor(x, k)) : '',
       phE: reps0 ? String(coach.rpeFor(x)) : '',
       done: val(k, 'r') !== '' && +val(k, 'r') > 0,
     });
@@ -51,8 +59,14 @@ export function cardModel(coach, x, i, id, saved, draft = [], extra = 0) {
       : null,
     needsFirstSet: !!reps0 && !sg,
     ghostLabel: g ? g.lab : '',
-    // Warm-ups only before the first work set is logged, as in the HTML app.
-    warm: !x.test && !x.extra && !todaySets.length ? warmList(coach, x, sg ? sg.w(0) : pw, id) : null,
+    // Warm-ups only before the first work set is logged (and not on a deload), as in the HTML app.
+    warm: !dl && !x.test && !x.extra && !todaySets.length ? warmList(coach, x, sg ? sg.w(0) : pw, id) : null,
+    // Plateau fix, or else "you hit the top of the rep range: add weight" (renderToday's hint).
+    plat: platHint(coach, coach.plateau(x.n, coach.__view().date), x, { dl, bo }),
+    up: upHint(coach, x, last),
+    pr: prChance(coach, x, sg, i),
+    dl,
+    bo,
     canSwap: !x.extra && !x.porig,
   };
 }
@@ -194,4 +208,118 @@ export function weekLine(coach, saved, isToday) {
   else if (view.k === coach.nextDay() && !saved && isToday && W === coach.curW()) s += ' · up next';
   if (saved && saved.dur) s += ` · ${saved.dur} min`;
   return s;
+}
+
+// ---------- S8: readiness, plateau fixer, pain-aware swaps ----------
+
+// renderToday's "add weight" hint: every set of last time reached the top of the rep range.
+export function upHint(coach, x, last) {
+  if (!last) return '';
+  const tr = coach.topRep(x.reps);
+  const hitTop = tr && !x.test && !x.note && last.sets.length >= x.sets && last.sets.every((q) => q.r >= tr);
+  if (!hitTop) return '';
+  const u = coach.unit();
+  const inc = u === 'kg' ? (coach.LOWER.test(x.n) ? 5 : 2.5) : coach.LOWER.test(x.n) ? 10 : 5;
+  return `You hit the top of the rep range last time: add ${inc} ${u}.`;
+}
+
+// The HTML app's platHint as data. t: workouts since the last best (coach.plateau).
+// action: 'backoff' | 'swap' | 'deload' | null, the button under the fix.
+export function platHint(coach, t, x, { dl = false, bo = false } = {}) {
+  if (t < 2 || x.test || x.extra) return null;
+  const u = coach.unit();
+  let fix;
+  let action = null;
+  let actionLabel = '';
+  if (t === 2) {
+    const st = coach.barStep();
+    fix = coach.isBarbell(x.n)
+      ? `Next time add just ${st} ${u} (${st / 2} per side) instead of a full jump. Small plates count.`
+      : `Next time add just ${u === 'kg' ? '1 kg' : '2.5 lb'} instead of a full jump. Small plates count.`;
+  } else if (t === 3) {
+    fix = 'Add a back-off set: after your work sets, drop about 18% and do as many clean reps as you can.';
+    if (!bo) {
+      action = 'backoff';
+      actionLabel = 'Add back-off set';
+    }
+  } else if (t === 4) {
+    fix = 'Swap to a similar variation for 3–4 weeks, then come back to it.';
+    action = 'swap';
+    actionLabel = 'Swap it';
+  } else {
+    fix = 'Deload this lift today: half the sets at about 60% weight, then build back up.';
+    action = 'deload';
+    actionLabel = dl ? 'Undo deload' : 'Deload it today';
+  }
+  const low = coach.readyScore(coach.readyToday());
+  return {
+    t,
+    title: `Stalled for ${t} workouts.`,
+    fix: fix + (low != null && low <= 3 ? ' Low readiness today too: check sleep and food first.' : ''),
+    action,
+    actionLabel,
+  };
+}
+
+// The HTML app's prLine: on a great-readiness day (4.5+), the first lift gets one top set to try.
+export function prChance(coach, x, sg, i) {
+  if (i !== 0 || !sg || x.test) return null;
+  const v = coach.readyScore(coach.readyToday());
+  if (v == null || v < 4.5) return null;
+  const work = +sg.w(0) || 0;
+  const reps = coach.repsFor(x, 0);
+  const raw = sg.est / (1 + (reps + 0.5) / 30);
+  let top = coach.roundW(raw, x.n);
+  if (top <= work) top = coach.isBarbell(x.n) ? +(work + coach.barStep()).toFixed(2) : work + (coach.unit() === 'kg' ? 2.5 : 5);
+  // Coarse plates can force a big jump: no PR chance if rounding puts it over 5 % above.
+  if (top > Math.max(work, raw) * 1.05) return null;
+  return { w: top, reps, text: `PR chance: after your work sets, try one top set of ${top} ${coach.unit()} × ${reps} at RPE 9.5.` };
+}
+
+// The readiness chip once today's check is done: "Readiness 3.7/5 · targets −0.5 RPE".
+// tone: 'good' (PR day), 'warn' (targets lowered) or 'normal'.
+export function readyChip(coach) {
+  const rt = coach.readyToday();
+  if (!rt) return null;
+  const v = coach.readyScore(rt);
+  const adj = coach.readyAdj();
+  return {
+    score: v,
+    adj,
+    tone: v >= 4.5 ? 'good' : adj < 0 ? 'warn' : 'normal',
+    text: `Readiness ${v.toFixed(1)}/5 · ${adj < 0 ? `targets −${-adj} RPE` : v >= 4.5 ? 'PR day' : 'normal targets'}`,
+  };
+}
+
+// The three readiness questions, 1–5 each (renderToday's "How ready are you today?").
+export const READY_QS = [
+  ['sl', 'Sleep', 'bad', 'great'],
+  ['so', 'Soreness', 'very sore', 'fresh'],
+  ['en', 'Energy', 'drained', 'fired up'],
+];
+
+// Profile patch for "Set my targets", or null until all three are answered.
+export function readyPatch(date, r) {
+  if (!r || !r.sl || !r.so || !r.en) return null;
+  return { ready: { date, sl: r.sl, so: r.so, en: r.en } };
+}
+
+// Active pains, worst first: "Left knee 5/10, lower back 3/10" (the status chip).
+export function painStatus(coach) {
+  const act = Object.entries(coach.pains())
+    .filter(([, v]) => v && v.lvl > 0)
+    .sort((a, b) => b[1].lvl - a[1].lvl);
+  if (!act.length) return '';
+  return act
+    .map(([k, v]) => {
+      const l = coach.painLabel(k);
+      return l[0].toUpperCase() + l.slice(1) + ' ' + v.lvl + '/10';
+    })
+    .join(', ');
+}
+
+// Key for "Do it anyway" / "Ignore" on a pain-adjusted exercise (the HTML app's data-pover):
+// the session id plus the planned name, so the override lasts for this workout only.
+export function painKey(id, x) {
+  return id + '|' + (x.porig || x.n);
 }
