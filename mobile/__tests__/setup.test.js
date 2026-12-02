@@ -14,6 +14,6 @@ describe('S0 setup', () => {
 
   test('app renders', async () => {
     await render(<App />);
-    expect(screen.getByText('Kinbar')).toBeTruthy();
+    expect(screen.getByText('KINBAR')).toBeTruthy();
   });
 });
