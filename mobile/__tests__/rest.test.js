@@ -22,6 +22,8 @@ async function openWorkout(initial) {
   await render(<App store={store} />);
   await fireEvent.press(await screen.findByTestId('tab-Workout'));
   await screen.findByTestId('screen-Workout');
+  // The exercises live in focus mode: open it on the first one (like tapping it).
+  if (screen.queryByTestId('ex-0')) await fireEvent.press(screen.getByTestId('ex-0'));
   return store;
 }
 const type = (id, v) => fireEvent.changeText(screen.getByTestId(id), v);

@@ -17,6 +17,8 @@ async function openWorkout(initial) {
   await render(<App store={store} />);
   await fireEvent.press(await screen.findByTestId('tab-Workout'));
   await screen.findByTestId('screen-Workout');
+  // The exercises live in focus mode: open it on the first one (like tapping it).
+  if (screen.queryByTestId('ex-0')) await fireEvent.press(screen.getByTestId('ex-0'));
   return store;
 }
 
@@ -88,7 +90,7 @@ describe('S5 Workout screen', () => {
     await openWorkout();
     expect(screen.getAllByText('Push A', { exact: true }).length).toBeGreaterThan(0);
     expect(screen.getByTestId('week-line').props.children).toMatch(/^Week \d+ · /);
-    expect(screen.getByText('Bench press')).toBeTruthy();
+    expect(screen.getAllByText('Bench press').length).toBeGreaterThan(0);
     expect(screen.getByTestId('start')).toBeTruthy();
     expect(screen.getAllByText(/Log one set and the rest get weight suggestions/).length).toBeGreaterThan(0);
   });
@@ -98,10 +100,10 @@ describe('S5 Workout screen', () => {
     await fireEvent.press(screen.getByTestId('start'));
     let s = store.get().sessions['2026-12-02_pushA'];
     expect(s).toMatchObject({ live: true, start: T0, s: 'pushA', dn: 'Push A' });
-    expect(screen.getByTestId('live-clock').props.children).toBe('In progress 0:00');
+    expect(screen.getByTestId('live-clock').props.children).toBe('0:00');
 
     await advance(65e3);
-    expect(screen.getByTestId('live-clock').props.children).toBe('In progress 1:05');
+    expect(screen.getByTestId('live-clock').props.children).toBe('1:05');
 
     await type('w-0-0', '200');
     await type('r-0-0', '5');
@@ -125,7 +127,9 @@ describe('S5 Workout screen', () => {
     expect(s.live).toBe(false);
     expect(s.dur).toBeGreaterThanOrEqual(1);
     expect(screen.getByTestId('save-note').props.children).toBe(`Workout saved · ${s.dur} min`);
-    expect(screen.queryByTestId('start')).toBeNull(); // finished today: no second start
+    expect(screen.queryByTestId('focus')).toBeNull(); // ending leaves focus mode
+    expect(screen.queryByTestId('start')).toBeNull(); // finished today: no plain start…
+    expect(screen.getByTestId('start-again')).toBeTruthy(); // …but it can be done again
   });
 
   test('ending with no sets saves nothing', async () => {
@@ -170,7 +174,7 @@ describe('S5 Workout screen', () => {
     await type('r-0-0', '6');
     await fireEvent.press(screen.getByTestId('day-pullA'));
     expect(store.get().sessions['2026-12-02_pushA'].ex['Bench press']).toHaveLength(1);
-    expect(screen.getByText('Barbell row')).toBeTruthy();
+    expect(screen.getAllByText('Barbell row').length).toBeGreaterThan(0);
   });
 
   test('every set field is at least 44 px tall and labelled', async () => {
@@ -250,6 +254,7 @@ describe('Open-style Workout (2026-12-02)', () => {
     expect(glow.props.style.experimental_backgroundImage).toMatch(/^radial-gradient\(/);
     const picked = screen.getAllByRole('radio').find((r) => r.props.accessibilityState.checked);
     expect(picked).toBeTruthy();
-    expect(screen.getByTestId('sets-done').props.children).toBe(0);
+    expect(screen.getByTestId('meta-line').props.children).toMatch(/^\d+ exercises · \d+ sets$/);
+    expect(screen.getByTestId('focus-progress').props.style.width).toBe('0%');
   });
 });

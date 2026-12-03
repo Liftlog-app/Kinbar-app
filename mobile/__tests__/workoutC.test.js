@@ -26,6 +26,8 @@ async function openWorkout(initial) {
   await render(<App store={store} />);
   await fireEvent.press(await screen.findByTestId('tab-Workout'));
   await screen.findByTestId('screen-Workout');
+  // The exercises live in focus mode: open it on the first one (like tapping it).
+  if (screen.queryByTestId('ex-0')) await fireEvent.press(screen.getByTestId('ex-0'));
   return store;
 }
 const type = (id, v) => fireEvent.changeText(screen.getByTestId(id), v);
@@ -138,7 +140,7 @@ describe('S7 Workout screen', () => {
     await fireEvent.press(screen.getByTestId('swap-go'));
     await act(async () => {});
     expect(store.get().profile.swaps).toEqual({ 'pushA|Bench press': 'DB bench press' });
-    expect(screen.getByText('DB bench press')).toBeTruthy();
+    expect(screen.getAllByText('DB bench press').length).toBeGreaterThan(0);
     expect(screen.getByTestId('r-0-0').props.value).toBe('8');
     expect(screen.getByText(/swapped from Bench press/)).toBeTruthy();
 
