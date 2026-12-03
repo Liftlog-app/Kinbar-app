@@ -208,3 +208,14 @@ export function reportModel(coach, RW) {
       })),
   };
 }
+
+// More tab (Nheil, 2026-12-03): the short detail beside Program and History.
+export function moreModel(coach) {
+  const p = coach.prog();
+  const W = coach.curW();
+  const n = logged(coach).length;
+  return {
+    program: p.periodize ? `Week ${coach.wkOf(W)} of 15` : `Week ${W}`,
+    history: `${n} workout${n === 1 ? '' : 's'}`,
+  };
+}

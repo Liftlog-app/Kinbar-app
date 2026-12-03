@@ -93,3 +93,28 @@ export const CornerBloom = React.memo(function CornerBloom({ color, inner = 0.72
     </View>
   );
 });
+
+// Chalk mist (Nheil, 2026-12-03, More tab): no plate colour, just a soft haze of light
+// from the top, white on black (a faint grey on white in light mode). Phone-sized and
+// memoised like CornerBloom.
+export const TopMist = React.memo(function TopMist({ color = '#ffffff', inner = 0.2, mid = 0.05, radius = 460, height = 560, testID }) {
+  const id = useId();
+  const { width } = useWindowDimensions();
+  const h = Math.min(height, radius);
+  return (
+    <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: h }} testID={testID}>
+      <View pointerEvents="none" style={StyleSheet.absoluteFill} testID="glow" data-color={color}>
+        <Svg width={width} height={h}>
+          <Defs>
+            <RadialGradient id={id} gradientUnits="userSpaceOnUse" cx={width * 0.7} cy={-40} r={radius} fx={width * 0.7} fy={-40}>
+              <Stop offset="0" stopColor={color} stopOpacity={inner} />
+              <Stop offset="0.5" stopColor={color} stopOpacity={mid} />
+              <Stop offset="1" stopColor={color} stopOpacity={0} />
+            </RadialGradient>
+          </Defs>
+          <Rect x="0" y="0" width={width} height={h} fill={`url(#${id})`} />
+        </Svg>
+      </View>
+    </View>
+  );
+});

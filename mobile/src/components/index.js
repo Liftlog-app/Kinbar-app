@@ -4,4 +4,4 @@ export { Card } from './Card';
 export { Input } from './Input';
 export { Chip } from './Chip';
 export { Sheet } from './Sheet';
-export { CornerBloom, Glow } from './Glow';
+export { CornerBloom, Glow, TopMist } from './Glow';

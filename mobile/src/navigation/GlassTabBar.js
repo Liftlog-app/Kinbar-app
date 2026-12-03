@@ -11,8 +11,11 @@ import { MiniBar } from '../workout/MiniBar';
 // instead of a full-width bar. Icons only; a brighter glass bubble marks the active tab
 // and slides between them in step with the page swipe (it reads the pager's scroll
 // offset, native driver, so it never waits on JS). While a workout runs, its clock or
-// rest countdown sits at the left of the same pill. Real blur on iPhone; on Android a
-// translucent tint (live blur made the Workout tab lag there).
+// rest countdown sits at the left of the same pill.
+// Frosted (Nheil, 2026-12-03): whatever scrolls behind the pill is blurred, so text
+// under it melts into soft light instead of showing through sharp. iPhone and the web blur
+// natively; Android 12+ blurs only the pill-sized area under it (cheap, unlike the
+// full-screen blur that lagged before); older Android gets a near-solid glass instead.
 export const SLOT = 52;
 export const GAP = 4;
 // Room the pill takes at the bottom of a screen, on top of the safe-area inset.
@@ -22,17 +25,21 @@ export function useTabSpace() {
   return insets.bottom + TAB_BAR_SPACE;
 }
 
+const ANDROID_BLUR = Platform.OS === 'android' && Platform.Version >= 31;
+export const CAN_BLUR = Platform.OS !== 'android' || ANDROID_BLUR;
+
 export function glassColors(t) {
   const dark = t.mode === 'dark';
   return {
-    fill: dark ? 'rgba(28,30,34,0.55)' : 'rgba(255,255,255,0.62)',
+    // Tint laid over the blur; near-solid where there is no blur.
+    fill: CAN_BLUR ? (dark ? 'rgba(22,24,28,0.38)' : 'rgba(255,255,255,0.45)') : dark ? 'rgba(22,24,28,0.92)' : 'rgba(250,250,250,0.94)',
     border: dark ? 'rgba(255,255,255,0.16)' : 'rgba(0,0,0,0.08)',
     edge: dark ? 'rgba(255,255,255,0.28)' : 'rgba(255,255,255,0.9)',
     bubble: dark ? 'rgba(255,255,255,0.18)' : 'rgba(0,0,0,0.07)',
   };
 }
 
-export function GlassTabBar({ state, navigation, descriptors, bar, scrollX, pageW, tabs }) {
+export function GlassTabBar({ state, navigation, descriptors, bar, scrollX, pageW, tabs, blurTarget }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const g = glassColors(t);
@@ -69,14 +76,23 @@ export function GlassTabBar({ state, navigation, descriptors, bar, scrollX, page
           borderRadius: 30,
           borderWidth: 1,
           borderColor: g.border,
-          backgroundColor: Platform.OS === 'ios' ? 'transparent' : g.fill,
+          backgroundColor: 'transparent',
           overflow: 'hidden',
           boxShadow: t.mode === 'dark' ? '0 12px 32px rgba(0,0,0,0.45)' : '0 10px 28px rgba(0,0,0,0.12)',
         }}
       >
-        {Platform.OS === 'ios' ? (
-          <BlurView intensity={40} tint={t.mode === 'dark' ? 'dark' : 'light'} style={[StyleSheet.absoluteFill, { backgroundColor: t.mode === 'dark' ? 'rgba(28,30,34,0.25)' : 'rgba(255,255,255,0.35)' }]} />
+        {CAN_BLUR ? (
+          <BlurView
+            testID="tab-blur"
+            intensity={60}
+            tint={t.mode === 'dark' ? 'dark' : 'light'}
+            blurTarget={blurTarget}
+            blurMethod={ANDROID_BLUR ? 'dimezisBlurViewSdk31Plus' : 'none'}
+            blurReductionFactor={3}
+            style={StyleSheet.absoluteFill}
+          />
         ) : null}
+        <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: g.fill }]} />
         {/* A thin light line along the top edge, for the glass. */}
         <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 22, right: 22, height: 1, backgroundColor: g.edge, opacity: 0.6 }} />
         <MiniBar onOpen={() => navigation.navigate('Workout')} />
