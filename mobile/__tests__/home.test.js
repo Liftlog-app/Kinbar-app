@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, act } from '@testing-library/react-native';
+import { render, screen, fireEvent, act, within } from '@testing-library/react-native';
 import App from '../App';
 import { createStore, STORAGE_KEY } from '../src/data';
 import { createCoach } from '../src/coach';
@@ -148,7 +148,7 @@ describe('S9 Home screen', () => {
     await openHome();
     const home = screen.getByTestId('screen-Home');
     expect(home.props.scrollEventThrottle).toBe(16);
-    expect(screen.getByTestId('hero-glow').props.style.experimental_backgroundImage).toMatch(/^radial-gradient\(/);
+    expect(within(screen.getByTestId('hero-glow')).getByTestId('glow').props['data-color']).toMatch(/^#[0-9a-f]{6}$/i); // SVG glow in the plate colour
     await fireEvent.press(screen.getByTestId('pr-Bench press'));
     expect(await screen.findByRole('header', { name: 'History' })).toBeTruthy();
   });
