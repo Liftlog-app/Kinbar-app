@@ -1,22 +1,21 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Animated, Pressable, useWindowDimensions, View } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { useTheme } from '../theme';
-import { Button, Card, Sheet, Text } from '../components';
+import { Button, Sheet, Text } from '../components';
 import { useData, useStore } from '../data';
 import { createCoach } from '../coach';
 import { startWorkout, todayWeek } from '../workout/logic';
 import { openWorkoutDay } from '../workout/nav';
-import { ExercisePhoto } from '../workout/parts';
 import { blockModel, endWeekModel, endWeekPatch, heroModel, recentRecords, reopenWeekPatch, reportModel, tilesModel, weekModel } from './logic';
 
-// Text colour on a day colour: dark on the yellow Legs plate, white on the rest (HTML app's onC).
-const onColor = (c) => (/e0a800|e06a1a|eab|ffd/i.test(String(c)) ? '#13161b' : '#fff');
 const BLOCK_COLORS = ['#2a63d4', '#d8342c', '#e0a800', '#596170'];
 
-// Home tab (rebuild step S9): today's workout, this week with End week / Undo, streak,
-// the 15-week plan bar, recent records, and shortcuts including the weekly coach report.
+// Home tab (rebuild step S9, Open style 2026-12-02): today's workout as a tall hero with
+// the day's glow, the week as dots, workouts and streak with End week / Undo, the 15-week
+// plan bar, the latest record (opens History, where all records live) and the coach report.
 export function HomeScreen({ now = () => Date.now() }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
@@ -85,184 +84,200 @@ export function HomeScreen({ now = () => Date.now() }) {
     await store.putProfile(r.patch);
   }
 
-  return (
-    <ScrollView
-      testID="screen-Home"
-      style={{ flex: 1, backgroundColor: t.colors.bg }}
-      contentContainerStyle={{ padding: t.space.lg, paddingTop: insets.top + t.space.lg, paddingBottom: t.space.xxl, gap: t.space.lg }}
-    >
-      <Text variant="title">Home</Text>
-      {broken ? (
-        <Card testID="home-broken">
-          <Text tone="danger">Part of your saved program couldn't be read, so some of Home is hidden. Your workouts are safe. Open Program to check it.</Text>
-        </Card>
-      ) : null}
-      <Hero coach={coach} hero={hero} onStart={startNow} onGo={goWorkout} onProgram={() => nav.navigate('Program')} />
+  // Smooth scroll (Nheil, 2026-12-02): the hero lifts a little faster than the page, shrinks and fades,
+  // and each section below fades and slides in as it comes into view. Native driver only.
+  const { height: screenH } = useWindowDimensions();
+  const scrollY = useRef(new Animated.Value(0)).current;
+  const onScroll = useMemo(() => Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: true }), [scrollY]);
+  const heroH = Math.max(480, Math.round(screenH * 0.72));
+  const latest = prs[0];
+  const dayDot = (d) => (d.dots.length ? d.dots[0] : d.today ? t.colors.text : t.colors.border);
 
-      <Card testID="week-card" style={{ gap: t.space.md }}>
-        <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' }}>
-          <Text variant="heading">This week</Text>
-          <Text tone="muted" testID="week-count">
-            {week.label} · {week.count}
-            {week.planned ? ' of ' + week.planned : ''} workouts
-          </Text>
-        </View>
+  return (
+    <View style={{ flex: 1, backgroundColor: t.colors.bg }}>
+      {hero.kind !== 'empty' ? (
+        <Animated.View
+          pointerEvents="none"
+          testID="hero-glow"
+          style={{
+            position: 'absolute',
+            left: -120,
+            right: -120,
+            top: heroH * 0.15,
+            height: heroH,
+            experimental_backgroundImage: `radial-gradient(circle at 50% 55%, ${alpha(hero.color, t.mode === 'dark' ? 0.6 : 0.25)} 0%, ${alpha(hero.color, t.mode === 'dark' ? 0.2 : 0.08)} 42%, ${alpha(hero.color, 0)} 70%)`,
+            opacity: scrollY.interpolate({ inputRange: [0, heroH * 0.8], outputRange: [1, 0], extrapolate: 'clamp' }),
+            transform: [{ translateY: scrollY.interpolate({ inputRange: [0, heroH], outputRange: [0, -heroH * 0.35], extrapolate: 'clamp' }) }],
+          }}
+        />
+      ) : null}
+      <Animated.ScrollView
+        testID="screen-Home"
+        onScroll={onScroll}
+        scrollEventThrottle={16}
+        style={{ flex: 1 }}
+        contentContainerStyle={{ paddingHorizontal: t.space.xl, paddingTop: insets.top + t.space.lg, paddingBottom: t.space.xxl * 2 }}
+      >
+        <Text variant="hero" accessibilityRole="header" style={{ position: 'absolute', opacity: 0, height: 1 }}>Home</Text>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between' }} accessibilityRole="summary">
           {week.days.map((d) => (
             <View
               key={d.date}
               accessible
               accessibilityLabel={`${d.date}${d.dots.length ? `, ${d.dots.length} workout${d.dots.length > 1 ? 's' : ''}` : ''}`}
-              style={{
-                width: 40,
-                alignItems: 'center',
-                paddingVertical: t.space.xs,
-                borderRadius: t.radius.md,
-                gap: 2,
-                opacity: d.future ? 0.5 : 1,
-                borderWidth: d.today ? 2 : 0,
-                borderColor: t.colors.text,
-              }}
+              style={{ width: 40, alignItems: 'center', gap: t.space.sm, opacity: d.future ? 0.6 : 1 }}
             >
-              <Text variant="caption" tone="muted">{d.letter}</Text>
-              <Text variant="bodyStrong">{d.num}</Text>
-              <View style={{ flexDirection: 'row', gap: 3, height: 8, alignItems: 'center' }}>
-                {d.dots.length ? (
-                  d.dots.map((c, i) => <View key={i} style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: c }} />)
-                ) : (
-                  <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: t.colors.border }} />
-                )}
-              </View>
+              <Text variant="eyebrow" tone={d.today ? 'default' : 'muted'}>{d.letter}</Text>
+              <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: dayDot(d) }} />
             </View>
           ))}
         </View>
-        <View style={{ flexDirection: 'row', gap: t.space.sm }}>
-          <Stat value={String(week.streak)} label="week streak" testID="streak" />
-          <Stat value={week.vol.toLocaleString()} label={`${coach.unit()} lifted`} testID="volume" />
-          <Stat value={String(week.mins)} label="minutes" testID="minutes" />
-        </View>
-        <View style={{ gap: t.space.sm }}>
-          {ewMsg ? <Text tone="muted" accessibilityLiveRegion="polite" testID="ew-msg">{ewMsg}</Text> : null}
-          {!ew ? null : live ? (
-            <Text tone="muted">Finish your workout to end the week.</Text>
-          ) : (
-            <Button
-              label={armed ? ew.armedLabel : ew.endLabel}
-              variant={armed ? 'danger' : 'outline'}
-              block
-              onPress={endWeek}
-              testID="end-week"
-            />
-          )}
-          {ew && ew.undo ? <Button label={ew.undo.label} variant="ghost" size="sm" onPress={() => reopen(ew.undo.W)} testID="undo-week" /> : null}
-        </View>
-      </Card>
 
-      {block ? (
-        <Card testID="block-card" style={{ gap: t.space.sm }}>
-          <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' }}>
-            <Text variant="heading">Week {block.wk} of 15</Text>
-            <Text tone="muted">{block.phase}</Text>
-          </View>
-          <View style={{ flexDirection: 'row', gap: 3 }} accessible accessibilityLabel={`Week ${block.wk} of 15, ${block.phase}`}>
-            {block.bars.map((b, i) => (
-              <View
-                key={i}
-                style={{
-                  flex: 1,
-                  height: b.state === 'now' ? 14 : 10,
-                  borderRadius: 3,
-                  backgroundColor: BLOCK_COLORS[b.blk] || t.colors.border,
-                  opacity: b.state === 'next' ? 0.3 : 1,
-                  alignSelf: 'center',
-                }}
-              />
-            ))}
-          </View>
-          <Text tone="muted">{block.next}</Text>
-        </Card>
-      ) : null}
-
-      <Card testID="records-card" style={{ gap: t.space.sm }}>
-        <Text variant="heading">Recent records</Text>
-        {prs.length ? (
-          prs.map((r) => (
-            <View key={r.n} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.md }} testID={`pr-${r.n}`}>
-              <ExercisePhoto coach={coach} name={r.n} />
-              <View style={{ flex: 1 }}>
-                <Text variant="bodyStrong">{r.n}</Text>
-                <Text variant="caption" tone="muted">
-                  {r.when} · est. 1RM {r.est} {coach.unit()}
-                </Text>
-              </View>
-              <Text variant="bodyStrong" style={{ color: t.colors.ok }}>+{r.pct}%</Text>
-            </View>
-          ))
-        ) : (
-          <Text tone="muted">No new records in the last 3 weeks yet. They show up here when a lift beats its best.</Text>
-        )}
-      </Card>
-
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }}>
-        <Tile title="Coach report" sub={tiles.report.label} onPress={() => setReportW(tiles.report.RW)} testID="tile-report" />
-        <Tile title="Program" sub={tiles.program} onPress={() => nav.navigate('Program')} testID="tile-program" />
-        <Tile title="History" sub={tiles.history} onPress={() => nav.navigate('History')} testID="tile-history" />
-        <Tile title="Body" sub={tiles.body} onPress={() => nav.navigate('More')} testID="tile-body" />
-      </View>
-
-      <ReportSheet coach={coach} RW={reportW} onClose={() => setReportW(null)} onMove={setReportW} />
-    </ScrollView>
-  );
-}
-
-function Hero({ coach, hero, onStart, onGo, onProgram }) {
-  const t = useTheme();
-  if (hero.kind === 'empty') {
-    return (
-      <View testID="hero" style={{ backgroundColor: '#596170', borderRadius: t.radius.card, padding: t.space.lg, gap: t.space.sm }}>
-        <Text variant="label" style={{ color: '#fff' }}>Today</Text>
-        <Text variant="title" style={{ color: '#fff' }}>No days in your program yet</Text>
-        <Button label="Build your program" variant="secondary" onPress={onProgram} />
-      </View>
-    );
-  }
-  const fg = onColor(hero.color);
-  const btn = { backgroundColor: fg, borderColor: fg };
-  const btnText = hero.color;
-  return (
-    <View testID="hero" style={{ backgroundColor: hero.color, borderRadius: t.radius.card, padding: t.space.lg, gap: t.space.sm }}>
-      {hero.kind === 'live' ? (
-        <>
-          <Text variant="label" style={{ color: fg }}>● Workout in progress</Text>
-          <Text variant="title" style={{ color: fg }}>{hero.name}</Text>
-          <Text style={{ color: fg }} testID="hero-live">
-            {coach.mmss(hero.age / 1000)} · {hero.sets} sets logged
+        {broken ? (
+          <Text tone="danger" testID="home-broken" style={{ marginTop: t.space.xl }}>
+            Part of your saved program couldn't be read, so some of Home is hidden. Your workouts are safe. Open Program to check it.
           </Text>
-          <HeroButton label="Continue workout" onPress={() => onGo(hero.k)} style={btn} color={btnText} testID="hero-continue" />
-        </>
-      ) : (
-        <>
-          <View style={{ flexDirection: 'row', gap: t.space.md }}>
-            <View style={{ flex: 1, gap: t.space.xs }}>
-              <Text variant="label" style={{ color: fg }} testID="hero-eyebrow">{hero.eyebrow}</Text>
-              <Text variant="title" style={{ color: fg }}>{hero.name}</Text>
-              <Text style={{ color: fg }} testID="hero-meta">{hero.meta}</Text>
-              <Text variant="caption" style={{ color: fg, opacity: 0.85 }}>{hero.names}</Text>
+        ) : null}
+
+        <Animated.View
+          style={{
+            minHeight: heroH - insets.top - 40,
+            justifyContent: 'flex-end',
+            paddingBottom: t.space.xxl,
+            opacity: scrollY.interpolate({ inputRange: [0, heroH * 0.55], outputRange: [1, 0], extrapolate: 'clamp' }),
+            transform: [
+              { translateY: scrollY.interpolate({ inputRange: [0, heroH], outputRange: [0, -40], extrapolate: 'clamp' }) },
+              { scale: scrollY.interpolate({ inputRange: [0, heroH], outputRange: [1, 0.94], extrapolate: 'clamp' }) },
+            ],
+          }}
+        >
+          <Hero coach={coach} hero={hero} onStart={startNow} onGo={goWorkout} onProgram={() => nav.navigate('Program')} />
+        </Animated.View>
+
+        <Reveal scrollY={scrollY} screenH={screenH} testID="week-card">
+          <Text variant="eyebrow" tone="muted" testID="week-count">
+            {week.label} · {week.count}
+            {week.planned ? ' of ' + week.planned : ''} workouts
+          </Text>
+          <View style={{ flexDirection: 'row', marginTop: t.space.lg }}>
+            <BigStat value={String(week.count)} of={week.planned ? '/' + week.planned : ''} label="Workouts" />
+            <BigStat value={String(week.streak)} label="Week streak" testID="streak" />
+          </View>
+          <View style={{ marginTop: t.space.md, gap: t.space.xs }}>
+            {ewMsg ? <Text variant="caption" tone="muted" accessibilityLiveRegion="polite" testID="ew-msg">{ewMsg}</Text> : null}
+            {!ew ? null : live ? (
+              <Text variant="caption" tone="muted">Finish your workout to end the week.</Text>
+            ) : (
+              <LinkText label={armed ? ew.armedLabel : ew.endLabel} danger={armed} onPress={endWeek} testID="end-week" />
+            )}
+            {ew && ew.undo ? <LinkText label={ew.undo.label} onPress={() => reopen(ew.undo.W)} testID="undo-week" /> : null}
+          </View>
+        </Reveal>
+
+        {block ? (
+          <Reveal scrollY={scrollY} screenH={screenH} testID="block-card">
+            <View style={{ flexDirection: 'row', gap: 4, alignItems: 'center', height: 16 }} accessible accessibilityLabel={`Week ${block.wk} of 15, ${block.phase}`}>
+              {block.bars.map((b, i) => (
+                <View
+                  key={i}
+                  style={{
+                    flex: 1,
+                    height: b.state === 'now' ? 14 : 8,
+                    borderRadius: 2,
+                    backgroundColor: BLOCK_COLORS[b.blk] || t.colors.border,
+                    opacity: b.state === 'next' ? 0.3 : 1,
+                  }}
+                />
+              ))}
             </View>
-            {hero.photo ? <ExercisePhoto coach={coach} name={hero.photo} size={64} /> : null}
-          </View>
-          <View style={{ flexDirection: 'row', gap: t.space.sm, marginTop: t.space.xs }}>
-            <HeroButton label="Start workout" onPress={() => onStart(hero.k)} style={btn} color={btnText} testID="hero-start" />
-            <HeroButton label="Preview" onPress={() => onGo(hero.k)} style={{ borderColor: fg }} color={fg} testID="hero-preview" />
-          </View>
-          {hero.doneLine ? <Text style={{ color: fg }}>{hero.doneLine}</Text> : null}
-        </>
-      )}
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: t.space.md }}>
+              <Text variant="eyebrow" tone="muted">Block · Week {block.wk} of 15</Text>
+              <Text variant="eyebrow" tone="muted">{block.phase}</Text>
+            </View>
+          </Reveal>
+        ) : null}
+
+        <Reveal scrollY={scrollY} screenH={screenH} testID="records-card">
+          <Text variant="eyebrow" tone="muted">Latest record</Text>
+          {latest ? (
+            <Pressable
+              onPress={() => nav.navigate('History')}
+              accessibilityRole="button"
+              accessibilityLabel={`${latest.n}, up ${latest.pct} percent. See all records in History`}
+              testID={`pr-${latest.n}`}
+              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'flex-end', gap: t.space.md, marginTop: t.space.md, minHeight: t.tap, opacity: pressed ? 0.6 : 1 })}
+            >
+              <View style={{ flex: 1, gap: t.space.xs }}>
+                <Text variant="name" style={{ fontSize: 24, lineHeight: 30 }}>{latest.n}</Text>
+                <Text variant="eyebrow" tone="muted">{latest.when} · est. 1RM {latest.est} {coach.unit()}</Text>
+              </View>
+              <Text variant="name" style={{ fontSize: 24, lineHeight: 30, color: t.colors.ok }}>+{latest.pct}%</Text>
+              <Ionicons name="chevron-forward" size={18} color={t.colors.hint} style={{ marginBottom: 6 }} />
+            </Pressable>
+          ) : (
+            <Text tone="muted" style={{ marginTop: t.space.md }}>No new records in the last 3 weeks yet. They show up here when a lift beats its best.</Text>
+          )}
+        </Reveal>
+
+        <Reveal scrollY={scrollY} screenH={screenH}>
+          <Pressable
+            onPress={() => setReportW(tiles.report.RW)}
+            accessibilityRole="button"
+            accessibilityLabel={`Coach report, ${tiles.report.label}`}
+            testID="tile-report"
+            style={({ pressed }) => ({ minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: t.space.md, borderTopWidth: 1, borderBottomWidth: 1, borderColor: t.colors.border, opacity: pressed ? 0.6 : 1 })}
+          >
+            <Text variant="name" numberOfLines={1}>Coach report</Text>
+            <Text variant="eyebrow" tone="muted" numberOfLines={1} style={{ flex: 1, textAlign: 'right' }}>{tiles.report.label} →</Text>
+          </Pressable>
+        </Reveal>
+
+        <ReportSheet coach={coach} RW={reportW} onClose={() => setReportW(null)} onMove={setReportW} />
+      </Animated.ScrollView>
     </View>
   );
 }
 
-function HeroButton({ label, onPress, style, color, testID }) {
+// "#d8342c" + alpha → "#d8342cRR". Other colour formats pass through.
+function alpha(c, a) {
+  if (!/^#[0-9a-f]{6}$/i.test(c || '')) return c;
+  return c + Math.round(a * 255).toString(16).padStart(2, '0');
+}
+
+// A section below the hero: a wide gap above, and it fades and slides up as it scrolls in.
+// Sections already on screen at the start show fully.
+function Reveal({ scrollY, screenH, children, testID }) {
+  const t = useTheme();
+  const [y, setY] = useState(0);
+  const start = y - screenH; // scroll offset where the section's top reaches the bottom edge
+  return (
+    <Animated.View
+      testID={testID}
+      onLayout={(e) => setY(e.nativeEvent.layout.y)}
+      style={{
+        marginTop: t.space.xxl * 2,
+        opacity: scrollY.interpolate({ inputRange: [start, start + 140], outputRange: [0, 1], extrapolate: 'clamp' }),
+        transform: [{ translateY: scrollY.interpolate({ inputRange: [start, start + 140], outputRange: [28, 0], extrapolate: 'clamp' }) }],
+      }}
+    >
+      {children}
+    </Animated.View>
+  );
+}
+
+function BigStat({ value, of = '', label, testID }) {
+  return (
+    <View style={{ flex: 1 }}>
+      <Text>
+        <Text variant="hero" style={{ fontSize: 40, lineHeight: 46 }} testID={testID}>{value}</Text>
+        {of ? <Text variant="name" tone="muted">{of}</Text> : null}
+      </Text>
+      <Text variant="eyebrow" tone="muted">{label}</Text>
+    </View>
+  );
+}
+
+function LinkText({ label, onPress, danger, testID }) {
   const t = useTheme();
   return (
     <Pressable
@@ -270,33 +285,76 @@ function HeroButton({ label, onPress, style, color, testID }) {
       accessibilityRole="button"
       accessibilityLabel={label}
       testID={testID}
-      style={({ pressed }) => [
-        { minHeight: t.tap + 4, paddingHorizontal: t.space.lg, borderRadius: t.radius.md, borderWidth: 2, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.8 : 1 },
-        style,
-      ]}
+      hitSlop={4}
+      style={({ pressed }) => ({ minHeight: t.tap, justifyContent: 'center', alignSelf: 'flex-start', opacity: pressed ? 0.6 : 1 })}
     >
-      <Text variant="bodyStrong" style={{ color }}>{label}</Text>
+      <Text variant="eyebrow" style={{ color: danger ? t.colors.danger : t.colors.text }}>{label}</Text>
     </Pressable>
   );
 }
 
-function Stat({ value, label, testID }) {
+// Today's workout, Open style: no box, the day's colour glows behind it (see HomeScreen),
+// a small capital eyebrow, a very big name and a round white play button.
+function Hero({ coach, hero, onStart, onGo, onProgram }) {
   const t = useTheme();
+  if (hero.kind === 'empty') {
+    return (
+      <View testID="hero" style={{ gap: t.space.md }}>
+        <Text variant="eyebrow" tone="muted">Today</Text>
+        <Text variant="hero">No days in your program yet</Text>
+        <Button label="Build your program" onPress={onProgram} style={{ borderRadius: t.radius.pill }} />
+      </View>
+    );
+  }
+  const big = { fontSize: 72, lineHeight: 74, letterSpacing: -1.5, textTransform: 'uppercase' };
+  const eyebrow = (text, testID) => (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
+      <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: hero.color, boxShadow: `0 0 10px ${alpha(hero.color, 0.9)}` }} />
+      <Text variant="eyebrow" tone="muted" testID={testID} style={{ flex: 1 }}>{text}</Text>
+    </View>
+  );
+  if (hero.kind === 'live') {
+    return (
+      <View testID="hero" style={{ gap: t.space.md }}>
+        {eyebrow('Workout in progress')}
+        <Text variant="hero" style={big} adjustsFontSizeToFit numberOfLines={2}>{hero.name}</Text>
+        <Text tone="muted" testID="hero-live">
+          {coach.mmss(hero.age / 1000)} · {hero.sets} sets logged
+        </Text>
+        <PlayRow label="Continue workout" onPress={() => onGo(hero.k)} color={hero.color} testID="hero-continue" />
+      </View>
+    );
+  }
   return (
-    <View style={{ flex: 1, backgroundColor: t.colors.surfaceAlt, borderRadius: t.radius.md, padding: t.space.sm, alignItems: 'center' }}>
-      <Text variant="title" testID={testID}>{value}</Text>
-      <Text variant="caption" tone="muted">{label}</Text>
+    <View testID="hero" style={{ gap: t.space.md }}>
+      {eyebrow(hero.eyebrow, 'hero-eyebrow')}
+      <Text variant="hero" style={big} adjustsFontSizeToFit numberOfLines={2}>{hero.name}</Text>
+      <Text tone="muted" testID="hero-meta">{hero.meta}</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: t.space.xl }}>
+        <PlayRow label="Start workout" onPress={() => onStart(hero.k)} color={hero.color} testID="hero-start" />
+        <LinkText label="Preview" onPress={() => onGo(hero.k)} testID="hero-preview" />
+      </View>
+      {hero.doneLine ? <Text tone="muted">{hero.doneLine}</Text> : null}
     </View>
   );
 }
 
-function Tile({ title, sub, onPress, testID }) {
+// Round white play button with its label beside it (Open's player button).
+function PlayRow({ label, onPress, color, testID }) {
   const t = useTheme();
   return (
-    <Card onPress={onPress} accessibilityLabel={`${title}, ${sub}`} testID={testID} style={{ width: '48.5%', flexGrow: 1, padding: t.space.md, gap: 2 }}>
-      <Text variant="bodyStrong">{title}</Text>
-      <Text variant="caption" tone="muted" numberOfLines={2}>{sub}</Text>
-    </Card>
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      testID={testID}
+      style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: t.space.md, opacity: pressed ? 0.8 : 1, transform: [{ scale: pressed ? 0.97 : 1 }] })}
+    >
+      <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: t.colors.primary, alignItems: 'center', justifyContent: 'center', boxShadow: `0 0 28px ${alpha(color, 0.6)}` }}>
+        <Ionicons name="play" size={26} color={t.colors.onPrimary} style={{ marginLeft: 3 }} />
+      </View>
+      <Text variant="name" style={{ fontSize: 18 }}>{label}</Text>
+    </Pressable>
   );
 }
 
