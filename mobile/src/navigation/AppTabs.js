@@ -2,7 +2,6 @@ import React, { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { SafeAreaInsetsContext, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
-import { BottomTabBar, createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { NavigationContainer, DarkTheme, DefaultTheme } from '@react-navigation/native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useTheme } from '../theme';
@@ -12,11 +11,13 @@ import { MoreScreen } from '../screens/MoreScreen';
 import { WorkoutScreen } from '../workout/WorkoutScreen';
 import { HomeScreen } from '../home/HomeScreen';
 import { ProgramScreen } from '../program/ProgramScreen';
-import { TABS } from './tabs';
-import { MiniBar } from '../workout/MiniBar';
+import { BAR_TABS, TABS } from './tabs';
+import { createSwipeTabNavigator } from './SwipeTabs';
+import { GlassTabBar } from './GlassTabBar';
 import { resetFocus } from '../workout/nav';
 
-const Tab = createBottomTabNavigator();
+const Tab = createSwipeTabNavigator();
+const BAR_NAMES = BAR_TABS.map((x) => x.name);
 
 // React Navigation theme built from the Kinbar tokens, so the navigator's own
 // backgrounds match the app and nothing flashes white between tabs in dark mode.
@@ -76,53 +77,19 @@ function screenFor(tab) {
 }
 const SCREENS = Object.fromEntries(TABS.map((tab) => [tab.name, screenFor(tab)]));
 
-// The tab bar, with the running-workout mini bar on top of it on every tab but Workout
-// (Workout has its own "Back to workout" button).
-function TabBarWithMini(props) {
-  const route = props.state.routes[props.state.index];
-  return (
-    <View>
-      {route && route.name !== 'Workout' ? <MiniBar onOpen={() => props.navigation.navigate('Workout')} /> : null}
-      <BottomTabBar {...props} />
-    </View>
-  );
-}
-
 export function AppTabs() {
   // A fresh app starts with focus mode closed (the workout itself lives in the data).
   useState(() => resetFocus());
   const t = useTheme();
   const theme = useMemo(() => navTheme(t), [t]);
-  const label = t.type('eyebrow');
   return (
     <NavigationContainer theme={theme}>
       <Tab.Navigator
         initialRouteName="Home"
         backBehavior="history"
-        tabBar={(props) => <TabBarWithMini {...props} />}
-        screenOptions={({ route }) => {
-          const tab = TABS.find((x) => x.name === route.name);
-          return {
-            headerShown: false,
-            // Open-style bar: on the page background, a hairline on top, thin outline
-            // icons, small spaced capitals; the active tab in Chalk (Iron in light mode).
-            tabBarActiveTintColor: t.colors.text,
-            tabBarInactiveTintColor: t.colors.hint,
-            tabBarStyle: { backgroundColor: t.colors.bg, borderTopColor: t.colors.border, borderTopWidth: 1, elevation: 0 },
-            tabBarItemStyle: tab.hidden ? { display: 'none' } : { minHeight: t.tap },
-            ...(tab.hidden ? { tabBarButton: () => null } : null),
-            tabBarLabelStyle: {
-              fontSize: 11,
-              lineHeight: 14,
-              letterSpacing: 1.4,
-              textTransform: 'uppercase',
-              ...(t.fontsLoaded ? { fontFamily: label.fontFamily } : { fontWeight: '600' }),
-            },
-            tabBarAllowFontScaling: false,
-            tabBarButtonTestID: `tab-${tab.name}`,
-            tabBarIcon: ({ color }) => <Ionicons name={`${tab.icon}-outline`} size={24} color={color} />,
-          };
-        }}
+        barNames={BAR_NAMES}
+        tabBar={(props) => <GlassTabBar {...props} tabs={TABS} />}
+        screenOptions={({ route }) => ({ title: route.name })}
       >
         {TABS.map((tab) => (
           <Tab.Screen key={tab.name} name={tab.name} component={SCREENS[tab.name]} />

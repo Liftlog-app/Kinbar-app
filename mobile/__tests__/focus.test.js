@@ -126,7 +126,8 @@ describe('Mini bar', () => {
     await advance(2600);
     await leave('r-0-0', '5'); // reps for a set start the rest timer
     await fireEvent.press(screen.getByTestId('focus-exit'));
-    expect(screen.queryByTestId('mini-bar')).toBeNull(); // not on the Workout tab itself
+    // Floating tab bar (2026-12-03): the timer lives inside the tab pill, on every tab.
+    expect(screen.getByTestId('mini-bar')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('tab-Home'));
     expect(screen.getByTestId('mini-bar')).toBeTruthy();
     expect(screen.getByTestId('mini-clock').props.children).toMatch(/^Rest \d:\d\d$/);

@@ -10,6 +10,7 @@ import { createCoach } from '../coach';
 import { startWorkout, todayWeek } from '../workout/logic';
 import { openFocus, openWorkoutDay } from '../workout/nav';
 import { blockModel, endWeekModel, endWeekPatch, heroModel, recentRecords, reopenWeekPatch, reportModel, tilesModel, weekModel } from './logic';
+import { useTabSpace } from '../navigation/GlassTabBar';
 
 const BLOCK_COLORS = ['#2a63d4', '#d8342c', '#e0a800', '#596170'];
 
@@ -19,6 +20,7 @@ const BLOCK_COLORS = ['#2a63d4', '#d8342c', '#e0a800', '#596170'];
 export function HomeScreen({ now = () => Date.now() }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
+  const tabSpace = useTabSpace();
   const nav = useNavigation();
   const store = useStore();
   const { data } = useData();
@@ -121,7 +123,7 @@ export function HomeScreen({ now = () => Date.now() }) {
         onScroll={onScroll}
         scrollEventThrottle={16}
         style={{ flex: 1 }}
-        contentContainerStyle={{ paddingHorizontal: t.space.xl, paddingTop: insets.top + t.space.lg, paddingBottom: t.space.xxl * 2 }}
+        contentContainerStyle={{ paddingHorizontal: t.space.xl, paddingTop: insets.top + t.space.lg, paddingBottom: t.space.xxl * 2 + tabSpace }}
       >
         <Text variant="hero" accessibilityRole="header" style={{ position: 'absolute', opacity: 0, height: 1 }}>Home</Text>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between' }} accessibilityRole="summary">

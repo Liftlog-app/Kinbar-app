@@ -3,6 +3,7 @@ import { Image, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme';
 import { Card, Text } from '../components';
+import { useTabSpace } from '../navigation/GlassTabBar';
 
 const MARK = {
   dark: require('../../assets/splash-icon.png'),
@@ -13,6 +14,7 @@ const MARK = {
 export function PlaceholderScreen({ tab, children }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
+  const tabSpace = useTabSpace();
   return (
     <ScrollView
       testID={`screen-${tab.name}`}
@@ -20,7 +22,7 @@ export function PlaceholderScreen({ tab, children }) {
       contentContainerStyle={{
         padding: t.space.lg,
         paddingTop: insets.top + t.space.lg,
-        paddingBottom: t.space.xxl,
+        paddingBottom: t.space.xxl + tabSpace,
         gap: t.space.lg,
       }}
     >

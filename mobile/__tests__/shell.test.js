@@ -53,9 +53,10 @@ describe('S2 app shell', () => {
     await render(<App />);
     await screen.findByRole('header', { name: 'Home' });
     for (const tab of BAR_TABS) {
-      // The button fills its tab item (flex 1), and the item has the 44 px minimum.
-      const item = screen.getByTestId(`tab-${tab.name}`).parent;
-      expect(StyleSheet.flatten(item.props.style).minHeight).toBeGreaterThanOrEqual(44);
+      // Floating glass pill (2026-12-03): each tab is a 52 x 48 px button.
+      const st = StyleSheet.flatten(screen.getByTestId(`tab-${tab.name}`).props.style);
+      expect(st.height).toBeGreaterThanOrEqual(44);
+      expect(st.width).toBeGreaterThanOrEqual(44);
     }
   });
 

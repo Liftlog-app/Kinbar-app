@@ -15,6 +15,7 @@ import { closeFocus, openFocus, setFocusProgress, useFocus, useWorkoutDayRequest
 import { restView, useRestState } from './rest';
 import { RestBar } from './RestBar';
 import { useKeepAwakeWhile } from '../device/keepAwake';
+import { useTabSpace } from '../navigation/GlassTabBar';
 
 const AUTOSAVE_MS = 1200; // same delay as the HTML app
 
@@ -30,6 +31,7 @@ export function WorkoutScreen({ now = () => Date.now(), restTimer }) {
   const rest = restTimer || getRestTimer();
   const t = useTheme();
   const insets = useSafeAreaInsets();
+  const tabSpace = useTabSpace();
   const store = useStore();
   const { data } = useData();
   const coach = useMemo(() => createCoach({ now }), [now]);
@@ -561,7 +563,7 @@ export function WorkoutScreen({ now = () => Date.now(), restTimer }) {
       <ScrollView
         testID="screen-Workout"
         style={{ flex: 1 }}
-        contentContainerStyle={{ paddingHorizontal: t.space.xl, paddingTop: insets.top + t.space.lg, paddingBottom: t.space.xxl + (resting && !focusShown ? 96 : 0), gap: t.space.xl }}
+        contentContainerStyle={{ paddingHorizontal: t.space.xl, paddingTop: insets.top + t.space.lg, paddingBottom: t.space.xxl + tabSpace + (resting && !focusShown ? 96 : 0), gap: t.space.xl }}
         keyboardShouldPersistTaps="handled"
       >
         {/* Top row: the week line, and readiness behind a small pulse icon. */}
@@ -686,7 +688,7 @@ export function WorkoutScreen({ now = () => Date.now(), restTimer }) {
           </View>
         ) : null}
       </ScrollView>
-      {focusShown ? null : <RestBar timer={rest} now={now} coach={coach} />}
+      {focusShown ? null : <RestBar timer={rest} now={now} coach={coach} bottomInset={tabSpace} />}
       {focusShown ? null : swapSheet}
       <Sheet visible={dayOpen} onClose={() => setDayOpen(false)} title="This week" testID="day-sheet">
         <View accessibilityRole="radiogroup">
