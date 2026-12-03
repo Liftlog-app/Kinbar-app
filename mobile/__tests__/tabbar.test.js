@@ -61,3 +61,32 @@ test('tapping a tab still works, and More opens Program over the pager', async (
   await fireEvent.press(screen.getByTestId('back-More'));
   expect(selected('More')).toBe(true);
 });
+
+// Frosted pill (Nheil, 2026-12-03): what scrolls behind the pill is blurred (iPhone/web
+// natively, Android 12+ through a BlurTargetView around the pages).
+test('the pill has a blur layer under its tint', async () => {
+  await openApp();
+  expect(screen.getByTestId('tab-blur')).toBeTruthy();
+});
+
+// More, "Simplest" + Chalk mist (Nheil, 2026-12-03).
+test('More shows where you are next to Program and History, with no lines', async () => {
+  await openApp();
+  await fireEvent.press(screen.getByTestId('tab-More'));
+  expect(screen.getByTestId('more-mist')).toBeTruthy();
+  expect(screen.getByTestId('more-Program-detail').props.children).toMatch(/^Week \d+/);
+  expect(screen.getByTestId('more-History-detail').props.children).toBe('0 workouts');
+  const st = StyleSheet.flatten(screen.getByTestId('more-Program').props.style);
+  expect(st.borderBottomWidth || 0).toBe(0);
+});
+
+test('the Units switch saves lb or kg to the profile', async () => {
+  const store = await openApp();
+  await fireEvent.press(screen.getByTestId('tab-More'));
+  expect(screen.getByTestId('units-lb').props.accessibilityState.checked).toBe(true);
+  await fireEvent.press(screen.getByTestId('units-kg'));
+  expect(store.get().profile.unit).toBe('kg');
+  expect(screen.getByTestId('units-kg').props.accessibilityState.checked).toBe(true);
+  await fireEvent.press(screen.getByTestId('units-lb'));
+  expect(store.get().profile.unit).toBe('lb');
+});
