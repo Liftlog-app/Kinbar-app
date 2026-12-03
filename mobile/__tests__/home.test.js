@@ -151,6 +151,7 @@ describe('S9 Home screen', () => {
     const home = screen.getByTestId('screen-Home');
     expect(home.props.scrollEventThrottle).toBe(16);
     expect(within(screen.getByTestId('hero-glow')).getByTestId('glow').props['data-color']).toMatch(/^#[0-9a-f]{6}$/i); // SVG glow in the plate colour
+    expect(within(screen.getByTestId('hero-glow')).getByTestId('glow').props['data-breathe']).toBe(true); // it slowly breathes
     await fireEvent.press(screen.getByTestId('pr-Bench press'));
     expect(await screen.findByRole('header', { name: 'History' })).toBeTruthy();
   });

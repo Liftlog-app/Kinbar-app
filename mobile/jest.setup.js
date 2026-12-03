@@ -40,3 +40,8 @@ jest.mock('expo-notifications', () => {
     SchedulableTriggerInputTypes: { TIME_INTERVAL: 'timeInterval' },
   };
 });
+
+// Breathing glows loop forever; with fake timers that makes long time jumps slow. Tests run
+// as if the phone asked for reduced motion (glows stay still); glow.test.js turns it back on.
+const { AccessibilityInfo } = require('react-native');
+jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockImplementation(async () => true);

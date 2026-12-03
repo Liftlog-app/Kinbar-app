@@ -113,7 +113,7 @@ export function HomeScreen({ now = () => Date.now() }) {
             transform: [{ translateY: scrollY.interpolate({ inputRange: [0, heroH], outputRange: [0, -heroH * 0.35], extrapolate: 'clamp' }) }],
           }}
         >
-          <Glow color={hero.color} inner={t.mode === 'dark' ? 0.6 : 0.25} mid={t.mode === 'dark' ? 0.2 : 0.08} midAt={0.42} fade={0.7} cy={0.55} />
+          <Glow color={hero.color} inner={t.mode === 'dark' ? 0.6 : 0.25} mid={t.mode === 'dark' ? 0.2 : 0.08} midAt={0.42} fade={0.7} cy={0.55} breathe />
         </Animated.View>
       ) : null}
       <Animated.ScrollView
