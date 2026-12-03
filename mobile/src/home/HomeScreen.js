@@ -8,7 +8,7 @@ import { Button, Sheet, Text } from '../components';
 import { useData, useStore } from '../data';
 import { createCoach } from '../coach';
 import { startWorkout, todayWeek } from '../workout/logic';
-import { openWorkoutDay } from '../workout/nav';
+import { openFocus, openWorkoutDay } from '../workout/nav';
 import { blockModel, endWeekModel, endWeekPatch, heroModel, recentRecords, reopenWeekPatch, reportModel, tilesModel, weekModel } from './logic';
 
 const BLOCK_COLORS = ['#2a63d4', '#d8342c', '#e0a800', '#596170'];
@@ -57,12 +57,15 @@ export function HomeScreen({ now = () => Date.now() }) {
     return () => clearInterval(h);
   }, [live]);
 
-  function goWorkout(k) {
+  // focus: open the workout in focus mode (Continue), not the overview (Preview).
+  function goWorkout(k, focus) {
     openWorkoutDay(k);
+    if (focus) openFocus();
     nav.navigate('Workout');
   }
   async function startNow(k) {
     coach.set({ view: { date: td, k, W: todayWeek(coach, td, k) } });
+    openFocus({ countdown: true, page: 0 });
     await startWorkout(store, coach, now());
     goWorkout(k);
   }
@@ -91,7 +94,8 @@ export function HomeScreen({ now = () => Date.now() }) {
   const onScroll = useMemo(() => Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], { useNativeDriver: true }), [scrollY]);
   const heroH = Math.max(480, Math.round(screenH * 0.72));
   const latest = prs[0];
-  const dayDot = (d) => (d.dots.length ? d.dots[0] : d.today ? t.colors.text : t.colors.border);
+  // Today's dot is always the text colour (white in dark, black in light), never a plate colour.
+  const dayDot = (d) => (d.today ? t.colors.text : d.dots.length ? d.dots[0] : t.colors.border);
 
   return (
     <View style={{ flex: 1, backgroundColor: t.colors.bg }}>
@@ -128,7 +132,7 @@ export function HomeScreen({ now = () => Date.now() }) {
               style={{ width: 40, alignItems: 'center', gap: t.space.sm, opacity: d.future ? 0.6 : 1 }}
             >
               <Text variant="eyebrow" tone={d.today ? 'default' : 'muted'}>{d.letter}</Text>
-              <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: dayDot(d) }} />
+              <View testID={`wk-dot-${d.date}`} style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: dayDot(d) }} />
             </View>
           ))}
         </View>
@@ -321,7 +325,7 @@ function Hero({ coach, hero, onStart, onGo, onProgram }) {
         <Text tone="muted" testID="hero-live">
           {coach.mmss(hero.age / 1000)} · {hero.sets} sets logged
         </Text>
-        <PlayRow label="Continue workout" onPress={() => onGo(hero.k)} color={hero.color} testID="hero-continue" />
+        <PlayRow label="Continue workout" onPress={() => onGo(hero.k, true)} color={hero.color} testID="hero-continue" />
       </View>
     );
   }

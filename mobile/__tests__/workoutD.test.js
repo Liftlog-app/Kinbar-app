@@ -20,6 +20,8 @@ async function openWorkout(initial) {
   await render(<App store={store} />);
   await fireEvent.press(await screen.findByTestId('tab-Workout'));
   await screen.findByTestId('screen-Workout');
+  // The exercises live in focus mode: open it on the first one (like tapping it).
+  if (screen.queryByTestId('ex-0')) await fireEvent.press(screen.getByTestId('ex-0'));
   return store;
 }
 
@@ -136,6 +138,7 @@ describe('S8 logic (same rules as the HTML app)', () => {
 describe('S8 Workout screen', () => {
   test('readiness: answer, targets drop, chip shows, tap the chip to answer again', async () => {
     const store = await openWorkout();
+    await fireEvent.press(screen.getByTestId('ready-open')); // the readiness row is folded until tapped
     expect(screen.getByTestId('ready-card')).toBeTruthy();
     expect(screen.getByTestId('e-0-0').props.placeholder).toBe('7');
     expect(screen.getByTestId('rd-save').props.accessibilityState).toMatchObject({ disabled: true });
@@ -157,6 +160,7 @@ describe('S8 Workout screen', () => {
 
   test('readiness: Skip hides the card; a great day shows the PR chance', async () => {
     await openWorkout();
+    await fireEvent.press(screen.getByTestId('ready-open')); // the readiness row is folded until tapped
     await fireEvent.press(screen.getByTestId('rd-skip'));
     expect(screen.queryByTestId('ready-card')).toBeNull();
     expect(screen.queryByTestId('ready-chip')).toBeNull();
@@ -202,11 +206,11 @@ describe('S8 Workout screen', () => {
   test('pain: a sore shoulder swaps bench to floor press; "Use Bench press anyway" undoes it for today', async () => {
     const store = await openWorkout({ profile: { start: '2026-11-30', unit: 'lb', pain: { 'shoulder-R': { lvl: 5 } }, ...ready(4, 4, 4) }, sessions: {} });
     expect(screen.getByTestId('pain-chip').props.accessibilityLabel).toBe('Right shoulder 5/10 · adjusted');
-    expect(screen.getByText('Floor press')).toBeTruthy();
+    expect(screen.getAllByText('Floor press').length).toBeGreaterThan(0);
     expect(text(screen.getByTestId('pain-0'))).toMatch(/^Swapped from Bench press to go easier on your right shoulder \(5\/10\)\./);
     expect(screen.queryByTestId('swap-0')).toBeNull(); // no manual swap on a pain swap
     await fireEvent.press(screen.getByTestId('pain-0-btn'));
-    expect(screen.getByText('Bench press')).toBeTruthy();
+    expect(screen.getAllByText('Bench press').length).toBeGreaterThan(0);
     expect(screen.queryByTestId('pain-0')).toBeNull();
     expect(store.get().profile.pain).toEqual({ 'shoulder-R': { lvl: 5 } }); // the pain log itself is untouched
   });
@@ -217,11 +221,12 @@ describe('S8 Workout screen', () => {
     expect(screen.queryByTestId('w-0-0')).toBeNull();
     await fireEvent.press(screen.getByTestId('pain-0-btn'));
     expect(screen.getByTestId('w-0-0')).toBeTruthy();
-    expect(screen.getByText('Bench press')).toBeTruthy();
+    expect(screen.getAllByText('Bench press').length).toBeGreaterThan(0);
   });
 
   test('readiness buttons and note buttons are at least 44 px', async () => {
     await openWorkout({ profile: { start: '2026-11-30', unit: 'lb', pain: { 'shoulder-R': { lvl: 5 } } }, sessions: {} });
+    await fireEvent.press(screen.getByTestId('ready-open')); // the readiness row is folded until tapped
     const flat = (s) => (Array.isArray(s) ? Object.assign({}, ...s.map(flat)) : typeof s === 'function' ? flat(s({ pressed: false })) : s || {});
     for (const id of ['rd-sl-1', 'rd-en-5', 'rd-save', 'rd-skip', 'pain-0-btn']) {
       expect(flat(screen.getByTestId(id).props.style).minHeight || flat(screen.getByTestId(id).props.style).height).toBeGreaterThanOrEqual(44);

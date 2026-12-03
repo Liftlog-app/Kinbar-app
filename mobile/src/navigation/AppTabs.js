@@ -1,8 +1,8 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { SafeAreaInsetsContext, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
-import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { BottomTabBar, createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { NavigationContainer, DarkTheme, DefaultTheme } from '@react-navigation/native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useTheme } from '../theme';
@@ -13,6 +13,8 @@ import { WorkoutScreen } from '../workout/WorkoutScreen';
 import { HomeScreen } from '../home/HomeScreen';
 import { ProgramScreen } from '../program/ProgramScreen';
 import { TABS } from './tabs';
+import { MiniBar } from '../workout/MiniBar';
+import { resetFocus } from '../workout/nav';
 
 const Tab = createBottomTabNavigator();
 
@@ -74,7 +76,21 @@ function screenFor(tab) {
 }
 const SCREENS = Object.fromEntries(TABS.map((tab) => [tab.name, screenFor(tab)]));
 
+// The tab bar, with the running-workout mini bar on top of it on every tab but Workout
+// (Workout has its own "Back to workout" button).
+function TabBarWithMini(props) {
+  const route = props.state.routes[props.state.index];
+  return (
+    <View>
+      {route && route.name !== 'Workout' ? <MiniBar onOpen={() => props.navigation.navigate('Workout')} /> : null}
+      <BottomTabBar {...props} />
+    </View>
+  );
+}
+
 export function AppTabs() {
+  // A fresh app starts with focus mode closed (the workout itself lives in the data).
+  useState(() => resetFocus());
   const t = useTheme();
   const theme = useMemo(() => navTheme(t), [t]);
   const label = t.type('eyebrow');
@@ -83,6 +99,7 @@ export function AppTabs() {
       <Tab.Navigator
         initialRouteName="Home"
         backBehavior="history"
+        tabBar={(props) => <TabBarWithMini {...props} />}
         screenOptions={({ route }) => {
           const tab = TABS.find((x) => x.name === route.name);
           return {
