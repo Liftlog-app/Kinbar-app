@@ -144,6 +144,15 @@ describe('S9 Home screen', () => {
     expect(screen.getByTestId('report-Workouts').props.children).toBe('1/6');
   });
 
+  test('Open style: the latest record opens History, and Home scrolls with native-driver animation', async () => {
+    await openHome();
+    const home = screen.getByTestId('screen-Home');
+    expect(home.props.scrollEventThrottle).toBe(16);
+    expect(screen.getByTestId('hero-glow').props.style.experimental_backgroundImage).toMatch(/^radial-gradient\(/);
+    await fireEvent.press(screen.getByTestId('pr-Bench press'));
+    expect(await screen.findByRole('header', { name: 'History' })).toBeTruthy();
+  });
+
   test('a broken saved program does not crash the app', async () => {
     await openHome({ profile: { start: '2026-11-16', program: { days: [{ k: 'x', n: 'X', c: '#d8342c' }] } }, sessions: {} });
     expect(screen.getByTestId('home-broken')).toBeTruthy();
