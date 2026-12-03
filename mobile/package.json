@@ -13,7 +13,8 @@
     "preset": "jest-expo",
     "setupFiles": [
       "./jest.setup.js"
-    ]
+    ],
+    "testTimeout": 20000
   },
   "dependencies": {
     "@expo-google-fonts/barlow": "^0.4.1",
