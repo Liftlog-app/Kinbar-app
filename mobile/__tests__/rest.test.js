@@ -201,6 +201,7 @@ describe('S6 Workout screen', () => {
   test('haptics off in the profile: no button buzz', async () => {
     await openWorkout({ profile: { haptics: false }, sessions: {} });
     Haptics.selectionAsync.mockClear();
+    await fireEvent.press(screen.getByTestId('day-pick')); // the day picker opens from the title
     await fireEvent.press(screen.getByTestId('day-pullA'));
     expect(Haptics.selectionAsync).not.toHaveBeenCalled();
   });

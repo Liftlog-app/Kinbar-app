@@ -44,6 +44,7 @@ describe('Workout overview', () => {
   test('before start: day strip, title, exercise count, folded readiness, Start, a plain list; no set fields', async () => {
     await openApp();
     await openWorkoutTab();
+    await fireEvent.press(screen.getByTestId('day-pick'));
     expect(screen.getByTestId('day-pushA').props.accessibilityState).toMatchObject({ checked: true });
     expect(screen.getByTestId('meta-line').props.children).toMatch(/^\d+ exercises · \d+ sets$/);
     expect(screen.getByTestId('ready-open')).toBeTruthy();
@@ -154,6 +155,7 @@ describe('Done day', () => {
     };
     const store = await openApp(done);
     await openWorkoutTab();
+    await fireEvent.press(screen.getByTestId('day-pick')); // the day picker opens from the title
     await fireEvent.press(screen.getByTestId('day-pushA'));
     expect(screen.queryByTestId('start')).toBeNull();
     expect(screen.getByTestId('meta-line').props.children).toMatch(/^1 of \d+ sets · 50 min$/);
@@ -183,5 +185,44 @@ describe('Home', () => {
     await act(async () => {});
     expect(await screen.findByTestId('focus')).toBeTruthy();
     expect(screen.getByTestId('countdown')).toBeTruthy();
+  });
+});
+
+describe('Workout v3 (Nheil, 2026-12-03)', () => {
+  test('back during the countdown never leaves it frozen: coming back shows the exercises', async () => {
+    const store = await openApp();
+    await openWorkoutTab();
+    await fireEvent.press(screen.getByTestId('start'));
+    await advance(600);
+    expect(screen.getByTestId('countdown-n').props.children).toBe('2');
+    // Spam back (Android back closes focus) mid-countdown.
+    await fireEvent.press(screen.getByTestId('focus-exit'));
+    await fireEvent.press(screen.getByTestId('resume'));
+    await fireEvent.press(screen.getByTestId('focus-exit'));
+    await advance(5000);
+    await fireEvent.press(screen.getByTestId('resume'));
+    expect(screen.queryByTestId('countdown')).toBeNull();
+    expect(screen.getByTestId('w-0-0')).toBeTruthy();
+    expect(store.get().sessions[ID].live).toBe(true);
+  });
+
+  test('the day picker opens from the title and switches the day', async () => {
+    await openApp();
+    await openWorkoutTab();
+    expect(screen.getByTestId('day-title').props.children).toBe('Push A');
+    await fireEvent.press(screen.getByTestId('day-pick'));
+    expect(screen.getByTestId('day-pushA').props.accessibilityLabel).toBe('Push A, Up next');
+    await fireEvent.press(screen.getByTestId('day-pullA'));
+    expect(screen.getByTestId('day-title').props.children).toBe('Pull A');
+  });
+
+  test('readiness sits behind the pulse icon; no exercise photos in the workout', async () => {
+    await openApp();
+    await openWorkoutTab();
+    expect(screen.queryByTestId('ready-card')).toBeNull();
+    await fireEvent.press(screen.getByTestId('ready-open'));
+    expect(screen.getByTestId('ready-card')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('ex-0'));
+    expect(screen.queryByTestId('photo-0')).toBeNull();
   });
 });

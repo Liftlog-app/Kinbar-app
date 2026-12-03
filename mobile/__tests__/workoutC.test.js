@@ -104,6 +104,7 @@ describe('S7 logic', () => {
 describe('S7 Workout screen', () => {
   test('warm-up list opens, ticks off, and disappears after the first work set', async () => {
     await openWorkout({ profile: null, sessions: lastWeek });
+    await fireEvent.press(screen.getByTestId('day-pick')); // the day picker opens from the title
     await fireEvent.press(screen.getByTestId('day-pushA')); // Push A is done this week, so pick it
     await fireEvent.press(screen.getByTestId('warm-0-toggle'));
     const first = screen.getByTestId('warm-0-0');
@@ -118,6 +119,7 @@ describe('S7 Workout screen', () => {
 
   test('ghost race against last week', async () => {
     await openWorkout({ profile: null, sessions: lastWeek });
+    await fireEvent.press(screen.getByTestId('day-pick')); // the day picker opens from the title
     await fireEvent.press(screen.getByTestId('day-pushA'));
     expect(screen.queryByTestId('ghost-race')).toBeNull();
     await type('w-0-0', '195');
@@ -131,7 +133,7 @@ describe('S7 Workout screen', () => {
 
   test('swap bench press for DB bench press, typed sets follow, then swap back', async () => {
     const store = await openWorkout();
-    expect(screen.getByTestId('photo-0')).toBeTruthy();
+    expect(screen.queryByTestId('photo-0')).toBeNull(); // no photos in the workout (Nheil, 2026-12-03)
     await type('r-0-0', '8');
     await fireEvent.press(screen.getByTestId('swap-0'));
     expect(screen.getByTestId('swap-sheet').props.visible).toBe(true);

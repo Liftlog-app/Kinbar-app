@@ -1,15 +1,16 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, AppState, Easing, Modal, Pressable, ScrollView, TextInput, View, useWindowDimensions } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { BlurTargetView, BlurView } from 'expo-blur';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme';
-import { Button, Glow, Text } from '../components';
+import { Button, Glow, Sheet, Text } from '../components';
 import { tap } from '../device/haptics';
 import { useData, useStore } from '../data';
 import { createCoach } from '../coach';
 import { cardModel, collectEx, endDoc, liveText, painKey, painStatus, raceTotals, readyChip, readyPatch, startWorkout, swapPatch, todayWeek, weekDays, weekLine } from './logic';
 import { CardNote, ReadinessCard, StatusChip } from './coachParts';
-import { ExercisePhoto, GhostLine, SwapSheet, WarmUp } from './parts';
+import { GhostLine, SwapSheet, WarmUp } from './parts';
 import { getRestTimer } from './appRest';
 import { closeFocus, openFocus, setFocusProgress, useFocus, useWorkoutDayRequest } from './nav';
 import { restView, useRestState } from './rest';
@@ -45,7 +46,8 @@ export function WorkoutScreen({ now = () => Date.now(), restTimer }) {
   const [painOver, setPainOver] = useState({});
   const [rd, setRd] = useState(null); // readiness answers before "Set my targets"
   const [rdSkip, setRdSkip] = useState(false);
-  const [rdOpen, setRdOpen] = useState(false); // the readiness row is folded until tapped
+  const [rdOpen, setRdOpen] = useState(false); // readiness sheet (pulse icon)
+  const [dayOpen, setDayOpen] = useState(false); // day picker sheet (tap the title)
   coach.set({ data, deloadNow, backoff, painOver, view: { tab: 'today', date: todayIso, k: null, W: null } });
   const days = coach.prog().days;
   const k = pickedK && days.some((d) => d.k === pickedK) ? pickedK : coach.nextDay();
@@ -254,7 +256,7 @@ export function WorkoutScreen({ now = () => Date.now(), restTimer }) {
   const u = coach.unit();
   const rchip = readyChip(coach);
   const pains = painStatus(coach);
-  const askReady = !coach.readyToday() && !rdSkip && plan.length > 0 && !live;
+  const askReady = !coach.readyToday() && !rdSkip && plan.length > 0;
 
   // Header numbers: exercises, sets and sets logged today.
   const shown = cards.filter((c) => !c.skipped);
@@ -291,17 +293,20 @@ export function WorkoutScreen({ now = () => Date.now(), restTimer }) {
   // Start → a 2-second countdown over the focus view, then the exercises fade and rise in.
   const [cd, setCd] = useState(0); // 2, 1, then 0 (done)
   const [cdShown, setCdShown] = useState(false);
-  const cdBar = useRef(new Animated.Value(1)).current;
-  const cdFade = useRef(new Animated.Value(0)).current;
-  const enter = useRef(new Animated.Value(1)).current;
+  // Fresh animation values each time focus opens, so nothing from a closed view lingers.
+  const { cdBar, cdFade, enter } = useMemo(
+    () => ({ cdBar: new Animated.Value(1), cdFade: new Animated.Value(0), enter: new Animated.Value(1) }),
+    [focus.open], // eslint-disable-line react-hooks/exhaustive-deps
+  );
+  const blurTarget = useRef(null);
   const seenCd = useRef(focus.open ? focus.cd - 1 : focus.cd);
   useEffect(() => {
     if (!focus.open) return undefined;
     if (focus.cd === seenCd.current) {
       // Opened without a countdown (Continue, an exercise, the mini bar): just rise in.
       enter.setValue(0);
-      Animated.timing(enter, { toValue: 1, duration: 320, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
-      return undefined;
+      Animated.timing(enter, { toValue: 1, duration: 520, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+      return () => enter.stopAnimation();
     }
     seenCd.current = focus.cd;
     setCd(2);
@@ -320,12 +325,19 @@ export function WorkoutScreen({ now = () => Date.now(), restTimer }) {
       tap();
       Animated.parallel([
         Animated.timing(cdFade, { toValue: 0, duration: 380, easing: Easing.out(Easing.quad), useNativeDriver: true }),
-        Animated.timing(enter, { toValue: 1, duration: 520, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
-      ]).start(() => setCdShown(false));
+        Animated.timing(enter, { toValue: 1, duration: 620, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
+      ]).start(({ finished }) => finished && setCdShown(false));
     }, 2000);
     return () => {
+      // Leaving focus mid-countdown (Android back, ✕) must not leave it frozen: the
+      // workout has already started, so drop the countdown and show the exercises next time.
       clearTimeout(h1);
       clearTimeout(h2);
+      cdBar.stopAnimation();
+      cdFade.stopAnimation();
+      enter.stopAnimation();
+      setCd(0);
+      setCdShown(false);
     };
   }, [focus.open, focus.cd]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -342,10 +354,18 @@ export function WorkoutScreen({ now = () => Date.now(), restTimer }) {
   }
 
   // The day's plate colour as a soft field behind the header (SVG, so phones and web agree).
-  const glowBox = { position: 'absolute', top: -160, left: -140, right: -140, height: 640 };
+  // Corner bloom (Nheil, 2026-12-03): the day's plate colour lights the screen from the
+  // top-right corner and fades out across it. A square box centred on that corner.
+  const BLOOM = 620;
   const glow = (strength, style, testID) => (
-    <View testID={testID} pointerEvents="none" style={[glowBox, style]}>
-      <Glow color={color} inner={Math.min(1, (t.mode === 'dark' ? 0.55 : 0.24) * strength)} mid={(t.mode === 'dark' ? 0.18 : 0.08) * strength} />
+    <View testID={testID} pointerEvents="none" style={[{ position: 'absolute', width: BLOOM * 2, height: BLOOM * 2, right: -BLOOM, top: -BLOOM }, style]}>
+      <Glow
+        color={color}
+        inner={Math.min(1, (t.mode === 'dark' ? 0.72 : 0.3) * strength)}
+        mid={(t.mode === 'dark' ? 0.18 : 0.08) * strength}
+        midAt={0.45}
+        fade={0.86}
+      />
     </View>
   );
 
@@ -397,18 +417,18 @@ export function WorkoutScreen({ now = () => Date.now(), restTimer }) {
     );
   }
 
+  // Entering the workout: the exercises slide up while a blur over them clears. Only
+  // translate and opacity are animated (native driver); no scaling, which makes text soft.
   const enterStyle = {
-    opacity: enter,
-    transform: [
-      { translateY: enter.interpolate({ inputRange: [0, 1], outputRange: [28, 0] }) },
-      { scale: enter.interpolate({ inputRange: [0, 1], outputRange: [0.97, 1] }) },
-    ],
+    opacity: enter.interpolate({ inputRange: [0, 0.4, 1], outputRange: [0, 1, 1] }),
+    transform: [{ translateY: enter.interpolate({ inputRange: [0, 1], outputRange: [56, 0] }) }],
   };
+  const blurStyle = { opacity: enter.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }) };
 
   const focusView = focusShown ? (
     <Modal visible transparent={false} animationType="fade" onRequestClose={closeFocus} statusBarTranslucent supportedOrientations={['portrait']}>
       <View testID="focus" style={{ flex: 1, backgroundColor: t.colors.bg }}>
-        {glow(0.8, null, 'glow-focus')}
+        {glow(0.55, null, 'glow-focus')}
         {/* Top bar: get out (the workout keeps going), the day and its clock, End. */}
         <View style={{ paddingTop: insets.top + t.space.sm, paddingHorizontal: t.space.lg, paddingBottom: t.space.sm, flexDirection: 'row', alignItems: 'center', gap: t.space.md }}>
           <Pressable
@@ -458,6 +478,7 @@ export function WorkoutScreen({ now = () => Date.now(), restTimer }) {
         </View>
 
         <Animated.View style={[{ flex: 1 }, enterStyle]}>
+          <BlurTargetView ref={blurTarget} style={{ flex: 1 }}>
           <ScrollView
             ref={pager}
             horizontal
@@ -518,13 +539,17 @@ export function WorkoutScreen({ now = () => Date.now(), restTimer }) {
               );
             })}
           </ScrollView>
+          </BlurTargetView>
+          <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }, blurStyle]}>
+            <BlurView intensity={45} tint={t.mode === 'dark' ? 'dark' : 'light'} blurTarget={blurTarget} blurMethod="dimezisBlurView" style={{ flex: 1 }} />
+          </Animated.View>
         </Animated.View>
 
         <RestBar timer={rest} now={now} coach={coach} bottomInset={insets.bottom} />
 
         {cdShown ? (
           <Animated.View testID="countdown" accessibilityLiveRegion="assertive" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: t.colors.bg, alignItems: 'center', justifyContent: 'center', opacity: cdFade }}>
-            {glow(1.3, { top: '10%', height: 560 })}
+            {glow(1.25)}
             <Text variant="eyebrow" tone="muted">{dn}</Text>
             <Text testID="countdown-n" style={{ ...t.type('hero'), fontSize: 168, lineHeight: 180, letterSpacing: -4, color: t.colors.text, marginTop: t.space.md }}>
               {cd > 0 ? String(cd) : 'Go'}
@@ -550,18 +575,44 @@ export function WorkoutScreen({ now = () => Date.now(), restTimer }) {
         contentContainerStyle={{ paddingHorizontal: t.space.xl, paddingTop: insets.top + t.space.lg, paddingBottom: t.space.xxl + (resting && !focusShown ? 96 : 0), gap: t.space.xl }}
         keyboardShouldPersistTaps="handled"
       >
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: t.space.lg }} accessibilityRole="tablist">
-          {weekDays(coach, k).map((d) => (
-            <DayDot key={d.k} day={d} color={coach.dayColor(d.k)} selected={d.k === k} onPress={() => pickDay(d.k)} />
-          ))}
-        </ScrollView>
+        {/* Top row: the week line, and readiness behind a small pulse icon. */}
+        <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: t.tap }}>
+          <Text variant="eyebrow" tone="muted" testID="week-line" style={{ flex: 1 }} numberOfLines={1}>{weekLine(coach, saved, true)}</Text>
+          {plan.length ? (
+            <Pressable
+              onPress={() => {
+                tap();
+                setRdOpen(true);
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={askReady ? 'How ready are you today?' : rchip ? rchip.text : 'Readiness'}
+              testID="ready-open"
+              hitSlop={4}
+              style={({ pressed }) => ({ width: t.tap, height: t.tap, borderRadius: t.tap / 2, borderWidth: 1, borderColor: t.colors.border, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}
+            >
+              <Ionicons name={rchip && rchip.tone === 'good' ? 'flash-outline' : 'pulse-outline'} size={20} color={rchip || pains ? t.colors.text : t.colors.hint} />
+              {askReady || pains ? (
+                <View style={{ position: 'absolute', top: 9, right: 9, width: 7, height: 7, borderRadius: 4, backgroundColor: pains ? t.colors.warn : color }} />
+              ) : null}
+            </Pressable>
+          ) : null}
+        </View>
 
-        <View style={{ gap: t.space.sm, marginTop: t.space.xl }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
-            <View style={{ width: 7, height: 7, borderRadius: 4, backgroundColor: color, boxShadow: `0 0 10px ${alpha(color, 0.9)}` }} />
-            <Text variant="eyebrow" tone="muted" testID="week-line" style={{ flex: 1 }}>{weekLine(coach, saved, true)}</Text>
-          </View>
-          <Text variant="hero">{dn}</Text>
+        {/* The day, big; tap it to pick another day of the week. */}
+        <View style={{ gap: t.space.sm, marginTop: 112 }}>
+          <Pressable
+            onPress={() => {
+              tap();
+              setDayOpen(true);
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={`${dn}. Change day`}
+            testID="day-pick"
+            style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: t.space.sm, alignSelf: 'flex-start', minHeight: t.tap, opacity: pressed ? 0.7 : 1 })}
+          >
+            <Text variant="hero" testID="day-title">{dn}</Text>
+            <Ionicons name="chevron-down" size={24} color={t.colors.hint} style={{ marginTop: 6 }} />
+          </Pressable>
           {plan.length ? (
             <Text tone="muted" testID="meta-line">
               {setsDone
@@ -570,48 +621,6 @@ export function WorkoutScreen({ now = () => Date.now(), restTimer }) {
             </Text>
           ) : null}
         </View>
-
-        {rchip || pains ? (
-          <View style={{ gap: t.space.sm }}>
-            {rchip ? (
-              <StatusChip
-                text={rchip.text}
-                tone={rchip.tone}
-                icon={rchip.tone === 'good' ? 'flash-outline' : 'pulse-outline'}
-                onPress={changeReady}
-                hint="Answer the readiness questions again"
-                testID="ready-chip"
-              />
-            ) : null}
-            {pains ? <StatusChip text={`${pains} · adjusted`} tone="warn" icon="bandage-outline" testID="pain-chip" /> : null}
-          </View>
-        ) : null}
-
-        {askReady ? (
-          rdOpen || rd ? (
-            <ReadinessCard
-              value={rd || {}}
-              color={color}
-              onPick={(k2, v) => setRd((r) => ({ ...(r || {}), [k2]: v }))}
-              onSave={saveReady}
-              onSkip={() => setRdSkip(true)}
-            />
-          ) : (
-            <Pressable
-              onPress={() => {
-                tap();
-                setRdOpen(true);
-              }}
-              accessibilityRole="button"
-              accessibilityLabel="How ready are you today?"
-              testID="ready-open"
-              style={({ pressed }) => ({ minHeight: 52, flexDirection: 'row', alignItems: 'center', borderTopWidth: 1, borderBottomWidth: 1, borderColor: t.colors.border, opacity: pressed ? 0.6 : 1 })}
-            >
-              <Text tone="muted" style={{ flex: 1 }}>How ready are you today?</Text>
-              <Ionicons name="arrow-forward" size={18} color={t.colors.hint} />
-            </Pressable>
-          )
-        ) : null}
 
         {live ? (
           <Button
@@ -655,9 +664,9 @@ export function WorkoutScreen({ now = () => Date.now(), restTimer }) {
           </Text>
         ) : null}
 
-        {/* The plan as a plain list; tap one to open it in focus mode. */}
+        {/* The plan as names only; tap one to open it in focus mode. */}
         {plan.length ? (
-          <View style={{ marginTop: t.space.sm }}>
+          <View style={{ marginTop: t.space.lg }}>
             {cards.map((c) => {
               const done = c.skipped ? 0 : c.rows.filter((r) => r.done).length;
               const sets = c.skipped ? 0 : c.rows.length;
@@ -672,15 +681,12 @@ export function WorkoutScreen({ now = () => Date.now(), restTimer }) {
                   accessibilityRole="button"
                   accessibilityLabel={`${c.x.n}${c.skipped ? ', skipped for pain' : `, ${done} of ${sets} sets done`}`}
                   testID={`ex-${c.i}`}
-                  style={({ pressed }) => ({ minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: t.space.md, opacity: pressed ? 0.6 : 1 })}
+                  style={({ pressed }) => ({ minHeight: t.tap, flexDirection: 'row', alignItems: 'center', gap: t.space.sm, opacity: pressed ? 0.6 : 1 })}
                 >
-                  <Text style={{ flex: 1, ...t.type('name'), fontSize: 19, lineHeight: 24, color: c.skipped ? t.colors.hint : t.colors.text }} numberOfLines={1}>
+                  <Text style={{ flex: 1, color: c.skipped ? t.colors.border : done && done === sets ? t.colors.text : t.colors.hint, fontSize: 17, lineHeight: 22 }} numberOfLines={1}>
                     {c.x.n}
                   </Text>
-                  {done ? <Ionicons name="checkmark" size={14} color={color} /> : null}
-                  <Text variant="eyebrow" tone="muted" style={done === sets && sets ? { color } : null}>
-                    {c.skipped ? 'Skipped' : done ? `${done}/${sets}` : shortTarget(c.x)}
-                  </Text>
+                  {done ? <Ionicons name="checkmark" size={16} color={color} /> : null}
                 </Pressable>
               );
             })}
@@ -689,6 +695,50 @@ export function WorkoutScreen({ now = () => Date.now(), restTimer }) {
       </ScrollView>
       {focusShown ? null : <RestBar timer={rest} now={now} coach={coach} />}
       {focusShown ? null : swapSheet}
+      <Sheet visible={dayOpen} onClose={() => setDayOpen(false)} title="This week" testID="day-sheet">
+        <View accessibilityRole="radiogroup">
+          {weekDays(coach, k).map((d) => (
+            <DayDot
+              key={d.k}
+              day={d}
+              color={coach.dayColor(d.k)}
+              selected={d.k === k}
+              status={dayStatus(coach, d.k, todayIso)}
+              onPress={() => {
+                setDayOpen(false);
+                pickDay(d.k);
+              }}
+            />
+          ))}
+        </View>
+      </Sheet>
+      <Sheet visible={rdOpen} onClose={() => setRdOpen(false)} title="Readiness" testID="ready-sheet">
+        {rchip ? (
+          <StatusChip
+            text={rchip.text}
+            tone={rchip.tone}
+            icon={rchip.tone === 'good' ? 'flash-outline' : 'pulse-outline'}
+            onPress={changeReady}
+            hint="Answer the readiness questions again"
+            testID="ready-chip"
+          />
+        ) : null}
+        {pains ? <StatusChip text={`${pains} · adjusted`} tone="warn" icon="bandage-outline" testID="pain-chip" /> : null}
+        {askReady ? (
+          <ReadinessCard
+            value={rd || {}}
+            color={color}
+            onPick={(k2, v) => setRd((r) => ({ ...(r || {}), [k2]: v }))}
+            onSave={saveReady}
+            onSkip={() => {
+              setRdSkip(true);
+              setRdOpen(false);
+            }}
+          />
+        ) : !rchip && !pains ? (
+          <Text tone="muted">Skipped for today.</Text>
+        ) : null}
+      </Sheet>
       {focusView}
     </View>
   );
@@ -716,9 +766,8 @@ function alpha(c, a) {
   return c + Math.round(a * 255).toString(16).padStart(2, '0');
 }
 
-// One day in the day strip: its name in small capitals with a dot under it. The picked
-// day is in full text colour and its dot takes the day's plate colour with a soft glow.
-function DayDot({ day, color, selected, onPress }) {
+// One day in the day picker: a dot in its plate colour, the name, and its status.
+function DayDot({ day, color, selected, status, onPress }) {
   const t = useTheme();
   return (
     <Pressable
@@ -727,23 +776,29 @@ function DayDot({ day, color, selected, onPress }) {
         onPress();
       }}
       accessibilityRole="radio"
-      accessibilityLabel={day.n}
+      accessibilityLabel={status ? `${day.n}, ${status}` : day.n}
       accessibilityState={{ checked: selected }}
       testID={`day-${day.k}`}
-      style={({ pressed }) => ({ minWidth: t.tap, minHeight: t.tap, alignItems: 'center', justifyContent: 'center', gap: t.space.sm, opacity: pressed ? 0.7 : 1 })}
+      style={({ pressed }) => ({ minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: t.space.md, borderBottomWidth: 1, borderBottomColor: t.colors.border, opacity: pressed ? 0.7 : 1 })}
     >
-      <Text variant="eyebrow" tone={selected ? 'default' : 'muted'} numberOfLines={1}>{day.n}</Text>
-      <View
-        style={{
-          width: 5,
-          height: 5,
-          borderRadius: 3,
-          backgroundColor: selected ? color : t.colors.border,
-          ...(selected ? { boxShadow: `0 0 8px ${alpha(color, 0.9)}` } : null),
-        }}
-      />
+      <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: color, ...(selected ? { boxShadow: `0 0 8px ${alpha(color, 0.9)}` } : null) }} />
+      <Text variant="name" style={{ flex: 1, color: selected ? t.colors.text : t.colors.textMuted }} numberOfLines={1}>{day.n}</Text>
+      {status ? <Text variant="eyebrow" tone="muted">{status}</Text> : null}
     </Pressable>
   );
+}
+
+// "Done" when this day has a finished session this week, "Up next" for the coach's next day.
+function dayStatus(coach, k, todayIso) {
+  try {
+    if (coach.nextDay() === k) return 'Up next';
+    const data = coach.__data();
+    const W = coach.vW();
+    const done = Object.values(data.sessions || {}).some((d) => d && d.s === k && !d.live && d.W === W && d.ex && Object.keys(d.ex).length);
+    return done ? 'Done' : '';
+  } catch (e) {
+    return '';
+  }
 }
 
 // Exercise section, Open style: no filled card, a hairline on top, the name in light
@@ -755,7 +810,6 @@ function ExerciseCard({ card, coach, unit, color, bare, wuDone, onToggleWu, onSw
   return (
     <View testID={`card-${card.i}`} style={bare ? { gap: t.space.sm } : { gap: t.space.sm, borderTopWidth: 1, borderTopColor: t.colors.border, paddingTop: t.space.lg, marginTop: t.space.sm }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.md }}>
-        <ExercisePhoto coach={coach} name={x.n} size={48} radius={4} testID={`photo-${card.i}`} />
         <Text variant={bare ? 'hero' : 'name'} accessibilityRole="header" style={bare ? { flex: 1, fontSize: 34, lineHeight: 38 } : { flex: 1 }}>{x.n}</Text>
         {canSwap ? (
           <Pressable
