@@ -8,6 +8,7 @@ import { Text } from '../components';
 import { useData } from '../data';
 import { MORE_LINKS } from '../navigation/tabs';
 import { tap } from '../device/haptics';
+import { useTabSpace } from '../navigation/GlassTabBar';
 
 const SCHEMES = [
   ['system', 'System'],
@@ -24,6 +25,7 @@ const LINK_TINT = { Program: 'pull', History: 'legs' };
 export function MoreScreen({ tab }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
+  const tabSpace = useTabSpace();
   const nav = useNavigation();
   const { scheme, setScheme } = useAppearance();
   const { data, error } = useData();
@@ -33,7 +35,7 @@ export function MoreScreen({ tab }) {
     <ScrollView
       testID={`screen-${tab.name}`}
       style={{ flex: 1, backgroundColor: t.colors.bg }}
-      contentContainerStyle={{ paddingHorizontal: t.space.xl, paddingTop: insets.top + t.space.xxl, paddingBottom: t.space.xxl }}
+      contentContainerStyle={{ paddingHorizontal: t.space.xl, paddingTop: insets.top + t.space.xxl, paddingBottom: t.space.xxl + tabSpace }}
     >
       <Text variant="hero">{tab.title}</Text>
 

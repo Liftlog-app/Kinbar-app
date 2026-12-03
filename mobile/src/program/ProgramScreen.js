@@ -13,6 +13,7 @@ import { ExerciseButton, ExercisePicker } from './ExercisePicker';
 import { BuilderEditor } from './BuilderEditor';
 import { builderSwapPatch, canBuild, convertPatch, isBuilder } from './builder';
 import { renameDayPatch, renamePlanPatch, edits, editorDays, headModel, nowWeek, presetList, programSwapPatch, switchPatch, timelineModel, weekViewModel } from './logic';
+import { useTabSpace } from '../navigation/GlassTabBar';
 
 const onColor = (c) => (/e0a800|e06a1a|eab|ffd/i.test(String(c)) ? '#13161b' : '#fff');
 
@@ -22,6 +23,7 @@ const onColor = (c) => (/e0a800|e06a1a|eab|ffd/i.test(String(c)) ? '#13161b' : '
 export function ProgramScreen({ now = () => Date.now() }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
+  const tabSpace = useTabSpace();
   const store = useStore();
   const { data } = useData();
   const coach = useMemo(() => createCoach({ now }), [now]);
@@ -69,7 +71,7 @@ export function ProgramScreen({ now = () => Date.now() }) {
     <ScrollView
       testID="screen-Program"
       style={{ flex: 1, backgroundColor: t.colors.bg }}
-      contentContainerStyle={{ padding: t.space.lg, paddingTop: insets.top + t.space.lg, paddingBottom: t.space.xxl, gap: t.space.lg }}
+      contentContainerStyle={{ padding: t.space.lg, paddingTop: insets.top + t.space.lg, paddingBottom: t.space.xxl + tabSpace, gap: t.space.lg }}
       keyboardShouldPersistTaps="handled"
     >
       <Text variant="title">Program</Text>

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Easing, Pressable, View } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, Pressable, View } from 'react-native';
 import { useTheme } from '../theme';
 import { Text } from '../components';
 import { tap } from '../device/haptics';
@@ -9,9 +9,10 @@ import { getRestTimer } from './appRest';
 import { restView, useRestState } from './rest';
 import { openFocus, openWorkoutDay, useFocus } from './nav';
 
-// One quiet line above the tab bar while a workout runs and focus mode is closed: a
-// pulsing dot in the day's colour, the day name, the workout clock (or a red "Rest m:ss"
-// while resting) and a hairline of sets logged. Tap it to go back into focus mode.
+// The running workout, inside the floating tab bar (Nheil, 2026-12-03, option B): a
+// pulsing dot in the day's colour, the workout clock (or a red "Rest m:ss" while
+// resting) and a hairline of sets logged, then a thin divider before the tab icons.
+// Tap it to go back into focus mode. Nothing shows when no workout is running.
 export function MiniBar({ onOpen, now = () => Date.now(), restTimer }) {
   const t = useTheme();
   const { data } = useData();
@@ -32,16 +33,33 @@ export function MiniBar({ onOpen, now = () => Date.now(), restTimer }) {
 
   // Slow breathing dot (native driver, so it never touches the JS thread).
   const pulse = useRef(new Animated.Value(0)).current;
+  // Stays still when the phone asks for reduced motion.
   useEffect(() => {
     if (!live) return undefined;
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(pulse, { toValue: 1, duration: 900, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
-        Animated.timing(pulse, { toValue: 0, duration: 900, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
-      ]),
-    );
-    loop.start();
-    return () => loop.stop();
+    let loop = null;
+    let on = true;
+    const go = (reduce) => {
+      if (!on || reduce) return;
+      loop = Animated.loop(
+        Animated.sequence([
+          Animated.timing(pulse, { toValue: 1, duration: 900, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
+          Animated.timing(pulse, { toValue: 0, duration: 900, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
+        ]),
+      );
+      loop.start();
+    };
+    let p = null;
+    try {
+      p = AccessibilityInfo.isReduceMotionEnabled && AccessibilityInfo.isReduceMotionEnabled();
+    } catch (e) {
+      p = null;
+    }
+    if (p && typeof p.then === 'function') p.then(go, () => go(false));
+    else go(false);
+    return () => {
+      on = false;
+      if (loop) loop.stop();
+    };
   }, [!!live]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!live || focus.open) return null;
@@ -56,44 +74,48 @@ export function MiniBar({ onOpen, now = () => Date.now(), restTimer }) {
   const right = resting ? (v.alarm ? 'Rest over' : `Rest ${coach.mmss(v.left)}`) : clock;
 
   return (
-    <Pressable
-      onPress={() => {
-        tap();
-        openWorkoutDay(live.s);
-        openFocus();
-        if (onOpen) onOpen();
-      }}
-      accessibilityRole="button"
-      accessibilityLabel={`${live.dn || 'Workout'} in progress, ${resting ? right : clock}. Open the workout.`}
-      testID="mini-bar"
-      style={({ pressed }) => ({ backgroundColor: t.colors.bg, borderTopWidth: 1, borderTopColor: t.colors.border, opacity: pressed ? 0.7 : 1 })}
-    >
-      <View style={{ minHeight: t.tap, flexDirection: 'row', alignItems: 'center', gap: t.space.md, paddingHorizontal: t.space.xl }}>
-        <Animated.View
-          style={{
-            width: 8,
-            height: 8,
-            borderRadius: 4,
-            backgroundColor: color,
-            boxShadow: `0 0 8px ${color}`,
-            opacity: pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 0.35] }),
-            transform: [{ scale: pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 0.8] }) }],
-          }}
-        />
-        <Text variant="eyebrow" style={{ flex: 1 }} numberOfLines={1}>{live.dn || 'Workout'}</Text>
-        <Text
-          variant="bodyStrong"
-          testID="mini-clock"
-          style={{ fontVariant: ['tabular-nums'], color: resting ? t.colors.danger : t.colors.text }}
-        >
-          {right}
-        </Text>
-      </View>
-      {prog != null ? (
-        <View style={{ height: 1, backgroundColor: 'transparent' }}>
-          <View testID="mini-progress" style={{ height: 1, width: `${Math.round(prog * 100)}%`, backgroundColor: color }} />
+    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+      <Pressable
+        onPress={() => {
+          tap();
+          openWorkoutDay(live.s);
+          openFocus();
+          if (onOpen) onOpen();
+        }}
+        accessibilityRole="button"
+        accessibilityLabel={`${live.dn || 'Workout'} in progress, ${right}. Open the workout.`}
+        testID="mini-bar"
+        hitSlop={4}
+        style={({ pressed }) => ({ height: 48, justifyContent: 'center', paddingLeft: 12, paddingRight: 14, opacity: pressed ? 0.6 : 1 })}
+      >
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+          <Animated.View
+            style={{
+              width: 8,
+              height: 8,
+              borderRadius: 4,
+              backgroundColor: color,
+              boxShadow: `0 0 8px ${color}`,
+              opacity: pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 0.35] }),
+              transform: [{ scale: pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 0.8] }) }],
+            }}
+          />
+          <Text
+            variant="bodyStrong"
+            testID="mini-clock"
+            numberOfLines={1}
+            style={{ fontVariant: ['tabular-nums'], color: resting ? t.colors.danger : t.colors.text }}
+          >
+            {right}
+          </Text>
         </View>
-      ) : null}
-    </Pressable>
+        {prog != null ? (
+          <View style={{ position: 'absolute', left: 12, right: 14, bottom: 6, height: 2, borderRadius: 1, backgroundColor: t.mode === 'dark' ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.08)' }}>
+            <View testID="mini-progress" style={{ height: 2, borderRadius: 1, width: `${Math.round(prog * 100)}%`, backgroundColor: color }} />
+          </View>
+        ) : null}
+      </Pressable>
+      <View style={{ width: 1, height: 28, marginRight: 4, backgroundColor: t.mode === 'dark' ? 'rgba(255,255,255,0.18)' : 'rgba(0,0,0,0.12)' }} />
+    </View>
   );
 }
