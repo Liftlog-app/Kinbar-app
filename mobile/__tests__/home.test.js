@@ -107,6 +107,7 @@ describe('S9 Home screen', () => {
     const store = await openHome();
     const k = coachWith(DATA).nextDay();
     await fireEvent.press(screen.getByTestId('hero-preview'));
+    await fireEvent.press(screen.getByTestId('day-pick'));
     expect(screen.getByTestId(`day-${k}`).props.accessibilityState).toMatchObject({ checked: true });
     expect(Object.values(store.get().sessions).some((d) => d.live)).toBe(false);
   });
@@ -116,6 +117,7 @@ describe('S9 Home screen', () => {
     expect(screen.getByTestId('hero-live').props.children.join('')).toBe('2:05 · 1 sets logged');
     expect(screen.queryByTestId('end-week')).toBeNull(); // finish the workout first
     await fireEvent.press(screen.getByTestId('hero-continue'));
+    await fireEvent.press(screen.getByTestId('day-pick'));
     expect(screen.getByTestId('day-pullA').props.accessibilityState).toMatchObject({ checked: true });
   });
 

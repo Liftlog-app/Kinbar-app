@@ -160,6 +160,7 @@ describe('S5 Workout screen', () => {
       },
     };
     await openWorkout(prev);
+    await fireEvent.press(screen.getByTestId('day-pick')); // the day picker opens from the title
     await fireEvent.press(screen.getByTestId('day-pushA'));
     expect(screen.getByTestId('suggest-0')).toBeTruthy();
     expect(screen.getByTestId('w-0-0').props.placeholder).not.toBe('');
@@ -172,6 +173,7 @@ describe('S5 Workout screen', () => {
   test('switching day saves what was typed first', async () => {
     const store = await openWorkout();
     await type('r-0-0', '6');
+    await fireEvent.press(screen.getByTestId('day-pick')); // the day picker opens from the title
     await fireEvent.press(screen.getByTestId('day-pullA'));
     expect(store.get().sessions['2026-12-02_pushA'].ex['Bench press']).toHaveLength(1);
     expect(screen.getAllByText('Barbell row').length).toBeGreaterThan(0);
@@ -190,6 +192,7 @@ describe('S5 Workout screen', () => {
       ex: { 'Bench press': [{ w: 200, r: 5, e: 8, t: 8 }] },
     };
     const store = await openWorkout({ profile: { start: '2026-12-01', unit: 'lb', endW: [1] }, sessions: { '2026-12-02_pushA': wk1 } });
+    await fireEvent.press(screen.getByTestId('day-pick')); // the day picker opens from the title
     await fireEvent.press(screen.getByTestId('day-pushA'));
     expect(screen.getByTestId('w-0-0').props.value).toBe(''); // nothing carried over as typed text
     expect(screen.getByTestId('w-0-0').props.placeholder).not.toBe(''); // last weight is the hint
@@ -208,6 +211,7 @@ describe('S5 Workout screen', () => {
       ex: { 'Bench press': [{ w: 200, r: 8, e: 6, t: 7 }, { w: 200, r: 8, e: 6, t: 7 }] },
     };
     const store = await openWorkout({ profile: { start: '2026-11-30', unit: 'lb', endW: [1, 2] }, sessions: { '2026-12-02_pushA': wk1 } });
+    await fireEvent.press(screen.getByTestId('day-pick')); // the day picker opens from the title
     await fireEvent.press(screen.getByTestId('day-pushA'));
     expect(screen.getByTestId('week-line').props.children).toMatch(/^Week 3 · Hypertrophy/);
     expect(screen.getByTestId('w-0-0').props.value).toBe('');
@@ -215,7 +219,9 @@ describe('S5 Workout screen', () => {
     expect(store.get().sessions['2026-12-02_pushA_w3']).toMatchObject({ live: true, W: 3 });
     expect(store.get().sessions['2026-12-02_pushA']).toEqual(wk1);
     // with both sessions saved today, it still opens the week-3 one
+    await fireEvent.press(screen.getByTestId('day-pick')); // the day picker opens from the title
     await fireEvent.press(screen.getByTestId('day-pullA'));
+    await fireEvent.press(screen.getByTestId('day-pick')); // the day picker opens from the title
     await fireEvent.press(screen.getByTestId('day-pushA'));
     expect(screen.getByTestId('week-line').props.children).toMatch(/^Week 3/);
   });
@@ -223,7 +229,8 @@ describe('S5 Workout screen', () => {
   test('day chips list only the days with lifting in the week shown', async () => {
     // start 15 weeks back: this is week 15, test week (Push A, Legs A, Pull B only)
     await openWorkout({ profile: { start: '2026-08-26', unit: 'lb' }, sessions: {} });
-    const chips = screen.getAllByTestId(/^day-/).map((c) => c.props.testID);
+    await fireEvent.press(screen.getByTestId('day-pick'));
+    const chips = screen.getAllByRole('radio').map((c) => c.props.testID);
     expect(chips).toEqual(['day-pushA', 'day-legsA', 'day-pullB']);
   });
 
@@ -233,6 +240,7 @@ describe('S5 Workout screen', () => {
       ex: { 'Bench press': [{ w: 200, r: 5, e: 8, t: 8 }, { w: 200, r: 5, e: 8, t: 8 }] },
     };
     const store = await openWorkout({ profile: { start: '2026-11-23', unit: 'lb' }, sessions: { '2026-11-23_pushA': last } });
+    await fireEvent.press(screen.getByTestId('day-pick')); // the day picker opens from the title
     await fireEvent.press(screen.getByTestId('day-pushA'));
     await fireEvent.press(screen.getByTestId('start'));
     const f = screen.getByTestId('w-0-0');
@@ -251,7 +259,8 @@ describe('Open-style Workout (2026-12-02)', () => {
   test('day strip, glow and set counts use the day plate colour', async () => {
     await openWorkout({ profile: { start: '2026-11-16', unit: 'lb' }, sessions: {} });
     const glow = screen.getByTestId('glow-day');
-    expect(within(glow).getByTestId('glow').props['data-color']).toBe('#d8342c'); // Push A's plate red, drawn as an SVG glow
+    expect(within(glow).getByTestId('glow').props['data-color']).toBe('#d8342c'); // Push A's plate red, the corner bloom drawn as an SVG glow
+    await fireEvent.press(screen.getByTestId('day-pick'));
     const picked = screen.getAllByRole('radio').find((r) => r.props.accessibilityState.checked);
     expect(picked).toBeTruthy();
     expect(screen.getByTestId('meta-line').props.children).toMatch(/^\d+ exercises · \d+ sets$/);
