@@ -1,10 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, AppState, Easing, Modal, Pressable, ScrollView, TextInput, View, useWindowDimensions } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { BlurTargetView, BlurView } from 'expo-blur';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme';
-import { Button, Glow, Sheet, Text } from '../components';
+import { Button, CornerBloom, Sheet, Text } from '../components';
 import { tap } from '../device/haptics';
 import { useData, useStore } from '../data';
 import { createCoach } from '../coach';
@@ -227,13 +226,8 @@ export function WorkoutScreen({ now = () => Date.now(), restTimer }) {
     setExtras((all) => ({ ...all, [id]: undefined }));
   }
 
-  // Workout clock: tick once a second while the workout is live.
-  const [, setTick] = useState(0);
-  useEffect(() => {
-    if (!live) return undefined;
-    const h = setInterval(() => setTick((n) => n + 1), 1000);
-    return () => clearInterval(h);
-  }, [live]);
+  // The workout clock ticks inside <LiveClock>, so the whole screen (every exercise card)
+  // no longer re-renders once a second during a workout.
 
   // Rest timer: entering reps for a set starts it (if "auto" is on, the default), and an RPE
   // typed for that set within a minute makes it longer or shorter. As the HTML app's
@@ -263,7 +257,6 @@ export function WorkoutScreen({ now = () => Date.now(), restTimer }) {
   const setsTotal = shown.reduce((n, c) => n + c.rows.length, 0);
   const setsDone = shown.reduce((n, c) => n + c.rows.filter((r) => r.done).length, 0);
   const pill = { borderRadius: t.radius.pill };
-  const clock = live ? clockText(coach, saved.start, now()) : '';
 
   // Focus ("lock") mode: only this workout's exercises, one per page. Closing it never
   // ends the workout; the mini bar above the tab bar keeps the clock in view.
@@ -298,7 +291,6 @@ export function WorkoutScreen({ now = () => Date.now(), restTimer }) {
     () => ({ cdBar: new Animated.Value(1), cdFade: new Animated.Value(0), enter: new Animated.Value(1) }),
     [focus.open], // eslint-disable-line react-hooks/exhaustive-deps
   );
-  const blurTarget = useRef(null);
   const seenCd = useRef(focus.open ? focus.cd - 1 : focus.cd);
   useEffect(() => {
     if (!focus.open) return undefined;
@@ -356,17 +348,13 @@ export function WorkoutScreen({ now = () => Date.now(), restTimer }) {
   // The day's plate colour as a soft field behind the header (SVG, so phones and web agree).
   // Corner bloom (Nheil, 2026-12-03): the day's plate colour lights the screen from the
   // top-right corner and fades out across it. A square box centred on that corner.
-  const BLOOM = 620;
-  const glow = (strength, style, testID) => (
-    <View testID={testID} pointerEvents="none" style={[{ position: 'absolute', width: BLOOM * 2, height: BLOOM * 2, right: -BLOOM, top: -BLOOM }, style]}>
-      <Glow
-        color={color}
-        inner={Math.min(1, (t.mode === 'dark' ? 0.72 : 0.3) * strength)}
-        mid={(t.mode === 'dark' ? 0.18 : 0.08) * strength}
-        midAt={0.45}
-        fade={0.86}
-      />
-    </View>
+  const glow = (strength, testID) => (
+    <CornerBloom
+      testID={testID}
+      color={color}
+      inner={Math.min(1, (t.mode === 'dark' ? 0.72 : 0.3) * strength)}
+      mid={(t.mode === 'dark' ? 0.18 : 0.08) * strength}
+    />
   );
 
   const swapSheet = (
@@ -417,18 +405,18 @@ export function WorkoutScreen({ now = () => Date.now(), restTimer }) {
     );
   }
 
-  // Entering the workout: the exercises slide up while a blur over them clears. Only
-  // translate and opacity are animated (native driver); no scaling, which makes text soft.
+  // Entering the workout: the exercises fade in and slide up. Only translate and opacity
+  // are animated, on the native driver, so it stays smooth on any phone (no live blur, no
+  // scaling, which makes text soft).
   const enterStyle = {
     opacity: enter.interpolate({ inputRange: [0, 0.4, 1], outputRange: [0, 1, 1] }),
     transform: [{ translateY: enter.interpolate({ inputRange: [0, 1], outputRange: [56, 0] }) }],
   };
-  const blurStyle = { opacity: enter.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }) };
 
   const focusView = focusShown ? (
     <Modal visible transparent={false} animationType="fade" onRequestClose={closeFocus} statusBarTranslucent supportedOrientations={['portrait']}>
       <View testID="focus" style={{ flex: 1, backgroundColor: t.colors.bg }}>
-        {glow(0.55, null, 'glow-focus')}
+        {glow(0.55, 'glow-focus')}
         {/* Top bar: get out (the workout keeps going), the day and its clock, End. */}
         <View style={{ paddingTop: insets.top + t.space.sm, paddingHorizontal: t.space.lg, paddingBottom: t.space.sm, flexDirection: 'row', alignItems: 'center', gap: t.space.md }}>
           <Pressable
@@ -449,7 +437,11 @@ export function WorkoutScreen({ now = () => Date.now(), restTimer }) {
           <View style={{ flex: 1, alignItems: 'center' }}>
             <Text variant="eyebrow" tone="muted" numberOfLines={1}>{dn}</Text>
             {live ? (
-              <Text variant="stat" testID="live-clock" accessibilityLiveRegion="polite" accessibilityLabel={`Workout time ${clock}`} style={{ fontVariant: ['tabular-nums'] }}>{clock}</Text>
+              <LiveClock coach={coach} start={saved.start} now={now}>
+                {(clock) => (
+                  <Text variant="stat" testID="live-clock" accessibilityLiveRegion="polite" accessibilityLabel={`Workout time ${clock}`} style={{ fontVariant: ['tabular-nums'] }}>{clock}</Text>
+                )}
+              </LiveClock>
             ) : (
               <Text variant="caption" tone="muted">Not timed</Text>
             )}
@@ -478,7 +470,6 @@ export function WorkoutScreen({ now = () => Date.now(), restTimer }) {
         </View>
 
         <Animated.View style={[{ flex: 1 }, enterStyle]}>
-          <BlurTargetView ref={blurTarget} style={{ flex: 1 }}>
           <ScrollView
             ref={pager}
             horizontal
@@ -539,10 +530,6 @@ export function WorkoutScreen({ now = () => Date.now(), restTimer }) {
               );
             })}
           </ScrollView>
-          </BlurTargetView>
-          <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 }, blurStyle]}>
-            <BlurView intensity={45} tint={t.mode === 'dark' ? 'dark' : 'light'} blurTarget={blurTarget} blurMethod="dimezisBlurView" style={{ flex: 1 }} />
-          </Animated.View>
         </Animated.View>
 
         <RestBar timer={rest} now={now} coach={coach} bottomInset={insets.bottom} />
@@ -568,7 +555,7 @@ export function WorkoutScreen({ now = () => Date.now(), restTimer }) {
   return (
     <View style={{ flex: 1, backgroundColor: t.colors.bg }}>
       {/* The day's plate colour glows behind the header, like Open's soft colour fields. */}
-      {glow(1, null, 'glow-day')}
+      {glow(1, 'glow-day')}
       <ScrollView
         testID="screen-Workout"
         style={{ flex: 1 }}
@@ -623,14 +610,18 @@ export function WorkoutScreen({ now = () => Date.now(), restTimer }) {
         </View>
 
         {live ? (
-          <Button
-            label={`Back to workout · ${clock}`}
-            icon={<Ionicons name="play" size={16} color={t.colors.onPrimary} />}
-            block
-            onPress={() => openFocus()}
-            testID="resume"
-            style={pill}
-          />
+          <LiveClock coach={coach} start={saved.start} now={now}>
+            {(clock) => (
+              <Button
+                label={`Back to workout · ${clock}`}
+                icon={<Ionicons name="play" size={16} color={t.colors.onPrimary} />}
+                block
+                onPress={() => openFocus()}
+                testID="resume"
+                style={pill}
+              />
+            )}
+          </LiveClock>
         ) : canStart ? (
           <Button
             label={saved ? 'Start timing this workout' : 'Start workout'}
@@ -747,6 +738,16 @@ export function WorkoutScreen({ now = () => Date.now(), restTimer }) {
 // "4 × 8–10" from the plan (no RPE), for the overview list.
 function shortTarget(x) {
   return x.reps ? `${x.sets} × ${x.reps}` : `${x.sets || 1} sets`;
+}
+
+// The workout clock on its own: only this re-renders each second, not the workout.
+function LiveClock({ coach, start, now, children }) {
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    const h = setInterval(() => setTick((n) => n + 1), 1000);
+    return () => clearInterval(h);
+  }, []);
+  return children(clockText(coach, start, now()));
 }
 
 // Focus-mode clock: m:ss (h:mm:ss past an hour), or the "still going?" nudge after 4 h.
