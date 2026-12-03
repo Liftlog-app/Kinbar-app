@@ -260,6 +260,7 @@ describe('Open-style Workout (2026-12-02)', () => {
     await openWorkout({ profile: { start: '2026-11-16', unit: 'lb' }, sessions: {} });
     const glow = screen.getByTestId('glow-day');
     expect(within(glow).getByTestId('glow').props['data-color']).toBe('#d8342c'); // Push A's plate red, the corner bloom drawn as an SVG glow
+    expect(within(glow).getByTestId('glow').props['data-breathe']).toBe(true); // it slowly breathes
     await fireEvent.press(screen.getByTestId('day-pick'));
     const picked = screen.getAllByRole('radio').find((r) => r.props.accessibilityState.checked);
     expect(picked).toBeTruthy();

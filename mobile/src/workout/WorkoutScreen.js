@@ -348,9 +348,11 @@ export function WorkoutScreen({ now = () => Date.now(), restTimer }) {
   // The day's plate colour as a soft field behind the header (SVG, so phones and web agree).
   // Corner bloom (Nheil, 2026-12-03): the day's plate colour lights the screen from the
   // top-right corner and fades out across it. A square box centred on that corner.
-  const glow = (strength, testID) => (
+  // breathe: the colour slowly fades in and out (Nheil, 2026-12-03). Not on the 2 s countdown.
+  const glow = (strength, testID, breathe = true) => (
     <CornerBloom
       testID={testID}
+      breathe={breathe}
       color={color}
       inner={Math.min(1, (t.mode === 'dark' ? 0.72 : 0.3) * strength)}
       mid={(t.mode === 'dark' ? 0.18 : 0.08) * strength}
@@ -536,7 +538,7 @@ export function WorkoutScreen({ now = () => Date.now(), restTimer }) {
 
         {cdShown ? (
           <Animated.View testID="countdown" accessibilityLiveRegion="assertive" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: t.colors.bg, alignItems: 'center', justifyContent: 'center', opacity: cdFade }}>
-            {glow(1.25)}
+            {glow(1.25, undefined, false)}
             <Text variant="eyebrow" tone="muted">{dn}</Text>
             <Text testID="countdown-n" style={{ ...t.type('hero'), fontSize: 168, lineHeight: 180, letterSpacing: -4, color: t.colors.text, marginTop: t.space.md }}>
               {cd > 0 ? String(cd) : 'Go'}
