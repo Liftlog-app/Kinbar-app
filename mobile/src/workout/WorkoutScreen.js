@@ -3,7 +3,7 @@ import { Animated, AppState, Easing, Modal, Pressable, ScrollView, TextInput, Vi
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme';
-import { Button, Text } from '../components';
+import { Button, Glow, Text } from '../components';
 import { tap } from '../device/haptics';
 import { useData, useStore } from '../data';
 import { createCoach } from '../coach';
@@ -341,14 +341,13 @@ export function WorkoutScreen({ now = () => Date.now(), restTimer }) {
     if (wasArmed) closeFocus();
   }
 
-  const glow = (strength) => ({
-    position: 'absolute',
-    top: -160,
-    left: -140,
-    right: -140,
-    height: 640,
-    experimental_backgroundImage: `radial-gradient(circle at 50% 50%, ${alpha(color, (t.mode === 'dark' ? 0.5 : 0.22) * strength)} 0%, ${alpha(color, (t.mode === 'dark' ? 0.16 : 0.07) * strength)} 45%, ${alpha(color, 0)} 72%)`,
-  });
+  // The day's plate colour as a soft field behind the header (SVG, so phones and web agree).
+  const glowBox = { position: 'absolute', top: -160, left: -140, right: -140, height: 640 };
+  const glow = (strength, style, testID) => (
+    <View testID={testID} pointerEvents="none" style={[glowBox, style]}>
+      <Glow color={color} inner={Math.min(1, (t.mode === 'dark' ? 0.55 : 0.24) * strength)} mid={(t.mode === 'dark' ? 0.18 : 0.08) * strength} />
+    </View>
+  );
 
   const swapSheet = (
     <SwapSheet
@@ -409,7 +408,7 @@ export function WorkoutScreen({ now = () => Date.now(), restTimer }) {
   const focusView = focusShown ? (
     <Modal visible transparent={false} animationType="fade" onRequestClose={closeFocus} statusBarTranslucent supportedOrientations={['portrait']}>
       <View testID="focus" style={{ flex: 1, backgroundColor: t.colors.bg }}>
-        <View testID="glow-focus" pointerEvents="none" style={glow(0.8)} />
+        {glow(0.8, null, 'glow-focus')}
         {/* Top bar: get out (the workout keeps going), the day and its clock, End. */}
         <View style={{ paddingTop: insets.top + t.space.sm, paddingHorizontal: t.space.lg, paddingBottom: t.space.sm, flexDirection: 'row', alignItems: 'center', gap: t.space.md }}>
           <Pressable
@@ -525,7 +524,7 @@ export function WorkoutScreen({ now = () => Date.now(), restTimer }) {
 
         {cdShown ? (
           <Animated.View testID="countdown" accessibilityLiveRegion="assertive" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: t.colors.bg, alignItems: 'center', justifyContent: 'center', opacity: cdFade }}>
-            <View pointerEvents="none" style={{ ...glow(1.3), top: '10%', height: 560 }} />
+            {glow(1.3, { top: '10%', height: 560 })}
             <Text variant="eyebrow" tone="muted">{dn}</Text>
             <Text testID="countdown-n" style={{ ...t.type('hero'), fontSize: 168, lineHeight: 180, letterSpacing: -4, color: t.colors.text, marginTop: t.space.md }}>
               {cd > 0 ? String(cd) : 'Go'}
@@ -544,7 +543,7 @@ export function WorkoutScreen({ now = () => Date.now(), restTimer }) {
   return (
     <View style={{ flex: 1, backgroundColor: t.colors.bg }}>
       {/* The day's plate colour glows behind the header, like Open's soft colour fields. */}
-      <View testID="glow-day" pointerEvents="none" style={glow(1)} />
+      {glow(1, null, 'glow-day')}
       <ScrollView
         testID="screen-Workout"
         style={{ flex: 1 }}

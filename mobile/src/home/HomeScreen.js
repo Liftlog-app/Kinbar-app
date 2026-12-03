@@ -4,7 +4,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { useTheme } from '../theme';
-import { Button, Sheet, Text } from '../components';
+import { Button, Glow, Sheet, Text } from '../components';
 import { useData, useStore } from '../data';
 import { createCoach } from '../coach';
 import { startWorkout, todayWeek } from '../workout/logic';
@@ -109,11 +109,12 @@ export function HomeScreen({ now = () => Date.now() }) {
             right: -120,
             top: heroH * 0.15,
             height: heroH,
-            experimental_backgroundImage: `radial-gradient(circle at 50% 55%, ${alpha(hero.color, t.mode === 'dark' ? 0.6 : 0.25)} 0%, ${alpha(hero.color, t.mode === 'dark' ? 0.2 : 0.08)} 42%, ${alpha(hero.color, 0)} 70%)`,
             opacity: scrollY.interpolate({ inputRange: [0, heroH * 0.8], outputRange: [1, 0], extrapolate: 'clamp' }),
             transform: [{ translateY: scrollY.interpolate({ inputRange: [0, heroH], outputRange: [0, -heroH * 0.35], extrapolate: 'clamp' }) }],
           }}
-        />
+        >
+          <Glow color={hero.color} inner={t.mode === 'dark' ? 0.6 : 0.25} mid={t.mode === 'dark' ? 0.2 : 0.08} midAt={0.42} fade={0.7} cy={0.55} />
+        </Animated.View>
       ) : null}
       <Animated.ScrollView
         testID="screen-Home"
