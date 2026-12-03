@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Easing, Pressable, View } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, Pressable, View } from 'react-native';
 import { useTheme } from '../theme';
 import { Text } from '../components';
 import { tap } from '../device/haptics';
@@ -33,16 +33,33 @@ export function MiniBar({ onOpen, now = () => Date.now(), restTimer }) {
 
   // Slow breathing dot (native driver, so it never touches the JS thread).
   const pulse = useRef(new Animated.Value(0)).current;
+  // Stays still when the phone asks for reduced motion.
   useEffect(() => {
     if (!live) return undefined;
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(pulse, { toValue: 1, duration: 900, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
-        Animated.timing(pulse, { toValue: 0, duration: 900, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
-      ]),
-    );
-    loop.start();
-    return () => loop.stop();
+    let loop = null;
+    let on = true;
+    const go = (reduce) => {
+      if (!on || reduce) return;
+      loop = Animated.loop(
+        Animated.sequence([
+          Animated.timing(pulse, { toValue: 1, duration: 900, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
+          Animated.timing(pulse, { toValue: 0, duration: 900, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
+        ]),
+      );
+      loop.start();
+    };
+    let p = null;
+    try {
+      p = AccessibilityInfo.isReduceMotionEnabled && AccessibilityInfo.isReduceMotionEnabled();
+    } catch (e) {
+      p = null;
+    }
+    if (p && typeof p.then === 'function') p.then(go, () => go(false));
+    else go(false);
+    return () => {
+      on = false;
+      if (loop) loop.stop();
+    };
   }, [!!live]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!live || focus.open) return null;
