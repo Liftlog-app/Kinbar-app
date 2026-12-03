@@ -20,7 +20,7 @@ export const plates = {
 
 export const colors = {
   dark: {
-    bg: brand.iron,
+    bg: '#000000', // true black (Nheil, 2026-12-02); Iron stays the brand / icon colour
     surface: '#15171B',
     surfaceAlt: '#1D2025',
     border: brand.graphite,
@@ -88,6 +88,13 @@ const typeScale = {
   label: { font: fonts.semibold, size: 13, line: 18, track: 1, upper: true },
   caption: { font: fonts.regular, size: 14, line: 20 },
   number: { font: fonts.condBold, size: 32, line: 36 },
+  // Open-style variants (2026-12-02): big light titles, small spaced capitals.
+  hero: { font: fonts.regular, size: 44, line: 48, track: -1 },
+  name: { font: fonts.regular, size: 22, line: 26 },
+  eyebrow: { font: fonts.semibold, size: 13, line: 18, track: 1.6, upper: true }, // 13 is the app's minimum
+  stat: { font: fonts.regular, size: 24, line: 28 },
+  field: { font: fonts.regular, size: 20, line: 24 },
+  fieldStrong: { font: fonts.semibold, size: 20, line: 24 },
 };
 
 export function typography(variant, fontsLoaded) {
@@ -121,4 +128,12 @@ export function makeTheme(scheme, fontsLoaded = false) {
     fontsLoaded,
     type: (variant) => typography(variant, fontsLoaded),
   };
+}
+
+// Text colour that reads on a filled plate colour: Iron on light fills (Legs yellow),
+// Chalk on dark ones (Push red, Pull blue).
+export function inkOn(hex) {
+  if (!/^#[0-9a-f]{6}$/i.test(hex || '')) return brand.chalk;
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  return 0.299 * r + 0.587 * g + 0.114 * b > 150 ? brand.iron : brand.chalk;
 }

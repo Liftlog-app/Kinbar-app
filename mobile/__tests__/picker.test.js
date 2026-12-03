@@ -25,7 +25,8 @@ async function openProgram(initial) {
   const storage = memStorage({ [STORAGE_KEY]: JSON.stringify(initial) });
   const store = createStore({ storage, now: () => Date.now() });
   await render(<App store={store} />);
-  await fireEvent.press(await screen.findByTestId('tab-Program'));
+  await fireEvent.press(await screen.findByTestId('tab-More'));
+  await fireEvent.press(await screen.findByTestId('more-Program'));
   await screen.findByTestId('screen-Program');
   return store;
 }

@@ -3,7 +3,7 @@ import path from 'path';
 import { StyleSheet } from 'react-native';
 import { render, screen, fireEvent } from '@testing-library/react-native';
 import App from '../App';
-import { TABS } from '../src/navigation/tabs';
+import { TABS, BAR_TABS, MORE_LINKS } from '../src/navigation/tabs';
 import { navTheme } from '../src/navigation/AppTabs';
 import { makeTheme } from '../src/theme/tokens';
 
@@ -18,31 +18,41 @@ function pngSize(file) {
 }
 
 describe('S2 app shell', () => {
-  test('five tabs in order: Home, Workout, Program, History, More', () => {
+  test('three tabs in the bar: Home, Workout, More; Program and History open from More', () => {
     expect(TABS.map((t) => t.name)).toEqual(['Home', 'Workout', 'Program', 'History', 'More']);
+    expect(BAR_TABS.map((t) => t.name)).toEqual(['Home', 'Workout', 'More']);
+    expect(MORE_LINKS.map((t) => t.name)).toEqual(['Program', 'History']);
   });
 
-  test('opens on Home, every tab is reachable, placeholders say which step fills them', async () => {
+  test('opens on Home, every screen is reachable, placeholders say which step fills them', async () => {
     await render(<App />);
     expect(await screen.findByRole('header', { name: 'Home' })).toBeTruthy();
-    for (const tab of TABS) {
-      const button = screen.getByTestId(`tab-${tab.name}`);
-      await fireEvent.press(button);
-      if (['Workout', 'Home', 'Program'].includes(tab.name)) {
-        // Built in S5, S9 and S10: the real screens replace the placeholders.
-        expect(await screen.findByTestId(`screen-${tab.name}`)).toBeTruthy();
+    expect(screen.queryByTestId('tab-Program')).toBeNull();
+    expect(screen.queryByTestId('tab-History')).toBeNull();
+    for (const tab of BAR_TABS) {
+      await fireEvent.press(screen.getByTestId(`tab-${tab.name}`));
+      expect(await screen.findByTestId(`screen-${tab.name}`)).toBeTruthy();
+      expect(screen.getByTestId(`tab-${tab.name}`).props.accessibilityState).toMatchObject({ selected: true });
+    }
+    for (const tab of MORE_LINKS) {
+      await fireEvent.press(screen.getByTestId('tab-More'));
+      await fireEvent.press(await screen.findByTestId(`more-${tab.name}`));
+      if (tab.name === 'Program') {
+        expect(await screen.findByTestId('screen-Program')).toBeTruthy();
       } else {
         expect(await screen.findByRole('header', { name: tab.title })).toBeTruthy();
         expect(screen.getByText(`Coming in step ${tab.step}`)).toBeTruthy();
       }
-      expect(screen.getByTestId(`tab-${tab.name}`).props.accessibilityState).toMatchObject({ selected: true });
+      // The back row returns to More.
+      await fireEvent.press(screen.getAllByTestId('back-More').slice(-1)[0]);
+      expect(screen.getByTestId('tab-More').props.accessibilityState).toMatchObject({ selected: true });
     }
   });
 
   test('tab buttons are at least 44 px tall', async () => {
     await render(<App />);
     await screen.findByRole('header', { name: 'Home' });
-    for (const tab of TABS) {
+    for (const tab of BAR_TABS) {
       // The button fills its tab item (flex 1), and the item has the 44 px minimum.
       const item = screen.getByTestId(`tab-${tab.name}`).parent;
       expect(StyleSheet.flatten(item.props.style).minHeight).toBeGreaterThanOrEqual(44);
@@ -55,11 +65,11 @@ describe('S2 app shell', () => {
     const light = await screen.findByRole('radio', { name: 'Light' });
     await fireEvent.press(light);
     expect(screen.getByRole('radio', { name: 'Light' }).props.accessibilityState.checked).toBe(true);
-    // Light mode: screen background is Chalk; dark mode: Iron.
+    // Light mode: screen background is Chalk; dark mode: true black.
     const bg = () => StyleSheet.flatten(screen.getByTestId('screen-More').props.style).backgroundColor;
     expect(bg()).toBe('#FFFFFF');
     await fireEvent.press(screen.getByRole('radio', { name: 'Dark' }));
-    expect(bg()).toBe('#0B0C0E');
+    expect(bg()).toBe('#000000');
   });
 
   test('navigation theme uses the Kinbar tokens in both modes', () => {
