@@ -1,3 +1,4 @@
+import { convertUnits } from './units';
 import { STORAGE_KEY, emptyData, normalize, parse, profileDefaults } from './shape';
 
 // On-device store for the saved data. Same shape and same rules as the HTML app:
@@ -106,6 +107,14 @@ export function createStore({ storage, now = () => Date.now(), key = STORAGE_KEY
     return persist();
   }
 
+  // Switch lb / kg and convert every saved weight (src/data/units.js).
+  function setUnit(to) {
+    const profile = { ...(state.profile || {}) };
+    for (const [k, v] of Object.entries(profileDefaults(new Date(now())))) if (!(k in profile)) profile[k] = v;
+    set(convertUnits({ ...state, profile }, to, now()));
+    return persist();
+  }
+
   // Replace everything (restore from a backup, or the result of mergeData). quiet keeps
   // pAt as given instead of treating the new profile as a fresh edit, like the HTML app.
   function replaceAll(data, { quiet = true } = {}) {
@@ -122,6 +131,7 @@ export function createStore({ storage, now = () => Date.now(), key = STORAGE_KEY
     putSession,
     delSession,
     replaceAll,
+    setUnit,
     get: () => state,
     // { data, loaded, error }: a new object after every change (for useSyncExternalStore).
     snapshot: () => snapshot,

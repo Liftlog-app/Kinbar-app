@@ -90,3 +90,36 @@ test('the Units switch saves lb or kg to the profile', async () => {
   await fireEvent.press(screen.getByTestId('units-lb'));
   expect(store.get().profile.unit).toBe('lb');
 });
+
+// lb / kg converts saved weights (Nheil, 2026-12-04).
+test('switching units converts logged weights and back again', async () => {
+  const { convertUnits } = require('../src/data/units');
+  const data = {
+    profile: { unit: 'lb', program: { v: 2, blocks: [{ name: 'B', weeks: 1, days: { a: [{ n: 'Bench press', sets: 3, reps: 8, inc: 5 }] } }] } },
+    sessions: { s1: { date: '2026-12-01', ex: { 'Bench press': [{ w: 225, r: 5 }, { w: 0, r: 10 }], Plank: [{ w: '', r: 1 }] }, updated: 1 } },
+    pAt: 0,
+    del: {},
+  };
+  const kg = convertUnits(data, 'kg', 99);
+  expect(kg.profile.unit).toBe('kg');
+  expect(kg.sessions.s1.ex['Bench press'][0].w).toBe(102.06);
+  expect(kg.sessions.s1.ex['Bench press'][1].w).toBe(0);
+  expect(kg.sessions.s1.ex.Plank[0].w).toBe('');
+  expect(kg.sessions.s1.updated).toBe(99);
+  expect(kg.profile.program.blocks[0].days.a[0].inc).toBe(2.27);
+  const back = convertUnits(kg, 'lb', 100);
+  expect(back.sessions.s1.ex['Bench press'][0].w).toBe(225);
+  expect(back.profile.program.blocks[0].days.a[0].inc).toBe(5);
+  expect(data.sessions.s1.ex['Bench press'][0].w).toBe(225); // input untouched
+});
+
+test('the More units switch converts what is saved on the phone', async () => {
+  const store = await openApp();
+  await act(() => store.putSession('2026-12-01_push', { date: '2026-12-01', ex: { 'Bench press': [{ w: 100, r: 5 }] }, updated: 1 }));
+  await fireEvent.press(screen.getByTestId('tab-More'));
+  await fireEvent.press(screen.getByTestId('units-kg'));
+  expect(store.get().profile.unit).toBe('kg');
+  expect(store.get().sessions['2026-12-01_push'].ex['Bench press'][0].w).toBe(45.36);
+  await fireEvent.press(screen.getByTestId('units-lb'));
+  expect(store.get().sessions['2026-12-01_push'].ex['Bench press'][0].w).toBe(100);
+});

@@ -1,0 +1,65 @@
+// lb / kg switch (Nheil, 2026-12-04: "it keeps the lb value and does not convert it").
+// Logged weights are plain numbers in whatever unit was set when they were logged (the HTML
+// app works the same way), so switching units converts every saved weight once: each
+// session's set weights, and the Program Builder's weekly step. Body weights are already
+// stored with their own unit (bw[].u, cut.u) and converted when shown, so they are left alone.
+// Plate/bar setups are kept per unit (profile.gear.lb / .kg), so they need nothing either.
+// Weights keep two decimals, so switching back and forth returns the same numbers.
+export const LB_PER_KG = 2.20462;
+
+const isObj = (x) => x != null && typeof x === 'object' && !Array.isArray(x);
+const r2 = (n) => Math.round(n * 100) / 100;
+
+export function convertWeight(w, from, to) {
+  const n = +w;
+  if (from === to || !Number.isFinite(n) || n === 0) return w;
+  const v = r2(to === 'kg' ? n / LB_PER_KG : n * LB_PER_KG);
+  // Whole numbers that come back within a hair of their start (225 → 102.06 → 225) snap back.
+  const whole = Math.round(v);
+  return Math.abs(v - whole) < 0.011 ? whole : v;
+}
+
+function convertSession(s, from, to, at) {
+  if (!isObj(s) || !isObj(s.ex)) return s;
+  let changed = false;
+  const ex = {};
+  for (const [name, sets] of Object.entries(s.ex)) {
+    if (!Array.isArray(sets)) {
+      ex[name] = sets;
+      continue;
+    }
+    ex[name] = sets.map((st) => {
+      if (!isObj(st) || st.w == null || st.w === '' || !(+st.w)) return st;
+      changed = true;
+      return { ...st, w: convertWeight(st.w, from, to) };
+    });
+  }
+  return changed ? { ...s, ex, updated: at } : s;
+}
+
+function convertProgram(p, from, to) {
+  if (!isObj(p) || !Array.isArray(p.blocks)) return p;
+  const exList = (list) => (Array.isArray(list) ? list.map((e) => (isObj(e) && +e.inc > 0 ? { ...e, inc: convertWeight(e.inc, from, to) } : e)) : list);
+  return {
+    ...p,
+    blocks: p.blocks.map((b) => {
+      if (!isObj(b) || !isObj(b.days)) return b;
+      const days = {};
+      for (const [k, list] of Object.entries(b.days)) days[k] = exList(list);
+      return { ...b, days };
+    }),
+  };
+}
+
+// The whole saved data with every weight in `to`, and profile.unit set to it.
+export function convertUnits(data, to, at = Date.now()) {
+  const from = data.profile && data.profile.unit === 'kg' ? 'kg' : 'lb';
+  if (to !== 'kg' && to !== 'lb') return data;
+  const profile = { ...(data.profile || {}), unit: to };
+  if (from === to) return { ...data, profile };
+  profile.program = convertProgram(profile.program, from, to);
+  if (profile.program === undefined) delete profile.program;
+  const sessions = {};
+  for (const [id, s] of Object.entries(data.sessions || {})) sessions[id] = convertSession(s, from, to, at);
+  return { ...data, profile, sessions };
+}
