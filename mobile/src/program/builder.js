@@ -102,7 +102,16 @@ export function planEntry(e, wi) {
 // ---------- coach hooks (see scripts/sync-coach.js HOOKS); null = the HTML app's logic ----------
 
 export const hooks = {
-  wkOf: (p, W) => (isBuilder(p) ? ((W - 1) % totalWeeks(p)) + 1 : null),
+  // A plan's own week count (2026-12-04): w0 is the app week its week 1 fell on, so a new plan
+  // starts at week 1 and a resumed one picks up where it was. Plans without w0 (all of the
+  // HTML app's) count from the start date as before.
+  wkOf: (p, W) => {
+    const w0 = p && p.w0 > 0 ? p.w0 : 1;
+    const mod = (n, m) => ((n % m) + m) % m;
+    if (isBuilder(p)) return mod(W - w0, totalWeeks(p)) + 1;
+    if (p && p.w0 > 0 && (p.ppl || p.periodize)) return mod(W - w0, 15) + 1;
+    return null;
+  },
   planFor: (p, k, wk) => {
     if (!isBuilder(p) || !p.days.some((d) => d.k === k)) return null;
     const { b, wi } = blockAt(p, wk);

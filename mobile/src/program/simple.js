@@ -4,6 +4,7 @@
 //   Builder programs (v2): edits go to the block running this week (src/program/builder.js).
 //   Everything else: edits go to the plan's days (src/program/logic.js edits, which turn
 //   the built-in 15-week PPL plan into your own copy and keep your swaps, as before).
+import { planWeek } from './plans';
 import { blockAt, build, isBuilder, toV2 } from './builder';
 import { edits, editorDays, headModel, isPeriodized, nowWeek } from './logic';
 
@@ -31,7 +32,7 @@ export function simpleModel(coach) {
   const p = coach.prog();
   const head = headModel(coach);
   const next = coach.liveSess() ? coach.liveSess()[1].s : p.days.length ? coach.nextDay() : null;
-  const eyebrow = head.per ? `Week ${head.now} of 15 · ${head.eyebrow}` : head.week || 'Your plan';
+  const eyebrow = head.per ? `Week ${head.now} of 15 · ${head.eyebrow}` : head.week || `Week ${planWeek(coach)} · Your plan`;
   const sub = head.per ? head.next : `${p.days.length} day${p.days.length === 1 ? '' : 's'} a week`;
   return {
     name: head.name,

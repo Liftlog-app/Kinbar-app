@@ -104,7 +104,8 @@ describe('in the app', () => {
 
   test('New plan: four answers make and start a plan', async () => {
     const store = await openProgram(PPL);
-    await fireEvent.press(screen.getByTestId('program-new'));
+    await fireEvent.press(screen.getByTestId('program-plans'));
+  await fireEvent.press(screen.getByTestId('program-new'));
     expect(screen.getByTestId('setup-step').props.children).toBe('1 of 4');
     await fireEvent.press(screen.getByTestId('setup-goal-strength'));
     await fireEvent.press(screen.getByTestId('setup-days-4'));
