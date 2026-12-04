@@ -40,13 +40,18 @@ export function navTheme(t) {
 
 // Screens opened from More (not in the tab bar) get a back row on top. The screen
 // below sees no top inset, since the back row already sits under the status bar.
-function BackBar({ children }) {
+// overlay: the back row floats over the screen (no band of its own), so a screen's
+// own background (Program's chalk mist) runs to the top; the screen's top inset then
+// covers the back row instead.
+function BackBar({ children, overlay = false }) {
   const t = useTheme();
   const nav = useNavigation();
   const insets = useSafeAreaInsets();
+  const top = overlay ? insets.top + t.space.xs + t.tap : 0;
   return (
     <View style={{ flex: 1, backgroundColor: t.colors.bg }}>
-      <View style={{ paddingTop: insets.top + t.space.xs, paddingHorizontal: t.space.sm }}>
+      {overlay ? <SafeAreaInsetsContext.Provider value={{ ...insets, top }}>{children}</SafeAreaInsetsContext.Provider> : null}
+      <View style={[{ paddingTop: insets.top + t.space.xs, paddingHorizontal: t.space.sm }, overlay && { position: 'absolute', top: 0, left: 0 }]}>
         <Pressable
           onPress={() => nav.navigate('More')}
           accessibilityRole="button"
@@ -59,7 +64,7 @@ function BackBar({ children }) {
           <Text variant="eyebrow" tone="muted">More</Text>
         </Pressable>
       </View>
-      <SafeAreaInsetsContext.Provider value={{ ...insets, top: 0 }}>{children}</SafeAreaInsetsContext.Provider>
+      {overlay ? null : <SafeAreaInsetsContext.Provider value={{ ...insets, top: 0 }}>{children}</SafeAreaInsetsContext.Provider>}
     </View>
   );
 }
@@ -68,7 +73,7 @@ function screenFor(tab) {
   const Screen = { More: MoreScreen, Workout: WorkoutScreen, Home: HomeScreen, Program: ProgramScreen }[tab.name] || PlaceholderScreen;
   if (tab.hidden) {
     return function SubScreen() {
-      return <BackBar><Screen tab={tab} /></BackBar>;
+      return <BackBar overlay={tab.name === 'Program'}><Screen tab={tab} /></BackBar>;
     };
   }
   return function TabScreen() {

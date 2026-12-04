@@ -1,4 +1,4 @@
-import { render, screen, fireEvent } from '@testing-library/react-native';
+import { act, render, screen, fireEvent } from '@testing-library/react-native';
 import App from '../App';
 import { createStore, STORAGE_KEY } from '../src/data';
 import { createCoach } from '../src/coach';
@@ -78,10 +78,28 @@ describe('plan maker', () => {
 });
 
 describe('in the app', () => {
+  test('Magazine pages: opens on the next day, flips with ‹ ›, menu holds plans and Advanced', async () => {
+    await openProgram(PPL);
+    expect(screen.getByTestId('simple-num').props.children).toBe('01');
+    expect(screen.getByTestId('simple-day-title').props.children).toBe('Push A');
+    expect(screen.getByTestId('simple-lift-0')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('simple-next'));
+    await act(async () => jest.advanceTimersByTime(400));
+    expect(screen.getByTestId('simple-day-title').props.children).toBe('Pull A');
+    expect(screen.getByTestId('simple-num').props.children).toBe('02');
+    await fireEvent.press(screen.getByTestId('simple-prev'));
+    await act(async () => jest.advanceTimersByTime(400));
+    await fireEvent.press(screen.getByTestId('simple-prev'));
+    await act(async () => jest.advanceTimersByTime(400));
+    expect(screen.getByTestId('simple-num').props.children).toBe('06'); // wraps round
+    await fireEvent.press(screen.getByTestId('program-menu'));
+    expect(screen.getByTestId('program-plans')).toBeTruthy();
+    expect(screen.getByTestId('program-advanced')).toBeTruthy();
+  });
+
   test('Program opens simple: your days, then a day, then easy edits', async () => {
     const store = await openProgram(MINE);
     expect(screen.getByTestId('simple-name').props.children).toBe('Mine');
-    await fireEvent.press(screen.getByTestId('simple-day-0'));
     expect(screen.getByTestId('simple-day-title').props.children).toBe('Day A');
     await fireEvent.press(screen.getByTestId('simple-lift-1'));
     await fireEvent.press(screen.getByTestId('simple-sets-up'));
@@ -96,6 +114,7 @@ describe('in the app', () => {
 
   test('Advanced still opens the full builder, and comes back', async () => {
     await openProgram(PPL);
+    await fireEvent.press(screen.getByTestId('program-menu'));
     await fireEvent.press(screen.getByTestId('program-advanced'));
     expect(await screen.findByTestId('program-head')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('program-simple-link'));
@@ -104,6 +123,7 @@ describe('in the app', () => {
 
   test('New plan: four answers make and start a plan', async () => {
     const store = await openProgram(PPL);
+    await fireEvent.press(screen.getByTestId('program-menu'));
     await fireEvent.press(screen.getByTestId('program-plans'));
   await fireEvent.press(screen.getByTestId('program-new'));
     expect(screen.getByTestId('setup-step').props.children).toBe('1 of 4');
