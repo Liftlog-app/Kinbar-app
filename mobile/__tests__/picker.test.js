@@ -29,6 +29,7 @@ async function openProgram(initial) {
   await fireEvent.press(await screen.findByTestId('more-Program'));
   await screen.findByTestId('screen-Program');
   // The page opens simple (2026-12-04); these tests cover the full view under Advanced.
+  await fireEvent.press(screen.getByTestId('program-menu'));
   await fireEvent.press(screen.getByTestId('program-advanced'));
   await screen.findByTestId('program-head');
   return store;

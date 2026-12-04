@@ -79,6 +79,7 @@ describe('in the app', () => {
     const pid = data.profile.plans[0].pid;
     const store = await openProgram(data);
     expect(screen.getByTestId('simple-eyebrow').props.children).toBe('Week 1 · Your plan');
+    await fireEvent.press(screen.getByTestId('program-menu'));
     await fireEvent.press(screen.getByTestId('program-plans'));
     expect(screen.getByTestId(`plans-${pid}`)).toBeTruthy();
     await fireEvent.press(screen.getByTestId(`plans-${pid}`));
