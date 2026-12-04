@@ -27,6 +27,9 @@ async function openProgram(initial) {
   await fireEvent.press(await screen.findByTestId('tab-More'));
   await fireEvent.press(await screen.findByTestId('more-Program'));
   await screen.findByTestId('screen-Program');
+  // The page opens simple (2026-12-04); these tests cover the full view under Advanced.
+  await fireEvent.press(screen.getByTestId('program-advanced'));
+  await screen.findByTestId('program-head');
   return store;
 }
 const coachWith = (data) => createCoach({ now: () => T0, data, view: { date: '2026-12-02', k: null } });

@@ -11,12 +11,14 @@ import { endWeekModel, endWeekPatch, reopenWeekPatch } from '../home/logic';
 import { EditField, IconBtn, RenameRow } from './fields';
 import { ExerciseButton, ExercisePicker } from './ExercisePicker';
 import { BuilderEditor } from './BuilderEditor';
+import { SimpleProgram } from './SimpleProgram';
 import { builderSwapPatch, canBuild, convertPatch, isBuilder } from './builder';
 import { renameDayPatch, renamePlanPatch, edits, editorDays, headModel, nowWeek, presetList, programSwapPatch, switchPatch, timelineModel, weekViewModel } from './logic';
 import { useTabSpace } from '../navigation/GlassTabBar';
 
 const onColor = (c) => (/e0a800|e06a1a|eab|ffd/i.test(String(c)) ? '#13161b' : '#fff');
 
+// Opens on the simple page (SimpleProgram, 2026-12-04); everything below is "Advanced".
 // Program tab (rebuild step S10): the plan as it is today in the HTML app. Header with the
 // 15-week progress and End week, the week timeline, each day's lifts for the picked week
 // with what changes next week and swaps, the editor, and switching to a preset.
@@ -35,6 +37,7 @@ export function ProgramScreen({ now = () => Date.now() }) {
   const [ewMsg, setEwMsg] = useState('');
   const [pick, setPick] = useState(null);
   const [flash, setFlash] = useState('');
+  const [advanced, setAdvanced] = useState(false); // simple page first (2026-12-04)
 
   let model;
   try {
@@ -62,6 +65,7 @@ export function ProgramScreen({ now = () => Date.now() }) {
       </ScrollView>
     );
   }
+  if (!advanced) return <SimpleProgram coach={coach} save={save} onAdvanced={() => { setArmed(null); setAdvanced(true); }} />;
   const { head, N, week, tl } = model;
   const live = !!coach.liveSess();
   const ew = head.per ? endWeekModel(coach, coach.curW()) : null;
@@ -74,7 +78,11 @@ export function ProgramScreen({ now = () => Date.now() }) {
       contentContainerStyle={{ padding: t.space.lg, paddingTop: insets.top + t.space.lg, paddingBottom: t.space.xxl + tabSpace, gap: t.space.lg }}
       keyboardShouldPersistTaps="handled"
     >
-      <Text variant="title">Program</Text>
+      <Pressable onPress={() => setAdvanced(false)} accessibilityRole="button" accessibilityLabel="Back to the simple view" testID="program-simple-link" hitSlop={8} style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start' }}>
+        <Ionicons name="chevron-back" size={20} color={t.colors.textMuted} />
+        <Text variant="eyebrow" tone="muted">Simple view</Text>
+      </Pressable>
+      <Text variant="title">Program · Advanced</Text>
 
       <Card testID="program-head" style={{ gap: t.space.sm, borderTopWidth: 6, borderTopColor: head.per ? head.color : t.colors.text }}>
         <Text variant="label" tone="muted">{head.per ? head.eyebrow : 'Your plan'}</Text>
