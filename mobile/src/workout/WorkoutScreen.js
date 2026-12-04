@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { easeWeek } from '../program/plans';
 import { Animated, AppState, Easing, Modal, Pressable, ScrollView, TextInput, View, useWindowDimensions } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -53,6 +54,11 @@ export function WorkoutScreen({ now = () => Date.now(), restTimer }) {
   const days = coach.prog().days;
   const k = pickedK && days.some((d) => d.k === pickedK) ? pickedK : coach.nextDay();
   coach.set({ view: { k, W: todayWeek(coach, todayIso, k) } });
+  // Ease back in (plan switching, 2026-12-04): in the chosen week every lift starts deloaded
+  // (about 60% weight, half the sets); each lift's Undo deload still works.
+  const ease = easeWeek(coach, coach.vW());
+  const dlMap = useMemo(() => (ease ? new Proxy(deloadNow, { get: (m, key) => (key in m ? m[key] : typeof key === 'string' && key.includes('|')) }) : deloadNow), [ease, deloadNow]);
+  if (ease) coach.set({ deloadNow: dlMap });
 
   const id = coach.vid();
   const saved = data.sessions[id];
@@ -76,7 +82,7 @@ export function WorkoutScreen({ now = () => Date.now(), restTimer }) {
   const cards = plan.map((x, i) =>
     x.skip
       ? { i, x, skipped: true }
-      : cardModel(coach, x, i, id, saved, draft[x.n], extra[x.n] || 0, { dl: !!deloadNow[id + '|' + x.n], bo: !!backoff[id + '|' + x.n] }),
+      : cardModel(coach, x, i, id, saved, draft[x.n], extra[x.n] || 0, { ease: ease && !(id + '|' + x.n in deloadNow), dl: !!dlMap[id + '|' + x.n], bo: !!backoff[id + '|' + x.n] }),
   );
 
   // Autosave, as in the HTML app: 1.2 s after the last keystroke, if any set has reps.
@@ -165,7 +171,7 @@ export function WorkoutScreen({ now = () => Date.now(), restTimer }) {
     const key = id + '|' + c.x.n;
     const a = c.plat && c.plat.action;
     if (a === 'backoff') setBackoff((m) => ({ ...m, [key]: true }));
-    else if (a === 'deload') setDeloadNow((m) => ({ ...m, [key]: !m[key] }));
+    else if (a === 'deload') setDeloadNow((m) => ({ ...m, [key]: !dlMap[key] }));
     else if (a === 'swap') {
       flush();
       setSwapI(c.i);

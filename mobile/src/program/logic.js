@@ -2,6 +2,8 @@
 // progTimelineHTML, progWeekHTML, progEditorHTML and their click / input handlers) as
 // plain functions over the copied coach. Every edit returns a profile patch to save.
 
+import { startPlanPatch } from './plans';
+
 export const BLOCK_COLOR = ['', '#d8342c', '#2a63d4', '#e0a800'];
 export const progTag = (wk) => (wk === 5 || wk === 10 ? 'deload' : wk === 15 ? 'test week' : '');
 export const progNext = (wk) => ({ 4: 'Deload', 5: 'Strength block', 9: 'Deload', 10: 'Peak block', 14: 'Test week', 15: 'New cycle' })[wk] || '';
@@ -255,8 +257,9 @@ export const edits = {
 export function presetList(coach) {
   return Object.entries(coach.PRESETS).map(([id, p]) => ({ id, name: p.name, blurb: p.blurb, color: p.days[0].c }));
 }
+// 2026-12-04: the new plan starts at week 1 and the old one is paused (src/program/plans.js).
 export function switchPatch(coach, id) {
-  return { program: coach.fromPreset(id), swaps: {} };
+  return startPlanPatch(coach, coach.fromPreset(id), {});
 }
 
 // Rename the plan or a day. Only the name changes: the plan keeps its type (the 15-week PPL

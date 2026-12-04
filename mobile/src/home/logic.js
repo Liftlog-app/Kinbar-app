@@ -1,3 +1,4 @@
+import { planWeek } from '../program/plans';
 // Home tab logic (rebuild step S9). Ports the HTML app's renderHome, endWeek / reopenWeek
 // and the weekly report numbers as plain functions over the copied coach.
 
@@ -171,7 +172,7 @@ export function tilesModel(coach) {
   const act = Object.entries(coach.pains()).filter(([, v]) => v && v.lvl > 0);
   return {
     body: act.length ? act.map(([k, v]) => coach.painLabel(k) + ' ' + v.lvl + '/10').join(', ') : 'No pain logged',
-    report: rw >= 1 && logged(coach).some((d) => coach.sW(d) === rw) ? { RW: rw, label: `Week ${p.periodize ? coach.wkOf(rw) : rw} is ready` } : { RW: W, label: 'See your weekly summary' },
+    report: rw >= 1 && logged(coach).some((d) => coach.sW(d) === rw) ? { RW: rw, label: `Week ${planWeek(coach, rw)} is ready` } : { RW: W, label: 'See your weekly summary' },
     program: p.name.replace(/ · 15-week blocks/, ''),
     history: `${logged(coach).length} workouts logged`,
   };
@@ -186,7 +187,7 @@ export function reportModel(coach, RW) {
   endD.setDate(endD.getDate() - 1);
   return {
     RW,
-    title: `Week ${coach.prog().periodize ? coach.wkOf(RW) : RW} report`,
+    title: `Week ${planWeek(coach, RW)} report`,
     range: `${coach.fmtD(r.ws)} – ${RW === cur ? 'today' : coach.fmtD(coach.iso(endD))}`,
     canPrev: RW > 1,
     canNext: RW < cur,
@@ -215,7 +216,7 @@ export function moreModel(coach) {
   const W = coach.curW();
   const n = logged(coach).length;
   return {
-    program: p.periodize ? `Week ${coach.wkOf(W)} of 15` : `Week ${W}`,
+    program: p.periodize ? `Week ${coach.wkOf(W)} of 15` : `Week ${planWeek(coach, W)}`,
     history: `${n} workout${n === 1 ? '' : 's'}`,
   };
 }

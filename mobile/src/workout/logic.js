@@ -1,3 +1,4 @@
+import { planWeek } from '../program/plans';
 // Workout tab logic (rebuild step S5). The rules are the HTML app's (src/index.html):
 // renderToday builds each exercise card, collect() turns the inputs into sets,
 // startWorkout / endSession start and finish a timed workout. Those three live in event
@@ -15,7 +16,7 @@ import { ruleWeight } from '../program/builder';
 export function cardModel(coach, x0, i, id, saved, draft = [], extra = 0, opts = {}) {
   const dl = !!opts.dl;
   const bo = !!opts.bo;
-  const x = dl ? Object.assign({}, x0, { sets: Math.ceil(x0.sets / 2), note: 'Plateau deload: ~60% weight' }) : x0;
+  const x = dl ? Object.assign({}, x0, { sets: Math.ceil(x0.sets / 2), note: opts.ease ? 'Easing back in: ~60% weight' : 'Plateau deload: ~60% weight' }) : x0;
   const sv = (saved && saved.ex && (saved.ex[x.n] || (x.orig && saved.ex[x.orig]))) || [];
   const dr = draft || [];
   const n = Math.max((x.sets || 0) + (bo ? 1 : 0), sv.length, dr.length) + extra;
@@ -227,7 +228,7 @@ export function weekLine(coach, saved, isToday) {
   const view = coach.__view();
   let s = p.periodize
     ? `Week ${wk} · ${coach.BNAME[coach.blk(wk)]}${wk === 5 || wk === 10 ? ' deload' : wk === 15 ? ' test week' : ''}`
-    : `Week ${W}`;
+    : `Week ${planWeek(coach, W)}`;
   const dw = coach.doneThisWeek(view.k, W);
   if (dw && !saved) s += ' · Done ' + coach.fmtD(dw.date);
   else if (view.k === coach.nextDay() && !saved && isToday && W === coach.curW()) s += ' · up next';
