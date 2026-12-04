@@ -130,7 +130,7 @@ export function MoreScreen({ tab, now = () => Date.now() }) {
           </View>
           <View style={row}>
             <Text variant="body" style={{ flex: 1 }}>Units</Text>
-            <Segments label="Units" items={UNITS} value={unit} onPick={(u) => store.putProfile({ unit: u })} testID="units" />
+            <Segments label="Units" items={UNITS} value={unit} onPick={(u) => store.setUnit(u)} testID="units" />
           </View>
           <View style={[row, { paddingVertical: t.space.sm }]}>
             <Text variant="body">Your data</Text>
