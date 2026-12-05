@@ -60,8 +60,9 @@ function memStorage(initial = {}) {
 async function openProgram(initial) {
   const store = createStore({ storage: memStorage({ [STORAGE_KEY]: JSON.stringify(initial) }), now: () => Date.now() });
   await render(<App store={store} />);
-  await fireEvent.press(await screen.findByTestId('tab-More'));
-  await fireEvent.press(await screen.findByTestId('more-Program'));
+  await fireEvent.press(await screen.findByTestId('tab-Workout'));
+  await fireEvent.press(await screen.findByTestId('wk-seg-programs'));
+  await fireEvent.press(await screen.findByTestId('wk-p-edit'));
   await screen.findByTestId('program-simple');
   return store;
 }

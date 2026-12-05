@@ -3,6 +3,7 @@ import { useEffect, useRef, useSyncExternalStore } from 'react';
 // Which day the Workout tab should show, set from other tabs (Home's Start / Preview /
 // Continue). Each request gets a new seq so asking for the same day twice still works.
 let req = { k: null, seq: 0 };
+let handled = 0; // last request a Workout tab acted on
 const subs = new Set();
 export function openWorkoutDay(k) {
   req = { k, seq: req.seq + 1 };
@@ -17,10 +18,12 @@ export function useWorkoutDayRequest(onRequest) {
     () => req,
     () => req,
   );
-  const seen = useRef(cur.seq);
+  // A request made before the Workout tab first mounted (Home's Preview) still counts.
+  const seen = useRef(handled);
   useEffect(() => {
     if (cur.seq !== seen.current) {
       seen.current = cur.seq;
+      handled = cur.seq;
       if (cur.k) onRequest(cur.k);
     }
   });
@@ -61,4 +64,5 @@ export function useFocus() {
 // Tests start each app from a closed focus view.
 export function resetFocus() {
   focus = { open: false, cd: 0, page: 0, prog: null };
+  handled = req.seq;
 }

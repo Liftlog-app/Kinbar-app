@@ -25,8 +25,9 @@ async function openProgram(initial) {
   const storage = memStorage({ [STORAGE_KEY]: JSON.stringify(initial) });
   const store = createStore({ storage, now: () => Date.now() });
   await render(<App store={store} />);
-  await fireEvent.press(await screen.findByTestId('tab-More'));
-  await fireEvent.press(await screen.findByTestId('more-Program'));
+  await fireEvent.press(await screen.findByTestId('tab-Workout'));
+  await fireEvent.press(await screen.findByTestId('wk-seg-programs'));
+  await fireEvent.press(await screen.findByTestId('wk-p-edit'));
   await screen.findByTestId('screen-Program');
   // The page opens simple (2026-12-04); these tests cover the full view under Advanced.
   await fireEvent.press(screen.getByTestId('program-menu'));

@@ -21,7 +21,9 @@ describe('S2 app shell', () => {
   test('three tabs in the bar: Home, Workout, More; Program and History open from More', () => {
     expect(TABS.map((t) => t.name)).toEqual(['Home', 'Workout', 'Program', 'History', 'More']);
     expect(BAR_TABS.map((t) => t.name)).toEqual(['Home', 'Workout', 'More']);
-    expect(MORE_LINKS.map((t) => t.name)).toEqual(['Program', 'History']);
+    // Program opens from the Workout tab's Programs list (Nheil, 2026-12-04).
+    expect(MORE_LINKS.map((t) => t.name)).toEqual(['History']);
+    expect(TABS.find((t) => t.name === 'Program').from).toBe('Workout');
   });
 
   test('opens on Home, every screen is reachable, placeholders say which step fills them', async () => {

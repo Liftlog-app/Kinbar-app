@@ -43,7 +43,7 @@ export function navTheme(t) {
 // overlay: the back row floats over the screen (no band of its own), so a screen's
 // own background (Program's chalk mist) runs to the top; the screen's top inset then
 // covers the back row instead.
-function BackBar({ children, overlay = false }) {
+function BackBar({ children, overlay = false, to = 'More' }) {
   const t = useTheme();
   const nav = useNavigation();
   const insets = useSafeAreaInsets();
@@ -53,15 +53,15 @@ function BackBar({ children, overlay = false }) {
       {overlay ? <SafeAreaInsetsContext.Provider value={{ ...insets, top }}>{children}</SafeAreaInsetsContext.Provider> : null}
       <View style={[{ paddingTop: insets.top + t.space.xs, paddingHorizontal: t.space.sm }, overlay && { position: 'absolute', top: 0, left: 0 }]}>
         <Pressable
-          onPress={() => nav.navigate('More')}
+          onPress={() => nav.navigate(to)}
           accessibilityRole="button"
-          accessibilityLabel="Back to More"
-          testID="back-More"
+          accessibilityLabel={`Back to ${to}`}
+          testID={`back-${to}`}
           hitSlop={4}
           style={({ pressed }) => ({ minHeight: t.tap, flexDirection: 'row', alignItems: 'center', gap: t.space.xs, alignSelf: 'flex-start', paddingHorizontal: t.space.sm, opacity: pressed ? 0.6 : 1 })}
         >
           <Ionicons name="arrow-back" size={22} color={t.colors.text} />
-          <Text variant="eyebrow" tone="muted">More</Text>
+          <Text variant="eyebrow" tone="muted">{to}</Text>
         </Pressable>
       </View>
       {overlay ? null : <SafeAreaInsetsContext.Provider value={{ ...insets, top: 0 }}>{children}</SafeAreaInsetsContext.Provider>}
@@ -73,7 +73,7 @@ function screenFor(tab) {
   const Screen = { More: MoreScreen, Workout: WorkoutScreen, Home: HomeScreen, Program: ProgramScreen }[tab.name] || PlaceholderScreen;
   if (tab.hidden) {
     return function SubScreen() {
-      return <BackBar overlay={tab.name === 'Program'}><Screen tab={tab} /></BackBar>;
+      return <BackBar overlay={tab.name === 'Program'} to={tab.from || 'More'}><Screen tab={tab} /></BackBar>;
     };
   }
   return function TabScreen() {

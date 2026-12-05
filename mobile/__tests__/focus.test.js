@@ -25,6 +25,7 @@ async function openApp(initial) {
 }
 async function openWorkoutTab() {
   await fireEvent.press(screen.getByTestId('tab-Workout'));
+  if (screen.queryByTestId('wk-p-open')) await fireEvent.press(screen.getByTestId('wk-p-open'));
   await screen.findByTestId('screen-Workout');
 }
 const advance = (ms) => act(async () => {

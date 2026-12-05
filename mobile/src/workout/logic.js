@@ -1,3 +1,4 @@
+import { routineFor } from '../routines/logic';
 import { planWeek } from '../program/plans';
 // Workout tab logic (rebuild step S5). The rules are the HTML app's (src/index.html):
 // renderToday builds each exercise card, collect() turns the inputs into sets,
@@ -192,7 +193,7 @@ export function startDoc(coach, now) {
   const view = coach.__view();
   const day = coach.prog().days.find((d) => d.k === view.k);
   const doc = Object.assign(
-    { date: view.date, W, wk: coach.wkOf(W), s: view.k, dn: day ? day.n : view.k, ex: {} },
+    { date: view.date, W, wk: coach.wkOf(W), s: view.k, dn: day ? day.n : (routineFor(data, view.k) || {}).name || view.k, ex: {} },
     W !== coach.wOf(view.date) ? { pw: W } : {},
     old || {},
     { start: now, live: true, updated: now },

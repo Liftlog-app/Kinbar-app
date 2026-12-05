@@ -5,21 +5,26 @@ import { useTheme } from '../theme';
 import { Button, Sheet, Text } from '../components';
 import { ExercisePhoto } from '../workout/parts';
 import { catalog } from './exercises';
+import { DEFAULT_REPS, DEFAULT_SETS } from '../routines/logic';
 
 // Exercise picker for the Program tab: Upper body / Lower body / Core first, then the
 // exercises in that category grouped (Chest, Back, ...). Search across all, or type a name
 // that isn't listed. Tapping an exercise picks it straight away.
-export function ExercisePicker({ coach, visible, current, title, onClose, onPick, extra }) {
+// multi (routines, 2026-12-04): taps tick exercises, then "Add N lifts" hands them all to onPick
+// as an array, so a routine fills up in one go.
+export function ExercisePicker({ coach, visible, current, title, onClose, onPick, extra, multi = false }) {
   const t = useTheme();
   const [cat, setCat] = useState(null);
   const [q, setQ] = useState('');
   const [custom, setCustom] = useState('');
+  const [sel, setSel] = useState([]);
   const cg = useMemo(() => catalog(coach, extra || []), [coach, extra]);
   useEffect(() => {
     if (visible) {
       setCat(null);
       setQ('');
       setCustom('');
+      setSel([]);
     }
   }, [visible]);
 
@@ -28,17 +33,21 @@ export function ExercisePicker({ coach, visible, current, title, onClose, onPick
   const catLabel = cat ? cg.cats.find((c) => c.id === cat).label : '';
   const pick = (n) => {
     const v = String(n).trim().slice(0, 60);
-    if (v) onPick(v);
+    if (!v) return;
+    if (!multi) return onPick(v);
+    setSel((a) => (a.includes(v) ? a.filter((x) => x !== v) : [...a, v]));
+    setCustom('');
   };
 
   const row = (x) => {
-    const on = x.n === current;
+    const on = multi ? sel.includes(x.n) : x.n === current;
     return (
       <Pressable
         key={x.n}
         onPress={() => pick(x.n)}
         accessibilityRole="button"
-        accessibilityLabel={`${x.n}, ${x.equip}${on ? ', current' : ''}`}
+        accessibilityLabel={`${x.n}, ${x.equip}${on ? (multi ? ', picked' : ', current') : ''}`}
+        accessibilityState={multi ? { checked: on } : undefined}
         testID={`pick-ex-${x.n}`}
         style={({ pressed }) => ({
           minHeight: 56,
@@ -70,6 +79,9 @@ export function ExercisePicker({ coach, visible, current, title, onClose, onPick
       testID="ex-picker"
       footer={
         <View style={{ gap: t.space.sm }}>
+          {multi ? (
+            <Button label={sel.length ? `Add ${sel.length} lift${sel.length === 1 ? '' : 's'} · ${DEFAULT_SETS} × ${DEFAULT_REPS} each` : 'Tap lifts to pick them'} disabled={!sel.length} onPress={() => onPick(sel)} block testID="pick-add" style={{ borderRadius: t.radius.pill }} />
+          ) : null}
           <Text variant="caption" tone="muted">Not listed? Type its name.</Text>
           <View style={{ flexDirection: 'row', gap: t.space.sm }}>
             <TextInput
