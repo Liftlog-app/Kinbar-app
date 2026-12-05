@@ -20,6 +20,7 @@ export const TABS = [
     name: 'Program',
     icon: 'calendar',
     hidden: true,
+    from: 'Workout', // opened from the Workout tab's Programs list (Nheil, 2026-12-04)
     sub: 'Presets, your plan and swaps',
     step: 'S10',
     title: 'Program',
@@ -45,4 +46,4 @@ export const TABS = [
 
 // The tabs in the bar, and the screens opened from More.
 export const BAR_TABS = TABS.filter((t) => !t.hidden);
-export const MORE_LINKS = TABS.filter((t) => t.hidden);
+export const MORE_LINKS = TABS.filter((t) => t.hidden && !t.from);

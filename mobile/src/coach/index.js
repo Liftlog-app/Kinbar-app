@@ -1,5 +1,6 @@
 import { createCoach as createCore } from './core';
 import { hooks } from '../program/builder';
+import { isRoutineKey, routineFor, routinePlan } from '../routines/logic';
 
 // Kinbar coaching logic (rebuild step S4). core.js is the HTML app's own code, copied
 // unchanged by scripts/sync-coach.js, so suggestions, plateaus, ghosts, warm-ups, plates,
@@ -13,8 +14,21 @@ import { hooks } from '../program/builder';
 // Workout-tab state: date (YYYY-MM-DD), k (day key), W (picked week, optional).
 // now (optional) replaces the clock, e.g. in tests.
 // Program Builder 2.0 (S11) plugs in through three hooks; they do nothing for other programs.
+// Routines (2026-12-04): a day key "r-<id>" is one of your routines (src/routines/logic.js).
+// planFor gives its lifts and sessionDoc names its sessions after it; everything else in
+// the coach works on routine workouts unchanged.
 export function createCoach(ctx = {}) {
-  return createCore({ hooks, ...ctx });
+  let core = null;
+  const planFor = (p, k, wk) => (isRoutineKey(k) ? routinePlan(core.__data(), k) : hooks.planFor(p, k, wk));
+  core = createCore({ ...ctx, hooks: { ...hooks, planFor } });
+  const sessionDoc = core.sessionDoc;
+  core.sessionDoc = (ex) => {
+    const out = sessionDoc(ex);
+    const r = routineFor(core.__data(), out[1].s);
+    if (r) out[1].dn = r.name;
+    return out;
+  };
+  return core;
 }
 
 // Two rules that are inline in the HTML app's event handlers, as plain functions.

@@ -1,3 +1,4 @@
+import { useNavigation } from '@react-navigation/native';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { easeWeek } from '../program/plans';
 import { Animated, AppState, Easing, Modal, Pressable, ScrollView, TextInput, View, useWindowDimensions } from 'react-native';
@@ -13,6 +14,8 @@ import { CardNote, ReadinessCard, StatusChip } from './coachParts';
 import { GhostLine, SwapSheet, WarmUp } from './parts';
 import { getRestTimer } from './appRest';
 import { closeFocus, openFocus, setFocusProgress, useFocus, useWorkoutDayRequest } from './nav';
+import { isRoutineKey, keepRoutine, lastDone, listRoutines, removeRoutine, renameLift, routineFor, routineKey, whenText } from '../routines/logic';
+import { RoutinePage, WorkoutHome } from '../routines/WorkoutHome';
 import { restView, useRestState } from './rest';
 import { RestBar } from './RestBar';
 import { useKeepAwakeWhile } from '../device/keepAwake';
@@ -28,7 +31,68 @@ const AUTOSAVE_MS = 1200; // same delay as the HTML app
 // PR set on a great one), plateau fixes (small jumps, back-off set, swap, deload) and
 // pain-aware swaps with "Do it anyway". Deload, back-off and pain overrides last for this
 // workout only and are not saved, as in the HTML app.
+// Workout tab (Nheil, 2026-12-04): a home with Routines | Programs first. Opening a program
+// day or a routine shows the workout screen below (WorkoutSession) with a back button.
+// Home's Start / Continue and the mini bar still open a day directly (openWorkoutDay).
 export function WorkoutScreen({ now = () => Date.now(), restTimer }) {
+  const store = useStore();
+  const { data } = useData();
+  const coach = useMemo(() => createCoach({ now }), [now]);
+  coach.set({ data });
+  const todayIso = coach.iso(coach.today());
+  const focus = useFocus();
+  // null = the list; { k, auto, n } = a workout (auto: start it now); { routine, add } = a routine page.
+  const [mode, setMode] = useState(null);
+  const [seg, setSeg] = useState(null);
+  const n = useRef(0);
+  const open = (k, auto = false) => setMode({ k, auto, n: ++n.current });
+  useWorkoutDayRequest((k) => open(k));
+  const live = coach.liveSess();
+  const hasRoutines = listRoutines(data).length > 0;
+  const segNow = seg || (hasRoutines ? 'routines' : 'programs');
+  const back = () => setMode(null);
+  const nav = useNavigation();
+
+  if (mode && mode.routine) {
+    return (
+      <RoutinePage
+        key={mode.routine}
+        coach={coach}
+        data={data}
+        store={store}
+        id={mode.routine}
+        addFirst={mode.add}
+        todayIso={todayIso}
+        onBack={back}
+        onStart={() => open(routineKey(mode.routine), true)}
+      />
+    );
+  }
+  const k = mode && mode.k ? mode.k : focus.open && live ? live[1].s : null;
+  if (k) {
+    return <WorkoutSession key={(mode && mode.n) || 'live'} now={now} restTimer={restTimer} startK={k} autoStart={!!(mode && mode.auto)} onBack={back} />;
+  }
+  return (
+    <WorkoutHome
+      coach={coach}
+      data={data}
+      store={store}
+      todayIso={todayIso}
+      live={live}
+      seg={segNow}
+      onSeg={setSeg}
+      onSession={open}
+      onRoutine={(id, add) => setMode({ routine: id, add: !!add })}
+      onEditProgram={() => nav.navigate('Program')}
+      onLive={() => {
+        open(live[1].s);
+        openFocus();
+      }}
+    />
+  );
+}
+
+function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, autoStart = false, onBack }) {
   const rest = restTimer || getRestTimer();
   const t = useTheme();
   const insets = useSafeAreaInsets();
@@ -39,9 +103,7 @@ export function WorkoutScreen({ now = () => Date.now(), restTimer }) {
   const todayIso = coach.iso(coach.today());
 
   // HTML app view state: today, and the day the lifter picked (default: the next day due).
-  const [pickedK, setPickedK] = useState(null);
-  // Home's Start / Preview / Continue pick the day shown here.
-  useWorkoutDayRequest((k2) => pickDay(k2));
+  const [pickedK, setPickedK] = useState(startK);
   // The HTML app's in-memory deloadNow / backoff / painOver maps ("<session id>|<exercise>").
   const [deloadNow, setDeloadNow] = useState({});
   const [backoff, setBackoff] = useState({});
@@ -52,11 +114,13 @@ export function WorkoutScreen({ now = () => Date.now(), restTimer }) {
   const [dayOpen, setDayOpen] = useState(false); // day picker sheet (tap the title)
   coach.set({ data, deloadNow, backoff, painOver, view: { tab: 'today', date: todayIso, k: null, W: null } });
   const days = coach.prog().days;
-  const k = pickedK && days.some((d) => d.k === pickedK) ? pickedK : coach.nextDay();
-  coach.set({ view: { k, W: todayWeek(coach, todayIso, k) } });
+  // A routine ("r-<id>") has no weeks: its sessions are just dated.
+  const routine = isRoutineKey(pickedK) ? routineFor(data, pickedK) : null;
+  const k = routine ? pickedK : pickedK && days.some((d) => d.k === pickedK) ? pickedK : coach.nextDay();
+  coach.set({ view: { k, W: routine ? null : todayWeek(coach, todayIso, k) } });
   // Ease back in (plan switching, 2026-12-04): in the chosen week every lift starts deloaded
   // (about 60% weight, half the sets); each lift's Undo deload still works.
-  const ease = easeWeek(coach, coach.vW());
+  const ease = !routine && easeWeek(coach, coach.vW());
   const dlMap = useMemo(() => (ease ? new Proxy(deloadNow, { get: (m, key) => (key in m ? m[key] : typeof key === 'string' && key.includes('|')) }) : deloadNow), [ease, deloadNow]);
   if (ease) coach.set({ deloadNow: dlMap });
 
@@ -64,7 +128,7 @@ export function WorkoutScreen({ now = () => Date.now(), restTimer }) {
   const saved = data.sessions[id];
   const plan = coach.curPlan();
   const day = days.find((d) => d.k === k);
-  const dn = day ? day.n : (saved && saved.dn) || 'Workout';
+  const dn = routine ? routine.name : day ? day.n : (saved && saved.dn) || 'Workout';
   const color = coach.dayColor(k);
   const live = !!(saved && saved.live === true);
 
@@ -76,6 +140,8 @@ export function WorkoutScreen({ now = () => Date.now(), restTimer }) {
   const [savedAt, setSavedAt] = useState('');
   const [wuDone, setWuDone] = useState({}); // ticked warm-up sets (not saved, like the HTML app)
   const [swapI, setSwapI] = useState(null); // card whose swap sheet is open
+  const [keepOpen, setKeepOpen] = useState(false); // "Save as a routine?" after an empty workout
+  const [keepName, setKeepName] = useState('');
   const draft = drafts[id] || {};
   const extra = extras[id] || {};
 
@@ -138,7 +204,7 @@ export function WorkoutScreen({ now = () => Date.now(), restTimer }) {
     const x = plan[i];
     setSwapI(null);
     if (!x || !name) return;
-    const patch = swapPatch(coach, k, x, name);
+    const patch = routine ? renameLift(data, routine.id, x.orig || x.n, name) : swapPatch(coach, k, x, name);
     if (!patch) return;
     setDrafts((all) => {
       const d = all[id];
@@ -213,6 +279,11 @@ export function WorkoutScreen({ now = () => Date.now(), restTimer }) {
     if (ended) await store.putSession(id, ended);
     else await store.delSession(id);
     setFlash(ended ? `Workout saved · ${ended.dur} min` : 'Workout ended. No sets were logged, so nothing was saved.');
+    // An empty workout: offer to keep it as a routine (Nheil, 2026-12-04).
+    if (routine && routine.temp && ended) {
+      setKeepName('');
+      setKeepOpen(true);
+    }
   }
 
   async function saveNow() {
@@ -344,6 +415,22 @@ export function WorkoutScreen({ now = () => Date.now(), restTimer }) {
   async function startFocus() {
     openFocus({ countdown: true, page: 0 });
     await start();
+  }
+  // Play on a routine or Start on the Workout home: begin right away.
+  useEffect(() => {
+    if (autoStart && !live && plan.some((z) => !z.skip)) startFocus();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function keepAsRoutine(yes) {
+    setKeepOpen(false);
+    if (!routine) return;
+    if (yes) {
+      await store.putProfile(keepRoutine(data, routine.id, keepName.trim() || `Routine ${((data.profile || {}).routines || []).filter((r) => !r.temp).length + 1}`));
+      setFlash(`Saved as a routine. Find it under Routines.`);
+    } else {
+      await store.putProfile(removeRoutine(data, routine.id));
+      onBack && onBack();
+    }
   }
 
   // End inside focus: the second tap ends it and returns to the overview with the result.
@@ -573,8 +660,24 @@ export function WorkoutScreen({ now = () => Date.now(), restTimer }) {
         keyboardShouldPersistTaps="handled"
       >
         {/* Top row: the week line, and readiness behind a small pulse icon. */}
-        <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: t.tap }}>
-          <Text variant="eyebrow" tone="muted" testID="week-line" style={{ flex: 1 }} numberOfLines={1}>{weekLine(coach, saved, true)}</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: t.tap, gap: t.space.sm }}>
+          {onBack ? (
+            <Pressable
+              onPress={() => {
+                tap();
+                flush();
+                onBack();
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={live ? 'Back to the Workout list. The workout keeps running.' : 'Back to the Workout list'}
+              testID="wk-back"
+              hitSlop={4}
+              style={({ pressed }) => ({ width: t.tap, height: t.tap, marginLeft: -10, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}
+            >
+              <Ionicons name="chevron-back" size={24} color={t.colors.text} />
+            </Pressable>
+          ) : null}
+          <Text variant="eyebrow" tone="muted" testID="week-line" style={{ flex: 1 }} numberOfLines={1}>{routine ? routineLine(data, k, todayIso) : weekLine(coach, saved, true)}</Text>
           {plan.length ? (
             <Pressable
               onPress={() => {
@@ -599,16 +702,18 @@ export function WorkoutScreen({ now = () => Date.now(), restTimer }) {
         <View style={{ gap: t.space.sm, marginTop: 112 }}>
           <Pressable
             onPress={() => {
+              if (routine) return;
               tap();
               setDayOpen(true);
             }}
-            accessibilityRole="button"
-            accessibilityLabel={`${dn}. Change day`}
+            disabled={!!routine}
+            accessibilityRole={routine ? 'header' : 'button'}
+            accessibilityLabel={routine ? dn : `${dn}. Change day`}
             testID="day-pick"
             style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: t.space.sm, alignSelf: 'flex-start', minHeight: t.tap, opacity: pressed ? 0.7 : 1 })}
           >
             <Text variant="hero" testID="day-title">{dn}</Text>
-            <Ionicons name="chevron-down" size={24} color={t.colors.hint} style={{ marginTop: 6 }} />
+            {routine ? null : <Ionicons name="chevron-down" size={24} color={t.colors.hint} style={{ marginTop: 6 }} />}
           </Pressable>
           {plan.length ? (
             <Text tone="muted" testID="meta-line">
@@ -713,6 +818,21 @@ export function WorkoutScreen({ now = () => Date.now(), restTimer }) {
           ))}
         </View>
       </Sheet>
+      <Sheet visible={keepOpen && !focusShown} onClose={() => keepAsRoutine(false)} title="Save as a routine?" testID="wk-save-sheet">
+        <Text tone="muted">Do this workout again any time from Routines. Kinbar remembers your weights.</Text>
+        <TextInput
+          value={keepName}
+          onChangeText={setKeepName}
+          placeholder={`Routine ${((data.profile || {}).routines || []).filter((r) => !r.temp).length + 1}`}
+          placeholderTextColor={t.colors.hint}
+          maxLength={40}
+          accessibilityLabel="Routine name"
+          testID="wk-save-name"
+          style={{ ...t.type('name'), color: t.colors.text, borderBottomWidth: 1, borderBottomColor: t.colors.border, paddingVertical: t.space.sm, minHeight: t.tap }}
+        />
+        <Button label="Save routine" block onPress={() => keepAsRoutine(true)} testID="wk-save-routine" style={pill} />
+        <Button label="Not now" variant="outline" block onPress={() => keepAsRoutine(false)} testID="wk-discard-routine" style={pill} />
+      </Sheet>
       <Sheet visible={rdOpen} onClose={() => setRdOpen(false)} title="Readiness" testID="ready-sheet">
         {rchip ? (
           <StatusChip
@@ -743,6 +863,12 @@ export function WorkoutScreen({ now = () => Date.now(), restTimer }) {
       {focusView}
     </View>
   );
+}
+
+// "Routine · last done Tuesday" under a routine's name.
+function routineLine(data, k, todayIso) {
+  const last = lastDone(data, k);
+  return last ? `Routine · last done ${whenText(last, todayIso)}` : 'Routine';
 }
 
 // "4 × 8–10" from the plan (no RPE), for the overview list.

@@ -52,14 +52,17 @@ test('swiping left and right moves between Home, Workout and More', async () => 
   expect(selected('Home')).toBe(true);
 });
 
-test('tapping a tab still works, and More opens Program over the pager', async () => {
+test('tapping a tab still works, and Workout opens Program over the pager', async () => {
   await openApp();
   await fireEvent.press(screen.getByTestId('tab-More'));
   expect(selected('More')).toBe(true);
-  await fireEvent.press(screen.getByTestId('more-Program'));
-  expect(await screen.findByTestId('back-More')).toBeTruthy();
-  await fireEvent.press(screen.getByTestId('back-More'));
-  expect(selected('More')).toBe(true);
+  expect(screen.queryByTestId('more-Program')).toBeNull(); // Program moved to Workout
+  await fireEvent.press(screen.getByTestId('tab-Workout'));
+  await fireEvent.press(screen.getByTestId('wk-seg-programs'));
+  await fireEvent.press(screen.getByTestId('wk-p-edit'));
+  expect(await screen.findByTestId('back-Workout')).toBeTruthy();
+  await fireEvent.press(screen.getByTestId('back-Workout'));
+  expect(selected('Workout')).toBe(true);
 });
 
 // Frosted pill (Nheil, 2026-12-03): what scrolls behind the pill is blurred (iPhone/web
@@ -70,13 +73,12 @@ test('the pill has a blur layer under its tint', async () => {
 });
 
 // More, "Simplest" + Chalk mist (Nheil, 2026-12-03).
-test('More shows where you are next to Program and History, with no lines', async () => {
+test('More shows where you are next to History, with no lines', async () => {
   await openApp();
   await fireEvent.press(screen.getByTestId('tab-More'));
   expect(screen.getByTestId('more-mist')).toBeTruthy();
-  expect(screen.getByTestId('more-Program-detail').props.children).toMatch(/^Week \d+/);
   expect(screen.getByTestId('more-History-detail').props.children).toBe('0 workouts');
-  const st = StyleSheet.flatten(screen.getByTestId('more-Program').props.style);
+  const st = StyleSheet.flatten(screen.getByTestId('more-History').props.style);
   expect(st.borderBottomWidth || 0).toBe(0);
 });
 
