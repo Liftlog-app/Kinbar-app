@@ -259,9 +259,8 @@ describe('S5 Workout screen', () => {
 describe('Open-style Workout (2026-12-02)', () => {
   test('day strip, glow and set counts use the day plate colour', async () => {
     await openWorkout({ profile: { start: '2026-11-16', unit: 'lb' }, sessions: {} });
-    const glow = screen.getByTestId('glow-day');
-    expect(within(glow).getByTestId('glow').props['data-color']).toBe('#d8342c'); // Push A's plate red, the corner bloom drawn as an SVG glow
-    expect(within(glow).getByTestId('glow').props['data-breathe']).toBe(true); // it slowly breathes
+    // The corner bloom only shows during a live workout (Nheil, 2026-12-06).
+    expect(screen.queryByTestId('glow-day')).toBeNull();
     await fireEvent.press(screen.getByTestId('day-pick'));
     const picked = screen.getAllByRole('radio').find((r) => r.props.accessibilityState.checked);
     expect(picked).toBeTruthy();

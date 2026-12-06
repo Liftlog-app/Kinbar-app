@@ -861,7 +861,8 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
   return (
     <View style={{ flex: 1, backgroundColor: t.colors.bg }}>
       {/* The day's plate colour glows behind the header, like Open's soft colour fields. */}
-      {glow(1, 'glow-day')}
+      {/* Corner bloom only during a live workout (Nheil, 2026-12-06). */}
+      {live ? glow(1, 'glow-day') : null}
       <ScrollView
         testID="screen-Workout"
         style={{ flex: 1 }}

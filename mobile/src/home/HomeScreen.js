@@ -101,7 +101,8 @@ export function HomeScreen({ now = () => Date.now() }) {
 
   return (
     <View style={{ flex: 1, backgroundColor: t.colors.bg }}>
-      {hero.kind !== 'empty' ? (
+      {/* The plate-colour glow only shows while a workout is live (Nheil, 2026-12-06). */}
+      {live ? (
         <Animated.View
           pointerEvents="none"
           testID="hero-glow"
