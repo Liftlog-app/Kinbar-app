@@ -78,6 +78,9 @@ describe('Start → countdown → focus mode', () => {
     expect(store.get().sessions[ID].live).toBe(true);
     expect(screen.getByTestId('focus')).toBeTruthy();
     expect(screen.getByTestId('countdown-n').props.children).toBe('2');
+    // The day's corner bloom shows only now that the workout is live.
+    expect(screen.getByTestId('glow-focus')).toBeTruthy();
+    expect(screen.getByTestId('glow-day')).toBeTruthy();
     // Focus shows only the exercises: no day strip, no readiness inside it.
     expect(screen.getByTestId('page-0').props.accessibilityLabel).toMatch(/^Exercise 1 of \d+\. Show all lifts$/);
     await advance(1000);
