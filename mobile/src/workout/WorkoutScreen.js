@@ -329,9 +329,9 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
     clearDraft();
     // What changed today (swaps, added lifts, order, extra sets), for the keep island.
     const p0 = coach.prog();
-    const fixedSets = !routine && !!(p0.ppl || p0.periodize); // 15-week plans set sets per week
+    const weekly = !routine && !!(p0.ppl || p0.periodize); // 15-week plans set sets per week: Keep adds the extra
     const ch = live
-      ? changesFor(rawPlan, plan, (n) => ((d && d.ex && d.ex[n]) || []).length, (n) => fixedSets || !!backoff[id + '|' + n] || !!dlMap[id + '|' + n])
+      ? changesFor(rawPlan, plan, (n) => ((d && d.ex && d.ex[n]) || []).length, (n) => !!backoff[id + '|' + n] || !!dlMap[id + '|' + n], { relative: weekly })
       : { rows: [] };
     const askKeep = ch.rows.length > 0 && !(routine && routine.temp);
     toast.hide();

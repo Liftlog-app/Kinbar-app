@@ -128,7 +128,9 @@ export function movedText(a, b) {
 // 'Sets', text }, and the final list to keep ({ n, from?, add?, sets? }).
 // raw = the coach's plan without today's edits, plan = with them, logged(name) = sets logged,
 // skipSets(name) = true when extra sets came from a back-off set (not the lifter's choice).
-export function changesFor(raw, plan, logged, skipSets = () => false) {
+// relative: the plan's sets change week by week (15-week plans), so Keep adds the extra sets
+// to the lift's base sets (addSets) instead of writing this week's count.
+export function changesFor(raw, plan, logged, skipSets = () => false, { relative = false } = {}) {
   const rows = [];
   const final = [];
   for (const x of plan) {
@@ -138,7 +140,8 @@ export function changesFor(raw, plan, logged, skipSets = () => false) {
     if (x.added) {
       e.sets = Math.max(DEFAULT_SETS, got);
     } else if (got > (+x.sets || 0) && !skipSets(x.n) && x.sets > 0) {
-      e.sets = got;
+      if (relative) e.addSets = got - x.sets;
+      else e.sets = got;
       rows.push({ k: 'Sets', text: `${x.n} ${x.sets} → ${got}` });
     }
     if (x.tfrom) rows.unshift({ k: 'Swapped', text: `${x.tfrom} → ${x.n}` });
@@ -180,6 +183,7 @@ function rebuild(arr, final) {
     used.add(i);
     const z = { ...src[i], n: e.n };
     if (e.sets > 0) z.sets = Math.min(10, e.sets);
+    if (e.addSets > 0) z.sets = Math.min(10, (+z.sets || 0) + e.addSets);
     out.push(z);
   }
   src.forEach((z, j) => {

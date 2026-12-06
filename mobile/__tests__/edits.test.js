@@ -233,3 +233,35 @@ describe('editing during a workout', () => {
     expect(screen.queryByTestId('keep-island')).toBeNull();
   });
 });
+
+describe('extra sets on the 15-week PPL plan (Nheil, 2026-12-06)', () => {
+  test('+ Add set brings up the keep island, and Keep adds the extra set to the base plan', async () => {
+    const store = await openApp({ profile: { tipReorder: true }, sessions: {} });
+    await press('wk-p-open');
+    await screen.findByTestId('screen-Workout');
+    await press('start');
+    await advance(2600);
+    await press('add-0'); // Bench press: 4 planned, log 5
+    for (let k = 0; k < 5; k++) {
+      await fireEvent.changeText(screen.getByTestId(`w-0-${k}`), '135');
+      await fireEvent.changeText(screen.getByTestId(`r-0-${k}`), '8');
+    }
+    await press('end-top');
+    await press('end-top');
+    expect(screen.getByTestId('keep-island')).toBeTruthy();
+    expect(screen.getByTestId('keep-row-0').props.children[1].props.children).toBe('Bench press 4 → 5');
+    await press('keep-keep');
+    const day = store.get().profile.program.days.find((d) => d.k === 'pushA');
+    expect(day.ex[0]).toMatchObject({ n: 'Bench press', sets: 5 });
+  });
+});
+
+test('relative sets: Keep adds the extra to the saved sets', () => {
+  const plan = [{ n: 'Bench press', sets: 2, reps: '8–10', rpe: 6 }];
+  const { rows, final } = changesFor(plan, plan, () => 3, () => false, { relative: true });
+  expect(rows).toEqual([{ k: 'Sets', text: 'Bench press 2 → 3' }]);
+  expect(final[0]).toEqual({ n: 'Bench press', addSets: 1 });
+  const custom = { name: 'X', periodize: true, days: [{ k: 'd1', n: 'Push', c: '#d8342c', ex: [{ n: 'Bench press', sets: 4, reps: '8–10' }] }] };
+  const c = createCoach({ data: { profile: { program: custom }, sessions: {} } });
+  expect(keepPatch(c, c.__data(), 'd1', 5, final, rows).program.days[0].ex[0].sets).toBe(5);
+});
