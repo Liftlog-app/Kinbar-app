@@ -5,7 +5,10 @@ import { Animated, AppState, Easing, Modal, Pressable, ScrollView, TextInput, Vi
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme';
-import { Button, CornerBloom, Sheet, Text } from '../components';
+import { Button, CornerBloom, KeepIsland, Sheet, Text, TipIsland, ToastIsland } from '../components';
+import { ExercisePicker } from '../program/ExercisePicker';
+import { applyEdits, changesFor, keepPatch, listOf, opAdd, opMove, opSwap, ordinal, reorderPatch, undoOf } from './edits';
+import { LiftOrder, useToast } from './LiftOrder';
 import { tap } from '../device/haptics';
 import { useData, useStore } from '../data';
 import { createCoach } from '../coach';
@@ -126,7 +129,10 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
 
   const id = coach.vid();
   const saved = data.sessions[id];
-  const plan = coach.curPlan();
+  // Today's edits in a live workout (swaps, added lifts, a new order) sit on the session
+  // until End asks to keep them (build 2, src/workout/edits.js).
+  const rawPlan = coach.curPlan();
+  const plan = applyEdits(rawPlan, saved && saved.ed);
   const day = days.find((d) => d.k === k);
   const dn = routine ? routine.name : day ? day.n : (saved && saved.dn) || 'Workout';
   const color = coach.dayColor(k);
@@ -142,6 +148,11 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
   const [swapI, setSwapI] = useState(null); // card whose swap sheet is open
   const [keepOpen, setKeepOpen] = useState(false); // "Save as a routine?" after an empty workout
   const [keepName, setKeepName] = useState('');
+  const [keep, setKeep] = useState(null); // { rows, final, wk, title }: "Keep these for next …?"
+  const [addOpen, setAddOpen] = useState(false); // lift picker from the + in focus
+  const [listOpen, setListOpen] = useState(false); // the zoomed-out list of today's lifts
+  const [dragging, setDragging] = useState(false);
+  const toast = useToast();
   const draft = drafts[id] || {};
   const extra = extras[id] || {};
 
@@ -204,8 +215,9 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
     const x = plan[i];
     setSwapI(null);
     if (!x || !name) return;
-    const patch = routine ? renameLift(data, routine.id, x.orig || x.n, name) : swapPatch(coach, k, x, name);
-    if (!patch) return;
+    // In a live workout a swap is for today; End asks whether to keep it.
+    const patch = live ? null : routine ? renameLift(data, routine.id, x.orig || x.n, name) : swapPatch(coach, k, x, name);
+    if (!live && !patch) return;
     setDrafts((all) => {
       const d = all[id];
       if (!d || !d[x.n] || name === x.n) return all;
@@ -214,7 +226,48 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
       return { ...all, [id]: nd };
     });
     setFlash('');
+    if (live) await writeEd(opSwap(listOf(plan), i, name));
+    else await store.putProfile(patch);
+  }
+
+  // Save today's lift list on the live session (after any typing is saved).
+  async function writeEd(list) {
+    flush();
+    const cur = store.get().sessions[id];
+    if (!cur) return;
+    await store.putSession(id, { ...cur, ed: { list } });
+  }
+
+  // Move a lift. In a live workout: today only (End asks to keep it). Otherwise the plan or
+  // routine changes right away, with Undo.
+  async function moveLift(from, to) {
+    if (from === to) return;
+    const x = plan[from];
+    if (!x) return;
+    if (live) {
+      await writeEd(opMove(listOf(plan), from, to));
+      return true;
+    }
+    const patch = reorderPatch(coach, data, k, coach.wkOf(coach.vW()), rawPlan, from, to);
+    if (!patch) return;
+    const undo = undoOf(data.profile, patch);
     await store.putProfile(patch);
+    toast.show(`Saved. ${x.n} is ${ordinal(to + 1)}`, 'Undo', async () => {
+      toast.hide();
+      await store.putProfile(undo);
+    });
+    return true;
+  }
+  const canMove = plan.length > 1 && (live || !(saved && saved.ed));
+
+  // + in focus: the picked lifts go right after the one you're on, so you do them next.
+  async function addLifts(names) {
+    setAddOpen(false);
+    const list = Array.isArray(names) ? names : [names];
+    if (!live || !list.length) return;
+    await writeEd(opAdd(listOf(plan), page, list));
+    const first = list.find((n) => !plan.some((x) => x.n === n));
+    if (first) toast.show(`${first} is up next`);
   }
 
   // Readiness: "Set my targets" saves today's answers to the profile; tapping the chip
@@ -274,6 +327,15 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
     let d = saved;
     if (Object.keys(ex).length) d = coach.sessionDoc(ex)[1];
     clearDraft();
+    // What changed today (swaps, added lifts, order, extra sets), for the keep island.
+    const p0 = coach.prog();
+    const fixedSets = !routine && !!(p0.ppl || p0.periodize); // 15-week plans set sets per week
+    const ch = live
+      ? changesFor(rawPlan, plan, (n) => ((d && d.ex && d.ex[n]) || []).length, (n) => fixedSets || !!backoff[id + '|' + n] || !!dlMap[id + '|' + n])
+      : { rows: [] };
+    const askKeep = ch.rows.length > 0 && !(routine && routine.temp);
+    toast.hide();
+    if (askKeep) setKeep({ rows: ch.rows, final: ch.final, wk: coach.wkOf(coach.vW()), title: `Keep these for next ${dn}?` });
     if (!d) return;
     const ended = endDoc(d, now());
     if (ended) await store.putSession(id, ended);
@@ -352,9 +414,44 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
     const h = setTimeout(() => pager.current && pager.current.scrollTo({ x: p * pageW, animated: false }), 0);
     return () => clearTimeout(h);
   }, [focus.open, focus.page]); // eslint-disable-line react-hooks/exhaustive-deps
-  function goPage(p) {
+  function goPage(p, animated = true) {
     setPage(p);
-    if (pager.current) pager.current.scrollTo({ x: p * pageW, animated: true });
+    if (pager.current) pager.current.scrollTo({ x: p * pageW, animated });
+  }
+
+  // ☰ chip / hold the name: the page zooms out to a list of today's lifts. Drag to change
+  // the order, tap one to jump to it. Closing zooms back in on the lift you were doing.
+  const listAnim = useRef(new Animated.Value(0)).current;
+  const listMoved = useRef(false);
+  const [tipDone, setTipDone] = useState(false);
+  function doneTip() {
+    if (tipDone) return;
+    setTipDone(true);
+    if (!(data.profile && data.profile.tipReorder)) store.putProfile({ tipReorder: true });
+  }
+  function openList() {
+    tap();
+    flush();
+    setArmed(null);
+    if (tipShown) doneTip();
+    listMoved.current = false;
+    setListOpen(true);
+    listAnim.setValue(0);
+    Animated.timing(listAnim, { toValue: 1, duration: 280, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+  }
+  function closeList(jump) {
+    const p = jump != null ? jump : page;
+    setListOpen(false);
+    setDragging(false);
+    setTimeout(() => goPage(p, false), 0);
+    if (jump == null && listMoved.current && cards[p + 1]) toast.show(`${cards[p + 1].x.n} is up next`);
+  }
+  async function moveInList(from, to) {
+    const ok = await moveLift(from, to);
+    if (!ok) return;
+    listMoved.current = true;
+    // Stay on the lift you were doing, wherever it moved to.
+    setPage((p) => (from === p ? to : from < p && to >= p ? p - 1 : from > p && to <= p ? p + 1 : p));
   }
 
   // The mini bar draws its progress line from this.
@@ -414,6 +511,9 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
     };
   }, [focus.open, focus.cd]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // The one-time tip (first workout only): the ☰ chip glows and an island explains it.
+  const tipShown = focusShown && live && !cdShown && !listOpen && !addOpen && plan.length > 1 && !tipDone && !(data.profile && data.profile.tipReorder);
+
   async function startFocus() {
     openFocus({ countdown: true, page: 0 });
     await start();
@@ -433,6 +533,23 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
       await store.putProfile(removeRoutine(data, routine.id));
       onBack && onBack();
     }
+  }
+
+  // The keep island's answers. Keep writes today's list into the plan (or routine) and the
+  // session drops its edits; Just today leaves the plan as it was.
+  async function keepChanges(yes) {
+    const kp = keep;
+    setKeep(null);
+    if (!kp || !yes) return;
+    const patch = keepPatch(coach, data, k, kp.wk, kp.final, kp.rows);
+    if (patch) await store.putProfile(patch);
+    const cur = store.get().sessions[id];
+    if (cur && cur.ed) {
+      const doc = { ...cur };
+      delete doc.ed;
+      await store.putSession(id, doc);
+    }
+    setFlash((f) => (f ? `${f} · changes kept for next time` : 'Changes kept for next time'));
   }
 
   // End inside focus: the second tap ends it and returns to the overview with the result.
@@ -461,6 +578,7 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
       coach={coach}
       x={swapI != null ? plan[swapI] : null}
       dayName={dn}
+      today={live}
       visible={swapI != null && !!plan[swapI]}
       onClose={() => setSwapI(null)}
       onSwap={(name) => doSwap(swapI, name)}
@@ -493,6 +611,7 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
         onSetDone={onSetDone}
         onPlateau={() => plateauAction(c)}
         onPainOverride={() => painOverride(c.x)}
+        onHoldName={plan.length > 1 ? openList : undefined}
         onAddSet={() =>
           setExtras((all) => {
             const e = { ...(all[id] || {}) };
@@ -513,7 +632,7 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
   };
 
   const focusView = focusShown ? (
-    <Modal visible transparent={false} animationType="fade" onRequestClose={closeFocus} statusBarTranslucent supportedOrientations={['portrait']}>
+    <Modal visible transparent={false} animationType="fade" onRequestClose={listOpen ? () => closeList() : closeFocus} statusBarTranslucent supportedOrientations={['portrait']}>
       <View testID="focus" style={{ flex: 1, backgroundColor: t.colors.bg }}>
         {glow(0.55, 'glow-focus')}
         {/* Top bar: get out (the workout keeps going), the day and its clock, End. */}
@@ -533,6 +652,7 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
           >
             <Ionicons name="close" size={22} color={t.colors.text} />
           </Pressable>
+          {live ? <View style={{ width: t.tap }} /> : null}
           <View style={{ flex: 1, alignItems: 'center' }}>
             <Text variant="eyebrow" tone="muted" numberOfLines={1}>{dn}</Text>
             {live ? (
@@ -545,6 +665,23 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
               <Text variant="caption" tone="muted">Not timed</Text>
             )}
           </View>
+          {live ? (
+            <Pressable
+              onPress={() => {
+                tap();
+                flush();
+                setArmed(null);
+                setAddOpen(true);
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={cards[page] ? `Add a lift after ${cards[page].x.n}` : 'Add a lift'}
+              testID="focus-add"
+              hitSlop={4}
+              style={({ pressed }) => ({ width: t.tap, height: t.tap, borderRadius: t.tap / 2, borderWidth: 1, borderColor: t.colors.border, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}
+            >
+              <Ionicons name="add" size={22} color={t.colors.text} />
+            </Pressable>
+          ) : null}
           {live ? (
             <Pressable
               onPress={() => {
@@ -590,7 +727,7 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
                   automaticallyAdjustKeyboardInsets
                   nestedScrollEnabled
                 >
-                  <Text variant="eyebrow" tone="muted" testID={`page-${n}`}>Exercise {n + 1} of {cards.length}</Text>
+                  <ListChip n={n + 1} of={cards.length} color={color} glow={tipShown} onPress={plan.length > 1 ? openList : undefined} testID={`page-${n}`} />
                   {renderCard(c)}
                   {next ? (
                     <Pressable
@@ -633,6 +770,76 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
 
         <RestBar timer={rest} now={now} coach={coach} bottomInset={insets.bottom} />
 
+        {listOpen ? (
+          <Animated.View
+            testID="focus-list"
+            style={{
+              position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: t.colors.bg,
+              opacity: listAnim,
+              transform: [{ scale: listAnim.interpolate({ inputRange: [0, 1], outputRange: [1.06, 1] }) }],
+            }}
+          >
+            {glow(0.35, undefined, false)}
+            <ScrollView
+              scrollEnabled={!dragging}
+              contentContainerStyle={{ paddingHorizontal: t.space.xl, paddingTop: insets.top + t.space.lg, paddingBottom: insets.bottom + 120 }}
+            >
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.md, minHeight: t.tap }}>
+                <View style={{ flex: 1 }}>
+                  <Text variant="eyebrow" style={{ color: t.colors.text }}>{dn} · order</Text>
+                  <Text tone="muted" style={{ fontSize: 14, marginTop: 2 }}>{canMove ? 'Hold one to move it. Tap one to jump to it.' : 'Tap one to jump to it.'}</Text>
+                </View>
+              </View>
+              <View style={{ marginTop: t.space.lg }}>
+                <LiftOrder
+                  header={false}
+                  color={color}
+                  canMove={canMove}
+                  testID="focus-order"
+                  items={cards.map((c, i) => {
+                    const done = c.skipped ? 0 : c.rows.filter((r) => r.done).length;
+                    const sets = c.skipped ? 0 : c.rows.length;
+                    return {
+                      key: c.x.n + '|' + i,
+                      n: c.x.n,
+                      dim: c.skipped,
+                      done: sets > 0 && done === sets,
+                      sub: c.skipped ? 'Skipped for pain' : i === page ? `${done} of ${sets} sets · you're here` : done ? `${done} of ${sets} sets` : `${sets} sets`,
+                    };
+                  })}
+                  onMove={moveInList}
+                  onDragging={setDragging}
+                  onPress={(i) => {
+                    tap();
+                    closeList(i);
+                  }}
+                />
+              </View>
+            </ScrollView>
+            <View style={{ position: 'absolute', left: 0, right: 0, bottom: insets.bottom + 24, alignItems: 'center' }}>
+              <Button label="Back to the workout" variant="outline" onPress={() => closeList()} testID="focus-list-close" style={{ alignSelf: 'center', borderRadius: t.radius.pill, borderColor: t.colors.text, backgroundColor: t.colors.bg }} />
+            </View>
+          </Animated.View>
+        ) : null}
+
+        <ToastIsland text={toast.toast && toast.toast.text} action={toast.toast && toast.toast.action} onAction={toast.toast && toast.toast.onAction} color={color} bottom={insets.bottom + (resting ? 112 : 28)} />
+        <TipIsland
+          visible={tipShown}
+          color={color}
+          bottom={insets.bottom + (resting ? 112 : 28)}
+          text={`Tap ☰ ${page + 1} of ${cards.length} to see all your lifts. Hold one to change the order. Or hold an exercise name.`}
+          onDone={doneTip}
+        />
+        <ExercisePicker
+          coach={coach}
+          visible={addOpen}
+          multi
+          title={cards[page] ? `Add after ${cards[page].x.n}` : 'Add lifts'}
+          extra={plan.map((x) => x.n)}
+          onClose={() => setAddOpen(false)}
+          onPick={addLifts}
+        />
+
         {cdShown ? (
           <Animated.View testID="countdown" accessibilityLiveRegion="assertive" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: t.colors.bg, alignItems: 'center', justifyContent: 'center', opacity: cdFade }}>
             {glow(1.25, undefined, false)}
@@ -658,6 +865,7 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
       <ScrollView
         testID="screen-Workout"
         style={{ flex: 1 }}
+        scrollEnabled={!dragging}
         contentContainerStyle={{ paddingHorizontal: t.space.xl, paddingTop: insets.top + t.space.lg, paddingBottom: t.space.xxl + tabSpace + (resting && !focusShown ? 96 : 0), gap: t.space.xl }}
         keyboardShouldPersistTaps="handled"
       >
@@ -772,37 +980,43 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
           </Text>
         ) : null}
 
-        {/* The plan as names only; tap one to open it in focus mode. */}
+        {/* Your order (build 2): number, name with sets × reps, and a grip. Tap one to open it
+            in focus mode; hold one to move it. */}
         {plan.length ? (
-          <View style={{ marginTop: t.space.lg }}>
-            {cards.map((c) => {
-              const done = c.skipped ? 0 : c.rows.filter((r) => r.done).length;
-              const sets = c.skipped ? 0 : c.rows.length;
-              return (
-                <Pressable
-                  key={c.i + '|' + c.x.n}
-                  onPress={() => {
-                    tap();
-                    flush();
-                    openFocus({ page: c.i });
-                  }}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${c.x.n}${c.skipped ? ', skipped for pain' : `, ${done} of ${sets} sets done`}`}
-                  testID={`ex-${c.i}`}
-                  style={({ pressed }) => ({ minHeight: t.tap, flexDirection: 'row', alignItems: 'center', gap: t.space.sm, opacity: pressed ? 0.6 : 1 })}
-                >
-                  <Text style={{ flex: 1, color: c.skipped ? t.colors.border : done && done === sets ? t.colors.text : t.colors.hint, fontSize: 17, lineHeight: 22 }} numberOfLines={1}>
-                    {c.x.n}
-                  </Text>
-                  {done ? <Ionicons name="checkmark" size={16} color={color} /> : null}
-                </Pressable>
-              );
-            })}
+          <View style={{ marginTop: t.space.sm }}>
+            <LiftOrder
+              color={color}
+              canMove={canMove}
+              testID="order"
+              rowTestID={(i) => `ex-${i}`}
+              items={cards.map((c) => {
+                const done = c.skipped ? 0 : c.rows.filter((r) => r.done).length;
+                const sets = c.skipped ? 0 : c.rows.length;
+                return {
+                  key: c.x.n + '|' + c.i,
+                  n: c.x.n,
+                  dim: c.skipped,
+                  done: sets > 0 && done === sets,
+                  sub: c.skipped ? 'Skipped for pain' : done ? `${done} of ${sets} sets` : shortTarget(c.x),
+                };
+              })}
+              onMove={moveLift}
+              onDragging={setDragging}
+              onPress={(i) => {
+                tap();
+                flush();
+                openFocus({ page: i });
+              }}
+            />
           </View>
         ) : null}
       </ScrollView>
       {focusShown ? null : <RestBar timer={rest} now={now} coach={coach} bottomInset={tabSpace} />}
       {focusShown ? null : swapSheet}
+      {focusShown ? null : (
+        <ToastIsland text={toast.toast && toast.toast.text} action={toast.toast && toast.toast.action} onAction={toast.toast && toast.toast.onAction} color={color} bottom={tabSpace + (resting ? 96 : 12)} />
+      )}
+      <KeepIsland visible={!!keep && !focusShown} title={keep ? keep.title : ''} rows={keep ? keep.rows : []} color={color} onKeep={() => keepChanges(true)} onToday={() => keepChanges(false)} />
       <Sheet visible={dayOpen} onClose={() => setDayOpen(false)} title="This week" testID="day-sheet">
         <View accessibilityRole="radiogroup">
           {weekDays(coach, k).map((d) => (
@@ -864,6 +1078,31 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
       </Sheet>
       {focusView}
     </View>
+  );
+}
+
+// "☰ 2 of 5" above the lift's name in focus: tap it to see all of today's lifts. It glows in
+// the day's colour while the one-time tip points at it.
+function ListChip({ n, of, color, glow, onPress, testID }) {
+  const t = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={!onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`Exercise ${n} of ${of}${onPress ? '. Show all lifts' : ''}`}
+      testID={testID}
+      hitSlop={6}
+      style={({ pressed }) => ({
+        alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 36, paddingLeft: 12, paddingRight: 14,
+        borderRadius: 999, borderWidth: 1, borderColor: glow ? color : t.colors.border,
+        ...(glow ? { boxShadow: `0 0 18px ${alpha(color, 0.55)}` } : null),
+        opacity: pressed ? 0.6 : 1,
+      })}
+    >
+      <Ionicons name="reorder-three-outline" size={18} color={glow ? t.colors.text : t.colors.textMuted} />
+      <Text variant="eyebrow" tone={glow ? 'default' : 'muted'}>{`${n} of ${of}`}</Text>
+    </Pressable>
   );
 }
 
@@ -943,13 +1182,20 @@ function dayStatus(coach, k, todayIso) {
 // Exercise section, Open style: no filled card, a hairline on top, the name in light
 // type, small capitals for the target, underline fields for the sets. Logged sets take
 // the day's plate colour.
-function ExerciseCard({ card, coach, unit, color, bare, wuDone, onToggleWu, onSwap, onType, onSetDone, onAddSet, onPlateau, onPainOverride }) {
+function ExerciseCard({ card, coach, unit, color, bare, wuDone, onToggleWu, onSwap, onType, onSetDone, onAddSet, onPlateau, onPainOverride, onHoldName }) {
   const t = useTheme();
   const { x, rows, suggestion, needsFirstSet, target, warm, ghostLabel, canSwap, plat, up, pr } = card;
   return (
     <View testID={`card-${card.i}`} style={bare ? { gap: t.space.sm } : { gap: t.space.sm, borderTopWidth: 1, borderTopColor: t.colors.border, paddingTop: t.space.lg, marginTop: t.space.sm }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.md }}>
-        <Text variant={bare ? 'hero' : 'name'} accessibilityRole="header" style={bare ? { flex: 1, fontSize: 34, lineHeight: 38 } : { flex: 1 }}>{x.n}</Text>
+        {onHoldName ? (
+          // Hold the name: a shortcut to the list of today's lifts (same as the ☰ chip).
+          <Pressable onLongPress={onHoldName} delayLongPress={450} accessibilityRole="header" accessibilityHint="Hold to see all of today's lifts" testID={`name-${card.i}`} style={{ flex: 1 }}>
+            <Text variant={bare ? 'hero' : 'name'} style={bare ? { fontSize: 34, lineHeight: 38 } : null}>{x.n}</Text>
+          </Pressable>
+        ) : (
+          <Text variant={bare ? 'hero' : 'name'} accessibilityRole="header" style={bare ? { flex: 1, fontSize: 34, lineHeight: 38 } : { flex: 1 }}>{x.n}</Text>
+        )}
         {canSwap ? (
           <Pressable
             onPress={onSwap}
