@@ -71,6 +71,8 @@ const HOOKS = [
   ['const wkOf=W=>((W-1)%15)+1;', 'const wkOf=W=>__hook(\'wkOf\',W)||((W-1)%15)+1;'],
   ['function planFor(k,wk){', 'function planFor(k,wk){const __p=__hook(\'planFor\',k,wk);if(__p)return __p;'],
   ['function nextDay(){', 'function nextDay(){const __n=__hook(\'nextDay\',iso(today()));if(__n)return __n;'],
+  // Kinbar (2026-12-06): the program waits for you. null = the HTML app's calendar week.
+  ['function curW(){', 'function curW(){const __c=__hook(\'curW\');if(__c)return __c;'],
 ];
 function hook(code) {
   for (const [from, to] of HOOKS) {

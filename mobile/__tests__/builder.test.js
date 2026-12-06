@@ -41,7 +41,7 @@ async function openProgram(initial) {
   await fireEvent.press(await screen.findByTestId('tab-Workout'));
   await fireEvent.press(await screen.findByTestId('wk-seg-programs'));
   await fireEvent.press(await screen.findByTestId('wk-p-edit'));
-  await screen.findByTestId('screen-Program');
+  await screen.findByTestId('day-title'); // the program opens on its up-next day
   // The page opens simple (2026-12-04); these tests cover the full view under Advanced.
   await fireEvent.press(screen.getByTestId('program-menu'));
   await fireEvent.press(screen.getByTestId('program-advanced'));
@@ -151,7 +151,11 @@ describe('S11 Builder 2.0: model, migration, hooks', () => {
 
   test('workout card: a % of max lift gets its weight, target and reason; its own rest', () => {
     const p = twoBlocks();
-    const sessions = { '2026-11-23_a': { date: '2026-11-23', W: 1, s: 'a', updated: 1, ex: { 'Bench press': [{ w: 200, r: 5 }] } } };
+    // Both days of week 1 done, so the plan moves on to week 2 (it waits for unfinished weeks).
+    const sessions = {
+      '2026-11-23_a': { date: '2026-11-23', W: 1, s: 'a', updated: 1, ex: { 'Bench press': [{ w: 200, r: 5 }] } },
+      '2026-11-25_b': { date: '2026-11-25', W: 1, s: 'b', updated: 2, ex: { Squat: [{ w: 200, r: 5 }] } },
+    };
     const c = coachWith(data(p, sessions, { start: '2026-11-23' }), 'a'); // week 2 → 75%
     const x = c.curPlan()[0];
     expect(x.pct).toBe(75);

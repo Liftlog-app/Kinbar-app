@@ -47,7 +47,7 @@ describe('Workout overview', () => {
     await openWorkoutTab();
     await fireEvent.press(screen.getByTestId('day-pick'));
     expect(screen.getByTestId('day-pushA').props.accessibilityState).toMatchObject({ checked: true });
-    expect(screen.getByTestId('meta-line').props.children).toMatch(/^\d+ exercises · \d+ sets$/);
+    expect(screen.getByTestId('meta-line').props.children).toMatch(/^\d+ lifts · \d+ sets( · up next)?$/);
     expect(screen.getByTestId('ready-open')).toBeTruthy();
     expect(screen.queryByTestId('ready-card')).toBeNull();
     expect(screen.getByTestId('start')).toBeTruthy();
@@ -56,10 +56,13 @@ describe('Workout overview', () => {
     expect(screen.queryByTestId('focus')).toBeNull();
   });
 
-  test('tapping an exercise opens focus mode (not timed) and ✕ closes it', async () => {
+  test('tapping an exercise opens its island; Log sets opens focus mode (not timed) and ✕ closes it', async () => {
     await openApp();
     await openWorkoutTab();
     await fireEvent.press(screen.getByTestId('ex-1'));
+    expect(screen.getByTestId('lift-island')).toBeTruthy();
+    expect(screen.getByTestId('lift-name').props.children).toBe('Seated DB shoulder press');
+    await fireEvent.press(screen.getByTestId('lift-open'));
     expect(screen.getByTestId('focus')).toBeTruthy();
     expect(screen.queryByTestId('countdown')).toBeNull(); // no countdown without Start
     expect(screen.queryByTestId('live-clock')).toBeNull();

@@ -71,7 +71,7 @@ function rng(seed) {
 
 function makeData(variant, seed) {
   const r = rng(seed);
-  const k = createCoach({ now: () => NOW });
+  const k = createCoach({ now: () => NOW, html: true });
   const presets = ['ppl', 'ul', 'fb', 'bro'];
   const program = k.fromPreset(presets[variant % presets.length]);
   // make day keys stable (fromPreset uses random keys for non-PPL days)
@@ -147,7 +147,7 @@ describe('S4 equivalence with the HTML app', () => {
   for (const variant of variants) {
     test(`profile variant ${variant}: same answers`, () => {
       const data = makeData(variant, 1000 + variant);
-      const K = createCoach({ now: () => NOW, data });
+      const K = createCoach({ now: () => NOW, data, html: true });
       const days = K.prog().days;
       let checks = 0;
       const same = (label, a, b) => {

@@ -103,9 +103,12 @@ describe('Workout tab home', () => {
     expect(store.get().sessions['2026-12-02_pushA'].live).toBe(true);
   });
 
-  test('Program no longer lives in More; it opens from Programs', async () => {
+  test('Program no longer lives in More; it opens from Programs on its up-next day', async () => {
     await openApp();
     await press('wk-p-edit');
+    expect((await screen.findByTestId('day-title')).props.children).toBe('Push A');
+    await press('program-menu');
+    await press('program-plans');
     expect(await screen.findByTestId('screen-Program')).toBeTruthy();
     expect(screen.getByTestId('back-Workout')).toBeTruthy();
   });

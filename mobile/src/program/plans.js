@@ -5,6 +5,7 @@
 //
 // Saved in the profile (new fields, nothing renamed):
 //   program.pid   the plan's id;  program.w0  the app week its week 1 fell on (see hooks.wkOf)
+//   program.t0    the date it was started or resumed (the program waits from there)
 //   program.ease  an app week that runs lighter ("Ease back in")
 //   plans: [{ pid, name, program, swaps, wk, at }]  paused plans, newest first
 import { isBuilder } from './builder';
@@ -75,11 +76,16 @@ function pauseCurrent(coach) {
   return [entry, ...pausedPlans(coach).filter((x) => x.pid !== entry.pid)].slice(0, MAX_PAUSED);
 }
 
+// The app week a new or resumed plan counts from: this calendar week (or later, when this
+// week's workouts are already done). Not an older week the last plan was waiting in.
+const startW = (coach) => Math.max(coach.curW(), coach.wOf(coach.iso(coach.today())));
+
 // Start a new plan at week 1 (presets, the guided setup).
 export function startPlanPatch(coach, program, swaps = {}) {
   const q = copy(program);
   q.pid = newPid();
-  q.w0 = coach.curW();
+  q.w0 = startW(coach);
+  q.t0 = coach.iso(coach.today());
   delete q.ease;
   return { program: q, swaps: copy(swaps), plans: pauseCurrent(coach) };
 }
@@ -89,9 +95,10 @@ export function startPlanPatch(coach, program, swaps = {}) {
 export function resumePlanPatch(coach, pid, { fresh = false, ease = false } = {}) {
   const x = pausedPlans(coach).find((y) => y.pid === pid);
   if (!x) return null;
-  const W = coach.curW();
+  const W = startW(coach);
   const q = copy(x.program);
   q.w0 = W - (fresh ? 0 : Math.max(1, +x.wk || 1) - 1);
+  q.t0 = coach.iso(coach.today());
   if (ease) q.ease = W;
   else delete q.ease;
   const plans = pauseCurrent(coach).filter((y) => y.pid !== pid);

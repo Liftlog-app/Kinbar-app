@@ -27,7 +27,7 @@ async function openProgram(initial) {
   await fireEvent.press(await screen.findByTestId('tab-Workout'));
   await fireEvent.press(await screen.findByTestId('wk-seg-programs'));
   await fireEvent.press(await screen.findByTestId('wk-p-edit'));
-  await screen.findByTestId('screen-Program');
+  await screen.findByTestId('day-title'); // the program opens on its up-next day
   // The page opens simple (2026-12-04); these tests cover the full view under Advanced.
   await fireEvent.press(screen.getByTestId('program-menu'));
   await fireEvent.press(screen.getByTestId('program-advanced'));

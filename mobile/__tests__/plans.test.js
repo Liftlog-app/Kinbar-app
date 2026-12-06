@@ -63,7 +63,7 @@ async function openProgram(initial) {
   await fireEvent.press(await screen.findByTestId('tab-Workout'));
   await fireEvent.press(await screen.findByTestId('wk-seg-programs'));
   await fireEvent.press(await screen.findByTestId('wk-p-edit'));
-  await screen.findByTestId('program-simple');
+  await screen.findByTestId('day-title'); // the program opens on its up-next day
   return store;
 }
 
@@ -79,9 +79,10 @@ describe('in the app', () => {
     const data = apply(PPL, startPlanPatch(c, c.fromPreset('fb')));
     const pid = data.profile.plans[0].pid;
     const store = await openProgram(data);
-    expect(screen.getByTestId('simple-eyebrow').props.children).toBe('Week 1 · Your plan');
+    expect(screen.getByTestId('week-line').props.children).toBe('Week 1');
     await fireEvent.press(screen.getByTestId('program-menu'));
     await fireEvent.press(screen.getByTestId('program-plans'));
+    expect((await screen.findByTestId('simple-eyebrow')).props.children).toBe('Week 1 · 3 days a week');
     expect(screen.getByTestId(`plans-${pid}`)).toBeTruthy();
     await fireEvent.press(screen.getByTestId(`plans-${pid}`));
     expect(screen.getByTestId('plans-picks').props.children).toMatch(/Picks up at week 7/);

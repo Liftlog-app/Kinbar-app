@@ -29,7 +29,7 @@ async function openProgram(initial) {
   await fireEvent.press(await screen.findByTestId('tab-Workout'));
   await fireEvent.press(await screen.findByTestId('wk-seg-programs'));
   await fireEvent.press(await screen.findByTestId('wk-p-edit'));
-  await screen.findByTestId('program-simple');
+  await screen.findByTestId('day-title'); // the program opens on its up-next day (2026-12-06)
   return store;
 }
 
@@ -79,38 +79,45 @@ describe('plan maker', () => {
 });
 
 describe('in the app', () => {
-  test('Magazine pages: opens on the next day, flips with ‹ ›, menu holds plans and Advanced', async () => {
+  test('One day screen: opens on the up-next day, day cards pick another, menu holds plans and Advanced', async () => {
     await openProgram(PPL);
-    expect(screen.getByTestId('simple-num').props.children).toBe('01');
-    expect(screen.getByTestId('simple-day-title').props.children).toBe('Push A');
-    expect(screen.getByTestId('simple-lift-0')).toBeTruthy();
-    await fireEvent.press(screen.getByTestId('simple-next'));
-    await act(async () => jest.advanceTimersByTime(400));
-    expect(screen.getByTestId('simple-day-title').props.children).toBe('Pull A');
-    expect(screen.getByTestId('simple-num').props.children).toBe('02');
-    await fireEvent.press(screen.getByTestId('simple-prev'));
-    await act(async () => jest.advanceTimersByTime(400));
-    await fireEvent.press(screen.getByTestId('simple-prev'));
-    await act(async () => jest.advanceTimersByTime(400));
-    expect(screen.getByTestId('simple-num').props.children).toBe('06'); // wraps round
+    expect(screen.getByTestId('day-title').props.children).toBe('Push A');
+    expect(screen.getByTestId('day-line').props.children).toBe('Day 01 of 06 · Hypertrophy');
+    expect(screen.getByTestId('week-line').props.children).toBe('Week 3 of 15');
+    expect(screen.getByTestId('start')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('day-pick'));
+    expect(screen.getByTestId('day-cards')).toBeTruthy();
+    expect(screen.getByTestId('day-pushA').props.accessibilityLabel).toBe('Push A, Up next');
+    await fireEvent.press(screen.getByTestId('day-legsA'));
+    expect(screen.getByTestId('day-title').props.children).toBe('Legs A');
+    expect(screen.getByTestId('day-line').props.children).toBe('Day 03 of 06 · Hypertrophy');
+    expect(screen.getByTestId('start').props.accessibilityLabel).toBe('Start Legs A instead');
     await fireEvent.press(screen.getByTestId('program-menu'));
     expect(screen.getByTestId('program-plans')).toBeTruthy();
     expect(screen.getByTestId('program-advanced')).toBeTruthy();
   });
 
-  test('Program opens simple: your days, then a day, then easy edits', async () => {
+  test('Tap a lift: the island changes the plan for good, Remove has Undo, + Add exercise adds to the day', async () => {
     const store = await openProgram(MINE);
-    expect(screen.getByTestId('simple-name').props.children).toBe('Mine');
-    expect(screen.getByTestId('simple-day-title').props.children).toBe('Day A');
-    await fireEvent.press(screen.getByTestId('simple-lift-1'));
-    await fireEvent.press(screen.getByTestId('simple-sets-up'));
+    expect(screen.getByTestId('day-title').props.children).toBe('Day A');
+    await fireEvent.press(screen.getByTestId('ex-1'));
+    expect(screen.getByTestId('lift-name').props.children).toBe('Barbell row');
+    expect(screen.getByTestId('lift-eyebrow').props.children).toBe('Lift 02 · every Day A');
+    await fireEvent.press(screen.getByTestId('lift-sets-up'));
     expect(store.get().profile.program.days[0].ex[1].sets).toBe(4);
-    await fireEvent.press(screen.getByTestId('simple-reps-up'));
+    expect(screen.getByTestId('lift-sets').props.children).toBe('4');
+    await fireEvent.press(screen.getByTestId('lift-reps-up'));
     expect(store.get().profile.program.days[0].ex[1].reps).toBe('7–9');
-    await fireEvent.press(screen.getByTestId('simple-remove'));
-    expect(store.get().profile.program.days[0].ex).toHaveLength(2); // first tap only arms
-    await fireEvent.press(screen.getByTestId('simple-remove'));
+    await fireEvent.press(screen.getByTestId('lift-remove'));
+    expect(screen.queryByTestId('lift-island')).toBeNull();
     expect(store.get().profile.program.days[0].ex.map((e) => e.n)).toEqual(['Bench press']);
+    await fireEvent.press(screen.getByTestId('toast-island-action')); // Undo
+    expect(store.get().profile.program.days[0].ex.map((e) => e.n)).toEqual(['Bench press', 'Barbell row']);
+    await fireEvent.press(screen.getByTestId('day-add'));
+    await fireEvent.changeText(screen.getByTestId('pick-search'), 'Leg press');
+    await fireEvent.press(await screen.findByTestId('pick-ex-Leg press'));
+    await fireEvent.press(screen.getByTestId('pick-add'));
+    expect(store.get().profile.program.days[0].ex.map((e) => e.n)).toEqual(['Bench press', 'Barbell row', 'Leg press']);
   });
 
   test('Advanced still opens the full builder, and comes back', async () => {

@@ -24,7 +24,11 @@ async function openWorkout(initial) {
   await fireEvent.press(await screen.findByTestId('wk-p-open'));
   await screen.findByTestId('screen-Workout');
   // The exercises live in focus mode: open it on the first one (like tapping it).
-  if (screen.queryByTestId('ex-0')) await fireEvent.press(screen.getByTestId('ex-0'));
+  if (screen.queryByTestId('ex-0')) {
+    // Tap a lift: the lift island; "Log sets" opens it in focus mode.
+    await fireEvent.press(screen.getByTestId('ex-0'));
+    if (screen.queryByTestId('lift-open')) await fireEvent.press(screen.getByTestId('lift-open'));
+  }
   return store;
 }
 const type = (id, v) => fireEvent.changeText(screen.getByTestId(id), v);
