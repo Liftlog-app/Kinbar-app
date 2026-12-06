@@ -19,7 +19,11 @@ async function openWorkout(initial) {
   await fireEvent.press(await screen.findByTestId('wk-p-open'));
   await screen.findByTestId('screen-Workout');
   // The exercises live in focus mode: open it on the first one (like tapping it).
-  if (screen.queryByTestId('ex-0')) await fireEvent.press(screen.getByTestId('ex-0'));
+  if (screen.queryByTestId('ex-0')) {
+    // Tap a lift: the lift island; "Log sets" opens it in focus mode.
+    await fireEvent.press(screen.getByTestId('ex-0'));
+    if (screen.queryByTestId('lift-open')) await fireEvent.press(screen.getByTestId('lift-open'));
+  }
   return store;
 }
 
@@ -90,7 +94,8 @@ describe('S5 Workout screen', () => {
   test('a new user gets Push A with the plan and a Start button', async () => {
     await openWorkout();
     expect(screen.getAllByText('Push A', { exact: true }).length).toBeGreaterThan(0);
-    expect(screen.getByTestId('week-line').props.children).toMatch(/^Week \d+ · /);
+    expect(screen.getByTestId('week-line').props.children).toMatch(/^Week \d+ of 15$/);
+    expect(screen.getByTestId('day-line').props.children).toMatch(/^Day 01 of 06 · Hypertrophy/);
     expect(screen.getAllByText('Bench press').length).toBeGreaterThan(0);
     expect(screen.getByTestId('start')).toBeTruthy();
     expect(screen.getAllByText(/Log one set and the rest get weight suggestions/).length).toBeGreaterThan(0);
@@ -214,7 +219,8 @@ describe('S5 Workout screen', () => {
     const store = await openWorkout({ profile: { start: '2026-11-30', unit: 'lb', endW: [1, 2] }, sessions: { '2026-12-02_pushA': wk1 } });
     await fireEvent.press(screen.getByTestId('day-pick')); // the day picker opens from the title
     await fireEvent.press(screen.getByTestId('day-pushA'));
-    expect(screen.getByTestId('week-line').props.children).toMatch(/^Week 3 · Hypertrophy/);
+    expect(screen.getByTestId('week-line').props.children).toBe('Week 3 of 15');
+    expect(screen.getByTestId('day-line').props.children).toMatch(/· Hypertrophy$/);
     expect(screen.getByTestId('w-0-0').props.value).toBe('');
     await fireEvent.press(screen.getByTestId('start'));
     expect(store.get().sessions['2026-12-02_pushA_w3']).toMatchObject({ live: true, W: 3 });
@@ -264,7 +270,7 @@ describe('Open-style Workout (2026-12-02)', () => {
     await fireEvent.press(screen.getByTestId('day-pick'));
     const picked = screen.getAllByRole('radio').find((r) => r.props.accessibilityState.checked);
     expect(picked).toBeTruthy();
-    expect(screen.getByTestId('meta-line').props.children).toMatch(/^\d+ exercises · \d+ sets$/);
+    expect(screen.getByTestId('meta-line').props.children).toMatch(/^\d+ lifts · \d+ sets( · up next)?$/);
     expect(screen.getByTestId('focus-progress').props.style.width).toBe('0%');
   });
 });

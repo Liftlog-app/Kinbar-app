@@ -3,6 +3,7 @@ import { Animated, Platform, StyleSheet, View, useWindowDimensions } from 'react
 import { TabRouter, createNavigatorFactory, useNavigationBuilder } from '@react-navigation/native';
 import { BlurTargetView } from 'expo-blur';
 import { useTheme } from '../theme';
+import { usePagerLocked } from '../workout/nav';
 
 // Swipe tabs (Nheil, 2026-12-03): Home, Workout and More sit side by side in one paging
 // scroller, so you can swipe left or right to the next tab and the page follows your
@@ -21,6 +22,7 @@ function SwipeTabNavigator({ id, initialRouteName, backBehavior, children, scree
     screenOptions,
   });
   const { width: W } = useWindowDimensions();
+  const locked = usePagerLocked(); // a program day screen uses sideways swipes for its days
   const bar = useMemo(() => state.routes.filter((r) => barNames.includes(r.name)), [state.routes, barNames]);
   const focused = state.routes[state.index];
   const barIdx = bar.findIndex((r) => r.key === focused.key);
@@ -99,6 +101,7 @@ function SwipeTabNavigator({ id, initialRouteName, backBehavior, children, scree
           bounces={false}
           overScrollMode="never"
           directionalLockEnabled
+          scrollEnabled={!locked}
           showsHorizontalScrollIndicator={false}
           scrollEventThrottle={16}
           contentOffset={{ x: page * W, y: 0 }}

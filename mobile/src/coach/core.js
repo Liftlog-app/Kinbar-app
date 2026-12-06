@@ -177,7 +177,7 @@ const doneThisWeek=(k,W)=>Object.values(S.sessions).find(d=>d.s===k&&sW(d)===W&&
 function planFor(k,wk){const __p=__hook('planFor',k,wk);if(__p)return __p;const p=prog(),day=p.days.find(d=>d.k===k);if(!day)return [];return p.ppl&&B1[k]?pplPlan(wk,k):p.periodize?periodize(day.ex,wk):day.ex.map(e=>({n:e.n,sets:e.sets,reps:e.reps,rpe:null}))}
 const endedW=()=>(S.profile&&Array.isArray(S.profile.endW)?S.profile.endW:[]);
 function weekDone(W){if(endedW().includes(W))return true;const ds=prog().days.filter(d=>planFor(d.k,wkOf(W)).length);if(!ds.length)return false;const ss=Object.values(S.sessions);return ds.every(d=>ss.some(x=>x.s===d.k&&sW(x)===W&&isLogged(x)&&!x.live))}
-function curW(){let c=wOf(iso(today()));for(let i=0;i<520&&weekDone(c);i++)c++;return c}
+function curW(){const __c=__hook('curW');if(__c)return __c;let c=wOf(iso(today()));for(let i=0;i<520&&weekDone(c);i++)c++;return c}
 function vW(){if(view.W)return view.W;const td=iso(today()),s=S.sessions[sidFor(view.date,view.k)];if(s)return sW(s);if(view.date===td)return curW();return wOf(view.date)+(view.date>td?Math.max(0,curW()-wOf(td)):0)}
 function vid(){if(!view.W)return sidFor(view.date,view.k);const dt=view.date,k=view.k,ids=Object.keys(S.sessions).filter(id=>S.sessions[id].date===dt&&S.sessions[id].s===k);return ids.find(id=>sW(S.sessions[id])===view.W)||(ids.length||S.sessions[`${dt}_${k}`]?`${dt}_${k}_w${view.W}`:`${dt}_${k}`)}
 function nextDay(){const __n=__hook('nextDay',iso(today()));if(__n)return __n;

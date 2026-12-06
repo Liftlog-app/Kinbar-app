@@ -20,7 +20,9 @@ import { isRoutineKey, routineFor, routinePlan } from '../routines/logic';
 export function createCoach(ctx = {}) {
   let core = null;
   const planFor = (p, k, wk) => (isRoutineKey(k) ? routinePlan(core.__data(), k) : hooks.planFor(p, k, wk));
-  core = createCore({ ...ctx, hooks: { ...hooks, planFor } });
+  // ctx.html: the HTML app's own answers (coach.test.js compares the two apps).
+  const curW = (p) => (ctx.html ? null : waitWeek(core, p));
+  core = createCore({ ...ctx, hooks: { ...hooks, planFor, curW } });
   const sessionDoc = core.sessionDoc;
   core.sessionDoc = (ex) => {
     const out = sessionDoc(ex);
@@ -32,6 +34,29 @@ export function createCoach(ctx = {}) {
     return out;
   };
   return core;
+}
+
+// The program waits for you (Nheil, 2026-12-06): its week moves on only when that week's
+// days are done (or ended with End week), never because the calendar did. A week or two
+// off picks up in the unfinished week: new workouts are saved into it (the session's pw,
+// as the HTML app already does for a week finished early). null = the calendar answer,
+// i.e. nothing is waiting.
+export function waitWeek(core, p) {
+  const days = (p && p.days) || [];
+  if (!days.length) return null;
+  const keys = new Set(days.map((d) => d.k));
+  const w0 = p.w0 > 0 ? p.w0 : 0;
+  let last = 0;
+  for (const d of Object.values(core.__data().sessions || {})) {
+    if (!d || !keys.has(d.s) || !core.isLogged(d) || (p.t0 && d.date < p.t0)) continue;
+    const W = core.sW(d);
+    if (W >= w0 && W > last) last = W;
+  }
+  const cal = core.wOf(core.iso(core.today()));
+  if (!last || cal <= last) return null;
+  let c = last;
+  for (let i = 0; i < 520 && core.weekDone(c); i++) c++;
+  return c < cal ? c : null;
 }
 
 // Two rules that are inline in the HTML app's event handlers, as plain functions.

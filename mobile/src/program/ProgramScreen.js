@@ -15,6 +15,7 @@ import { SimpleProgram } from './SimpleProgram';
 import { builderSwapPatch, canBuild, convertPatch, isBuilder } from './builder';
 import { renameDayPatch, renamePlanPatch, edits, editorDays, headModel, nowWeek, presetList, programSwapPatch, switchPatch, timelineModel, weekViewModel } from './logic';
 import { useTabSpace } from '../navigation/GlassTabBar';
+import { useProgramView } from '../workout/nav';
 
 const onColor = (c) => (/e0a800|e06a1a|eab|ffd/i.test(String(c)) ? '#13161b' : '#fff');
 
@@ -37,7 +38,14 @@ export function ProgramScreen({ now = () => Date.now() }) {
   const [ewMsg, setEwMsg] = useState('');
   const [pick, setPick] = useState(null);
   const [flash, setFlash] = useState('');
-  const [advanced, setAdvanced] = useState(false); // simple page first (2026-12-04)
+  // Your plans first; the day screen's ··· menu can ask for Advanced (2026-12-06).
+  const pv = useProgramView();
+  const [advanced, setAdvanced] = useState(pv.v === 'advanced');
+  const seenPv = React.useRef(pv.seq);
+  if (seenPv.current !== pv.seq) {
+    seenPv.current = pv.seq;
+    if (advanced !== (pv.v === 'advanced')) setAdvanced(pv.v === 'advanced');
+  }
 
   let model;
   try {
@@ -78,9 +86,9 @@ export function ProgramScreen({ now = () => Date.now() }) {
       contentContainerStyle={{ padding: t.space.lg, paddingTop: insets.top + t.space.lg, paddingBottom: t.space.xxl + tabSpace, gap: t.space.lg }}
       keyboardShouldPersistTaps="handled"
     >
-      <Pressable onPress={() => setAdvanced(false)} accessibilityRole="button" accessibilityLabel="Back to the simple view" testID="program-simple-link" hitSlop={8} style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start' }}>
+      <Pressable onPress={() => setAdvanced(false)} accessibilityRole="button" accessibilityLabel="Back to your plans" testID="program-simple-link" hitSlop={8} style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start' }}>
         <Ionicons name="chevron-back" size={20} color={t.colors.textMuted} />
-        <Text variant="eyebrow" tone="muted">Simple view</Text>
+        <Text variant="eyebrow" tone="muted">Your plans</Text>
       </Pressable>
       <Text variant="title">Program · Advanced</Text>
 

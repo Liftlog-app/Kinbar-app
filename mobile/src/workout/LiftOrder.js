@@ -9,7 +9,7 @@ import { Grip, ReorderList, Text } from '../components';
 // the right. Hold a row to move it. The same list on program days and routine pages.
 //
 // items: [{ key, n, sub, done? }]. canMove false shows the numbers without grips.
-export function LiftOrder({ items, onMove, onPress, onDragging, canMove = true, header = true, color, testID = 'order', rowTestID }) {
+export function LiftOrder({ items, onMove, onPress, onDragging, canMove = true, header = true, hint = '', color, testID = 'order', rowTestID }) {
   const t = useTheme();
   return (
     <View testID={testID}>
@@ -17,11 +17,13 @@ export function LiftOrder({ items, onMove, onPress, onDragging, canMove = true, 
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
           <Text variant="eyebrow" style={{ color: t.colors.text }}>Your order</Text>
           {canMove && items.length > 1 ? (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }} accessible accessibilityLabel="Hold a lift to move it">
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }} accessible accessibilityLabel={`Hold a lift to move it${hint ? `. ${hint[0].toUpperCase()}${hint.slice(1)}` : ''}`}>
               <Text variant="eyebrow" tone="muted">Hold</Text>
               <Ionicons name="reorder-three-outline" size={16} color={t.colors.textMuted} />
-              <Text variant="eyebrow" tone="muted">to move</Text>
+              <Text variant="eyebrow" tone="muted">{hint ? `to move · ${hint}` : 'to move'}</Text>
             </View>
+          ) : hint ? (
+            <Text variant="eyebrow" tone="muted">{hint}</Text>
           ) : null}
         </View>
       ) : null}

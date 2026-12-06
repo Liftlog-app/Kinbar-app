@@ -1,8 +1,9 @@
 // Workout editing (build 2, Nheil 2026-12-05).
 //
 // During a live workout, swaps, added lifts and a new order are for TODAY only. They are
-// saved on the session as a new field, ed = { list: [{ n, from?, add? }] }: today's lifts in
-// order. from = the plan lift it replaced (a swap), add = a lift added today. At End the
+// saved on the session as a new field, ed = { list: [{ n, from?, add?, sets?, reps?, rm? }] }:
+// today's lifts in order. from = the plan lift it replaced (a swap), add = a lift added today,
+// sets / reps = today's target changed in the lift island (2026-12-06), rm = taken out today. At End the
 // "Keep these for next <day>?" island lists the changes; Keep writes them into the plan or
 // routine, Just today leaves the plan as it was.
 // Outside a workout, dragging a lift in "Your order" changes the plan right away (with Undo).
@@ -37,14 +38,21 @@ export function applyEdits(plan, ed) {
     if (e.add) {
       const z = takeExtra(e.n);
       if (base.some((x) => !used.has(x) && keyOf(x) === e.n)) continue; // now in the plan itself
-      out.push({ n: e.n, sets: Math.max(+e.sets || DEFAULT_SETS, z ? z.sets : 0), reps: DEFAULT_REPS, rpe: null, added: true });
+      out.push({ n: e.n, sets: Math.max(+e.sets || DEFAULT_SETS, z ? z.sets : 0), reps: e.reps || DEFAULT_REPS, rpe: null, added: true });
       names.add(e.n);
       continue;
     }
     const k = e.from || e.n;
-    const x = base.find((z) => !used.has(z) && keyOf(z) === k);
+    let x = base.find((z) => !used.has(z) && keyOf(z) === k);
     if (!x) continue;
     used.add(x);
+    if (e.rm) continue; // taken out today
+    if ((+e.sets > 0 && +e.sets !== +x.sets) || (e.reps && e.reps !== x.reps)) {
+      const y = { ...x };
+      if (+e.sets > 0 && +e.sets !== +x.sets) Object.assign(y, { sets: +e.sets, tsets: +x.sets });
+      if (e.reps && e.reps !== x.reps) Object.assign(y, { reps: e.reps, treps: x.reps });
+      x = y;
+    }
     if (e.from && e.n !== e.from && !x.skip) {
       takeExtra(e.n);
       const y = { ...x, n: e.n, tfrom: e.from, orig: x.orig || e.from };
@@ -60,9 +68,34 @@ export function applyEdits(plan, ed) {
   return out;
 }
 
-// Today's list (one entry per card, same order) from the plan shown.
-export function listOf(plan) {
-  return plan.map((x) => (x.tfrom ? { n: x.n, from: x.tfrom } : x.added || x.extra ? { n: x.n, add: true } : { n: keyOf(x) }));
+// Today's list (one entry per card, same order) from the plan shown. ed: the session's
+// edits, so lifts taken out today stay out.
+export function listOf(plan, ed) {
+  const l = plan.map((x) => {
+    const e = x.tfrom ? { n: x.n, from: x.tfrom } : x.added || x.extra ? { n: x.n, add: true } : { n: keyOf(x) };
+    if (x.tsets || (x.added && +x.sets !== DEFAULT_SETS)) e.sets = +x.sets;
+    if (x.treps || (x.added && x.reps !== DEFAULT_REPS)) e.reps = x.reps;
+    return e;
+  });
+  const rm = ed && Array.isArray(ed.list) ? ed.list.filter((e) => e && e.rm) : [];
+  return [...l, ...rm.map((e) => ({ ...e }))];
+}
+
+// Change today's sets or reps of card i (the lift island in a workout).
+export function opTarget(list, i, f, v) {
+  const l = list.map((e) => ({ ...e }));
+  if (l[i]) l[i][f] = f === 'sets' ? +v : String(v);
+  return l;
+}
+
+// Take card i out of today's workout (an added lift just goes).
+export function opRemove(list, i) {
+  const l = list.map((e) => ({ ...e }));
+  const e = l[i];
+  if (!e) return l;
+  l.splice(i, 1);
+  if (!e.add) l.push({ n: e.from || e.n, rm: true });
+  return l;
 }
 
 // Swap card i to name (back to the plan lift removes the swap).
@@ -128,7 +161,7 @@ export function movedText(a, b) {
 // 'Sets', text }, and the final list to keep ({ n, from?, add?, sets? }).
 // raw = the coach's plan without today's edits, plan = with them, logged(name) = sets logged,
 // skipSets(name) = true when extra sets came from a back-off set (not the lifter's choice).
-export function changesFor(raw, plan, logged, skipSets = () => false) {
+export function changesFor(raw, plan, logged, skipSets = () => false, ed = null) {
   const rows = [];
   const final = [];
   for (const x of plan) {
@@ -136,18 +169,32 @@ export function changesFor(raw, plan, logged, skipSets = () => false) {
     const e = x.tfrom ? { n: x.n, from: x.tfrom, orig: x.orig || x.tfrom } : x.added ? { n: x.n, add: true } : { n: keyOf(x) };
     const got = x.skip ? 0 : logged(x.n);
     if (x.added) {
-      e.sets = Math.max(DEFAULT_SETS, got);
+      e.sets = Math.max(+x.sets || DEFAULT_SETS, got);
+      if (x.reps && x.reps !== DEFAULT_REPS) e.reps = x.reps;
+    } else if (x.tsets) {
+      // Sets changed in the lift island today.
+      e.sets = Math.max(+x.sets, got);
+      rows.push({ k: 'Sets', text: `${x.n} ${x.tsets} → ${e.sets}` });
     } else if (got > (+x.sets || 0) && !skipSets(x.n) && x.sets > 0) {
       e.sets = got;
       rows.push({ k: 'Sets', text: `${x.n} ${x.sets} → ${got}` });
+    }
+    if (x.treps && !x.added) {
+      e.reps = x.reps;
+      rows.push({ k: 'Reps', text: `${x.n} ${x.treps} → ${x.reps}` });
     }
     if (x.tfrom) rows.unshift({ k: 'Swapped', text: `${x.tfrom} → ${x.n}` });
     final.push(e);
   }
   const added = final.filter((e) => e.add).map((e) => e.n);
   if (added.length) rows.splice(rows.filter((r) => r.k === 'Swapped').length, 0, { k: 'Added', text: added.join(', ') });
+  const removed = ed && Array.isArray(ed.list) ? ed.list.filter((e) => e && e.rm && raw.some((x) => !x.extra && keyOf(x) === e.n)) : [];
+  if (removed.length) {
+    rows.splice(rows.filter((r) => r.k === 'Swapped' || r.k === 'Added').length, 0, { k: 'Removed', text: removed.map((e) => e.n).join(', ') });
+    for (const e of removed) final.push({ n: e.n, rm: true });
+  }
   const before = raw.filter((x) => !x.extra).map(keyOf);
-  const after = final.filter((e) => !e.add).map((e) => e.from || e.n);
+  const after = final.filter((e) => !e.add && !e.rm).map((e) => e.from || e.n);
   const keep = new Set(after);
   const mv = movedText(
     before.filter((n) => keep.has(n)),
@@ -155,7 +202,7 @@ export function changesFor(raw, plan, logged, skipSets = () => false) {
   );
   if (mv) {
     // Name the lift as it is today and count its place among all of today's lifts.
-    const at0 = final.findIndex((e) => !e.add && (e.from || e.n) === mv.replace(/ moved to .*/, ''));
+    const at0 = final.findIndex((e) => !e.add && !e.rm && (e.from || e.n) === mv.replace(/ moved to .*/, ''));
     const text = at0 < 0 ? mv : `${final[at0].n} moved to ${ORD(at0 + 1)}`;
     const at = rows.findIndex((r) => r.k === 'Sets');
     rows.splice(at < 0 ? rows.length : at, 0, { k: 'Order', text });
@@ -171,15 +218,17 @@ function rebuild(arr, final) {
   const out = [];
   for (const e of final) {
     if (e.add) {
-      if (!out.some((z) => z.n === e.n)) out.push({ n: String(e.n).slice(0, 60), sets: Math.min(10, +e.sets || DEFAULT_SETS), reps: DEFAULT_REPS });
+      if (!out.some((z) => z.n === e.n)) out.push({ n: String(e.n).slice(0, 60), sets: Math.min(10, +e.sets || DEFAULT_SETS), reps: e.reps || DEFAULT_REPS });
       continue;
     }
     const k = e.from || e.n;
     const i = src.findIndex((z, j) => !used.has(j) && z && z.n === k);
     if (i < 0) continue;
     used.add(i);
+    if (e.rm) continue; // removed for good
     const z = { ...src[i], n: e.n };
     if (e.sets > 0) z.sets = Math.min(10, e.sets);
+    if (e.reps) z.reps = e.reps;
     out.push(z);
   }
   src.forEach((z, j) => {

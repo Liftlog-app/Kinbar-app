@@ -60,6 +60,9 @@ test('tapping a tab still works, and Workout opens Program over the pager', asyn
   await fireEvent.press(screen.getByTestId('tab-Workout'));
   await fireEvent.press(screen.getByTestId('wk-seg-programs'));
   await fireEvent.press(screen.getByTestId('wk-p-edit'));
+  await screen.findByTestId('day-title'); // the program's up-next day
+  await fireEvent.press(screen.getByTestId('program-menu'));
+  await fireEvent.press(screen.getByTestId('program-plans'));
   expect(await screen.findByTestId('back-Workout')).toBeTruthy();
   await fireEvent.press(screen.getByTestId('back-Workout'));
   expect(selected('Workout')).toBe(true);
