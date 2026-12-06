@@ -13,7 +13,7 @@ import { cardModel, collectEx, endDoc, liveText, painKey, painStatus, raceTotals
 import { CardNote, ReadinessCard, StatusChip } from './coachParts';
 import { GhostLine, SwapSheet, WarmUp } from './parts';
 import { getRestTimer } from './appRest';
-import { closeFocus, openFocus, setFocusProgress, useFocus, useWorkoutDayRequest } from './nav';
+import { closeFocus, countdownPlayed, focusNow, openFocus, setFocusProgress, useFocus, useWorkoutDayRequest } from './nav';
 import { isRoutineKey, keepRoutine, lastDone, listRoutines, removeRoutine, renameLift, routineFor, routineKey, whenText } from '../routines/logic';
 import { RoutinePage, WorkoutHome } from '../routines/WorkoutHome';
 import { restView, useRestState } from './rest';
@@ -370,16 +370,15 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
     () => ({ cdBar: new Animated.Value(1), cdFade: new Animated.Value(0), enter: new Animated.Value(1) }),
     [focus.open], // eslint-disable-line react-hooks/exhaustive-deps
   );
-  const seenCd = useRef(focus.open ? focus.cd - 1 : focus.cd);
   useEffect(() => {
     if (!focus.open) return undefined;
-    if (focus.cd === seenCd.current) {
+    if (focus.cd <= countdownPlayed()) {
       // Opened without a countdown (Continue, an exercise, the mini bar): just rise in.
       enter.setValue(0);
       Animated.timing(enter, { toValue: 1, duration: 520, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
       return () => enter.stopAnimation();
     }
-    seenCd.current = focus.cd;
+    const cdNow = focus.cd;
     setCd(2);
     setCdShown(true);
     cdFade.setValue(1);
@@ -392,6 +391,7 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
       tap();
     }, 1000);
     const h2 = setTimeout(() => {
+      countdownPlayed(cdNow);
       setCd(0);
       tap();
       Animated.parallel([
@@ -402,6 +402,8 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
     return () => {
       // Leaving focus mid-countdown (Android back, ✕) must not leave it frozen: the
       // workout has already started, so drop the countdown and show the exercises next time.
+      // A remount while focus stays open (Home's Start opening the day) plays it again.
+      if (!focusNow().open) countdownPlayed(cdNow);
       clearTimeout(h1);
       clearTimeout(h2);
       cdBar.stopAnimation();

@@ -35,6 +35,14 @@ export function useWorkoutDayRequest(onRequest) {
 // prog: sets logged / planned for the live workout, published by the Workout tab so the
 // mini bar can draw its progress line.
 let focus = { open: false, cd: 0, page: 0, prog: null };
+// The last countdown a workout screen played. Kept here, not in the screen, because the
+// screen remounts (the mini bar opens the day afresh) and must not replay an old Start's
+// countdown: only a new Start counts down (Nheil, 2026-12-06).
+let cdPlayed = 0;
+export function countdownPlayed(cd) {
+  if (cd != null) cdPlayed = Math.max(cdPlayed, cd);
+  return cdPlayed;
+}
 const fsubs = new Set();
 function setFocus(patch) {
   focus = { ...focus, ...patch };
@@ -42,6 +50,9 @@ function setFocus(patch) {
 }
 export function openFocus({ countdown = false, page } = {}) {
   setFocus({ open: true, ...(countdown ? { cd: focus.cd + 1 } : null), ...(page != null ? { page } : null) });
+}
+export function focusNow() {
+  return focus;
 }
 export function closeFocus() {
   if (focus.open) setFocus({ open: false });
@@ -64,5 +75,6 @@ export function useFocus() {
 // Tests start each app from a closed focus view.
 export function resetFocus() {
   focus = { open: false, cd: 0, page: 0, prog: null };
+  cdPlayed = 0;
   handled = req.seq;
 }

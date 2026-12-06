@@ -139,6 +139,23 @@ describe('Mini bar', () => {
     await fireEvent.press(screen.getByTestId('mini-bar'));
     expect(await screen.findByTestId('focus')).toBeTruthy();
     expect(screen.getByTestId('live-clock')).toBeTruthy();
+    expect(screen.queryByTestId('countdown')).toBeNull(); // straight back in, no countdown
+  });
+
+  test('tapping the timer goes straight back into the workout: no second countdown (Nheil, 2026-12-06)', async () => {
+    await openApp();
+    await openWorkoutTab();
+    await fireEvent.press(screen.getByTestId('start'));
+    await advance(2600);
+    await fireEvent.press(screen.getByTestId('focus-exit'));
+    // From another tab and from the Workout list (both reopen the day afresh).
+    for (const go of [() => fireEvent.press(screen.getByTestId('tab-More')), () => fireEvent.press(screen.getByTestId('wk-back'))]) {
+      await go();
+      await fireEvent.press(screen.getByTestId('mini-bar'));
+      expect(await screen.findByTestId('focus')).toBeTruthy();
+      expect(screen.queryByTestId('countdown')).toBeNull();
+      await fireEvent.press(screen.getByTestId('focus-exit'));
+    }
   });
 
   test('no mini bar without a live workout', async () => {
