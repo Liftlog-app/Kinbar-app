@@ -3,7 +3,9 @@ import { Pressable, ScrollView, TextInput, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme';
-import { Sheet, Text, TopMist } from '../components';
+import { Sheet, Text, ToastIsland, TopMist } from '../components';
+import { LiftOrder, useToast } from '../workout/LiftOrder';
+import { ordinal } from '../workout/edits';
 import { tap } from '../device/haptics';
 import { useTabSpace } from '../navigation/GlassTabBar';
 import { ExercisePicker } from '../program/ExercisePicker';
@@ -238,6 +240,8 @@ export function RoutinePage({ coach, data, store, id, addFirst, todayIso, onBack
   const [armed, setArmed] = useState(false);
   const [delArmed, setDelArmed] = useState(false);
   const [name, setName] = useState(r ? r.name : '');
+  const [dragging, setDragging] = useState(false);
+  const toast = useToast();
   if (!r) return null;
   const L = lift != null ? r.ex[lift] : null;
   const sets = r.ex.reduce((a, e) => a + (+e.sets || 0), 0);
@@ -270,7 +274,7 @@ export function RoutinePage({ coach, data, store, id, addFirst, todayIso, onBack
   return (
     <View style={{ flex: 1, backgroundColor: t.colors.bg }} testID="wk-routine">
       <TopMist color={dark ? '#ffffff' : '#000000'} inner={dark ? 0.16 : 0.06} mid={dark ? 0.04 : 0.02} />
-      <ScrollView contentContainerStyle={{ paddingHorizontal: t.space.xl, paddingTop: insets.top + t.space.md, paddingBottom: t.space.xxl + tabSpace }} keyboardShouldPersistTaps="handled">
+      <ScrollView scrollEnabled={!dragging} contentContainerStyle={{ paddingHorizontal: t.space.xl, paddingTop: insets.top + t.space.md, paddingBottom: t.space.xxl + tabSpace }} keyboardShouldPersistTaps="handled">
         <Pressable onPress={back} accessibilityRole="button" accessibilityLabel="Back to routines" testID="wk-r-back" hitSlop={8} style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start' }}>
           <Ionicons name="chevron-back" size={20} color={t.colors.textMuted} />
           <Text variant="eyebrow" tone="muted">Routines</Text>
@@ -289,25 +293,32 @@ export function RoutinePage({ coach, data, store, id, addFirst, todayIso, onBack
           {`${r.ex.length} lift${r.ex.length === 1 ? '' : 's'} · ${sets} sets${last ? ` · last done ${whenText(last, todayIso)}` : ''}`}
         </Text>
         <View style={{ height: 1, backgroundColor: t.colors.border, marginTop: 16 }} />
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 18, rowGap: 20 }}>
-          {r.ex.map((e, ei) => (
-            <Pressable
-              key={`${ei}|${e.n}`}
-              onPress={() => {
-                tap();
-                setArmed(false);
-                setLiftI(ei);
-              }}
-              accessibilityRole="button"
-              accessibilityLabel={`${e.n}, ${e.sets} sets of ${e.reps}`}
-              testID={`wk-r-lift-${ei}`}
-              style={({ pressed }) => ({ width: '50%', paddingRight: 14, minHeight: 44, opacity: pressed ? 0.6 : 1 })}
-            >
-              <Text variant="eyebrow" tone="muted" style={{ opacity: 0.7 }}>{String(ei + 1).padStart(2, '0')}</Text>
-              <Text style={{ fontSize: 17, marginTop: 4 }}>{e.n}</Text>
-              <Text variant="stat" tone="muted" style={{ fontSize: 24, lineHeight: 30 }}>{`${e.sets}×${e.reps}`}</Text>
-            </Pressable>
-          ))}
+        {/* Your order: tap a lift to change it, hold one to move it (saved right away, with Undo). */}
+        <View style={{ marginTop: 22 }}>
+          <LiftOrder
+            testID="wk-r-order"
+            rowTestID={(i) => `wk-r-lift-${i}`}
+            items={r.ex.map((e, ei) => ({ key: `${e.n}|${ei}`, n: e.n, sub: `${e.sets} × ${e.reps}` }))}
+            onDragging={setDragging}
+            onPress={(ei) => {
+              tap();
+              setArmed(false);
+              setLiftI(ei);
+            }}
+            onMove={async (from, to) => {
+              const undo = { routines: (data.profile && data.profile.routines) || [] };
+              const moved = r.ex[from];
+              await put(editRoutine(data, id, (x) => {
+                const [e] = x.ex.splice(from, 1);
+                x.ex.splice(to, 0, e);
+                return x;
+              }));
+              toast.show(`Saved. ${moved.n} is ${ordinal(to + 1)}`, 'Undo', async () => {
+                toast.hide();
+                await put(undo);
+              });
+            }}
+          />
         </View>
         <Pressable onPress={() => setPicker('add')} accessibilityRole="button" testID="wk-r-add" style={{ minHeight: 44, justifyContent: 'center', marginTop: 14, alignSelf: 'flex-start' }}>
           <Text variant="eyebrow" tone="muted">+ Add lifts</Text>
@@ -342,6 +353,8 @@ export function RoutinePage({ coach, data, store, id, addFirst, todayIso, onBack
           </Pressable>
         ) : null}
       </ScrollView>
+
+      <ToastIsland text={toast.toast && toast.toast.text} action={toast.toast && toast.toast.action} onAction={toast.toast && toast.toast.onAction} color={t.colors.text} bottom={tabSpace + 12} />
 
       <Sheet visible={!!L && !picker} onClose={() => setLiftI(null)} title={L ? L.n : ''} testID="wk-r-sheet">
         {L ? (

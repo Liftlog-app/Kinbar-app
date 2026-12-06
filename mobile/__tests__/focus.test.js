@@ -79,7 +79,7 @@ describe('Start → countdown → focus mode', () => {
     expect(screen.getByTestId('focus')).toBeTruthy();
     expect(screen.getByTestId('countdown-n').props.children).toBe('2');
     // Focus shows only the exercises: no day strip, no readiness inside it.
-    expect(screen.getByTestId('page-0').props.children.join('')).toMatch(/^Exercise 1 of \d+$/);
+    expect(screen.getByTestId('page-0').props.accessibilityLabel).toMatch(/^Exercise 1 of \d+\. Show all lifts$/);
     await advance(1000);
     expect(screen.getByTestId('countdown-n').props.children).toBe('1');
     await advance(1000);

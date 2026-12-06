@@ -99,7 +99,7 @@ export function GhostLine({ ghost, testID }) {
 
 // Swap sheet: now vs new photo, the alternatives with their equipment, or your own name.
 // "Use it" swaps it in every workout of this day; past logs stay as they are.
-export function SwapSheet({ coach, x, dayName, visible, onClose, onSwap }) {
+export function SwapSheet({ coach, x, dayName, visible, onClose, onSwap, today = false }) {
   const t = useTheme();
   const opts = x ? swapOptions(coach, x) : [];
   const [pick, setPick] = useState(null);
@@ -123,7 +123,9 @@ export function SwapSheet({ coach, x, dayName, visible, onClose, onSwap }) {
         <View style={{ gap: t.space.sm }}>
           <Button label="Use it" block disabled={!name} onPress={() => onSwap(name)} testID="swap-go" />
           {x.orig ? <Button label={`Back to ${x.orig}`} variant="secondary" block onPress={() => onSwap(x.orig)} testID="swap-reset" /> : null}
-          <Text variant="caption" tone="muted">Changes this exercise in every {dayName} workout. Past logs stay as they are.</Text>
+          <Text variant="caption" tone="muted" testID="swap-note">
+            {today ? `Just for today. When you end the workout you can keep it for every ${dayName} workout.` : `Changes this exercise in every ${dayName} workout. Past logs stay as they are.`}
+          </Text>
         </View>
       }
     >

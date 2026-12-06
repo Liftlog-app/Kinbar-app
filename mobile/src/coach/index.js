@@ -26,6 +26,9 @@ export function createCoach(ctx = {}) {
     const out = sessionDoc(ex);
     const r = routineFor(core.__data(), out[1].s);
     if (r) out[1].dn = r.name;
+    // Today's workout edits (src/workout/edits.js) stay on the session as you log.
+    const old = core.__data().sessions[out[0]];
+    if (old && old.ed) out[1].ed = old.ed;
     return out;
   };
   return core;
