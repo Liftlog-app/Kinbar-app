@@ -163,6 +163,14 @@ describe('Orb Home logic (Nheil, 2026-12-07)', () => {
 });
 
 describe('Orb Home screen', () => {
+  test('the orb is drawn by the Skia shader on phones', async () => {
+    await openHome(withProfile(READY));
+    expect(screen.getByTestId('orb-gl')).toBeTruthy();
+    const { hexRgb } = require('../src/home/SkiaOrb');
+    expect(hexRgb('#2a63d4').map((v) => Math.round(v * 255))).toEqual([42, 99, 212]);
+    expect(hexRgb('nope')).toEqual([1, 1, 1]);
+  });
+
   test('a new user answers readiness one question at a time, then sees the coach line', async () => {
     const store = await openHome(null);
     expect(screen.queryByTestId('hero-start')).toBeNull(); // Start lives in Workout now

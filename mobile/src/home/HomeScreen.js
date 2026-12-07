@@ -184,7 +184,7 @@ export function HomeScreen({ now = () => Date.now() }) {
             style={{ alignSelf: 'center', marginTop: open ? 0 : t.space.xl, height: open ? orbSize * 0.62 : orbSize, width: orbSize, alignItems: 'center', justifyContent: 'center' }}
           >
             <View style={{ transform: [{ scale: open ? 0.62 : 1 }] }}>
-              <Orb size={orbSize} color={live ? hero.color : t.colors.text} halo={t.mode === 'dark' ? 1 : 0.5} />
+              <Orb size={orbSize} color={live ? hero.color : t.colors.text} tinted={!!live} light={t.mode !== 'dark'} halo={t.mode === 'dark' ? 1 : 0.5} />
             </View>
           </Pressable>
 
