@@ -204,9 +204,13 @@ describe('Home', () => {
     expect(bg).not.toBe('#d8342c');
   });
 
-  test('Home Start opens the workout in focus mode with the countdown', async () => {
+  test('Home has no Start (orb Home, 2026-12-07): the orb opens the day, Start there plays the countdown', async () => {
     await openApp();
-    await fireEvent.press(screen.getByTestId('hero-start'));
+    expect(screen.queryByTestId('hero-start')).toBeNull();
+    await fireEvent.press(screen.getByTestId('orb'));
+    await fireEvent.press(screen.getByTestId('chip-today'));
+    await fireEvent.press(screen.getByTestId('orb-open'));
+    await fireEvent.press(screen.getByTestId('start'));
     await act(async () => {});
     expect(await screen.findByTestId('focus')).toBeTruthy();
     expect(screen.getByTestId('countdown')).toBeTruthy();

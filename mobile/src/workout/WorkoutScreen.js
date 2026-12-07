@@ -1057,9 +1057,8 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
               style={({ pressed }) => ({ width: t.tap, height: t.tap, borderRadius: t.tap / 2, borderWidth: 1, borderColor: t.colors.border, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}
             >
               <Ionicons name={rchip && rchip.tone === 'good' ? 'flash-outline' : 'pulse-outline'} size={20} color={rchip || pains ? t.colors.text : t.colors.hint} />
-              {askReady || pains ? (
-                <View style={{ position: 'absolute', top: 9, right: 9, width: 7, height: 7, borderRadius: 4, backgroundColor: pains ? t.colors.warn : t.colors.text }} />
-              ) : null}
+              {/* Readiness is asked by the orb on Home now (Nheil, 2026-12-07), so only pain keeps a dot. */}
+              {pains ? <View style={{ position: 'absolute', top: 9, right: 9, width: 7, height: 7, borderRadius: 4, backgroundColor: t.colors.warn }} /> : null}
             </Pressable>
           ) : null}
           {routine ? null : (

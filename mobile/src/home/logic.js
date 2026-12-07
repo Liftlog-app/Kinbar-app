@@ -5,7 +5,7 @@ import { planWeek } from '../program/plans';
 const logged = (coach) => Object.values(coach.__data().sessions).filter((d) => Object.keys(d.ex || {}).length);
 
 // Plan for day k today, without changing the coach's view for good.
-function planOn(coach, date, k) {
+export function planOn(coach, date, k) {
   const v = coach.__view();
   const keep = { date: v.date, k: v.k, W: v.W };
   coach.set({ view: { date, k, W: null } });
