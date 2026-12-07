@@ -4,6 +4,8 @@ import { createStore, STORAGE_KEY } from '../src/data';
 import { createCoach } from '../src/coach';
 import { blockModel, endWeekPatch, heroModel, recentRecords, reopenWeekPatch, reportModel, weekModel } from '../src/home/logic';
 import { resetRestTimer } from '../src/workout/appRest';
+import { resetHomeAsks } from '../src/home/HomeScreen';
+import { liftsModel, orbAnswer, orbAsk, orbChips, orbModel, sorePatch } from '../src/home/orb';
 
 const T0 = new Date(2026, 11, 2, 18, 0).getTime(); // Wed 2 Dec 2026, 6 pm local
 const set = (w, r) => ({ w, r, e: 8 });
@@ -38,6 +40,7 @@ const coachWith = (data) => createCoach({ now: () => T0, data, view: { date: '20
 beforeEach(() => {
   jest.useFakeTimers({ now: T0 });
   resetRestTimer(null);
+  resetHomeAsks();
 });
 afterEach(() => {
   jest.useRealTimers();
@@ -92,38 +95,144 @@ describe('S9 Home logic (same rules as the HTML app)', () => {
   });
 });
 
-describe('S9 Home screen', () => {
-  test('a new user sees Push A and can start it, which opens the Workout tab live', async () => {
-    const store = await openHome(null);
-    expect(screen.getByTestId('hero-start')).toBeTruthy();
-    await fireEvent.press(screen.getByTestId('hero-start'));
-    await act(async () => {});
-    const live = Object.entries(store.get().sessions).find(([, d]) => d.live);
-    expect(live[0]).toBe('2026-12-02_pushA');
-    expect(await screen.findByTestId('live-clock')).toBeTruthy();
+
+const READY = { ready: { date: '2026-12-02', sl: 4, so: 4, en: 4 } };
+const withProfile = (extra, sessions = {}) => ({ ...DATA, profile: { ...DATA.profile, ...extra }, sessions: { ...DATA.sessions, ...sessions } });
+const text = (id) => [].concat(screen.getByTestId(id).props.children).join('');
+
+describe('Orb Home logic (Nheil, 2026-12-07)', () => {
+  test('coach line: greeting, the day up next and how long since it', () => {
+    const c = coachWith(DATA);
+    const o = orbModel(c, T0);
+    expect(o.title).toBe('Evening.');
+    expect(o.line).toMatch(/is up next/);
+    expect(o.k).toBe(c.nextDay());
   });
 
-  test('Preview opens the Workout tab on that day without starting it', async () => {
-    const store = await openHome();
+  test('chips: at most 4, today first; stuck only when a lift has stalled', () => {
+    const c = coachWith(DATA);
+    const chips = orbChips(c);
+    expect(chips.length).toBeLessThanOrEqual(4);
+    expect(chips[0].id).toBe('today');
+    expect(chips.some((x) => x.id === 'stuck')).toBe(false);
+    const stall = coachWith(
+      withProfile({}, {
+        ...sess('2026-11-26', 'legsA', { 'Back squat': [set(225, 6)] }),
+        ...sess('2026-11-27', 'legsA', { 'Back squat': [set(225, 6)] }),
+        ...sess('2026-12-01', 'legsA', { 'Back squat': [set(225, 6)] }),
+      }),
+    );
+    const st = orbChips(stall).find((x) => x.id === 'stuck');
+    expect(st).toMatchObject({ n: 'Back squat', label: 'Why is back squat stuck?' });
+    expect(orbAnswer(stall, st).title).toMatch(/^Back squat has gone \d+ workouts without a new best\.$/);
+  });
+
+  test('answers come from the saved workouts', () => {
+    const c = coachWith(DATA);
+    const today = orbAnswer(c, { id: 'today' });
+    expect(today.action.k).toBe(c.nextDay());
+    expect(today.body).toMatch(/^\d+ lifts · \d+ sets$/);
+    const rec = orbAnswer(c, { id: 'records' });
+    expect(rec.rows[0].k).toBe('Back squat');
+    const enough = orbAnswer(c, { id: 'enough' });
+    expect(enough.rows).toEqual([{ k: 'Chest', v: '2 sets', low: true }]);
+    expect(orbAnswer(c, { id: 'how' }).title).toMatch(/7 workouts in the last 4 weeks\.$/);
+    expect(orbAnswer(c, { id: 'deload' }).title).toBe('Not yet. Keep going.');
+  });
+
+  test('your lifts: 3 most trained, with the change over 3 months', () => {
+    const l = liftsModel(coachWith(DATA));
+    expect(l.lifts.map((x) => x.n)).toEqual(['Bench press', 'Back squat', 'Barbell row']);
+    const bench = l.lifts.find((x) => x.n === 'Bench press');
+    expect(bench.dir).toBe('up');
+    expect(bench.change).toBeGreaterThan(0);
+    expect(bench.pts).toHaveLength(3);
+  });
+
+  test('the orb asks: sore after a hard workout, then readiness, then the weekly goal once', () => {
+    const hard = withProfile({}, sess('2026-12-01', 'legsA', { 'Back squat': [{ w: 235, r: 5, e: 9 }, { w: 235, r: 5, e: 9.5 }] }));
+    const c = coachWith(hard);
+    expect(orbAsk(c)).toMatchObject({ kind: 'sore', id: '2026-12-01_legsA' });
+    const p = sorePatch(c, '2026-12-01_legsA', ['knee-L'], 5);
+    expect(p).toMatchObject({ soreAsk: '2026-12-01_legsA', pain: { 'knee-L': { lvl: 5, date: '2026-12-02' } }, painLog: [{ d: '2026-12-02', k: 'knee-L', l: 5 }] });
+    expect(orbAsk(coachWith({ ...hard, profile: { ...hard.profile, soreAsk: '2026-12-01_legsA' } }))).toEqual({ kind: 'ready' });
+    expect(orbAsk(coachWith(withProfile(READY)))).toMatchObject({ kind: 'goal' });
+    expect(orbAsk(coachWith(withProfile({ ...READY, weekGoal: 4 })))).toBeNull();
+    expect(orbAsk(coachWith(withProfile({ ...READY, goalAsked: true })))).toBeNull();
+  });
+});
+
+describe('Orb Home screen', () => {
+  test('a new user answers readiness one question at a time, then sees the coach line', async () => {
+    const store = await openHome(null);
+    expect(screen.queryByTestId('hero-start')).toBeNull(); // Start lives in Workout now
+    expect(screen.getByTestId('orb')).toBeTruthy();
+    expect(text('ask-step')).toBe('Before you train · 1 of 3');
+    await fireEvent.press(screen.getByTestId('ready-sl-2'));
+    expect(text('ask-step')).toBe('Before you train · 2 of 3');
+    await fireEvent.press(screen.getByTestId('ready-so-4'));
+    await fireEvent.press(screen.getByTestId('ready-en-5'));
+    await act(async () => {});
+    expect(store.get().profile.ready).toEqual({ date: '2026-12-02', sl: 2, so: 4, en: 5 });
+    expect(text('orb-line')).toBe('Push A is up next. Tap me to ask.');
+  });
+
+  test('Skip readiness for today', async () => {
+    const store = await openHome(null);
+    await fireEvent.press(screen.getByTestId('ready-skip'));
+    expect(screen.getByTestId('orb-title')).toBeTruthy();
+    expect(store.get().profile && store.get().profile.ready).toBeFalsy();
+  });
+
+  test('tap the orb, ask what to train, and open that day in Workout without starting it', async () => {
+    const store = await openHome(withProfile(READY));
+    await fireEvent.press(screen.getByTestId('goal-later'));
     const k = coachWith(DATA).nextDay();
-    await fireEvent.press(screen.getByTestId('hero-preview'));
+    await fireEvent.press(screen.getByTestId('orb'));
+    expect(screen.getByTestId('orb-chips')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('chip-today'));
+    expect(text('orb-q')).toBe('What should I train today?');
+    await fireEvent.press(screen.getByTestId('orb-open'));
     await fireEvent.press(screen.getByTestId('day-pick'));
     expect(screen.getByTestId(`day-${k}`).props.accessibilityState).toMatchObject({ checked: true });
     expect(Object.values(store.get().sessions).some((d) => d.live)).toBe(false);
   });
 
+  test('anything sore: spot, side and level go to the pain log', async () => {
+    const store = await openHome(withProfile({}, sess('2026-12-01', 'legsA', { 'Back squat': [{ w: 235, r: 5, e: 9 }] })));
+    expect(screen.getByTestId('ask-sore')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('sore-yes'));
+    await fireEvent.press(screen.getByTestId('sore-knee'));
+    await fireEvent.press(screen.getByTestId('sore-L'));
+    await fireEvent.press(screen.getByTestId('sore-lvl-5'));
+    await act(async () => {});
+    expect(store.get().profile.pain['knee-L'].lvl).toBe(5);
+    expect(store.get().profile.soreAsk).toBe('2026-12-01_legsA');
+    expect(screen.getByTestId('ask-ready')).toBeTruthy(); // next question
+  });
+
+  test('weekly goal is asked once and shows in This week', async () => {
+    const store = await openHome(withProfile(READY));
+    await fireEvent.press(screen.getByTestId('goal-4'));
+    await act(async () => {});
+    expect(store.get().profile.weekGoal).toBe(4);
+    expect(screen.queryByTestId('ask-goal')).toBeNull();
+    expect(text('week-count')).toBe('1 of 4 workouts');
+  });
+
   test('a workout in progress shows the clock and Continue', async () => {
     await openHome({ ...DATA, sessions: { ...DATA.sessions, ...sess('2026-12-02', 'pullA', { 'Barbell row': [set(155, 8)] }, { live: true, start: T0 - 125e3, dur: undefined }) } });
-    expect(screen.getByTestId('hero-live').props.children.join('')).toBe('2:05 · 1 sets logged');
+    expect(text('hero-live')).toBe('2:05 · 1 sets logged');
+    expect(screen.getByTestId('hero-glow')).toBeTruthy(); // glow only while live
     expect(screen.queryByTestId('end-week')).toBeNull(); // finish the workout first
     await fireEvent.press(screen.getByTestId('hero-continue'));
     await fireEvent.press(screen.getByTestId('day-pick'));
     expect(screen.getByTestId('day-pullA').props.accessibilityState).toMatchObject({ checked: true });
   });
 
-  test('week card numbers, End week (tap twice) and Undo', async () => {
-    const store = await openHome();
-    expect(screen.getByTestId('week-count').props.children.join('')).toBe('Week 3 · 1 of 6 workouts');
+  test('This week: count, streak, End week (tap twice) and Undo', async () => {
+    const store = await openHome(withProfile({ ...READY, goalAsked: true }));
+    expect(text('week-count')).toBe('1 of 6 workouts');
     expect(screen.getByTestId('streak').props.children).toBe('2');
     await fireEvent.press(screen.getByTestId('end-week'));
     expect(store.get().profile.endW).toBeUndefined(); // armed only
@@ -136,8 +245,10 @@ describe('S9 Home screen', () => {
     expect(store.get().profile.endW).toEqual([]);
   });
 
-  test('records card and the coach report sheet', async () => {
+  test('Your lifts, records card and the coach report sheet', async () => {
     await openHome();
+    expect(screen.getByTestId('lift-Bench press')).toBeTruthy();
+    expect(text('lift-change-Bench press')).toMatch(/^\+\d+$/);
     expect(screen.getByTestId('pr-Bench press')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('tile-report'));
     expect(screen.getByTestId('report-sheet').props.visible).toBe(true);
@@ -146,7 +257,7 @@ describe('S9 Home screen', () => {
     expect(screen.getByTestId('report-Workouts').props.children).toBe('1/6');
   });
 
-  test('Open style: the latest record opens History, and Home scrolls with native-driver animation', async () => {
+  test('the latest record opens History, and Home scrolls with native-driver animation', async () => {
     await openHome();
     const home = screen.getByTestId('screen-Home');
     expect(home.props.scrollEventThrottle).toBe(16);
