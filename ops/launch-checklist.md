@@ -1,0 +1,109 @@
+# Kinbar launch checklist (Google Play)
+
+Everything left before Kinbar goes live on the Play Store, Android first. Made 2026-12-07 from `ops/rebuild-plan.md`, `ops/roadmap.md`, `ops/decisions.md` and the app as it is on `main` (kinbar-dev-79).
+
+How to read it:
+- `[x]` done, `[ ]` to do. **Nheil** = only Nheil can do it (accounts, money, decisions). Everything else Claude can build as a PR.
+- Size: **S** = under a day, **M** = 1–2 days of PRs, **L** = several PRs.
+- Work through the phases in order. Inside a phase the order doesn't matter much.
+
+---
+
+## Phase 1 · Decisions (Nheil, about 15 minutes, unblocks the rest)
+
+- [ ] **Nheil** · Final name is "Kinbar"? (Ironsong is on hold.) The store name, icon and listing all hang on this. S
+- [ ] **Nheil** · Which "nice to have" steps wait until after launch? Suggested: launch without Builder part 2 (S12, copy weeks, supersets, share by QR), Lift Rank (S15–S16) and accounts/sync (S18). Lift Rank is marked a launch Must in `decisions.md`, so this needs your yes. S
+- [ ] **Nheil** · Free at launch, Pro later? (Recommended: yes. Pricing questions stay open in `roadmap.md`.) S
+- [ ] **Nheil** · App ID: ship as `com.nheil.liftlog` so it updates over the old Lift Log APK (the current plan), or start fresh as `com.nheil.kinbar`. Lift Log was never on the Play Store, so fresh is simpler if few people use the old APK. S
+
+## Phase 2 · Finish the app
+
+**Already done**
+- [x] Workout: start, log sets, rest timer with notification, warm-ups, plates, ghost, swaps, readiness, plateau and pain-aware swaps (S5–S8)
+- [x] Workout tab: Routines | Programs, focus screen, mini bar, editing with Keep / Just today
+- [x] Programs: guided 4-question setup, magazine day pages, plan switching
+- [x] Home: orb with coach chips, your lifts, records, coach report
+- [x] Floating glass tab bar, More tab, units lb/kg with conversion
+- [x] App icon, splash, notification icon
+
+**Core workflow (open Workout → start → log sets → finish → coach sets up next)**
+- [ ] Setup questions open on their own the first time the app is opened (and guess lb/kg from the phone's region). S
+- [ ] Sets come pre-filled with the coach's suggestion; one tap ✓ logs a set; "How hard?" (RPE) is optional. M
+- [ ] Weeks roll over on their own (End week moves under Advanced). S
+- [ ] Readiness asked once in Start workout, not as a red dot. S
+
+**Missing screens**
+- [ ] History (S13): calendar, workout list, edit/delete, monthly summary. Today it's a placeholder. L
+- [ ] Settings (S17): units, plates, **backup / restore / export**, About with credits. Export matters: with no accounts, it's the only way to keep data if a phone is lost. M
+- [ ] Body (S14): pain log with body map + disclaimer, bodyweight tracker. M
+- [ ] Empty states for a brand-new user (no workouts yet) on every tab. S
+- [ ] Health disclaimer shown once at setup ("training guidance, not medical advice"). S
+
+**Only if kept for launch in Phase 1**
+- [ ] Lift Rank data + screen (S15–S16). L
+- [ ] Accounts + cloud backup (S18). If accounts ship, Play also requires an in-app **and** a web way to delete the account. L
+- [ ] Builder part 2 (S12). L
+- [ ] Move old Lift Log data into Kinbar (S20): import file from the HTML app. M
+
+## Phase 3 · Smoothness pass (required before upload)
+
+Your rule from 2026-12-02: measure on a real mid-range Android phone in a release build, then fix.
+- [ ] Measure first: cold start time, frame rate scrolling Home / Workout / Program / History, typing in the set grid. S
+- [ ] Targets: 60 fps, cold start under 2 s, taps answer at once. Fix what misses (memoised rows, long lists that only draw what's on screen, timers that redraw only their own text, no live blur on Android). M
+- [ ] Orb on Home: confirm Skia orb stays smooth and pauses off-screen; battery drain check with the app open 10 minutes. S
+- [ ] Before/after numbers written in the PR. S
+
+## Phase 4 · Quality and safety checks
+
+- [ ] Full test run on 2 phones (yours + one cheaper/older Android): dark and light, small screen, big text setting. S
+- [ ] Works fully offline (airplane mode, whole workout). S
+- [ ] Update test: install build N, log a workout, install build N+1 over it, data still there. S
+- [ ] Notifications: ask for permission at the first rest timer (not on launch); rest alert works with the phone locked. S
+- [ ] Remove dev-only things (test seeds, debug menus, console logs). S
+- [ ] Basic accessibility: buttons have labels for TalkBack, 44 px tap targets, readable contrast. S
+
+## Phase 5 · Store build
+
+- [ ] **Nheil** · Create the Google Play developer account ($25 one time) and finish identity verification (can take a few days, so start early). S
+- [ ] Private release signing key: Claude makes the workflow; **Nheil** creates/stores the key in GitHub secrets and keeps a backup somewhere safe (losing it means no updates). Play App Signing on. S
+- [ ] Release workflow: builds an **.aab** (Play needs this, not an APK) from a version tag, with the real app ID. Dev APKs keep working as now. M
+- [ ] Version numbers: version name 1.0.0, version code always going up (already uses the build number). S
+- [ ] Target Android 16 (API 36), which Play requires for new apps now. Check the Expo SDK 58 default. S
+- [ ] Permissions check: only notifications, vibration, keep-awake. Exact alarms stay blocked (already done). S
+- [ ] Crash reports: use Play Console's built-in crash and freeze reports (Android vitals), no extra service needed. A crash tool in the app (e.g. Sentry) would need your OK under the privacy rule. S
+
+## Phase 6 · Store listing and legal
+
+- [ ] Privacy policy page (e.g. on GitHub Pages or the domain): what's stored (on the phone only, unless accounts ship), no ads, no tracking, no selling data, how to delete, contact email. S
+- [ ] **Nheil** · Support email address (a free Gmail is fine to start). S
+- [ ] Data safety form in Play Console (Claude writes the answers, **Nheil** pastes them). S
+- [ ] Content rating questionnaire, target audience (13+ or 18+), "no ads" declaration, health apps declaration. Claude drafts, **Nheil** submits. S
+- [ ] Store text: app name, 80-character short description, full description (update the Lift Log draft in `ops/marketing/store-listing.md` to Kinbar). S
+- [ ] Graphics: 512×512 icon, 1024×500 feature graphic, 4–8 phone screenshots (1080×1920 or more). M
+- [ ] Credits in About: Free Exercise DB photos (public domain), Barlow fonts (open font licence), plus Lift Rank sources if it ships. S
+- [ ] Quick name check that "Kinbar" isn't taken by another fitness app in the stores. S
+
+## Phase 7 · Testing track, then launch
+
+- [ ] Upload the first .aab to **closed testing**. S
+- [ ] **Nheil** · Get 12+ testers (gym friends) opted in and using it for 14 days straight. Play requires this for new personal accounts before production. S (but 2 weeks of waiting)
+- [ ] Fix what testers report during the 14 days; push updates to the same track. M
+- [ ] **Nheil** · Apply for production access in Play Console (answers about the test). S
+- [ ] **Nheil** · Press release to production (a staged rollout, e.g. 20% first, is safest). S
+- [ ] Watch crash reports and reviews the first week. S
+
+---
+
+## Suggested order
+
+1. Phase 1 decisions (you, today).
+2. **Start the Play account now** (Phase 5, first item): identity checks take days and the 14-day test can't start without it.
+3. Core workflow friction items, then History, then Settings with export.
+4. Smoothness pass.
+5. Store build + privacy policy + listing, in parallel.
+6. Closed test for 14 days with 12+ testers; fix as you go.
+7. Production.
+
+Rough time if Lift Rank, accounts and Builder part 2 wait: about 2–3 weeks of building, then the 14-day test.
+
+Sources: [Play target API requirement](https://support.google.com/googleplay/android-developer/answer/11926878), [Play testing requirement for new personal accounts](https://support.google.com/googleplay/android-developer/answer/14151465), [Play preview asset sizes](https://support.google.com/googleplay/android-developer/answer/9866151).
