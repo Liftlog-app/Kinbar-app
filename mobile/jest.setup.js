@@ -45,3 +45,27 @@ jest.mock('expo-notifications', () => {
 // as if the phone asked for reduced motion (glows stay still); glow.test.js turns it back on.
 const { AccessibilityInfo } = require('react-native');
 jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockImplementation(async () => true);
+
+// The orb is a Skia GPU shader animated by Reanimated (2026-12-07). Both are native; tests get
+// small stubs of the parts the orb uses; Skia's Canvas is a plain View.
+jest.mock('react-native-reanimated', () => {
+  const { useRef } = require('react');
+  return {
+    useSharedValue: (v) => useRef({ value: v }).current,
+    useDerivedValue: (fn) => ({ value: fn() }),
+    withTiming: (to) => to,
+    withRepeat: (a) => a,
+    cancelAnimation: () => {},
+    Easing: { linear: (x) => x },
+  };
+});
+jest.mock('@shopify/react-native-skia', () => {
+  const React = require('react');
+  const { View } = require('react-native');
+  return {
+    Canvas: ({ children, ...p }) => React.createElement(View, p, children),
+    Fill: ({ children }) => React.createElement(React.Fragment, null, children),
+    Shader: () => null,
+    Skia: { RuntimeEffect: { Make: (src) => (typeof src === 'string' && src.includes('half4 main') ? { mock: true } : null) } },
+  };
+});
