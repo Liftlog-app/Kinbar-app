@@ -107,6 +107,15 @@ export function createStore({ storage, now = () => Date.now(), key = STORAGE_KEY
     return persist();
   }
 
+  // Put back a session deleted a moment ago (History's Undo): drops its delete record.
+  function restoreSession(id, doc) {
+    if (!id || !doc) return Promise.resolve();
+    const del = { ...state.del };
+    delete del[id];
+    set({ ...state, sessions: { ...state.sessions, [id]: doc }, del });
+    return persist();
+  }
+
   // Switch lb / kg and convert every saved weight (src/data/units.js).
   function setUnit(to) {
     const profile = { ...(state.profile || {}) };
@@ -130,6 +139,7 @@ export function createStore({ storage, now = () => Date.now(), key = STORAGE_KEY
     setProfile,
     putSession,
     delSession,
+    restoreSession,
     replaceAll,
     setUnit,
     get: () => state,
