@@ -33,7 +33,7 @@ Owner: Nheil. Decided 2026-12-01 after the prototype scorecard (Expo 23 vs HTML 
 - [x] **S10 Program (current)** · PR #26 · Needs: S4, S2 · presets, the current editor, the 15-week PPL plan, timeline and swaps, as today.
 - [x] **S11 Program Builder 2.0, part 1** · PR #28 · Needs: S10 · blocks/weeks/days, weekday or rotation schedule, per-exercise sets, reps or ranges, RPE or % of max, rest, notes, progression rules; data model with a migration from today's custom programs.
 - [ ] **S12 Program Builder 2.0, part 2** · Needs: S11 · copy a day or week, repeat a week, drag to reorder, supersets, custom exercises, weekly volume warnings, share by link or QR code.
-- [ ] **S13 History** · Needs: S3, S2 · month calendar, workout cards, monthly summary, search, delete.
+- [x] **S13 History** (PR: agent/history) · Needs: S3, S2 · month calendar, workout cards, monthly summary, search, delete.
 - [ ] **S14 Body** · Needs: S3, S2 · pain log with body map and disclaimer, bodyweight and cut tracker.
 - [ ] **S15 Lift Rank, data** · Needs: S0 · build the bundled percentile snapshot (vs gym lifters from FitnessVolt open strength data, CC BY 4.0, attribution; vs competitive powerlifters from OpenPowerlifting, public domain) with the scripts kept in the repo.
 - [ ] **S16 Lift Rank, screen** · Needs: S15, S4 · percentile per lift, overall tier, progress to next tier, private, labelled as an estimate, sources credited.

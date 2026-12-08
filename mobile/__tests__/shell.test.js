@@ -39,8 +39,8 @@ describe('S2 app shell', () => {
     for (const tab of MORE_LINKS) {
       await fireEvent.press(screen.getByTestId('tab-More'));
       await fireEvent.press(await screen.findByTestId(`more-${tab.name}`));
-      if (tab.name === 'Program') {
-        expect(await screen.findByTestId('screen-Program')).toBeTruthy();
+      if (tab.name === 'Program' || tab.name === 'History') {
+        expect(await screen.findByTestId(`screen-${tab.name}`)).toBeTruthy();
       } else {
         expect(await screen.findByRole('header', { name: tab.title })).toBeTruthy();
         expect(screen.getByText(`Coming in step ${tab.step}`)).toBeTruthy();

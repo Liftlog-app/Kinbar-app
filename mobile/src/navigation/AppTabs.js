@@ -11,6 +11,7 @@ import { MoreScreen } from '../screens/MoreScreen';
 import { WorkoutScreen } from '../workout/WorkoutScreen';
 import { HomeScreen } from '../home/HomeScreen';
 import { ProgramScreen } from '../program/ProgramScreen';
+import { HistoryScreen } from '../history/HistoryScreen';
 import { BAR_TABS, TABS } from './tabs';
 import { createSwipeTabNavigator } from './SwipeTabs';
 import { GlassTabBar } from './GlassTabBar';
@@ -70,8 +71,9 @@ function BackBar({ children, overlay = false, to = 'More' }) {
 }
 
 function screenFor(tab) {
-  const Screen = { More: MoreScreen, Workout: WorkoutScreen, Home: HomeScreen, Program: ProgramScreen }[tab.name] || PlaceholderScreen;
-  if (tab.hidden) {
+  const Screen = { More: MoreScreen, Workout: WorkoutScreen, Home: HomeScreen, Program: ProgramScreen, History: HistoryScreen }[tab.name] || PlaceholderScreen;
+  // History draws its own back row (it has pages of its own: a workout, Records, Search).
+  if (tab.hidden && tab.name !== 'History') {
     return function SubScreen() {
       return <BackBar overlay={tab.name === 'Program'} to={tab.from || 'More'}><Screen tab={tab} /></BackBar>;
     };

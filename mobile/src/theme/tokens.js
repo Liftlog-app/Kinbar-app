@@ -65,6 +65,7 @@ export const fonts = {
   regular: 'Barlow_400Regular',
   semibold: 'Barlow_600SemiBold',
   bold: 'Barlow_700Bold',
+  condLight: 'BarlowCondensed_300Light',
   condSemibold: 'BarlowCondensed_600SemiBold',
   condBold: 'BarlowCondensed_700Bold',
 };
@@ -74,6 +75,7 @@ const fallbackWeight = {
   [fonts.regular]: '400',
   [fonts.semibold]: '600',
   [fonts.bold]: '700',
+  [fonts.condLight]: '300',
   [fonts.condSemibold]: '700',
   [fonts.condBold]: '800',
 };
@@ -94,6 +96,9 @@ const typeScale = {
   eyebrow: { font: fonts.semibold, size: 13, line: 18, track: 1.6, upper: true }, // 13 is the app's minimum
   stat: { font: fonts.regular, size: 24, line: 28 },
   field: { font: fonts.regular, size: 20, line: 24 },
+  // History numbers (2026-12-07): big light condensed figures (34 / 22).
+  big: { font: fonts.condLight, size: 34, line: 38 },
+  figure: { font: fonts.condLight, size: 22, line: 26 },
   fieldStrong: { font: fonts.semibold, size: 20, line: 24 },
 };
 
