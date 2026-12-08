@@ -11,9 +11,9 @@ How to read it:
 
 ## Phase 1 · Decisions (Nheil, about 15 minutes, unblocks the rest)
 
-- [ ] **Nheil** · Final name is "Kinbar"? (Ironsong is on hold.) The store name, icon and listing all hang on this. S
+- [X] **Nheil** · Final name is "Kinbar"? (Ironsong is on hold.) The store name, icon and listing all hang on this. S
 - [ ] **Nheil** · Which "nice to have" steps wait until after launch? Suggested: launch without Builder part 2 (S12, copy weeks, supersets, share by QR), Lift Rank (S15–S16) and accounts/sync (S18). Lift Rank is marked a launch Must in `decisions.md`, so this needs your yes. S
-- [ ] **Nheil** · Free at launch, Pro later? (Recommended: yes. Pricing questions stay open in `roadmap.md`.) S
+- [X] **Nheil** · Free at launch, Pro later? (Recommended: yes. Pricing questions stay open in `roadmap.md`.) S
 - [ ] **Nheil** · App ID: ship as `com.nheil.liftlog` so it updates over the old Lift Log APK (the current plan), or start fresh as `com.nheil.kinbar`. Lift Log was never on the Play Store, so fresh is simpler if few people use the old APK. S
 
 ## Phase 2 · Finish the app
