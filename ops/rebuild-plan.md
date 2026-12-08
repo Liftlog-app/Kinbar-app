@@ -1,6 +1,6 @@
 # Kinbar Expo rebuild: step checklist
 
-Owner: Nheil. Decided 2026-12-01 after the prototype scorecard (Expo 23 vs HTML 15). PRD: https://claude.ai/artifact/XdxMfHHZdaeMJmjS51EB5P
+Owner: Nheil. Decided 2026-12-01 after the prototype scorecard (Expo 23 vs HTML 15). PRD: `ops/PRD.md` (replaces the 2026-12-01 PRD doc)
 
 **How runs use this file:** each daily build run does **exactly ONE step**: the first step marked `[ ]` whose "Needs" steps are all `[x]` (merged). Small steps on purpose, so a run finishes well inside usage limits.
 
