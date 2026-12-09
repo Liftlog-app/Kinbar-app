@@ -23,6 +23,10 @@ export const plates = {
 // no bloom. Data colours only: gains green, drops red.
 export const DARK_ONLY = true;
 export const volt = '#C6F432';
+// No designated colours for program days (Nheil, 2026-12-09): every day, block and
+// preset that used to carry a plate colour gets this one neutral chalk instead. The saved
+// day colour (program.days[].c) stays in the data for the HTML app; Kinbar ignores it.
+export const DAY_INK = '#F2F2EE';
 
 export const colors = {
   dark: {

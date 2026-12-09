@@ -80,7 +80,7 @@ export function BuilderEditor({ coach, armed, setArmed, save }) {
       </Card>
 
       {m.days.map((d) => (
-        <Card key={d.k} style={{ gap: t.space.sm, borderLeftWidth: 6, borderLeftColor: d.c }} testID={`bday-${d.di}`}>
+        <Card key={d.k} style={{ gap: t.space.sm }} testID={`bday-${d.di}`}>
           <View style={{ flexDirection: 'row', gap: t.space.sm, alignItems: 'center' }}>
             <RenameRow key={'dn' + d.n} value={d.n} label="Rename day" onCommit={(v) => save(renameDayPatch(coach, d.di, v))} testID={`bday-name-${d.di}`} />
             <Button

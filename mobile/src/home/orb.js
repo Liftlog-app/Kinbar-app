@@ -1,3 +1,4 @@
+import { DAY_INK } from '../theme/tokens';
 // Orb Home (Nheil, 2026-12-07): the logic behind the orb page. Everything here is worked out
 // on the phone from the saved workouts with Kinbar's own coach rules: no AI, no network.
 //   orbModel   the greeting and one coach line under the orb
@@ -99,7 +100,7 @@ export function orbModel(coach, now) {
     : gap != null && gap >= 2
       ? `${day.n} is up next, ${gap} days since the last one. Tap me to ask.`
       : `${day.n} is up next. Tap me to ask.`;
-  return { date, title, k: day.k, color: day.c, line };
+  return { date, title, k: day.k, color: DAY_INK, line };
 }
 
 // Lifts that have gone 2+ workouts without a new best, most stuck first.

@@ -83,6 +83,23 @@ describe('launch look tokens', () => {
   });
 });
 
+describe('no colours for program days (Nheil, 2026-12-09)', () => {
+  test('every day, block and preset gets the one neutral chalk; saved day colours stay in the data', () => {
+    const { DAY_INK } = require('../src/theme/tokens');
+    const { BLOCK_COLOR, presetList } = require('../src/program/logic');
+    const coach = createCoach({ now: () => T0, data: { profile: null, sessions: {} } });
+    for (const d of coach.prog().days) {
+      expect(d.c).toMatch(/^#/); // still saved for the HTML app
+      expect(coach.dayColor(d.k)).toBe(DAY_INK);
+    }
+    expect(BLOCK_COLOR.filter(Boolean).every((c) => c === DAY_INK)).toBe(true);
+    if (presetList) expect(presetList(coach).every((p) => p.color === DAY_INK)).toBe(true);
+    // The HTML app's own answers are untouched.
+    const html = createCoach({ now: () => T0, html: true, data: { profile: null, sessions: {} } });
+    expect(html.dayColor('pushA')).toBe('#d8342c');
+  });
+});
+
 describe('logging helpers', () => {
   test('pre-fill uses typed values, else the suggestion; −/+ steps; compared with last time', () => {
     expect(prefill({ w: '', r: '', phW: '190', phR: '8' })).toEqual({ w: '190', r: '8' });
