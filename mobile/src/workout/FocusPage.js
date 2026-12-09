@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Pressable, ScrollView, TextInput, View } from 'react-native';
+import React, { useRef, useState } from 'react';
+import { PanResponder, Pressable, ScrollView, TextInput, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import Svg, { Circle, Line, Text as SvgText } from 'react-native-svg';
 import { useTheme } from '../theme';
@@ -126,6 +126,8 @@ function Round({ label, onPress, testID, icon }) {
   );
 }
 
+const PX_PER_STEP = 22; // finger travel for one weight step on the dial
+
 // The weight and reps for the set being logged.
 export function SetLogger({ card, k, val, step, unit, lastW, width, readyText, onVal }) {
   const t = useTheme();
@@ -139,12 +141,68 @@ export function SetLogger({ card, k, val, step, unit, lastW, width, readyText, o
     const v = txt.replace(',', '.').trim();
     if (v !== '' && !Number.isNaN(+v) && +v >= 0) onVal({ ...val, w: String(+v) });
   };
-  const wNum = +val.w || 0;
+  // Slide the dial (Nheil, 2026-12-09): drag sideways on the arc to change the weight one
+  // step per tick spacing, with a light buzz per step. The arc keeps the touch, so the
+  // page doesn't flip to the next lift while you drag; swipe below it to change lifts.
+  const [dragW, setDragW] = useState(null);
+  const live = useRef({});
+  Object.assign(live.current, { val, step, onVal });
+  const pan = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => live.current.val.w !== '',
+      onMoveShouldSetPanResponder: () => live.current.val.w !== '',
+      onPanResponderTerminationRequest: () => false,
+      onShouldBlockNativeResponder: () => true,
+      onPanResponderGrant: () => {
+        live.current.base = +live.current.val.w || 0;
+        live.current.n = 0;
+      },
+      onPanResponderMove: (_, g) => {
+        if (live.current.base == null) {
+          live.current.base = +live.current.val.w || 0;
+          live.current.n = 0;
+        }
+        const n = Math.round(g.dx / PX_PER_STEP);
+        if (n === live.current.n) return;
+        live.current.n = n;
+        const w = stepWeight(String(live.current.base), live.current.step, n);
+        tap();
+        setDragW(w);
+      },
+      onPanResponderRelease: () => {
+        const { n, base, step: st, val: v, onVal: set } = live.current;
+        live.current.base = null;
+        setDragW(null);
+        if (n) set({ ...v, w: stepWeight(String(base), st, n) });
+      },
+      onPanResponderTerminate: () => {
+        live.current.base = null;
+        setDragW(null);
+      },
+    }),
+  ).current;
+  const shownW = dragW != null ? dragW : val.w;
+  const wNum = +shownW || 0;
   const repsTarget = card.x.reps ? String(card.x.reps) : '';
   return (
     <View>
       <View style={{ marginTop: 8 }}>
-        {val.w !== '' ? <WeightArc w={wNum} step={step} last={lastW} width={width} /> : <View style={{ height: 40 }} />}
+        {val.w !== '' ? (
+          <View
+            {...pan.panHandlers}
+            testID={`dial-${i}`}
+            style={{ userSelect: 'none' }}
+            accessible
+            accessibilityRole="adjustable"
+            accessibilityLabel={`Weight, ${shownW} ${unit}. Slide to change`}
+            accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+            onAccessibilityAction={(e) => onVal({ ...val, w: stepWeight(val.w, step, e.nativeEvent.actionName === 'increment' ? 1 : -1) })}
+          >
+            <WeightArc w={wNum} step={step} last={lastW} width={width} />
+          </View>
+        ) : (
+          <View style={{ height: 40 }} />
+        )}
         <View style={{ alignItems: 'center', marginTop: val.w !== '' ? -36 : 0 }}>
           {typing ? (
             <TextInput
@@ -172,7 +230,7 @@ export function SetLogger({ card, k, val, step, unit, lastW, width, readyText, o
               testID={`big-w-${i}`}
             >
               <Text variant="big" style={{ fontSize: val.w !== '' ? 108 : 40, lineHeight: val.w !== '' ? 112 : 48, textAlign: 'center', fontVariant: ['tabular-nums'] }}>
-                {val.w !== '' ? val.w : 'Enter weight'}
+                {val.w !== '' ? shownW : 'Enter weight'}
               </Text>
             </Pressable>
           )}

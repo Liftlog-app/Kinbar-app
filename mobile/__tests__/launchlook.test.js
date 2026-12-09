@@ -160,6 +160,10 @@ describe('one-tap logging in focus', () => {
     await press('w-up-0');
     expect(screen.getByTestId('big-w-0').props.accessibilityLabel).toBe(`${w + 5} lb. Tap to type a weight`);
     await press('w-up-0');
+    // The dial slides too (Nheil, 2026-12-09); screen readers step it with increment/decrement.
+    await fireEvent(screen.getByTestId('dial-0'), 'accessibilityAction', { nativeEvent: { actionName: 'increment' } });
+    await fireEvent(screen.getByTestId('dial-0'), 'accessibilityAction', { nativeEvent: { actionName: 'decrement' } });
+    expect(screen.getByTestId('big-w-0').props.accessibilityLabel).toBe(`${w + 10} lb. Tap to type a weight`);
     await press('r-down-0');
     const reps = screen.getByTestId('big-r-0').props.children;
     // Nothing saved until Log set.
