@@ -16,8 +16,8 @@ Slogan: **Never lift alone.**
 
 ## 2. Who it's for
 
-- **Main user:** a lifter who trains 3–6 days a week, about 1–5 years in, who wants to know the next weight without thinking about it. ❓ Open (confirm)
-- **Also served:** beginners (Kinbar makes the plan for them), people with their own routines (Routines), and Nheil's gym-content audience.
+- **Everyone who lifts, equally** (Nheil, 2026-12-09): beginners (Kinbar makes the plan for them), intermediate and advanced lifters (coached weights, programs), people with their own routines, and Nheil's gym-content audience.
+- **What this means for ideas:** a feature must work for a beginner by default (no-decision, plain words) and give experienced lifters depth behind "Advanced". An idea that serves only one group goes to the backlog unless it fits the core loop.
 - **Not for (v1):** coaches managing clients, cardio or class tracking, calorie counting, social feeds.
 
 ## 3. The core loop (every feature must serve this)
@@ -166,6 +166,7 @@ Rough time: 2–3 weeks of building, then the 14-day test.
 ## 11. Decisions made here
 
 - 2026-12-09 · **Lean v1:** launch with S14 Body, S17 Settings/export and S20b smoothness. S12, S15–S16 Lift Rank, S18 accounts and S19 analytics come after launch.
+- 2026-12-09 · **For everyone equally:** no single main user; beginners get defaults, experienced lifters get depth behind Advanced.
 
 ## 12. Open questions
 
@@ -173,7 +174,6 @@ Each has a recommended answer. Decided answers move into the sections above.
 
 | # | Question | Recommended |
 |---|---|---|
-| 1 | Main user: intermediate lifter, 3–6 days a week? | Yes |
 | 3 | UI style: 1 current + glass accents, 2 instrument panel, 3 bold editorial, 4 chalk & iron (or full TikTok glass)? | 1, current + glass accents |
 | 4 | Keep light mode at launch? | Yes, it's built; drop only if the chosen style can't do it well |
 | 5 | Accounts and sync before or after launch? | After; export file meanwhile |
