@@ -740,7 +740,6 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
   const [pend, setPend] = useState({}); // "<session>|<lift>|<set>" -> { w, r }
   const [logged, setLogged] = useState(null); // { n, k, w, r, e, best, vs }: the card after Log set
   const [tableOpen, setTableOpen] = useState({}); // lift name -> set details unfolded
-  const detailsOpen = (c) => (tableOpen[c.x.n] != null ? tableOpen[c.x.n] : detailsByDefault());
   const [dialHold, setDialHold] = useState(false);
   const [loggedVis, setLoggedVis] = useState(false); // the floating set-logged card
   useEffect(() => {
@@ -865,22 +864,10 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
           />
         ) : null}
         {!row ? <LiftDone card={c} unit={u} sum={liftSummary(coach, data, id, c, todayIso)} /> : null}
-        {/* The full set table (warm-ups, plates, ghost, every set) is folded away behind one
-            quiet link (Nheil, 2026-12-09: no extra logging bits at the bottom of focus). */}
-        <Pressable
-          onPress={() => {
-            tap();
-            setTableOpen((m) => ({ ...m, [c.x.n]: !m[c.x.n] }));
-          }}
-          accessibilityRole="button"
-          accessibilityState={{ expanded: !!detailsOpen(c) }}
-          testID={`edit-sets-${c.i}`}
-          style={{ marginTop: 56, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6 }}
-        >
-          <Text tone="muted" style={{ fontSize: 14 }}>{detailsOpen(c) ? 'Hide set details' : 'Set details · warm-ups'}</Text>
-          <Ionicons name={detailsOpen(c) ? 'chevron-up' : 'chevron-down'} size={14} color={t.colors.textMuted} />
-        </Pressable>
-        {detailsOpen(c) ? (
+        {/* Under the logger only the warm-up list and plate maths, folded behind one quiet
+            link (Nheil, 2026-12-09: no extra set table in focus; sets are logged above).
+            The old set table is kept only for the older screen tests (jest.setup.js). */}
+        {legacyTable() ? (
           <ExerciseCard
             card={c}
             part="table"
@@ -898,6 +885,25 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
               })
             }
           />
+        ) : c.warm || (c.suggestion && c.suggestion.plates) ? (
+          <>
+            <Pressable
+              onPress={() => {
+                tap();
+                setTableOpen((m) => ({ ...m, [c.x.n]: !m[c.x.n] }));
+              }}
+              accessibilityRole="button"
+              accessibilityState={{ expanded: !!tableOpen[c.x.n] }}
+              testID={`edit-sets-${c.i}`}
+              style={{ marginTop: 56, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6 }}
+            >
+              <Text tone="muted" style={{ fontSize: 14 }}>{c.warm ? 'Warm-ups and plates' : 'Plates'}</Text>
+              <Ionicons name={tableOpen[c.x.n] ? 'chevron-up' : 'chevron-down'} size={14} color={t.colors.textMuted} />
+            </Pressable>
+            {tableOpen[c.x.n] ? (
+              <ExerciseCard card={c} part="warm" unit={u} wuDone={wuDone} onToggleWu={(key) => setWuDone((m) => ({ ...m, [key]: !m[key] }))} />
+            ) : null}
+          </>
         ) : null}
       </View>
     );
@@ -1664,9 +1670,9 @@ function ListChip({ n, of, color, glow, onPress, testID }) {
   );
 }
 
-// Set details start folded. The older screen tests type straight into the set table, so
-// jest.setup.js unfolds it by default with this global (the launch-look tests fold it).
-const detailsByDefault = () => !!globalThis.__kinbarDetailsOpen;
+// The older screen tests type straight into the old set table; jest.setup.js turns it on
+// with this global (the launch-look tests turn it off). The app never shows it.
+const legacyTable = () => !!globalThis.__kinbarDetailsOpen;
 
 // The countdown's ring of 60 quiet ticks (every 5th one longer), drawn once; the lime
 // arc and its head sweep over it.
@@ -1765,6 +1771,14 @@ function ExerciseCard({ card, part, unit, color, wuDone, onToggleWu, onType, onS
           <CardNote kind="up" text={up} testID={`up-${card.i}`} />
         ) : null}
         {pr ? <CardNote kind="pr" title="PR chance:" text={pr.text.replace(/^PR chance: /, '')} testID={`pr-${card.i}`} /> : null}
+      </View>
+    );
+  }
+  if (part === 'warm') {
+    return (
+      <View style={{ gap: t.space.sm, marginTop: t.space.xs }}>
+        {suggestion && suggestion.plates ? <Text tone="muted" testID={`plates-${card.i}`}>{`Load: ${suggestion.plates}`}</Text> : null}
+        {warm ? <WarmUp warm={warm} unit={unit} done={wuDone} onToggle={onToggleWu} testID={`warm-${card.i}`} /> : null}
       </View>
     );
   }

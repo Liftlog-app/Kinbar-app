@@ -203,13 +203,18 @@ export function SetLogger({ card, k, val, step, unit, lastW, width, readyText, r
   }, [wNow, step]); // eslint-disable-line react-hooks/exhaustive-deps
   const pan = useRef(
     PanResponder.create({
-      // Only a sideways drag turns the dial; up/down still scrolls the page.
-      onStartShouldSetPanResponder: () => false,
-      onMoveShouldSetPanResponder: (_, g) => live.current.val.w !== '' && Math.abs(g.dx) > 6 && Math.abs(g.dx) > Math.abs(g.dy) * 1.2,
+      // The dial takes the touch as soon as a finger lands on it (on Android a native
+      // scroll view otherwise wins the drag first, so the slide never started; Nheil,
+      // 2026-12-09). The page can't page sideways while the finger is down (onHold).
+      onStartShouldSetPanResponder: () => live.current.val.w !== '',
+      onStartShouldSetPanResponderCapture: () => live.current.val.w !== '',
+      onMoveShouldSetPanResponder: () => live.current.val.w !== '',
+      onMoveShouldSetPanResponderCapture: () => live.current.val.w !== '',
       onPanResponderTerminationRequest: () => false,
       onShouldBlockNativeResponder: () => true,
       onPanResponderGrant: () => {
         const L = live.current;
+        if (L.onHold) L.onHold(true);
         L.dragging = true;
         L.base = +L.val.w || 0;
         L.n = 0;
@@ -254,9 +259,6 @@ export function SetLogger({ card, k, val, step, unit, lastW, width, readyText, r
         {val.w !== '' ? (
           <View
             {...pan.panHandlers}
-            onTouchStart={() => onHold && onHold(true)}
-            onTouchEnd={() => !live.current.dragging && onHold && onHold(false)}
-            onTouchCancel={() => !live.current.dragging && onHold && onHold(false)}
             testID={`dial-${i}`}
             style={{ userSelect: 'none' }}
             accessible
