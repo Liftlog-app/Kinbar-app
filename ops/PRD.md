@@ -105,7 +105,7 @@ Decided 2026-12-09 (Lean v1): none of these ship at launch; they come as updates
 - **Accounts and cloud sync (S18):** Supabase sign-in. After launch; the export file covers lost phones meanwhile.
 - **Usage analytics (S19)** and **Pro subscription** (free at launch is decided).
 - **Ideas queue:** Kin Mode (two lifters, one phone), "Why this weight?", import from Strong/Hevy, Comeback mode, PR share cards, PR forecast, Only got X minutes, Cut coach, plan tweak chips, AI program import (Pro).
-- **iPhone app.** Android (Google Play) first. ❓ Open (timing)
+- **iPhone app.** Android (Google Play) first; iPhone after the Play launch (Nheil, 2026-12-09).
 
 **Never (unless the PRD changes):** ads from ad networks, selling or sharing data, a chat AI coach, public feeds or follower counts, calorie scanning, extreme dieting advice.
 
@@ -155,7 +155,7 @@ The old Lift Log HTML app is being rebuilt as the Expo app in `mobile/`. Full st
 | S17 | Settings: units, plates, backup/restore/export, About | ⏸ Paused · v1 (units done) |
 | S18 | Accounts and sync | ⏸ After launch |
 | S19 | Usage analytics | ⏸ After launch |
-| S20 | Move old Lift Log data in | ⏸ Paused · depends on the app ID choice |
+| S20 | Move old Lift Log data in | ⏸ v1 as an import file (new app ID) |
 | S20b | Smoothness pass | ⏸ Required before upload |
 | S21 | Switch-over to release builds | ⏸ Needs Nheil (signing key, app ID) |
 
@@ -165,7 +165,7 @@ Polish work done outside the S-steps: floating glass tab bar, routines, focus sc
 
 From `ops/launch-checklist.md` (Google Play, Android first).
 
-1. **Decisions** (Nheil): name Kinbar ✅, free at launch ✅, which steps wait ✅ (Lean v1), app ID ❓.
+1. **Decisions** (Nheil): name Kinbar ✅, free at launch ✅, which steps wait ✅ (Lean v1), app ID ✅ (new: `com.nheil.kinbar`).
 2. **Finish the app:** core-loop friction items, Settings with export, Body, empty states, disclaimer.
 3. **Smoothness pass:** measure, fix, write before/after numbers.
 4. **Quality checks:** two phones, offline, update-over-install, notifications, accessibility.
@@ -180,6 +180,8 @@ Rough time: 2–3 weeks of building, then the 14-day test.
 - 2026-12-09 · **Lean v1:** launch with S14 Body, S17 Settings/export and S20b smoothness. S12, S15–S16 Lift Rank, S18 accounts and S19 analytics come after launch.
 - 2026-12-09 · **For everyone equally:** no single main user; beginners get defaults, experienced lifters get depth behind Advanced.
 - 2026-12-09 · **Launch look:** pure black + Volt lime accent (the style in drafting), no colour bloom. See "Launch look" under section 4.
+- 2026-12-09 · **Android first:** Google Play launch, iPhone after.
+- 2026-12-09 · **New app ID `com.nheil.kinbar`:** installs as a new app; old Lift Log users bring data over with an import file.
 - 2026-12-09 · **Dark only at launch:** light mode comes as an update; hide the Appearance switch until then.
 
 ## 12. Open questions
@@ -189,7 +191,5 @@ Each has a recommended answer. Decided answers move into the sections above.
 | # | Question | Recommended |
 |---|---|---|
 | 5 | Accounts and sync before or after launch? | After; export file meanwhile |
-| 6 | iPhone at launch or Android only? | Android only, iPhone after Play launch |
-| 7 | App ID: update old Lift Log (`com.nheil.liftlog`) or start fresh (`com.nheil.kinbar`)? | Fresh, with an import file for old data |
 | 8 | Usage analytics at launch? | No; Play Console + tester feedback first |
 | 9 | Plate colours per day (Push red, etc.): keep at all with the lime style? | Drop as screen colours; keep at most as a small day label |

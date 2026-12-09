@@ -2,6 +2,8 @@
 
 Newest first. Each entry: date, decision, why.
 
+- **2026-12-09 · Launch choices (Nheil, PRD questions).** Kinbar is for everyone who lifts equally; launch look is pure black + Volt lime accent, no colour bloom; dark only at launch (light mode as an update); Android first, iPhone after; new app ID `com.nheil.kinbar` with an import file for old Lift Log data (replaces the plan to keep `com.nheil.liftlog`). See `ops/PRD.md`.
+
 - **2026-12-09 · Lean v1 (Nheil).** The first Play Store version ships without Builder part 2 (S12), Lift Rank (S15–S16), accounts/sync (S18) and usage analytics (S19); they come as updates. Replaces "Lift Rank is a launch Must" (2026-12-01). Why: gets the core loop to testers soonest. See `ops/PRD.md`.
 
 - **2026-12-01 · Saturday weekly team cycle paused (Nheil)** until a good portion of the Expo rebuild is done. The weekday rebuild runs continue. The domain + email setup kit (roadmap item 3) waits with it.
