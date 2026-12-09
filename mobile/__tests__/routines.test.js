@@ -4,6 +4,13 @@ import { createStore, STORAGE_KEY } from '../src/data';
 import { createCoach } from '../src/coach';
 import { addLifts, addRoutine, keepRoutine, listRoutines, routineKey, routinesModel, whenText } from '../src/routines/logic';
 
+// "How do you feel today?" opens at Start once a day (launch look): skip it.
+const skipFeel = async () => {
+  const s = screen.queryByTestId('feel-skip');
+  if (s) await fireEvent.press(s);
+};
+
+
 // Workout tab: Routines | Programs and routine mode (Nheil, 2026-12-04).
 const T0 = new Date(2026, 11, 2, 18, 0).getTime(); // Wed 2 Dec 2026, 6 pm local
 
@@ -91,6 +98,7 @@ describe('Workout tab home', () => {
   test('Start on the program begins that day straight away; back keeps it running', async () => {
     const store = await openApp();
     await press('wk-p-start');
+    await skipFeel();
     expect(store.get().sessions['2026-12-02_pushA']).toMatchObject({ live: true, s: 'pushA' });
     expect(screen.getByTestId('focus')).toBeTruthy();
     await advance(2500);
@@ -140,6 +148,8 @@ describe('Build my own routine', () => {
     expect(store.get().profile.routines[0].ex[0].sets).toBe(4);
 
     await press('wk-r-start');
+
+    await skipFeel();
     const id = `2026-12-02_r-${r.id}`;
     expect(store.get().sessions[id]).toMatchObject({ live: true, s: `r-${r.id}`, dn: 'Arms' });
     await advance(2500);
@@ -164,11 +174,14 @@ describe('Build my own routine', () => {
     await press('pick-add');
     expect(listRoutines(store.get())).toEqual([]); // not in the list until kept
     await press('wk-r-start');
+    await skipFeel();
     await advance(2500);
     await fireEvent.changeText(screen.getByTestId('w-0-0'), '225');
     await fireEvent.changeText(screen.getByTestId('r-0-0'), '5');
     await press('end-top');
     await press('end-top');
+    expect(screen.getByTestId('finish-view')).toBeTruthy(); // the summary first
+    await press('finish-done');
     expect(screen.getByTestId('wk-save-sheet')).toBeTruthy();
     await fireEvent.changeText(screen.getByTestId('wk-save-name'), 'Leg day');
     await press('wk-save-routine');
@@ -183,11 +196,13 @@ describe('Build my own routine', () => {
     await press('pick-ex-Back squat');
     await press('pick-add');
     await press('wk-r-start');
+    await skipFeel();
     await advance(2500);
     await fireEvent.changeText(screen.getByTestId('w-0-0'), '225');
     await fireEvent.changeText(screen.getByTestId('r-0-0'), '5');
     await press('end-top');
     await press('end-top');
+    await press('finish-done');
     await press('wk-discard-routine');
     const d = store.get();
     expect(d.profile.routines).toEqual([]);
@@ -202,6 +217,7 @@ describe('Build my own routine', () => {
     });
     expect(screen.getByTestId('wk-seg-routines').props.accessibilityState).toMatchObject({ selected: true });
     await press('wk-r-play-a');
+    await skipFeel();
     await advance(2500);
     expect(store.get().sessions['2026-12-02_r-a'].live).toBe(true);
     expect(+screen.getByTestId('w-0-0').props.placeholder).toBeGreaterThan(0);

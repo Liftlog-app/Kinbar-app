@@ -7,6 +7,13 @@ import { resetRestTimer } from '../src/workout/appRest';
 import { resetHomeAsks } from '../src/home/HomeScreen';
 import { liftsModel, orbAnswer, orbAsk, orbChips, orbModel, sorePatch } from '../src/home/orb';
 
+// "How do you feel today?" opens at Start once a day (launch look): skip it.
+const skipFeel = async () => {
+  const s = screen.queryByTestId('feel-skip');
+  if (s) await fireEvent.press(s);
+};
+
+
 const T0 = new Date(2026, 11, 2, 18, 0).getTime(); // Wed 2 Dec 2026, 6 pm local
 const set = (w, r) => ({ w, r, e: 8 });
 const sess = (date, s, ex, extra = {}) => ({ [`${date}_${s}`]: { date, s, dn: s, ex, updated: 1, dur: 50, ...extra } });
@@ -199,8 +206,10 @@ describe('Orb Home screen', () => {
     await fireEvent.press(screen.getByTestId('orb'));
     expect(screen.getByTestId('orb-chips')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('chip-today'));
+    await skipFeel();
     expect(text('orb-q')).toBe('What should I train today?');
     await fireEvent.press(screen.getByTestId('orb-open'));
+    await skipFeel();
     await fireEvent.press(screen.getByTestId('day-pick'));
     expect(screen.getByTestId(`day-${k}`).props.accessibilityState).toMatchObject({ checked: true });
     expect(Object.values(store.get().sessions).some((d) => d.live)).toBe(false);
@@ -234,6 +243,7 @@ describe('Orb Home screen', () => {
     expect(screen.getByTestId('hero-glow')).toBeTruthy(); // glow only while live
     expect(screen.queryByTestId('end-week')).toBeNull(); // finish the workout first
     await fireEvent.press(screen.getByTestId('hero-continue'));
+    await skipFeel();
     await fireEvent.press(screen.getByTestId('day-pick'));
     expect(screen.getByTestId('day-pullA').props.accessibilityState).toMatchObject({ checked: true });
   });

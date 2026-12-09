@@ -10,6 +10,13 @@ import { resetRestTimer } from '../src/workout/appRest';
 import { scheduleRestAlert, cancelRestAlert } from '../src/device/restAlert';
 import { setHapticsEnabled } from '../src/device/haptics';
 
+// "How do you feel today?" opens at Start once a day (launch look): skip it.
+const skipFeel = async () => {
+  const s = screen.queryByTestId('feel-skip');
+  if (s) await fireEvent.press(s);
+};
+
+
 const T0 = new Date(2026, 11, 2, 18, 0).getTime(); // Wed 2 Dec 2026, 6 pm local
 
 function memStorage(initial = {}) {
@@ -138,7 +145,7 @@ describe('S6 lock-screen alert', () => {
 });
 
 describe('S6 Workout screen', () => {
-  test('entering reps starts the rest bar; RPE 9 makes it longer; ±15 and Skip work', async () => {
+  test('entering reps starts the rest bar; RPE 9 makes it longer; +30s and Skip work', async () => {
     await openWorkout();
     expect(screen.queryByTestId('rest-bar')).toBeNull();
     await type('w-0-0', '200');
@@ -155,10 +162,7 @@ describe('S6 Workout screen', () => {
     await advance(10e3);
     expect(screen.getByTestId('rest-left').props.children).toBe('3:35');
     await fireEvent.press(screen.getByTestId('rest-plus'));
-    expect(screen.getByTestId('rest-left').props.children).toBe('3:50');
-    await fireEvent.press(screen.getByTestId('rest-minus'));
-    await fireEvent.press(screen.getByTestId('rest-minus'));
-    expect(screen.getByTestId('rest-left').props.children).toBe('3:20');
+    expect(screen.getByTestId('rest-left').props.children).toBe('4:05'); // +30s (launch look)
     expect(Haptics.selectionAsync).toHaveBeenCalled(); // buttons buzz
 
     await fireEvent.press(screen.getByTestId('rest-skip'));
@@ -215,6 +219,7 @@ describe('S6 Workout screen', () => {
     await openWorkout();
     expect(activateKeepAwakeAsync).not.toHaveBeenCalled();
     await fireEvent.press(screen.getByTestId('start'));
+    await skipFeel();
     expect(activateKeepAwakeAsync).toHaveBeenCalledWith('kinbar-workout');
     await type('r-0-0', '5');
     await advance(1300);

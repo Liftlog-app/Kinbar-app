@@ -1,0 +1,130 @@
+// One-tap logging in focus mode (launch look, Nheil 2026-12-09). Pure helpers for the set
+// logger: which set is up, its pre-filled weight and reps, how it compares with last time,
+// and the lift's summary once every set is in.
+
+// The set to log next: the first one without reps. -1 when every set is done.
+export function nextSet(card) {
+  if (!card || card.skipped) return -1;
+  return card.rows.findIndex((r) => !r.done);
+}
+
+// Pre-filled weight and reps for a row: what was typed, else the coach's suggestion.
+export function prefill(row) {
+  if (!row) return { w: '', r: '' };
+  const w = row.w !== '' ? row.w : row.phW || '';
+  const r = row.r !== '' ? row.r : /^\d+$/.test(row.phR || '') ? row.phR : '';
+  return { w: String(w), r: String(r) };
+}
+
+// Weight step for −/+: the smallest plate pair on a barbell, else 5 lb / 2.5 kg.
+export function weightStep(coach, name) {
+  if (coach.isBarbell(name)) return coach.barStep();
+  return coach.unit() === 'kg' ? 2.5 : 5;
+}
+
+export function stepWeight(w, step, dir) {
+  const v = Math.max(0, (+w || 0) + dir * step);
+  return String(+v.toFixed(2));
+}
+
+// "▲ 5 lb more than last time" for a logged set, against the same set last time (or the
+// first set when last time had fewer). tone: 'gain' | 'drop' | 'same' | '' (no last time).
+export function vsLast(last, k, w, r, unit) {
+  const ls = last && last.sets && (last.sets[k] || last.sets[0]);
+  if (!ls || !(+ls.r > 0)) return { text: 'First time logging this lift', tone: '' };
+  const dw = +(+w - +ls.w).toFixed(2);
+  const dr = +r - +ls.r;
+  if (dw > 0) return { text: `▲ ${dw} ${unit} more than last time`, tone: 'gain' };
+  if (dw < 0) return { text: `▼ ${-dw} ${unit} less than last time`, tone: 'drop' };
+  if (dr > 0) return { text: `▲ ${dr} more rep${dr === 1 ? '' : 's'} than last time`, tone: 'gain' };
+  if (dr < 0) return { text: `▼ ${-dr} fewer rep${dr === -1 ? '' : 's'} than last time`, tone: 'drop' };
+  return { text: 'Same as last time', tone: 'same' };
+}
+
+// The best est. 1RM for a lift in every other workout up to today.
+function oldBest(coach, data, name, id, todayIso) {
+  let b = 0;
+  for (const [sid, d] of Object.entries((data && data.sessions) || {})) {
+    if (sid === id || !d || !d.ex || !d.date || d.date > todayIso) continue;
+    const st = d.ex[name];
+    if (st) b = Math.max(b, coach.bestEst(st));
+  }
+  return b;
+}
+
+// Once every set is logged: volume, the best set, and NEW BEST when it beats every earlier
+// workout by more than 0.5 % (the History / Home record rule). The first log is not a best.
+export function liftSummary(coach, data, id, card, todayIso, rpeFor) {
+  const sets = card.rows
+    .filter((r) => r.done)
+    .map((r) => ({ w: +(r.w !== '' ? r.w : r.phW) || 0, r: +r.r || 0, e: +r.e || 0, t: rpeFor }));
+  const vol = sets.reduce((a, s) => a + s.w * s.r, 0);
+  let best = null;
+  let bestV = 0;
+  for (const s of sets) {
+    const v = coach.bestEst([s]);
+    if (v > bestV) {
+      bestV = v;
+      best = s;
+    }
+  }
+  const prev = oldBest(coach, data, card.x.n, id, todayIso);
+  const isBest = !!(best && prev > 0 && bestV > prev * 1.005);
+  return { vol: Math.round(vol), best, est: Math.round(bestV), prev: Math.round(prev), isBest, n: sets.length };
+}
+
+export const fmtNum = (n) => Math.round(n).toLocaleString('en-US');
+
+// The finish summary (launch look): time, sets, total lifted, and each lift's best set
+// today against its best set last time, with NEW BEST marks. ended: the saved session doc.
+export function finishModel(coach, data, id, ended, setsTotal) {
+  if (!ended || !ended.ex) return null;
+  const u = coach.unit();
+  const date = ended.date;
+  let sets = 0;
+  let lifted = 0;
+  const lifts = [];
+  for (const [n, st] of Object.entries(ended.ex)) {
+    const done = (st || []).filter((x) => +x.r > 0);
+    if (!done.length) continue;
+    sets += done.length;
+    for (const x of done) lifted += (+x.w || 0) * (+x.r || 0);
+    const best = bestSet(coach, done);
+    const last = coach.lastFor(n, id, date);
+    const lb = last && last.sets ? bestSet(coach, last.sets.filter((x) => +x.r > 0)) : null;
+    const prev = oldBest(coach, data, n, id, date);
+    const est = coach.bestEst(done);
+    let delta = { text: 'first time', tone: '' };
+    if (lb) {
+      const dw = +(+best.w - +lb.w).toFixed(2);
+      const dr = +best.r - +lb.r;
+      delta = dw > 0 ? { text: `▲ ${dw} ${u}`, tone: 'gain' }
+        : dw < 0 ? { text: `▼ ${-dw} ${u}`, tone: 'drop' }
+        : dr > 0 ? { text: `▲ ${dr} rep${dr === 1 ? '' : 's'}`, tone: 'gain' }
+        : dr < 0 ? { text: `▼ ${-dr} rep${dr === -1 ? '' : 's'}`, tone: 'drop' }
+        : { text: 'same', tone: '' };
+    }
+    lifts.push({ n, best, last: lb, delta, isBest: prev > 0 && est > prev * 1.005 });
+  }
+  const mins = ended.dur || 0;
+  return {
+    date,
+    time: mins >= 60 ? `${Math.floor(mins / 60)} h ${mins % 60} min` : `${mins} min`,
+    sets: setsTotal ? `${sets} of ${Math.max(sets, setsTotal)}` : String(sets),
+    lifted: `${lifted >= 10000 ? (lifted / 1000).toFixed(1).replace(/\.0$/, '') + 'k' : fmtNum(lifted)} ${u}`,
+    lifts,
+  };
+}
+
+function bestSet(coach, sets) {
+  let b = null;
+  let bv = -1;
+  for (const x of sets || []) {
+    const v = coach.bestEst([x]);
+    if (v > bv) {
+      bv = v;
+      b = x;
+    }
+  }
+  return b;
+}

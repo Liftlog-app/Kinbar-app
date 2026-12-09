@@ -3,7 +3,7 @@ import { Pressable, ScrollView, TextInput, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme';
-import { Sheet, Text, ToastIsland, TopMist } from '../components';
+import { CircleButton, GoButton, OutlinePill, Segmented, Sheet, Text, ToastIsland } from '../components';
 import { LiftOrder, useToast } from '../workout/LiftOrder';
 import { ordinal } from '../workout/edits';
 import { tap } from '../device/haptics';
@@ -22,7 +22,6 @@ export function WorkoutHome({ coach, data, store, todayIso, live, seg, onSeg, on
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const tabSpace = useTabSpace();
-  const dark = t.mode === 'dark';
   const [setup, setSetup] = useState(false);
   const [pick, setPick] = useState(null); // paused plan in the resume sheet
   const [easeOn, setEaseOn] = useState(true);
@@ -34,7 +33,6 @@ export function WorkoutHome({ coach, data, store, todayIso, live, seg, onSeg, on
   const liveName = live ? live[1].dn || 'Workout' : '';
 
   const newRoutine = async (temp) => {
-    tap();
     const n = rs.length + 1;
     const { patch, routine } = addRoutine(data, temp ? { name: 'Quick workout', temp: true } : { name: `Routine ${n}` });
     await store.putProfile(patch);
@@ -47,39 +45,6 @@ export function WorkoutHome({ coach, data, store, todayIso, live, seg, onSeg, on
     setFlash(fresh ? `${x.name} starts over at week 1.` : `Back on ${x.name}, week ${x.wk}.`);
   };
 
-  const Seg = ({ id, label }) => {
-    const on = seg === id;
-    return (
-      <Pressable
-        onPress={() => {
-          if (on) return;
-          tap();
-          onSeg(id);
-        }}
-        accessibilityRole="tab"
-        accessibilityState={{ selected: on }}
-        testID={`wk-seg-${id}`}
-        style={{ flex: 1, minHeight: 44, borderRadius: t.radius.pill, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? (dark ? 'rgba(255,255,255,0.14)' : '#ffffff') : 'transparent', boxShadow: on ? (dark ? 'inset 0 1px 0 rgba(255,255,255,0.16)' : '0 1px 3px rgba(0,0,0,0.12)') : undefined }}
-      >
-        <Text style={{ fontSize: 15, color: on ? t.colors.text : t.colors.textMuted }}>{label}</Text>
-      </Pressable>
-    );
-  };
-  const Play = ({ onPress, label, white, testID }) => (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} testID={testID} hitSlop={6} style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: white ? t.colors.text : dark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)', opacity: pressed ? 0.7 : 1 })}>
-      <Ionicons name="play" size={18} color={white ? t.colors.bg : t.colors.text} style={{ marginLeft: 2 }} />
-    </Pressable>
-  );
-  const AddRow = ({ label, hint, onPress, testID, icon = 'add' }) => (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={hint ? `${label}. ${hint}` : label} testID={testID} style={({ pressed }) => ({ minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 10, opacity: pressed ? 0.6 : 1 })}>
-      <Ionicons name={icon} size={icon === 'add' ? 20 : 16} color={t.colors.textMuted} />
-      <View style={{ flex: 1 }}>
-        <Text style={{ fontSize: 16, color: t.colors.textMuted }}>{label}</Text>
-        {hint ? <Text variant="caption" tone="muted">{hint}</Text> : null}
-      </View>
-    </Pressable>
-  );
-
   // The active program: week bar for plans with a set length, next day and Start.
   const sm = simpleModel(coach);
   const p = coach.prog();
@@ -87,94 +52,144 @@ export function WorkoutHome({ coach, data, store, todayIso, live, seg, onSeg, on
   const wk = total ? coach.wkOf(coach.curW()) : planWeek(coach);
   const next = p.days.length ? coach.nextDay() : null;
   const nextDay = next ? p.days.find((d) => d.k === next) : null;
+  const nextNo = nextDay ? p.days.findIndex((d) => d.k === next) + 1 : 0;
+  const started = p.t0 ? `Active · started ${monthDay(p.t0)}` : 'Active';
+
+  // Routines: the one you haven't done longest is the hero, the rest are a quiet list.
+  const hero = rs.find((r) => r.suggested) || (rs.length === 1 && rs[0].n ? rs[0] : null);
+  const rest = rs.filter((r) => r !== hero);
+  const heroR = hero ? routineById(data, hero.id) : null;
+  const heroSets = heroR ? (heroR.ex || []).reduce((a, e) => a + (+e.sets || 0), 0) : 0;
+  const heroMeta = hero ? [hero.lifts, `${heroSets} sets`, `about ${Math.max(10, Math.round((heroSets * 2.5) / 5) * 5)} min`, hero.last ? agoWord(hero.last, todayIso) : 'not done yet'].join(' · ') : '';
+  const Row = ({ title, sub, onPress, testID, label, right }) => (
+    <View style={{ minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+      <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} testID={testID} style={({ pressed }) => ({ flex: 1, minHeight: 56, justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
+        <Text style={{ fontSize: 18, lineHeight: 23 }} numberOfLines={1}>{title}</Text>
+        {sub ? <Text variant="caption" style={{ color: t.colors.hint, marginTop: 2 }} numberOfLines={1}>{sub}</Text> : null}
+      </Pressable>
+      {right}
+    </View>
+  );
 
   return (
     <View style={{ flex: 1, backgroundColor: t.colors.bg }} testID="wk-home">
-      <TopMist color={dark ? '#ffffff' : '#000000'} inner={dark ? 0.16 : 0.06} mid={dark ? 0.04 : 0.02} />
-      <ScrollView testID="screen-Workout" contentContainerStyle={{ paddingHorizontal: t.space.xl, paddingTop: insets.top + t.space.lg, paddingBottom: t.space.xxl + tabSpace }}>
-        <Text variant="eyebrow" tone="muted">{`Workout · ${dateWord(todayIso)}`}</Text>
+      <ScrollView testID="screen-Workout" contentContainerStyle={{ paddingHorizontal: t.space.xl, paddingTop: insets.top + t.space.xl, paddingBottom: t.space.xxl + tabSpace }}>
+        <Text variant="eyebrow" tone="muted">{dateWord(todayIso)}</Text>
         <Text variant="hero" style={{ fontSize: 44, lineHeight: 50, marginTop: 6 }} accessibilityRole="header">Workout</Text>
         {live ? (
-          <Pressable onPress={onLive} accessibilityRole="button" testID="wk-live" style={({ pressed }) => ({ marginTop: 16, minHeight: 52, borderRadius: t.radius.pill, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: t.colors.text, opacity: pressed ? 0.8 : 1 })}>
-            <Ionicons name="play" size={16} color={t.colors.bg} />
-            <Text style={{ color: t.colors.bg, fontSize: 16 }}>{`Back to ${liveName}`}</Text>
-          </Pressable>
+          <GoButton label={`Back to ${liveName}`} onPress={onLive} testID="wk-live" style={{ marginTop: 18 }} />
         ) : null}
-        <View accessibilityRole="tablist" style={{ flexDirection: 'row', borderRadius: t.radius.pill, padding: 4, marginTop: 20, backgroundColor: dark ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.05)' }}>
-          <Seg id="routines" label="Routines" />
-          <Seg id="programs" label="Programs" />
-        </View>
+        <Segmented items={[['routines', 'Routines'], ['programs', 'Programs']]} value={seg} onPick={onSeg} testIDPrefix="wk-seg-" style={{ marginTop: 22 }} />
         {flash ? <Text style={{ marginTop: 14 }} testID="wk-flash" accessibilityLiveRegion="polite">{flash}</Text> : null}
 
         {seg === 'routines' ? (
-          <View style={{ marginTop: 12 }} testID="wk-routines">
-            {rs.map((r) => (
-              <View key={r.id} style={{ minHeight: 74, flexDirection: 'row', alignItems: 'center', gap: 12, borderBottomWidth: 1, borderBottomColor: t.colors.border }}>
-                <Pressable onPress={() => { tap(); onRoutine(r.id); }} accessibilityRole="button" accessibilityLabel={`${r.name}, ${r.meta}. Open`} testID={`wk-r-${r.id}`} style={({ pressed }) => ({ flex: 1, paddingVertical: 12, opacity: pressed ? 0.6 : 1 })}>
-                  <Text variant="hero" style={{ fontSize: 26, lineHeight: 32 }} numberOfLines={1}>{r.name}</Text>
-                  <Text variant="caption" style={{ color: r.suggested ? t.colors.text : t.colors.textMuted, marginTop: 2 }}>{r.meta}</Text>
+          <View style={{ marginTop: 36 }} testID="wk-routines">
+            {hero ? (
+              <View>
+                <Text variant="eyebrow" tone="muted">{hero.suggested ? 'Suggested · least recent' : 'Your routine'}</Text>
+                <Pressable onPress={() => { tap(); onRoutine(hero.id); }} accessibilityRole="button" accessibilityLabel={`${hero.name}, ${heroMeta}. Open`} testID={`wk-r-${hero.id}`} style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
+                  <Text variant="hero" style={{ fontSize: 52, lineHeight: 58, marginTop: 8 }} numberOfLines={2}>{hero.name}</Text>
+                  <Text tone="muted" style={{ fontSize: 14, marginTop: 6 }} testID="wk-r-hero-meta">{heroMeta}</Text>
                 </Pressable>
-                {r.n ? <Play white={r.suggested} label={`Start ${r.name}`} onPress={() => { tap(); onSession(r.k, true); }} testID={`wk-r-play-${r.id}`} /> : null}
+                {live ? (
+                  <OutlinePill label={`Start ${hero.name}`} onPress={() => onSession(hero.k, true)} testID={`wk-r-play-${hero.id}`} height={52} style={{ marginTop: 22 }} />
+                ) : (
+                  <GoButton label={`Start ${hero.name}`} onPress={() => onSession(hero.k, true)} testID={`wk-r-play-${hero.id}`} style={{ marginTop: 22 }} />
+                )}
               </View>
-            ))}
-            {!rs.length ? <Text tone="muted" style={{ marginTop: 10, marginBottom: 6 }}>Make a workout you can repeat any time, in any order. Kinbar still suggests your weights.</Text> : null}
-            <AddRow label="New routine" onPress={() => newRoutine(false)} testID="wk-r-new" />
-            <AddRow label="Empty workout" hint="Pick lifts and go, save it as a routine after" icon="play" onPress={() => newRoutine(true)} testID="wk-r-empty" />
+            ) : null}
+            {rest.length ? (
+              <View style={{ marginTop: hero ? 40 : 0 }}>
+                <Text variant="eyebrow" tone="muted" style={{ marginBottom: 4 }}>Your routines</Text>
+                {rest.map((r) => (
+                  <Row
+                    key={r.id}
+                    title={r.name}
+                    sub={r.meta}
+                    label={`${r.name}, ${r.meta}. Open`}
+                    testID={`wk-r-${r.id}`}
+                    onPress={() => { tap(); onRoutine(r.id); }}
+                    right={r.n ? <CircleButton icon="play" iconSize={14} label={`Start ${r.name}`} onPress={() => { tap(); onSession(r.k, true); }} testID={`wk-r-play-${r.id}`} /> : null}
+                  />
+                ))}
+              </View>
+            ) : null}
+            {!rs.length ? <Text tone="muted" style={{ marginBottom: 6 }}>Make a workout you can repeat any time, in any order. Kinbar still suggests your weights.</Text> : null}
+            <View style={{ flexDirection: 'row', gap: 10, marginTop: 28 }}>
+              <OutlinePill label="+ New routine" onPress={() => newRoutine(false)} testID="wk-r-new" style={{ flex: 1 }} />
+              <OutlinePill label="Empty workout" accessibilityLabel="Empty workout. Pick lifts and go, save it as a routine after" onPress={() => newRoutine(true)} testID="wk-r-empty" style={{ flex: 1 }} />
+            </View>
           </View>
         ) : (
-          <View style={{ marginTop: 6 }} testID="wk-programs">
-            <View style={{ paddingVertical: 18, borderBottomWidth: 1, borderBottomColor: t.colors.border }}>
-              <Pressable onPress={() => { tap(); onEditProgram(); }} accessibilityRole="button" accessibilityLabel={`${sm.name}, active. Open the plan`} testID="wk-p-edit" style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
-                <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 }}>
-                  <Text variant="hero" style={{ fontSize: 28, lineHeight: 34, flexShrink: 1 }} testID="wk-p-name">{sm.name}</Text>
-                  <Text variant="eyebrow">Active</Text>
-                </View>
-                <Text variant="caption" tone="muted" style={{ marginTop: 4 }} testID="wk-p-week">{sm.eyebrow}</Text>
-              </Pressable>
-              {total > 1 ? (
-                <View style={{ flexDirection: 'row', gap: 3, marginTop: 12 }} accessible={false}>
-                  {Array.from({ length: Math.min(total, 24) }, (_, i) => (
-                    <View key={i} style={{ flex: 1, height: 3, borderRadius: 2, backgroundColor: i < Math.round((wk * Math.min(total, 24)) / total) ? t.colors.text : t.colors.border }} />
-                  ))}
-                </View>
-              ) : null}
-              {nextDay ? (
-                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 14 }}>
-                  <Pressable onPress={() => { tap(); onSession(next, false); }} accessibilityRole="button" accessibilityLabel={`Up next, ${nextDay.n}. Open`} testID="wk-p-open" style={({ pressed }) => ({ flex: 1, minHeight: 44, justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
-                    <Text variant="eyebrow" tone="muted">Up next</Text>
-                    <Text style={{ fontSize: 18, marginTop: 2 }} testID="wk-p-next">{nextDay.n}</Text>
-                  </Pressable>
-                  <Pressable onPress={() => { tap(); onSession(next, true); }} accessibilityRole="button" accessibilityLabel={`Start ${nextDay.n}`} testID="wk-p-start" style={({ pressed }) => ({ minHeight: 44, paddingHorizontal: 20, borderRadius: t.radius.pill, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: t.colors.text, opacity: pressed ? 0.8 : 1 })}>
-                    <Ionicons name="play" size={14} color={t.colors.bg} />
-                    <Text style={{ color: t.colors.bg, fontSize: 15 }}>Start</Text>
-                  </Pressable>
-                </View>
-              ) : (
-                <Text tone="muted" style={{ marginTop: 12 }}>No days in this plan yet.</Text>
-              )}
+          <View style={{ marginTop: 36 }} testID="wk-programs">
+            <Text variant="eyebrow" tone="muted">{started}</Text>
+            <Pressable onPress={() => { tap(); onEditProgram(); }} accessibilityRole="button" accessibilityLabel={`${sm.name}, active. Open the plan`} testID="wk-p-edit" style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
+              <Text variant="hero" style={{ fontSize: 52, lineHeight: 58, marginTop: 8 }} numberOfLines={2} testID="wk-p-name">{sm.name}</Text>
+            </Pressable>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 8 }}>
+              <Text tone="muted" style={{ fontSize: 14 }} testID="wk-p-week">{total ? `Week ${wk} of ${total}` : `Week ${wk}`}</Text>
+              <Text tone="muted" style={{ fontSize: 14 }}>{`${p.days.length} day${p.days.length === 1 ? '' : 's'} a week`}</Text>
             </View>
-            {pm.paused.map((x) => (
-              <Pressable
-                key={x.pid}
-                onPress={() => {
-                  tap();
-                  setEaseOn(true);
-                  setFlash('');
-                  setPick(x.pid);
-                }}
-                accessibilityRole="button"
-                accessibilityLabel={`${x.name}, paused. ${x.meta}`}
-                testID={`wk-p-${x.pid}`}
-                style={({ pressed }) => ({ paddingVertical: 18, borderBottomWidth: 1, borderBottomColor: t.colors.border, opacity: pressed ? 0.6 : 1 })}
-              >
-                <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 }}>
-                  <Text variant="hero" style={{ fontSize: 28, lineHeight: 34, flexShrink: 1 }}>{x.name}</Text>
-                  <Text variant="eyebrow" tone="muted">Paused</Text>
-                </View>
-                <Text variant="caption" tone="muted" style={{ marginTop: 4 }}>{x.when} · stopped at week {x.wk}</Text>
-              </Pressable>
-            ))}
-            <AddRow label="New program" hint="4 quick questions" onPress={() => { tap(); setSetup(true); }} testID="wk-p-new" />
+            {total > 1 ? (
+              <View style={{ flexDirection: 'row', gap: 3, marginTop: 16, alignItems: 'flex-end', height: 26 }} accessible={false} testID="wk-p-bar">
+                {Array.from({ length: Math.min(total, 24) }, (_, i) => {
+                  const cur = Math.min(Math.min(total, 24), Math.max(1, Math.round((wk * Math.min(total, 24)) / total))) - 1;
+                  return <View key={i} style={{ flex: 1, height: i === cur ? 26 : 18, borderRadius: 3, backgroundColor: i < cur ? t.colors.text : i === cur ? t.colors.accent : t.colors.fillOn }} />;
+                })}
+              </View>
+            ) : null}
+            {nextDay ? (
+              <>
+                {live ? (
+                  <OutlinePill label={`Up next: ${nextDay.n}`} onPress={() => onSession(next, true)} testID="wk-p-start" height={52} style={{ marginTop: 24 }} />
+                ) : (
+                  <GoButton label={`Up next: ${nextDay.n}`} onPress={() => onSession(next, true)} testID="wk-p-start" style={{ marginTop: 24 }} />
+                )}
+                <Pressable onPress={() => { tap(); onSession(next, false); }} accessibilityRole="button" accessibilityLabel={`Open ${nextDay.n}, day ${nextNo} of ${p.days.length}`} testID="wk-p-open" style={({ pressed }) => ({ minHeight: 44, justifyContent: 'center', marginTop: 8, opacity: pressed ? 0.6 : 1 })}>
+                  <Text tone="muted" style={{ fontSize: 14 }}>
+                    {`Day ${nextNo} of ${p.days.length} · `}
+                    <Text style={{ fontSize: 14, color: t.colors.text }} testID="wk-p-next">{nextDay.n}</Text>
+                    {' · see the day ›'}
+                  </Text>
+                </Pressable>
+              </>
+            ) : (
+              <Text tone="muted" style={{ marginTop: 16 }}>No days in this plan yet.</Text>
+            )}
+            {pm.paused.length ? (
+              <View style={{ marginTop: 28 }}>
+                <Text variant="eyebrow" tone="muted" style={{ marginBottom: 4 }}>Paused</Text>
+                {pm.paused.map((x) => (
+                  <Row
+                    key={x.pid}
+                    title={x.name}
+                    sub={`Stopped at week ${x.wk} · ${x.when.replace(/^Paused /, '')}`}
+                    label={`${x.name}, paused. ${x.meta}`}
+                    testID={`wk-p-${x.pid}`}
+                    onPress={() => {
+                      tap();
+                      setEaseOn(true);
+                      setFlash('');
+                      setPick(x.pid);
+                    }}
+                    right={
+                      <OutlinePill
+                        label="Resume"
+                        height={40}
+                        accessibilityLabel={`Resume ${x.name}`}
+                        onPress={() => {
+                          setEaseOn(true);
+                          setFlash('');
+                          setPick(x.pid);
+                        }}
+                        testID={`wk-p-resume-${x.pid}`}
+                      />
+                    }
+                  />
+                ))}
+              </View>
+            ) : null}
+            <OutlinePill label="+ New program" hint="4 quick questions" onPress={() => setSetup(true)} testID="wk-p-new" style={{ marginTop: 24 }} />
           </View>
         )}
       </ScrollView>
@@ -190,14 +205,12 @@ export function WorkoutHome({ coach, data, store, todayIso, live, seg, onSeg, on
                   <Text>Ease back in</Text>
                   <Text variant="caption" tone="muted">Your first week back is lighter</Text>
                 </View>
-                <View style={{ width: 50, height: 30, borderRadius: 15, padding: 3, backgroundColor: easeOn ? t.colors.text : dark ? 'rgba(255,255,255,0.18)' : 'rgba(0,0,0,0.15)', alignItems: easeOn ? 'flex-end' : 'flex-start' }}>
-                  <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: easeOn ? t.colors.bg : '#fff' }} />
+                <View style={{ width: 50, height: 30, borderRadius: 15, padding: 3, backgroundColor: easeOn ? t.colors.accent : t.colors.fillOn, alignItems: easeOn ? 'flex-end' : 'flex-start' }}>
+                  <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: easeOn ? t.colors.onAccent : '#fff' }} />
                 </View>
               </Pressable>
             ) : null}
-            <Pressable onPress={() => resume(false)} accessibilityRole="button" testID="wk-p-switch" style={({ pressed }) => ({ minHeight: 52, borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: t.colors.text, opacity: pressed ? 0.8 : 1 })}>
-              <Text style={{ color: t.colors.bg, fontSize: 16 }}>Switch to this plan</Text>
-            </Pressable>
+            <GoButton label="Switch to this plan" icon="arrow-forward" onPress={() => resume(false)} testID="wk-p-switch" />
             <Pressable onPress={() => resume(true)} accessibilityRole="button" testID="wk-p-fresh" style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center' }}>
               <Text variant="eyebrow" tone="muted">Start it over from week 1</Text>
             </Pressable>
@@ -221,9 +234,25 @@ export function WorkoutHome({ coach, data, store, todayIso, live, seg, onSeg, on
 
 const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const DAY = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const MONTH = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+// "Tuesday, December 8"
 function dateWord(iso) {
   const d = new Date(iso + 'T00:00');
-  return `${DOW[d.getDay()]} ${d.getDate()} ${MON[d.getMonth()]}`;
+  return `${DAY[d.getDay()]}, ${MONTH[d.getMonth()]} ${d.getDate()}`;
+}
+// "Nov 17"
+function monthDay(iso) {
+  const d = new Date(iso + 'T00:00');
+  return `${MON[d.getMonth()]} ${d.getDate()}`;
+}
+// "today", "yesterday", "6 days ago", "3 weeks ago"
+function agoWord(iso, todayIso) {
+  const n = Math.round((new Date(todayIso + 'T00:00') - new Date(iso + 'T00:00')) / 864e5);
+  if (n <= 0) return 'today';
+  if (n === 1) return 'yesterday';
+  if (n < 14) return `${n} days ago`;
+  return `${Math.round(n / 7)} weeks ago`;
 }
 
 // One routine: its lifts (tap one to change sets, reps, swap or remove it), + Add lifts
@@ -233,7 +262,6 @@ export function RoutinePage({ coach, data, store, id, addFirst, todayIso, onBack
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const tabSpace = useTabSpace();
-  const dark = t.mode === 'dark';
   const r = routineById(data, id);
   const [picker, setPicker] = useState(addFirst ? 'add' : null); // 'add' | 'swap'
   const [lift, setLiftI] = useState(null);
@@ -273,7 +301,6 @@ export function RoutinePage({ coach, data, store, id, addFirst, todayIso, onBack
 
   return (
     <View style={{ flex: 1, backgroundColor: t.colors.bg }} testID="wk-routine">
-      <TopMist color={dark ? '#ffffff' : '#000000'} inner={dark ? 0.16 : 0.06} mid={dark ? 0.04 : 0.02} />
       <ScrollView scrollEnabled={!dragging} contentContainerStyle={{ paddingHorizontal: t.space.xl, paddingTop: insets.top + t.space.md, paddingBottom: t.space.xxl + tabSpace }} keyboardShouldPersistTaps="handled">
         <Pressable onPress={back} accessibilityRole="button" accessibilityLabel="Back to routines" testID="wk-r-back" hitSlop={8} style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start' }}>
           <Ionicons name="chevron-back" size={20} color={t.colors.textMuted} />
@@ -323,20 +350,11 @@ export function RoutinePage({ coach, data, store, id, addFirst, todayIso, onBack
         <Pressable onPress={() => setPicker('add')} accessibilityRole="button" testID="wk-r-add" style={{ minHeight: 44, justifyContent: 'center', marginTop: 14, alignSelf: 'flex-start' }}>
           <Text variant="eyebrow" tone="muted">+ Add lifts</Text>
         </Pressable>
-        <Pressable
-          onPress={() => {
-            if (!r.ex.length) return setPicker('add');
-            tap();
-            onStart();
-          }}
-          accessibilityRole="button"
-          accessibilityLabel={r.ex.length ? `Start ${r.name}` : 'Add lifts first'}
-          testID="wk-r-start"
-          style={({ pressed }) => ({ marginTop: 22, minHeight: 52, borderRadius: t.radius.pill, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: r.ex.length ? t.colors.text : t.colors.border, opacity: pressed ? 0.8 : 1 })}
-        >
-          <Ionicons name="play" size={16} color={t.colors.bg} />
-          <Text style={{ color: t.colors.bg, fontSize: 16 }}>{r.ex.length ? `Start ${r.name}` : 'Add lifts to start'}</Text>
-        </Pressable>
+        {r.ex.length ? (
+          <GoButton label={`Start ${r.name}`} onPress={onStart} testID="wk-r-start" style={{ marginTop: 22 }} />
+        ) : (
+          <OutlinePill label="Add lifts to start" accessibilityLabel="Add lifts first" onPress={() => setPicker('add')} testID="wk-r-start" height={52} style={{ marginTop: 22 }} />
+        )}
         <Text variant="caption" tone="muted" style={{ textAlign: 'center', marginTop: 12 }}>Any time, any order. Kinbar suggests your weights.</Text>
         {!r.temp ? (
           <Pressable
@@ -354,7 +372,7 @@ export function RoutinePage({ coach, data, store, id, addFirst, todayIso, onBack
         ) : null}
       </ScrollView>
 
-      <ToastIsland text={toast.toast && toast.toast.text} action={toast.toast && toast.toast.action} onAction={toast.toast && toast.toast.onAction} color={t.colors.text} bottom={tabSpace + 12} />
+      <ToastIsland text={toast.toast && toast.toast.text} action={toast.toast && toast.toast.action} onAction={toast.toast && toast.toast.onAction} color={t.colors.accent} bottom={tabSpace + 12} />
 
       <Sheet visible={!!L && !picker} onClose={() => setLiftI(null)} title={L ? L.n : ''} testID="wk-r-sheet">
         {L ? (

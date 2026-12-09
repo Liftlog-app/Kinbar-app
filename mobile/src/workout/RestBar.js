@@ -1,14 +1,18 @@
 import React, { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useTheme } from '../theme';
-import { Button, Text } from '../components';
+import { Text } from '../components';
+import { tap } from '../device/haptics';
 import { restView, useRestState } from './rest';
 
-// Rest-timer bar pinned to the bottom of the Workout tab, like the HTML app's #tbar:
-// time left with a draining track, why it is longer or shorter, and −15 / +15 / Skip.
-// When rest runs out it turns into "Rest over. Next set!" with OK for 4 seconds.
+// Rest timer (launch look, Nheil 2026-12-09): after Log set, a pill takes the button's
+// place in the thumb zone: "Rest 2:26 of 2:30", +30s, and a white skip circle. A quiet
+// fill drains behind it. Why it is longer or shorter sits just above. When rest runs out it
+// turns lime: "Rest over. Next set!" with OK for 4 seconds.
 export function RestBar({ timer, now = () => Date.now(), coach, bottomInset = 0 }) {
   const t = useTheme();
+  const c = t.colors;
   const T = useRestState(timer);
   const [, setN] = useState(0);
   const v = restView(T, now());
@@ -19,49 +23,65 @@ export function RestBar({ timer, now = () => Date.now(), coach, bottomInset = 0 
     return () => clearInterval(h);
   }, [active]);
   if (!active) return null;
-  const pill = { borderRadius: t.radius.pill };
   const mmss = (s) => (coach ? coach.mmss(s) : `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`);
+  const total = Math.max(1, Math.round(T.dur) || v.left);
   return (
-    <View
-      testID="rest-bar"
-      style={{
-        position: 'absolute',
-        left: 0,
-        right: 0,
-        bottom: 0,
-        paddingHorizontal: t.space.xl,
-        paddingTop: t.space.md,
-        paddingBottom: t.space.md + bottomInset,
-        backgroundColor: v.alarm ? t.colors.primary : t.colors.bg,
-        borderTopWidth: 1,
-        borderTopColor: t.colors.border,
-        gap: t.space.xs,
-      }}
-    >
+    <View testID="rest-bar" pointerEvents="box-none" style={{ position: 'absolute', left: 16, right: 16, bottom: bottomInset + 16, gap: 6 }}>
       {v.running ? (
         <>
-          <View style={{ height: 2, backgroundColor: t.colors.border, overflow: 'hidden' }}>
-            <View testID="rest-fill" style={{ height: 2, width: `${Math.round(v.frac * 100)}%`, backgroundColor: t.colors.text }} />
-          </View>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
-            <View style={{ flex: 1 }}>
-              <Text variant="eyebrow" tone="muted">Rest</Text>
-              <Text variant="stat" style={{ fontSize: 30, lineHeight: 34, fontVariant: ['tabular-nums'] }} testID="rest-left" accessibilityLiveRegion="polite" accessibilityLabel={`Rest, ${v.left} seconds left`}>
+          {v.why ? <Text variant="caption" tone="muted" testID="rest-why" style={{ textAlign: 'center' }}>{v.why}</Text> : null}
+          <View style={{ height: 72, borderRadius: 36, borderWidth: 1, borderColor: c.line, backgroundColor: c.bg, overflow: 'hidden', flexDirection: 'row', alignItems: 'center', paddingLeft: 24, paddingRight: 8 }}>
+            <View testID="rest-fill" style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: `${Math.round((1 - v.frac) * 100)}%`, backgroundColor: c.fill }} />
+            <View style={{ flex: 1, flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
+              <Text tone="muted" style={{ fontSize: 13 }}>Rest</Text>
+              <Text variant="big" style={{ fontSize: 34, lineHeight: 38, fontVariant: ['tabular-nums'] }} testID="rest-left" accessibilityLiveRegion="polite" accessibilityLabel={`Rest, ${v.left} seconds left`}>
                 {mmss(v.left)}
               </Text>
-              {v.why ? <Text variant="caption" tone="muted" testID="rest-why">{v.why}</Text> : null}
+              <Text tone="muted" style={{ fontSize: 13 }}>{`of ${mmss(total)}`}</Text>
             </View>
-            <Button label="−15" variant="outline" size="sm" onPress={() => timer.adjust(-15)} accessibilityHint="15 seconds less" testID="rest-minus" style={pill} />
-            <Button label="+15" variant="outline" size="sm" onPress={() => timer.adjust(15)} accessibilityHint="15 seconds more" testID="rest-plus" style={pill} />
-            <Button label="Skip" size="sm" onPress={() => timer.stop()} testID="rest-skip" style={pill} />
+            <Pressable
+              onPress={() => {
+                tap();
+                timer.adjust(30);
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="30 seconds more"
+              testID="rest-plus"
+              style={({ pressed }) => ({ height: 56, paddingHorizontal: 16, borderRadius: 28, borderWidth: 1, borderColor: c.line, alignItems: 'center', justifyContent: 'center', marginRight: 8, opacity: pressed ? 0.6 : 1 })}
+            >
+              <Text style={{ fontSize: 14 }}>+30s</Text>
+            </Pressable>
+            <Pressable
+              onPress={() => {
+                tap();
+                timer.stop();
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Skip rest"
+              testID="rest-skip"
+              style={({ pressed }) => ({ width: 56, height: 56, borderRadius: 28, backgroundColor: c.text, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.7 : 1 })}
+            >
+              <Ionicons name="play-skip-forward" size={20} color={c.bg} />
+            </Pressable>
           </View>
         </>
       ) : (
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm, minHeight: t.tap }}>
-          <Text variant="heading" style={{ flex: 1, color: t.colors.onPrimary }} testID="rest-over" accessibilityLiveRegion="assertive">
+        <View style={{ height: 72, borderRadius: 36, backgroundColor: c.accent, flexDirection: 'row', alignItems: 'center', paddingLeft: 26, paddingRight: 8 }}>
+          <Text variant="bodyStrong" style={{ flex: 1, fontSize: 18, color: c.onAccent }} testID="rest-over" accessibilityLiveRegion="assertive">
             Rest over. Next set!
           </Text>
-          <Button label="OK" variant="secondary" size="sm" onPress={() => timer.stop()} testID="rest-ok" style={pill} />
+          <Pressable
+            onPress={() => {
+              tap();
+              timer.stop();
+            }}
+            accessibilityRole="button"
+            accessibilityLabel="OK"
+            testID="rest-ok"
+            style={({ pressed }) => ({ width: 56, height: 56, borderRadius: 28, backgroundColor: '#0B0C0E', alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.7 : 1 })}
+          >
+            <Text variant="bodyStrong" style={{ color: c.accent }}>OK</Text>
+          </Pressable>
         </View>
       )}
     </View>

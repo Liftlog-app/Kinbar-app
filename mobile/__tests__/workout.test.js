@@ -4,6 +4,13 @@ import { createStore, STORAGE_KEY } from '../src/data';
 import { createCoach } from '../src/coach';
 import { cardModel, collectEx, endDoc, liveText, startDoc } from '../src/workout/logic';
 
+// "How do you feel today?" opens at Start once a day (launch look): skip it.
+const skipFeel = async () => {
+  const s = screen.queryByTestId('feel-skip');
+  if (s) await fireEvent.press(s);
+};
+
+
 const T0 = new Date(2026, 11, 2, 18, 0).getTime(); // Wed 2 Dec 2026, 6 pm local
 
 function memStorage(initial = {}) {
@@ -104,6 +111,7 @@ describe('S5 Workout screen', () => {
   test('start, log sets with autosave, watch the clock, end the workout', async () => {
     const store = await openWorkout();
     await fireEvent.press(screen.getByTestId('start'));
+    await skipFeel();
     let s = store.get().sessions['2026-12-02_pushA'];
     expect(s).toMatchObject({ live: true, start: T0, s: 'pushA', dn: 'Push A' });
     expect(screen.getByTestId('live-clock').props.children).toBe('0:00');
@@ -141,6 +149,7 @@ describe('S5 Workout screen', () => {
   test('ending with no sets saves nothing', async () => {
     const store = await openWorkout();
     await fireEvent.press(screen.getByTestId('start'));
+    await skipFeel();
     await fireEvent.press(screen.getByTestId('end-top'));
     await fireEvent.press(screen.getByTestId('end-top'));
     expect(store.get().sessions['2026-12-02_pushA']).toBeUndefined();
@@ -203,6 +212,7 @@ describe('S5 Workout screen', () => {
     expect(screen.getByTestId('w-0-0').props.value).toBe(''); // nothing carried over as typed text
     expect(screen.getByTestId('w-0-0').props.placeholder).not.toBe(''); // last weight is the hint
     await fireEvent.press(screen.getByTestId('start'));
+    await skipFeel();
     await type('r-0-0', '6');
     await advance(1300);
     const s = store.get().sessions;
@@ -223,6 +233,7 @@ describe('S5 Workout screen', () => {
     expect(screen.getByTestId('day-line').props.children).toMatch(/· Hypertrophy$/);
     expect(screen.getByTestId('w-0-0').props.value).toBe('');
     await fireEvent.press(screen.getByTestId('start'));
+    await skipFeel();
     expect(store.get().sessions['2026-12-02_pushA_w3']).toMatchObject({ live: true, W: 3 });
     expect(store.get().sessions['2026-12-02_pushA']).toEqual(wk1);
     // with both sessions saved today, it still opens the week-3 one
@@ -250,6 +261,7 @@ describe('S5 Workout screen', () => {
     await fireEvent.press(screen.getByTestId('day-pick')); // the day picker opens from the title
     await fireEvent.press(screen.getByTestId('day-pushA'));
     await fireEvent.press(screen.getByTestId('start'));
+    await skipFeel();
     const f = screen.getByTestId('w-0-0');
     expect(f.props.value).toBe(''); // nothing typed for the lifter
     expect(f.props.placeholder).not.toBe(''); // last weight shows as the hint
