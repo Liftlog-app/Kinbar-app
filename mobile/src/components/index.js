@@ -7,3 +7,4 @@ export { Sheet } from './Sheet';
 export { CornerBloom, Glow, TopMist } from './Glow';
 export { ReorderList, Grip } from './ReorderList';
 export { KeepIsland, ToastIsland, TipIsland, Dot } from './Island';
+export { CircleButton, GoButton, OutlinePill, Segmented } from './Launch';

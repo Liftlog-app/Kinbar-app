@@ -1,3 +1,4 @@
+import { DAY_INK } from '../theme/tokens';
 import { planWeek } from '../program/plans';
 // Home tab logic (rebuild step S9). Ports the HTML app's renderHome, endWeek / reopenWeek
 // and the weekly report numbers as plain functions over the copied coach.
@@ -46,7 +47,7 @@ export function heroModel(coach, now) {
   return {
     kind: 'today',
     k,
-    color: day.c,
+    color: DAY_INK,
     name: day.n,
     eyebrow:
       (done ? 'Done today ✓ · up next' : 'Today') +

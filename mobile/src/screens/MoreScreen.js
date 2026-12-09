@@ -2,7 +2,7 @@ import React, { useMemo } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useTheme, useAppearance } from '../theme';
+import { DARK_ONLY, useTheme, useAppearance } from '../theme';
 import { Text, TopMist } from '../components';
 import { useData, useStore } from '../data';
 import { createCoach } from '../coach';
@@ -124,10 +124,13 @@ export function MoreScreen({ tab, now = () => Date.now() }) {
         </View>
 
         <View style={{ marginTop: 64 }}>
-          <View style={row}>
-            <Text variant="body" style={{ flex: 1 }}>Appearance</Text>
-            <Segments label="Appearance" items={SCHEMES} value={scheme} onPick={setScheme} />
-          </View>
+          {/* Dark only at launch (Nheil, 2026-12-09): the Appearance switch comes back with light mode. */}
+          {DARK_ONLY ? null : (
+            <View style={row}>
+              <Text variant="body" style={{ flex: 1 }}>Appearance</Text>
+              <Segments label="Appearance" items={SCHEMES} value={scheme} onPick={setScheme} />
+            </View>
+          )}
           <View style={row}>
             <Text variant="body" style={{ flex: 1 }}>Units</Text>
             <Segments label="Units" items={UNITS} value={unit} onPick={(u) => store.setUnit(u)} testID="units" />

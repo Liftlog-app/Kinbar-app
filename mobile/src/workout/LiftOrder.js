@@ -37,19 +37,19 @@ export function LiftOrder({ items, onMove, onPress, onDragging, canMove = true, 
         testID={`${testID}-list`}
         rowTestID={rowTestID}
         label={(it, i) => `${i + 1}. ${it.n}${it.sub ? `, ${it.sub}` : ''}`}
-        rowStyle={{ gap: 14, borderBottomWidth: 1, borderBottomColor: t.colors.border }}
+        rowStyle={{ gap: 16 }}
         renderRow={(it, i, { lifted }) => (
           <>
-            <Text variant="heading" accessibilityRole="text" style={{ width: 26, color: lifted ? t.colors.text : t.colors.hint, fontVariant: ['tabular-nums'] }}>
+            <Text variant="figure" accessibilityRole="text" style={{ width: 26, color: lifted ? t.colors.text : t.colors.hint, fontVariant: ['tabular-nums'] }}>
               {String(i + 1).padStart(2, '0')}
             </Text>
             <View style={{ flex: 1, minWidth: 0 }}>
-              <Text numberOfLines={1} style={{ fontSize: 18, lineHeight: 22, color: it.dim ? t.colors.hint : t.colors.text }}>{it.n}</Text>
+              <Text numberOfLines={1} style={{ fontSize: 19, lineHeight: 23, color: it.dim ? t.colors.hint : t.colors.text }}>{it.n}</Text>
               {it.sub ? (
                 <Text numberOfLines={1} style={{ fontSize: 13, lineHeight: 17, color: t.colors.textMuted }}>{it.sub}</Text>
               ) : null}
             </View>
-            {it.done ? <Ionicons name="checkmark" size={16} color={color || t.colors.text} /> : null}
+            {it.done ? <Ionicons name="checkmark" size={18} color={color || t.colors.accentText} /> : null}
             {canMove ? <Grip lifted={lifted} /> : null}
           </>
         )}

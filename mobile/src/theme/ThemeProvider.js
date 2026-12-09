@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { useColorScheme } from 'react-native';
-import { makeTheme } from './tokens';
+import { DARK_ONLY, makeTheme } from './tokens';
 
 const ThemeContext = createContext(makeTheme('dark'));
 const AppearanceContext = createContext({ scheme: 'system', setScheme: () => {} });
@@ -12,7 +12,9 @@ export function ThemeProvider({ scheme: initial = 'system', fontsLoaded = false,
   const [scheme, setScheme] = useState(initial);
   useEffect(() => setScheme(initial), [initial]);
   const phone = useColorScheme();
-  const resolved = scheme === 'system' ? (phone === 'light' ? 'light' : 'dark') : scheme;
+  // Dark only at launch (Nheil, 2026-12-09): the app ignores the phone's setting.
+  // Tests can still force light with the scheme prop.
+  const resolved = scheme === 'system' ? (DARK_ONLY || phone !== 'light' ? 'dark' : 'light') : scheme;
   const theme = useMemo(() => makeTheme(resolved, fontsLoaded), [resolved, fontsLoaded]);
   const appearance = useMemo(() => ({ scheme, setScheme }), [scheme]);
   return (

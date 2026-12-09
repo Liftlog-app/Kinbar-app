@@ -135,7 +135,7 @@ export function GlassTabBar({ state, navigation, descriptors, bar, scrollX, page
                 style={{ width: SLOT, height: 48, alignItems: 'center', justifyContent: 'center' }}
               >
                 <Animated.View style={{ opacity }}>
-                  <Ionicons name={`${tab.icon}-outline`} size={22} color={t.colors.text} />
+                  <Ionicons name={`${tab.icon}-outline`} size={22} color={active ? t.colors.accentText : t.colors.text} />
                 </Animated.View>
               </Pressable>
             );

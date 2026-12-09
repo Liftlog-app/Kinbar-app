@@ -5,6 +5,13 @@ import { createCoach } from '../src/coach';
 import { resetRestTimer } from '../src/workout/appRest';
 import { breakSince, stillToDo, weekGrid } from '../src/workout/day';
 
+// "How do you feel today?" opens at Start once a day (launch look): skip it.
+const skipFeel = async () => {
+  const s = screen.queryByTestId('feel-skip');
+  if (s) await fireEvent.press(s);
+};
+
+
 // One day screen (Nheil, 2026-12-06): the program opens on its up-next day, tap a lift for
 // the island, the program waits for you, back after a break, "still to do this week", and
 // looking ahead at other weeks.
@@ -125,6 +132,7 @@ describe('tap a lift in a workout: today only, End asks to keep it', () => {
   test('sets and Remove go on the session; Keep writes them into the plan', async () => {
     const store = await openProgram(data([]));
     await press('start');
+    await skipFeel();
     await act(async () => jest.advanceTimersByTime(2600));
     await press('focus-exit');
     await press('ex-0');

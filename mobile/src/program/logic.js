@@ -1,10 +1,12 @@
+import { DAY_INK } from '../theme/tokens';
 // Program tab logic (rebuild step S10). Ports the HTML app's program tab (progHeadHTML,
 // progTimelineHTML, progWeekHTML, progEditorHTML and their click / input handlers) as
 // plain functions over the copied coach. Every edit returns a profile patch to save.
 
 import { startPlanPatch } from './plans';
 
-export const BLOCK_COLOR = ['', '#d8342c', '#2a63d4', '#e0a800'];
+// Blocks and days have no colours of their own any more (Nheil, 2026-12-09).
+export const BLOCK_COLOR = ['', DAY_INK, DAY_INK, DAY_INK];
 export const progTag = (wk) => (wk === 5 || wk === 10 ? 'deload' : wk === 15 ? 'test week' : '');
 export const progNext = (wk) => ({ 4: 'Deload', 5: 'Strength block', 9: 'Deload', 10: 'Peak block', 14: 'Test week', 15: 'New cycle' })[wk] || '';
 export const setsText = (x) => `${x.sets} × ${x.reps}${x.pct ? ' · ' + x.pct + '% of max' : x.rpe ? ' · RPE ' + x.rpe : ''}`;
@@ -134,7 +136,7 @@ export function weekViewModel(coach, N) {
           di,
           k: d.k,
           name: d.n,
-          color: d.c,
+          color: DAY_INK,
           meta: done ? 'Done ✓' : rows.length ? `${rows.length} lift${rows.length === 1 ? '' : 's'} · ${sets} sets` : 'Rest this week',
           done: !!done,
           empty: rows.length ? '' : 'No exercises this week. Add some in the Builder below.',
@@ -165,7 +167,7 @@ export function weekViewModel(coach, N) {
         di,
         k: d.k,
         name: d.n,
-        color: d.c,
+        color: DAY_INK,
         meta: done ? 'Done ✓' : testRest ? 'No lifting' : `${rows.length} lift${rows.length === 1 ? '' : 's'} · ${sets} sets`,
         done: !!done,
         empty: rows.length ? '' : testRest ? 'Test week: no lifting on this day. Do light cardio or technique work.' : 'No exercises yet. Add some below.',
@@ -255,7 +257,7 @@ export const edits = {
 
 // Switch to a preset (Settings in the HTML app): new program, swaps cleared, dates kept.
 export function presetList(coach) {
-  return Object.entries(coach.PRESETS).map(([id, p]) => ({ id, name: p.name, blurb: p.blurb, color: p.days[0].c }));
+  return Object.entries(coach.PRESETS).map(([id, p]) => ({ id, name: p.name, blurb: p.blurb, color: DAY_INK }));
 }
 // 2026-12-04: the new plan starts at week 1 and the old one is paused (src/program/plans.js).
 export function switchPatch(coach, id) {

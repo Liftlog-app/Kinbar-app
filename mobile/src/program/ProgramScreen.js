@@ -202,7 +202,7 @@ export function ProgramScreen({ now = () => Date.now() }) {
         ) : null}
         {!week.days.length ? <Text tone="muted">No days in your program yet. Add one below.</Text> : null}
         {week.days.map((d) => (
-          <Card key={d.k + d.di} testID={`pday-${d.di}`} style={{ gap: t.space.sm, borderLeftWidth: 6, borderLeftColor: d.color }}>
+          <Card key={d.k + d.di} testID={`pday-${d.di}`} style={{ gap: t.space.sm }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: t.space.sm }}>
               <RenameRow key={'pd' + d.name} value={d.name} label="Rename day" onCommit={(v) => save(renameDayPatch(coach, d.di, v))} testID={`pday-name-${d.di}`} />
               <Text variant={d.done ? 'bodyStrong' : 'body'} tone={d.done ? 'default' : 'muted'}>{d.meta}</Text>
@@ -311,7 +311,7 @@ function Editor({ coach, p, days, armed, setArmed, save }) {
         {p.ppl ? ' Editing this plan switches it to the general block pattern; your swaps are kept.' : ''}
       </Text>
       {days.map((d, di) => (
-        <Card key={d.k} style={{ gap: t.space.sm, borderLeftWidth: 6, borderLeftColor: d.c }} testID={`edit-day-${di}`}>
+        <Card key={d.k} style={{ gap: t.space.sm }} testID={`edit-day-${di}`}>
           <View style={{ flexDirection: 'row', gap: t.space.sm, alignItems: 'center' }}>
             <RenameRow key={'en' + d.n} value={d.n} label="Rename day" onCommit={(v) => save(renameDayPatch(coach, di, v))} testID={`edit-dayname-${di}`} />
             <Button

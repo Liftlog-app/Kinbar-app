@@ -6,6 +6,13 @@ import { resetRestTimer } from '../src/workout/appRest';
 import { applyEdits, changesFor, keepPatch, listOf, movedText, opAdd, opMove, opSwap } from '../src/workout/edits';
 import { toV2 } from '../src/program/builder';
 
+// "How do you feel today?" opens at Start once a day (launch look): skip it.
+const skipFeel = async () => {
+  const s = screen.queryByTestId('feel-skip');
+  if (s) await fireEvent.press(s);
+};
+
+
 // Build 2 (Nheil, 2026-12-05): today-only edits in a workout + "Keep these for next …?" at
 // End, + in focus, the ☰ list with hold-and-drag, "Your order" before a workout (saved
 // right away, with Undo), and the one-time tip.
@@ -143,6 +150,7 @@ describe('editing during a workout', () => {
     await press('wk-seg-routines');
     await press('wk-r-a');
     await press('wk-r-start');
+    await skipFeel();
     await advance(2600);
     return store;
   }
@@ -219,6 +227,7 @@ describe('editing during a workout', () => {
     await press('wk-seg-routines');
     await press('wk-r-a');
     await press('wk-r-start');
+    await skipFeel();
     await advance(2600);
     expect(screen.queryByTestId('tip-island')).toBeNull();
     // Holding the lift's name is a shortcut to the same list.

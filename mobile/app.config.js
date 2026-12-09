@@ -10,7 +10,7 @@ module.exports = {
     version: '0.1.0',
     orientation: 'portrait',
     icon: './assets/icon.png',
-    userInterfaceStyle: 'automatic',
+    userInterfaceStyle: 'dark',
     backgroundColor: '#0B0C0E',
     ios: {
       supportsTablet: false,

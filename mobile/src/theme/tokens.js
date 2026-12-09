@@ -18,6 +18,16 @@ export const plates = {
   legs: '#e0a800',
 };
 
+// Launch look (Nheil, 2026-12-09): pure black, dark only, Volt lime as the ONE accent
+// (main button, done sets, new best, Up next, active tab, rest). No plate/day colours,
+// no bloom. Data colours only: gains green, drops red.
+export const DARK_ONLY = true;
+export const volt = '#C6F432';
+// No designated colours for program days (Nheil, 2026-12-09): every day, block and
+// preset that used to carry a plate colour gets this one neutral chalk instead. The saved
+// day colour (program.days[].c) stays in the data for the HTML app; Kinbar ignores it.
+export const DAY_INK = '#F2F2EE';
+
 export const colors = {
   dark: {
     bg: '#000000', // true black (Nheil, 2026-12-02); Iron stays the brand / icon colour
@@ -38,6 +48,19 @@ export const colors = {
     focus: '#8FB4FF',
     overlay: 'rgba(0,0,0,0.6)',
     chrome: [brand.chromeTop, brand.chromeBottom],
+    // Launch look tokens (shared by every tab that moves to the launch look).
+    accent: volt, // fills: main pill, done-set tick, NEW BEST
+    onAccent: '#0B1200', // text / icons on a lime fill
+    accentText: volt, // lime text and thin lines (dark only; ink in light)
+    accentSoft: 'rgba(198,244,50,0.10)', // done-set chip, reward card fill
+    accentLine: 'rgba(198,244,50,0.40)', // done-set chip, reward card border
+    line: 'rgba(255,255,255,0.16)', // outline circles and pills
+    lineSoft: 'rgba(255,255,255,0.08)', // segmented control border, track
+    fill: 'rgba(255,255,255,0.06)', // quiet fills (segmented bg, selected row)
+    fillOn: 'rgba(255,255,255,0.12)', // selected segment
+    sheet: '#16171A', // sheets and the tab pill
+    gain: '#3ECF6E',
+    drop: '#FF4D4D',
   },
   light: {
     bg: brand.chalk,
@@ -58,6 +81,19 @@ export const colors = {
     focus: '#2A63D4',
     overlay: 'rgba(11,12,14,0.45)',
     chrome: [brand.chromeBottom, brand.graphite],
+    // Light mode is after launch. Lime stays a FILL only, with ink content (light lime rule).
+    accent: volt,
+    onAccent: brand.iron,
+    accentText: brand.iron,
+    accentSoft: 'rgba(198,244,50,0.22)',
+    accentLine: 'rgba(11,12,14,0.35)',
+    line: 'rgba(0,0,0,0.16)',
+    lineSoft: 'rgba(0,0,0,0.08)',
+    fill: 'rgba(0,0,0,0.05)',
+    fillOn: '#ffffff',
+    sheet: '#F3F4F6',
+    gain: '#1E7D45',
+    drop: '#C4231C',
   },
 };
 

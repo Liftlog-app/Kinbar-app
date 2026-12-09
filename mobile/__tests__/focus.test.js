@@ -4,6 +4,13 @@ import { createStore, STORAGE_KEY } from '../src/data';
 import { resetRestTimer } from '../src/workout/appRest';
 import { colors } from '../src/theme/tokens';
 
+// "How do you feel today?" opens at Start once a day (launch look): skip it.
+const skipFeel = async () => {
+  const s = screen.queryByTestId('feel-skip');
+  if (s) await fireEvent.press(s);
+};
+
+
 // Workout v2 (Nheil, 2026-12-03): a cleaner overview, Start → 2 s countdown → focus mode
 // with only the exercises, ✕ leaves focus without ending the workout, a one-line mini bar
 // above the tab bar on other tabs, "Start workout again" on a done day, and Home's
@@ -78,12 +85,14 @@ describe('Start → countdown → focus mode', () => {
     const store = await openApp();
     await openWorkoutTab();
     await fireEvent.press(screen.getByTestId('start'));
+    await skipFeel();
     expect(store.get().sessions[ID].live).toBe(true);
     expect(screen.getByTestId('focus')).toBeTruthy();
     expect(screen.getByTestId('countdown-n').props.children).toBe('2');
     // The day's corner bloom shows only now that the workout is live.
-    expect(screen.getByTestId('glow-focus')).toBeTruthy();
-    expect(screen.getByTestId('glow-day')).toBeTruthy();
+    // Launch look (2026-12-09): no colour bloom behind focus or the day.
+    expect(screen.queryByTestId('glow-focus')).toBeNull();
+    expect(screen.queryByTestId('glow-day')).toBeNull();
     // Focus shows only the exercises: no day strip, no readiness inside it.
     expect(screen.getByTestId('page-0').props.accessibilityLabel).toMatch(/^Exercise 1 of \d+\. Show all lifts$/);
     await advance(1000);
@@ -98,6 +107,7 @@ describe('Start → countdown → focus mode', () => {
     const store = await openApp();
     await openWorkoutTab();
     await fireEvent.press(screen.getByTestId('start'));
+    await skipFeel();
     await advance(2600);
     await fireEvent.press(screen.getByTestId('focus-exit'));
     expect(screen.queryByTestId('focus')).toBeNull();
@@ -114,6 +124,7 @@ describe('Start → countdown → focus mode', () => {
     const store = await openApp();
     await openWorkoutTab();
     await fireEvent.press(screen.getByTestId('start'));
+    await skipFeel();
     await advance(2600);
     await fireEvent.press(screen.getByTestId('end-top'));
     expect(screen.getByTestId('focus')).toBeTruthy(); // first tap only arms
@@ -130,6 +141,7 @@ describe('Mini bar', () => {
     await openWorkoutTab();
     expect(screen.queryByTestId('mini-bar')).toBeNull();
     await fireEvent.press(screen.getByTestId('start'));
+    await skipFeel();
     await advance(2600);
     await leave('r-0-0', '5'); // reps for a set start the rest timer
     await fireEvent.press(screen.getByTestId('focus-exit'));
@@ -152,6 +164,7 @@ describe('Mini bar', () => {
     await openApp();
     await openWorkoutTab();
     await fireEvent.press(screen.getByTestId('start'));
+    await skipFeel();
     await advance(2600);
     await fireEvent.press(screen.getByTestId('focus-exit'));
     // From another tab and from the Workout list (both reopen the day afresh).
@@ -185,6 +198,7 @@ describe('Done day', () => {
     expect(screen.queryByTestId('start')).toBeNull();
     expect(screen.getByTestId('meta-line').props.children).toMatch(/^1 of \d+ sets · 50 min$/);
     await fireEvent.press(screen.getByTestId('start-again'));
+    await skipFeel();
     const s = store.get().sessions[ID];
     expect(s.live).toBe(true);
     expect(s.ex['Bench press']).toHaveLength(1);
@@ -209,8 +223,11 @@ describe('Home', () => {
     expect(screen.queryByTestId('hero-start')).toBeNull();
     await fireEvent.press(screen.getByTestId('orb'));
     await fireEvent.press(screen.getByTestId('chip-today'));
+    await skipFeel();
     await fireEvent.press(screen.getByTestId('orb-open'));
+    await skipFeel();
     await fireEvent.press(screen.getByTestId('start'));
+    await skipFeel();
     await act(async () => {});
     expect(await screen.findByTestId('focus')).toBeTruthy();
     expect(screen.getByTestId('countdown')).toBeTruthy();
@@ -222,6 +239,7 @@ describe('Workout v3 (Nheil, 2026-12-03)', () => {
     const store = await openApp();
     await openWorkoutTab();
     await fireEvent.press(screen.getByTestId('start'));
+    await skipFeel();
     await advance(600);
     expect(screen.getByTestId('countdown-n').props.children).toBe('2');
     // Spam back (Android back closes focus) mid-countdown.

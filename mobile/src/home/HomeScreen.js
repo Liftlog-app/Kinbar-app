@@ -144,7 +144,8 @@ export function HomeScreen({ now = () => Date.now() }) {
             opacity: scrollY.interpolate({ inputRange: [0, pageH * 0.8], outputRange: [1, 0], extrapolate: 'clamp' }),
           }}
         >
-          <Glow color={hero.color} inner={t.mode === 'dark' ? 0.5 : 0.2} mid={t.mode === 'dark' ? 0.16 : 0.06} midAt={0.42} fade={0.7} cy={0.4} breathe />
+          {/* White only on Home (Nheil, 2026-12-09: no red). */}
+          <Glow color={t.colors.text} inner={t.mode === 'dark' ? 0.5 : 0.2} mid={t.mode === 'dark' ? 0.16 : 0.06} midAt={0.42} fade={0.7} cy={0.4} breathe />
         </Animated.View>
       ) : null}
       <Animated.ScrollView
@@ -184,7 +185,7 @@ export function HomeScreen({ now = () => Date.now() }) {
             style={{ alignSelf: 'center', marginTop: open ? 0 : t.space.xl, height: open ? orbSize * 0.62 : orbSize, width: orbSize, alignItems: 'center', justifyContent: 'center' }}
           >
             <View style={{ transform: [{ scale: open ? 0.62 : 1 }] }}>
-              <Orb size={orbSize} color={live ? hero.color : t.colors.text} tinted={!!live} light={t.mode !== 'dark'} halo={t.mode === 'dark' ? 1 : 0.5} />
+              <Orb size={orbSize} color={t.colors.text} tinted={false} light={t.mode !== 'dark'} halo={t.mode === 'dark' ? 1 : 0.5} />
             </View>
           </Pressable>
 

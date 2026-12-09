@@ -1,4 +1,5 @@
 import { createCoach as createCore } from './core';
+import { DAY_INK } from '../theme/tokens';
 import { hooks } from '../program/builder';
 import { isRoutineKey, routineFor, routinePlan } from '../routines/logic';
 
@@ -23,6 +24,8 @@ export function createCoach(ctx = {}) {
   // ctx.html: the HTML app's own answers (coach.test.js compares the two apps).
   const curW = (p) => (ctx.html ? null : waitWeek(core, p));
   core = createCore({ ...ctx, hooks: { ...hooks, planFor, curW } });
+  // Kinbar gives program days no colour of their own (launch look, 2026-12-09).
+  if (!ctx.html) core.dayColor = () => DAY_INK;
   const sessionDoc = core.sessionDoc;
   core.sessionDoc = (ex) => {
     const out = sessionDoc(ex);

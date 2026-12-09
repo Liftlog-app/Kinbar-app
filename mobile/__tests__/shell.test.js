@@ -62,17 +62,13 @@ describe('S2 app shell', () => {
     }
   });
 
-  test('More keeps the appearance switch and it changes the theme', async () => {
+  test('dark only at launch (Nheil, 2026-12-09): no appearance switch, black background', async () => {
     await render(<App />);
     await fireEvent.press(await screen.findByTestId('tab-More'));
-    const light = await screen.findByRole('radio', { name: 'Light' });
-    await fireEvent.press(light);
-    expect(screen.getByRole('radio', { name: 'Light' }).props.accessibilityState.checked).toBe(true);
-    // Light mode: screen background is Chalk; dark mode: true black.
-    const bg = () => StyleSheet.flatten(screen.getByTestId('screen-More').props.style).backgroundColor;
-    expect(bg()).toBe('#FFFFFF');
-    await fireEvent.press(screen.getByRole('radio', { name: 'Dark' }));
-    expect(bg()).toBe('#000000');
+    await screen.findByTestId('screen-More');
+    expect(screen.queryByRole('radio', { name: 'Light' })).toBeNull();
+    const bg = StyleSheet.flatten(screen.getByTestId('screen-More').props.style).backgroundColor;
+    expect(bg).toBe('#000000');
   });
 
   test('navigation theme uses the Kinbar tokens in both modes', () => {

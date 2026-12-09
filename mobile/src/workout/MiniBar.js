@@ -10,7 +10,7 @@ import { restView, useRestState } from './rest';
 import { openFocus, openWorkoutDay, useFocus } from './nav';
 
 // The running workout, inside the floating tab bar (Nheil, 2026-12-03, option B): a
-// pulsing dot in the day's colour, the workout clock (or a red "Rest m:ss" while
+// pulsing lime dot, the workout clock (or "Rest m:ss" and the day while
 // resting) and a hairline of sets logged, then a thin divider before the tab icons.
 // Tap it to go back into focus mode. Nothing shows when no workout is running.
 export function MiniBar({ onOpen, now = () => Date.now(), restTimer }) {
@@ -64,7 +64,7 @@ export function MiniBar({ onOpen, now = () => Date.now(), restTimer }) {
 
   if (!live || focus.open) return null;
   const id = liveEntry[0];
-  const color = coach.dayColor(live.s);
+  const color = t.colors.accent; // launch look: lime, never the day's colour
   const v = restView(R, now());
   const resting = v.running || v.alarm;
   const age = Math.max(0, Math.floor((now() - live.start) / 1000));
@@ -95,7 +95,7 @@ export function MiniBar({ onOpen, now = () => Date.now(), restTimer }) {
               height: 8,
               borderRadius: 4,
               backgroundColor: color,
-              boxShadow: `0 0 8px ${color}`,
+              boxShadow: '0 0 0 4px rgba(198,244,50,0.16)',
               opacity: pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 0.35] }),
               transform: [{ scale: pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 0.8] }) }],
             }}
@@ -104,10 +104,13 @@ export function MiniBar({ onOpen, now = () => Date.now(), restTimer }) {
             variant="bodyStrong"
             testID="mini-clock"
             numberOfLines={1}
-            style={{ fontVariant: ['tabular-nums'], color: resting ? t.colors.danger : t.colors.text }}
+            style={{ fontVariant: ['tabular-nums'], color: t.colors.text }}
           >
             {right}
           </Text>
+          {resting ? (
+            <Text variant="caption" numberOfLines={1} style={{ color: t.colors.hint, fontSize: 13, maxWidth: 80 }}>{live.dn || ''}</Text>
+          ) : null}
         </View>
         {prog != null ? (
           <View style={{ position: 'absolute', left: 12, right: 14, bottom: 6, height: 2, borderRadius: 1, backgroundColor: t.mode === 'dark' ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.08)' }}>
