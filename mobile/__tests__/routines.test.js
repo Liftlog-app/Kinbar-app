@@ -157,10 +157,23 @@ describe('Build my own routine', () => {
     await fireEvent.changeText(screen.getByTestId('r-0-0'), '10');
     await press('end-top');
     await press('end-top');
-    expect(store.get().sessions[id]).toMatchObject({ live: false, ex: { 'Barbell curl': [expect.objectContaining({ w: 60, r: 10 })] } });
+    expect(store.get().sessions[id + '_2']).toMatchObject({ live: false, ex: { 'Barbell curl': [expect.objectContaining({ w: 60, r: 10 })] } });
     // A routine has no weeks and no day picker.
     expect(screen.getByTestId('week-line').props.children).toBe('Routine · last done today');
     expect(screen.queryByTestId('wk-save-sheet')).toBeNull(); // a saved routine isn't asked again
+    // Repeat it any time (Nheil, 2026-12-09): ready again at once, nothing logged.
+    await press('finish-done');
+    expect(screen.getByTestId('start')).toBeTruthy();
+    expect(screen.queryByTestId('start-again')).toBeNull();
+    await press('start');
+    await skipFeel();
+    await advance(2500);
+    expect(screen.getByTestId('w-0-0').props.value).toBe('');
+    expect(store.get().sessions[id]).toMatchObject({ live: true, ex: {} });
+    expect(store.get().sessions[id + '_2'].ex['Barbell curl'][0]).toMatchObject({ w: 60, r: 10 }); // first run kept
+    await press('end-top');
+    await press('end-top');
+    expect(store.get().sessions[id]).toBeUndefined(); // nothing logged, nothing saved
     await press('wk-back');
     expect(screen.getByTestId(`wk-r-${r.id}`)).toBeTruthy();
   });
