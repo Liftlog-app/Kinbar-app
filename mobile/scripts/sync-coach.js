@@ -73,6 +73,9 @@ const HOOKS = [
   ['function nextDay(){', 'function nextDay(){const __n=__hook(\'nextDay\',iso(today()));if(__n)return __n;'],
   // Kinbar (2026-12-06): the program waits for you. null = the HTML app's calendar week.
   ['function curW(){', 'function curW(){const __c=__hook(\'curW\');if(__c)return __c;'],
+  // Kinbar (2026-12-09): routines repeat any time. A routine's run today is its live one,
+  // else a fresh key; finished runs keep their own keys. null for every program day.
+  ['const sidFor=(date,k)=>{', 'const sidFor=(date,k)=>{const __s=__hook(\'sidFor\',date,k);if(__s)return __s;'],
 ];
 function hook(code) {
   for (const [from, to] of HOOKS) {

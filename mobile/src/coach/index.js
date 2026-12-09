@@ -23,7 +23,14 @@ export function createCoach(ctx = {}) {
   const planFor = (p, k, wk) => (isRoutineKey(k) ? routinePlan(core.__data(), k) : hooks.planFor(p, k, wk));
   // ctx.html: the HTML app's own answers (coach.test.js compares the two apps).
   const curW = (p) => (ctx.html ? null : waitWeek(core, p));
-  core = createCore({ ...ctx, hooks: { ...hooks, planFor, curW } });
+  // Routines repeat any time (Nheil, 2026-12-09): today's run of a routine is the live one,
+  // else its plain key (finished runs move to "<id>_2", "_3" … at End and stay in History).
+  const sidFor = (p, date, k) => {
+    if (ctx.html || !isRoutineKey(k)) return null;
+    const ss = core.__data().sessions || {};
+    return Object.keys(ss).find((id) => ss[id] && ss[id].date === date && ss[id].s === k && ss[id].live === true) || `${date}_${k}`;
+  };
+  core = createCore({ ...ctx, hooks: { ...hooks, planFor, curW, sidFor } });
   // Kinbar gives program days no colour of their own (launch look, 2026-12-09).
   if (!ctx.html) core.dayColor = () => DAY_INK;
   const sessionDoc = core.sessionDoc;

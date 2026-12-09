@@ -435,9 +435,22 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
   async function start() {
     flush();
     setFlash('');
+    // A routine finished today (before routines moved their runs at End) starts as a new
+    // workout with nothing logged; the finished run moves to its own key. Program days keep
+    // reopening today's session (Start workout again = carry on).
+    if (routine && saved && saved.end && !saved.live) {
+      await store.putSession(againId(data.sessions, id), saved);
+      await store.delSession(id);
+      setExtras((all) => ({ ...all, [id]: {} }));
+      setPend({});
+      setSel({});
+      setLogged(null);
+      coach.set({ data: store.get() });
+    }
     await startWorkout(store, coach, now());
   }
 
+  const endedKey = useRef(null); // where End saved the workout
   async function end() {
     if (armed !== 'end') {
       setArmed('end');
@@ -462,7 +475,18 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
     if (askKeep) setKeep({ rows: ch.rows, final: ch.final, wk: coach.wkOf(coach.vW()), title: `Keep these for next ${dn}?` });
     if (!d) return;
     const ended = endDoc(d, now());
-    if (ended) await store.putSession(id, ended);
+    endedKey.current = id;
+    if (ended && routine && !routine.temp) {
+      // Routines repeat any time (Nheil, 2026-12-09): the finished run gets its own key and
+      // stays in History, so the routine is ready again at once with nothing logged.
+      endedKey.current = againId(store.get().sessions, id);
+      await store.putSession(endedKey.current, ended);
+      await store.delSession(id);
+      setExtras((all) => ({ ...all, [id]: {} }));
+      setPend({});
+      setSel({});
+      setLogged(null);
+    } else if (ended) await store.putSession(id, ended);
     else await store.delSession(id);
     // The finish summary (launch look): shown over the overview until Done.
     if (ended) setFinish(finishModel(coach, data, id, ended, setsTotal));
@@ -697,11 +721,12 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
     if (!kp || !yes) return;
     const patch = keepPatch(coach, data, k, kp.wk, kp.final, kp.rows);
     if (patch) await store.putProfile(patch);
-    const cur = store.get().sessions[id];
+    const sid = endedKey.current || id; // a routine run moved to its own key at End
+    const cur = store.get().sessions[sid];
     if (cur && cur.ed) {
       const doc = { ...cur };
       delete doc.ed;
-      await store.putSession(id, doc);
+      await store.putSession(sid, doc);
     }
     setFlash((f) => (f ? `${f} · changes kept for next time` : 'Changes kept for next time'));
   }
@@ -1673,6 +1698,13 @@ function ListChip({ n, of, color, glow, onPress, testID }) {
 // The older screen tests type straight into the old set table; jest.setup.js turns it on
 // with this global (the launch-look tests turn it off). The app never shows it.
 const legacyTable = () => !!globalThis.__kinbarDetailsOpen;
+
+// "<date>_r-<id>_2", "_3", …: where a finished routine run moves when it's started again.
+function againId(sessions, id) {
+  let n = 2;
+  while (sessions[`${id}_${n}`]) n++;
+  return `${id}_${n}`;
+}
 
 // The countdown's ring of 60 quiet ticks (every 5th one longer), drawn once; the lime
 // arc and its head sweep over it.

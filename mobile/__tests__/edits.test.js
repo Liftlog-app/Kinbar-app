@@ -200,8 +200,8 @@ describe('editing during a workout', () => {
     expect(rows.length).toBe(3);
     await press('keep-keep');
     expect(store.get().profile.routines[0].ex).toEqual([R('Barbell curl', 4), R('Cable fly'), R('Hammer curl'), R('Triceps pushdown')]);
-    expect(store.get().sessions[ID].ed).toBeUndefined();
-    expect(store.get().sessions[ID].live).toBe(false);
+    expect(store.get().sessions[ID + '_2'].ed).toBeUndefined(); // the run moved to its own key
+    expect(store.get().sessions[ID + '_2'].live).toBe(false);
     expect(screen.queryByTestId('keep-island')).toBeNull();
   });
 
@@ -218,8 +218,9 @@ describe('editing during a workout', () => {
     expect(screen.getByTestId('keep-row-0').props.children[1].props.children).toBe('Triceps pushdown moved to 1st');
     await press('keep-today');
     expect(store.get().profile.routines[0].ex.map((e) => e.n)).toEqual(['Barbell curl', 'Triceps pushdown', 'Hammer curl']);
-    // The finished workout still shows today's order.
-    expect(screen.getByTestId('ex-0').props.accessibilityLabel).toMatch(/^1\. Triceps pushdown/);
+    // The routine is ready again in its own order; the finished run keeps today's order.
+    expect(screen.getByTestId('ex-0').props.accessibilityLabel).toMatch(/^1\. Barbell curl/);
+    expect(store.get().sessions[ID + '_2'].ed.list[0].n).toBe('Triceps pushdown');
   });
 
   test('the tip never comes back, and a workout with no edits ends without the question', async () => {
@@ -238,7 +239,7 @@ describe('editing during a workout', () => {
     await fireEvent.changeText(screen.getByTestId('r-0-0'), '12');
     await press('end-top');
     await press('end-top');
-    expect(store.get().sessions[ID].live).toBe(false);
+    expect(store.get().sessions[ID + '_2'].live).toBe(false);
     expect(screen.queryByTestId('keep-island')).toBeNull();
   });
 });
