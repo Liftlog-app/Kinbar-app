@@ -45,6 +45,17 @@ Before building anything, say how it fits this loop. If it doesn't fit, it waits
 7. **Your data is yours.** On the phone, works offline, no ads, no tracking, export any time.
 8. **Glass only for floating things** (tab bar, mini bar, sheets); content stays flat.
 
+### Launch look (Nheil, 2026-12-09)
+
+Kinbar launches in the style being drafted now in "Give Kinbar's style more pop" (renders in `open-style/accent/` and `open-style/body-log/`):
+
+- **Pure black background** in dark mode (off-white in light mode). No colour bloom or glow behind screens.
+- **Volt lime `#C6F432` is the one accent colour.** It marks the main button on each screen and reward states: set logged, done sets, progress line, new records. Everything else is chalk white and grey.
+- **Data colours only where they mean something:** gains green, drops red, pain red.
+- **Light mode:** lime only as a fill (button, ✓ circle) with dark ink content; never lime text or thin lime lines on a light background.
+- Current fonts and layout stay (Barlow, thin condensed numbers, white pills become lime only for the main action). Glass stays on floating chrome only.
+- Not final yet: the exact focus-screen layout (v2/v3 renders) and the body model look; they follow these rules.
+
 ## 5. v1 features, tab by tab (as of kinbar-dev-81)
 
 Three tabs: **Home · Workout · More**. A floating glass tab bar with a sliding bubble; swipe between tabs. While a workout runs, the bar shows a mini timer (day, clock, rest countdown).
@@ -167,6 +178,7 @@ Rough time: 2–3 weeks of building, then the 14-day test.
 
 - 2026-12-09 · **Lean v1:** launch with S14 Body, S17 Settings/export and S20b smoothness. S12, S15–S16 Lift Rank, S18 accounts and S19 analytics come after launch.
 - 2026-12-09 · **For everyone equally:** no single main user; beginners get defaults, experienced lifters get depth behind Advanced.
+- 2026-12-09 · **Launch look:** pure black + Volt lime accent (the style in drafting), no colour bloom. See "Launch look" under section 4.
 
 ## 12. Open questions
 
@@ -174,10 +186,9 @@ Each has a recommended answer. Decided answers move into the sections above.
 
 | # | Question | Recommended |
 |---|---|---|
-| 3 | UI style: 1 current + glass accents, 2 instrument panel, 3 bold editorial, 4 chalk & iron (or full TikTok glass)? | 1, current + glass accents |
 | 4 | Keep light mode at launch? | Yes, it's built; drop only if the chosen style can't do it well |
 | 5 | Accounts and sync before or after launch? | After; export file meanwhile |
 | 6 | iPhone at launch or Android only? | Android only, iPhone after Play launch |
 | 7 | App ID: update old Lift Log (`com.nheil.liftlog`) or start fresh (`com.nheil.kinbar`)? | Fresh, with an import file for old data |
 | 8 | Usage analytics at launch? | No; Play Console + tester feedback first |
-| 9 | Plate colours per day (Push red, etc.): keep? | Keep in Workout only, never as dots elsewhere |
+| 9 | Plate colours per day (Push red, etc.): keep at all with the lime style? | Drop as screen colours; keep at most as a small day label |
