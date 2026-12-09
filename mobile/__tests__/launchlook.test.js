@@ -182,8 +182,10 @@ describe('one-tap logging in focus', () => {
     expect(screen.getByTestId('vs-last-0').props.children).toBe(`▲ ${w + 10 - 185} lb more than last time`);
     expect(screen.getByTestId('sub-0').props.children[0]).toMatch(/^Set 2 of 4 · rest first$/);
     expect(screen.getByTestId('logged-0')).toHaveTextContent(/@ 8/);
-    await press('edit-sets-0'); // the folded table opens on demand
-    expect(screen.getByTestId('e-0-0').props.value).toBe('8');
+    // Under the logger: only warm-ups and plates, folded; no set table.
+    await press('edit-sets-0');
+    expect(screen.getByTestId('plates-0')).toBeTruthy();
+    expect(screen.queryByTestId('e-0-0')).toBeNull();
     await advance(1300); // autosave
     const set = store.get().sessions[ID].ex['Bench press'][0];
     expect(set).toMatchObject({ w: w + 10, r: +reps, e: 8 });
