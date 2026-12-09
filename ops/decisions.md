@@ -2,6 +2,8 @@
 
 Newest first. Each entry: date, decision, why.
 
+- **2026-12-09 · Lean v1 (Nheil).** The first Play Store version ships without Builder part 2 (S12), Lift Rank (S15–S16), accounts/sync (S18) and usage analytics (S19); they come as updates. Replaces "Lift Rank is a launch Must" (2026-12-01). Why: gets the core loop to testers soonest. See `ops/PRD.md`.
+
 - **2026-12-01 · Saturday weekly team cycle paused (Nheil)** until a good portion of the Expo rebuild is done. The weekday rebuild runs continue. The domain + email setup kit (roadmap item 3) waits with it.
 - **2026-12-01 · Rebuild Kinbar in Expo, in small daily steps (Nheil).** One step per weekday run from `ops/rebuild-plan.md`, each ending in a PR Nheil merges; commit and push often so a run cut off by usage limits loses little. HTML app frozen except bug fixes until the switch-over. Why: prototype scorecard 23 vs 15; small runs fit usage limits and keep reviews easy.
 - **2026-12-01 · Mobbin is the UI reference (Nheil).** Designer looks up how shipped apps handle a pattern on Mobbin before redesigning, cites references, and builds in Kinbar's own look. Patterns, never copies of another app's screens or branding.

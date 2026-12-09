@@ -1,10 +1,10 @@
 # Kinbar PRD (what we're building and why)
 
-Owner: Nheil · Last updated: 2026-12-08 · Replaces the 2026-12-01 PRD doc
+Owner: Nheil · Last updated: 2026-12-09 · Replaces the 2026-12-01 PRD doc
 
 **How to use this page:** when you have a new idea, check it against sections 3 and 4. If it doesn't fit the core loop or breaks a principle, it goes to the Ideas list on the [design board](https://claude.ai/artifact/Dg9P1EXU22BCSX8Tb9CT8Z), not into the app. The *how and when* lives in `ops/rebuild-plan.md` and `ops/launch-checklist.md`; this page is the *what and why*.
 
-Items marked **❓ Open** are not decided yet. They are collected in section 11.
+Items marked **❓ Open** are not decided yet. They are collected in section 12.
 
 ---
 
@@ -86,11 +86,11 @@ Three tabs: **Home · Workout · More**. A floating glass tab bar with a sliding
 
 ## 6. After launch (not v1)
 
-Proposed; ❓ Open until Nheil confirms which of these move into v1.
+Decided 2026-12-09 (Lean v1): none of these ship at launch; they come as updates.
 
 - **Program Builder part 2 (S12):** copy/repeat weeks, supersets, custom exercises, volume warnings, share by QR.
-- **Lift Rank (S15–S16):** percentile per lift vs gym lifters. Was a launch Must on 2026-12-01; proposed to move after launch.
-- **Accounts and cloud sync (S18):** Supabase sign-in. Proposed after launch; the export file covers lost phones meanwhile.
+- **Lift Rank (S15–S16):** percentile per lift vs gym lifters. Was a launch Must on 2026-12-01; moved after launch 2026-12-09.
+- **Accounts and cloud sync (S18):** Supabase sign-in. After launch; the export file covers lost phones meanwhile.
 - **Usage analytics (S19)** and **Pro subscription** (free at launch is decided).
 - **Ideas queue:** Kin Mode (two lifters, one phone), "Why this weight?", import from Strong/Hevy, Comeback mode, PR share cards, PR forecast, Only got X minutes, Cut coach, plan tweak chips, AI program import (Pro).
 - **iPhone app.** Android (Google Play) first. ❓ Open (timing)
@@ -136,13 +136,13 @@ The old Lift Log HTML app is being rebuilt as the Expo app in `mobile/`. Full st
 | S5–S8 | Workout: logging, rest timer, warm-ups/plates/ghost/swaps, readiness/plateau/pain | ✅ Done (PRs 21–24) |
 | S9 | Home | ✅ Done (PR 25), since redesigned as the orb Home |
 | S10–S11 | Program + Builder 2.0 part 1 | ✅ Done (PRs 26, 28), since simplified to guided setup + magazine pages |
-| S12 | Builder part 2 | ⏸ Paused · proposed after launch |
+| S12 | Builder part 2 | ⏸ After launch |
 | S13 | History | ✅ Done (PR 53, kinbar-dev-81) |
 | S14 | Body (pain log, bodyweight) | ⏸ Paused · v1 |
-| S15–S16 | Lift Rank data + screen | ⏸ Paused · ❓ v1 or later |
+| S15–S16 | Lift Rank data + screen | ⏸ After launch |
 | S17 | Settings: units, plates, backup/restore/export, About | ⏸ Paused · v1 (units done) |
-| S18 | Accounts and sync | ⏸ Paused · ❓ v1 or later |
-| S19 | Usage analytics | ⏸ Paused · ❓ v1 or later |
+| S18 | Accounts and sync | ⏸ After launch |
+| S19 | Usage analytics | ⏸ After launch |
 | S20 | Move old Lift Log data in | ⏸ Paused · depends on the app ID choice |
 | S20b | Smoothness pass | ⏸ Required before upload |
 | S21 | Switch-over to release builds | ⏸ Needs Nheil (signing key, app ID) |
@@ -153,7 +153,7 @@ Polish work done outside the S-steps: floating glass tab bar, routines, focus sc
 
 From `ops/launch-checklist.md` (Google Play, Android first).
 
-1. **Decisions** (Nheil): name Kinbar ✅, free at launch ✅, which steps wait ❓, app ID ❓.
+1. **Decisions** (Nheil): name Kinbar ✅, free at launch ✅, which steps wait ✅ (Lean v1), app ID ❓.
 2. **Finish the app:** core-loop friction items, Settings with export, Body, empty states, disclaimer.
 3. **Smoothness pass:** measure, fix, write before/after numbers.
 4. **Quality checks:** two phones, offline, update-over-install, notifications, accessibility.
@@ -163,14 +163,17 @@ From `ops/launch-checklist.md` (Google Play, Android first).
 
 Rough time: 2–3 weeks of building, then the 14-day test.
 
-## 11. Open questions
+## 11. Decisions made here
+
+- 2026-12-09 · **Lean v1:** launch with S14 Body, S17 Settings/export and S20b smoothness. S12, S15–S16 Lift Rank, S18 accounts and S19 analytics come after launch.
+
+## 12. Open questions
 
 Each has a recommended answer. Decided answers move into the sections above.
 
 | # | Question | Recommended |
 |---|---|---|
 | 1 | Main user: intermediate lifter, 3–6 days a week? | Yes |
-| 2 | Which S-steps are v1? | v1: S14 Body, S17 Settings/export, S20b smoothness. After launch: S12, S15–16 Lift Rank, S18 accounts, S19 analytics |
 | 3 | UI style: 1 current + glass accents, 2 instrument panel, 3 bold editorial, 4 chalk & iron (or full TikTok glass)? | 1, current + glass accents |
 | 4 | Keep light mode at launch? | Yes, it's built; drop only if the chosen style can't do it well |
 | 5 | Accounts and sync before or after launch? | After; export file meanwhile |
