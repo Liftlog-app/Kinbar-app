@@ -4,7 +4,7 @@ Owner: Nheil · Last updated: 2026-12-09 · Replaces the 2026-12-01 PRD doc
 
 **How to use this page:** when you have a new idea, check it against sections 3 and 4. If it doesn't fit the core loop or breaks a principle, it goes to the Ideas list on the [design board](https://claude.ai/artifact/Dg9P1EXU22BCSX8Tb9CT8Z), not into the app. The *how and when* lives in `ops/rebuild-plan.md` and `ops/launch-checklist.md`; this page is the *what and why*.
 
-Items marked **❓ Open** are not decided yet. They are collected in section 12.
+Decisions are logged in section 11; anything still undecided goes in section 12.
 
 ---
 
@@ -52,6 +52,7 @@ Kinbar launches in the style being drafted now in "Give Kinbar's style more pop"
 - **Pure black background.** Dark only at launch; light mode (off-white) comes as an update. No colour bloom or glow behind screens.
 - **Volt lime `#C6F432` is the one accent colour.** It marks the main button on each screen and reward states: set logged, done sets, progress line, new records. Everything else is chalk white and grey.
 - **Data colours only where they mean something:** gains green, drops red, pain red.
+- **No day colours** (Push red, Pull blue, Legs yellow are dropped everywhere; days are told apart by name).
 - **Light mode (after launch):** lime only as a fill (button, ✓ circle) with dark ink content; never lime text or thin lime lines on a light background.
 - Current fonts and layout stay (Barlow, thin condensed numbers, white pills become lime only for the main action). Glass stays on floating chrome only.
 - Not final yet: the exact focus-screen layout (v2/v3 renders) and the body model look; they follow these rules.
@@ -180,14 +181,11 @@ Rough time: 2–3 weeks of building, then the 14-day test.
 - 2026-12-09 · **Lean v1:** launch with S14 Body, S17 Settings/export and S20b smoothness. S12, S15–S16 Lift Rank, S18 accounts and S19 analytics come after launch.
 - 2026-12-09 · **For everyone equally:** no single main user; beginners get defaults, experienced lifters get depth behind Advanced.
 - 2026-12-09 · **Launch look:** pure black + Volt lime accent (the style in drafting), no colour bloom. See "Launch look" under section 4.
+- 2026-12-09 · **Day colours dropped:** no plate colours anywhere; days are told apart by name.
 - 2026-12-09 · **Android first:** Google Play launch, iPhone after.
 - 2026-12-09 · **New app ID `com.nheil.kinbar`:** installs as a new app; old Lift Log users bring data over with an import file.
 - 2026-12-09 · **Dark only at launch:** light mode comes as an update; hide the Appearance switch until then.
 
 ## 12. Open questions
 
-Each has a recommended answer. Decided answers move into the sections above.
-
-| # | Question | Recommended |
-|---|---|---|
-| 9 | Plate colours per day (Push red, etc.): keep at all with the lime style? | Drop as screen colours; keep at most as a small day label |
+None right now. New questions get added here with a recommended answer.
