@@ -49,10 +49,10 @@ Before building anything, say how it fits this loop. If it doesn't fit, it waits
 
 Kinbar launches in the style being drafted now in "Give Kinbar's style more pop" (renders in `open-style/accent/` and `open-style/body-log/`):
 
-- **Pure black background** in dark mode (off-white in light mode). No colour bloom or glow behind screens.
+- **Pure black background.** Dark only at launch; light mode (off-white) comes as an update. No colour bloom or glow behind screens.
 - **Volt lime `#C6F432` is the one accent colour.** It marks the main button on each screen and reward states: set logged, done sets, progress line, new records. Everything else is chalk white and grey.
 - **Data colours only where they mean something:** gains green, drops red, pain red.
-- **Light mode:** lime only as a fill (button, ✓ circle) with dark ink content; never lime text or thin lime lines on a light background.
+- **Light mode (after launch):** lime only as a fill (button, ✓ circle) with dark ink content; never lime text or thin lime lines on a light background.
 - Current fonts and layout stay (Barlow, thin condensed numbers, white pills become lime only for the main action). Glass stays on floating chrome only.
 - Not final yet: the exact focus-screen layout (v2/v3 renders) and the body model look; they follow these rules.
 
@@ -89,7 +89,8 @@ Three tabs: **Home · Workout · More**. A floating glass tab bar with a sliding
 | Feature | Status |
 |---|---|
 | History: month calendar, workout list, workout detail, records, search, delete with Undo | ✅ Built (S13) |
-| Appearance (System / Dark / Light), Units lb/kg with conversion | ✅ Built |
+| Units lb/kg with conversion | ✅ Built |
+| Hide the Appearance switch (dark only at launch) | ⬜ To do |
 | Backup, restore, export file (only safety net while there are no accounts) | ⬜ To do (S17) |
 | Body: pain log with body map + disclaimer, bodyweight tracker | ⬜ To do (S14) |
 | About with credits (exercise photos, fonts) and a "not medical advice" note | ⬜ To do |
@@ -121,7 +122,7 @@ Decided 2026-12-09 (Lean v1): none of these ship at launch; they come as updates
 | Local data | Saved on the phone in the same `{profile, sessions}` shape. Never lose or silently rewrite saved workouts; new fields only, migrations tested. |
 | Privacy | No ad SDKs, no tracking, no selling data. Crash reports from Play Console only. |
 | Safety | "Training guidance, not medical advice"; pain-log disclaimer. |
-| Light and dark | Dark first (true black), light supported. ❓ Open (keep light at launch?) |
+| Dark only at launch | Light mode comes as an update; the Appearance switch is hidden until then (Nheil, 2026-12-09). |
 
 ## 8. Success measures
 
@@ -179,6 +180,7 @@ Rough time: 2–3 weeks of building, then the 14-day test.
 - 2026-12-09 · **Lean v1:** launch with S14 Body, S17 Settings/export and S20b smoothness. S12, S15–S16 Lift Rank, S18 accounts and S19 analytics come after launch.
 - 2026-12-09 · **For everyone equally:** no single main user; beginners get defaults, experienced lifters get depth behind Advanced.
 - 2026-12-09 · **Launch look:** pure black + Volt lime accent (the style in drafting), no colour bloom. See "Launch look" under section 4.
+- 2026-12-09 · **Dark only at launch:** light mode comes as an update; hide the Appearance switch until then.
 
 ## 12. Open questions
 
@@ -186,7 +188,6 @@ Each has a recommended answer. Decided answers move into the sections above.
 
 | # | Question | Recommended |
 |---|---|---|
-| 4 | Keep light mode at launch? | Yes, it's built; drop only if the chosen style can't do it well |
 | 5 | Accounts and sync before or after launch? | After; export file meanwhile |
 | 6 | iPhone at launch or Android only? | Android only, iPhone after Play launch |
 | 7 | App ID: update old Lift Log (`com.nheil.liftlog`) or start fresh (`com.nheil.kinbar`)? | Fresh, with an import file for old data |
