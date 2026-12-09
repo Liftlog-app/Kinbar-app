@@ -190,6 +190,4 @@ Each has a recommended answer. Decided answers move into the sections above.
 
 | # | Question | Recommended |
 |---|---|---|
-| 5 | Accounts and sync before or after launch? | After; export file meanwhile |
-| 8 | Usage analytics at launch? | No; Play Console + tester feedback first |
 | 9 | Plate colours per day (Push red, etc.): keep at all with the lime style? | Drop as screen colours; keep at most as a small day label |
