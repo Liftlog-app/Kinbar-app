@@ -248,7 +248,7 @@ describe('S5 Workout screen', () => {
     // start 15 weeks back: this is week 15, test week (Push A, Legs A, Pull B only)
     await openWorkout({ profile: { start: '2026-08-26', unit: 'lb' }, sessions: {} });
     await fireEvent.press(screen.getByTestId('day-pick'));
-    const chips = screen.getAllByRole('radio').map((c) => c.props.testID);
+    const chips = screen.getAllByRole('radio').map((c) => c.props.testID).filter((id) => /^day-/.test(id));
     expect(chips).toEqual(['day-pushA', 'day-legsA', 'day-pullB']);
   });
 

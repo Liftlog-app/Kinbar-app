@@ -29,3 +29,10 @@ export function alarm() {
   setTimeout(pulse, 370);
   setTimeout(() => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {}), 740);
 }
+
+// Set logged: a firm, satisfying tap. A new best gets the success pattern.
+export function logged(best = false) {
+  if (!enabled) return;
+  if (best) Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+  else Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+}

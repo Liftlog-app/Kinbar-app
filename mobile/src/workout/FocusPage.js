@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { PanResponder, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { Animated, Easing, PanResponder, Pressable, ScrollView, TextInput, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import Svg, { Circle, Line, Text as SvgText } from 'react-native-svg';
 import { useTheme } from '../theme';
@@ -9,15 +9,16 @@ import { fmtNum, stepWeight } from './focusLog';
 
 // Focus mode, one lift per page, in the launch look (Nheil, 2026-12-09): set chips, the
 // pre-filled weight big in the middle with −/+ (tap the number to type), reps with −/+,
-// and one lime "Log set" button in the thumb zone (drawn by the workout screen). After a
-// set: a lime "logged" card with how it compares with last time and an optional
-// "How hard?". When every set is in: the lift's best set (NEW BEST in lime), volume.
+// optional RPE chips, and one lime "Log set" button in the thumb zone (drawn by the workout
+// screen). After a set: a lime "logged" card that pops in, with how it compares with last
+// time, or NEW BEST right away when the set beats every earlier workout. When every set is
+// in: the lift's best set (NEW BEST in lime), volume.
 
 // Set chips: ✓ Set 1 185 × 8 (lime when logged), the one being logged outlined white.
-export function SetChips({ card, sel, valOf, onPick, unit }) {
+export function SetChips({ card, sel, valOf, onPick, onAdd, unit }) {
   const t = useTheme();
   const c = t.colors;
-  const many = card.rows.length > 5;
+  const many = card.rows.length > 4;
   const chips = card.rows.map((row) => {
     const on = row.k === sel;
     const v = valOf(row);
@@ -52,6 +53,23 @@ export function SetChips({ card, sel, valOf, onPick, unit }) {
       </Pressable>
     );
   });
+  if (onAdd) {
+    chips.push(
+      <Pressable
+        key="add"
+        onPress={() => {
+          tap();
+          onAdd();
+        }}
+        accessibilityRole="button"
+        accessibilityLabel="Add a set"
+        testID={`add-set-${card.i}`}
+        style={{ width: 52, height: 52, borderRadius: 16, borderWidth: 1, borderColor: c.lineSoft, alignItems: 'center', justifyContent: 'center' }}
+      >
+        <Ionicons name="add" size={22} color={c.textMuted} />
+      </Pressable>,
+    );
+  }
   return many ? (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }} nestedScrollEnabled>
       {chips}
@@ -61,52 +79,72 @@ export function SetChips({ card, sel, valOf, onPick, unit }) {
   );
 }
 
-// A thin tick arc around the weight: ±4 steps, the current weight at the top, a small
-// ring where last time's weight was. Display only (−/+ and typing change the weight).
-const WeightArc = React.memo(function WeightArc({ w, step, last, width }) {
-  const t = useTheme();
-  const W = Math.min(360, width);
-  const cx = W / 2;
-  const cy = 196;
-  const R = 150;
-  const a0 = Math.PI * 1.1;
-  const a1 = Math.PI * 1.9;
-  const lo = w - 4 * step;
-  const span = 8 * step;
-  const pos = (val) => a0 + (a1 - a0) * Math.max(0, Math.min(1, (val - lo) / span));
-  const ticks = [];
-  for (let i = 0; i <= 40; i++) {
-    const a = a0 + ((a1 - a0) * i) / 40;
+// The weight dial, like a barometer (Nheil, 2026-12-09): a ring of ticks and numbers that
+// turns under a fixed white needle at the top. Dragging turns it with your finger; −/+ and
+// typing swing it to the new weight with a spring. The ring is drawn once around `center`
+// and only rotated (native driver), so it never redraws while it moves.
+const DEG_PER_STEP = 18; // one weight step = 18° of the ring (5 ticks)
+const DIAL_R = 150;
+const DIAL_BOX = (DIAL_R + 26) * 2;
+const DialRing = React.memo(function DialRing({ center, step, last, fontsLoaded }) {
+  const c = DIAL_BOX / 2;
+  const R = DIAL_R;
+  const els = [];
+  // 20 steps around the full ring; the window shows about ±4 of them.
+  for (let i = -50; i < 50; i++) {
+    const a = -Math.PI / 2 + ((i / 5) * DEG_PER_STEP * Math.PI) / 180;
     const big = i % 5 === 0;
     const len = big ? 13 : 7;
-    ticks.push(
-      <Line key={i} x1={cx + Math.cos(a) * R} y1={cy + Math.sin(a) * R} x2={cx + Math.cos(a) * (R - len)} y2={cy + Math.sin(a) * (R - len)} stroke={i <= 20 ? 'rgba(242,242,238,0.85)' : 'rgba(255,255,255,0.14)'} strokeWidth={big ? 1.8 : 1.2} strokeLinecap="round" />,
+    els.push(
+      <Line key={i} x1={c + Math.cos(a) * R} y1={c + Math.sin(a) * R} x2={c + Math.cos(a) * (R - len)} y2={c + Math.sin(a) * (R - len)} stroke={big ? 'rgba(242,242,238,0.8)' : 'rgba(242,242,238,0.32)'} strokeWidth={big ? 1.8 : 1.2} strokeLinecap="round" />,
     );
     if (big) {
-      const v = +(lo + (i / 40) * span).toFixed(2);
-      ticks.push(
-        <SvgText key={`l${i}`} x={cx + Math.cos(a) * (R - 30)} y={cy + Math.sin(a) * (R - 30) + 4} textAnchor="middle" fontSize="11" fontFamily={t.fontsLoaded ? 'Barlow_400Regular' : undefined} fill="rgba(242,242,238,0.45)">
-          {String(v)}
-        </SvgText>,
-      );
+      const v = +(center + (i / 5) * step).toFixed(2);
+      if (v >= 0 && Math.abs(i) <= 45) {
+        els.push(
+          <SvgText key={`l${i}`} x={c + Math.cos(a) * (R - 30)} y={c + Math.sin(a) * (R - 30) + 4} textAnchor="middle" fontSize="11" fontFamily={fontsLoaded ? 'Barlow_400Regular' : undefined} fill="rgba(242,242,238,0.5)" rotation={(i / 5) * DEG_PER_STEP} origin={`${c + Math.cos(a) * (R - 30)}, ${c + Math.sin(a) * (R - 30)}`}>
+            {String(v)}
+          </SvgText>,
+        );
+      }
     }
   }
-  const ta = pos(w);
-  const showLast = last != null && last > 0 && Math.abs(last - w) <= 4 * step;
-  const la = showLast ? pos(last) : 0;
+  if (last != null && last > 0 && Math.abs(last - center) <= 9 * step) {
+    const a = -Math.PI / 2 + (((last - center) / step) * DEG_PER_STEP * Math.PI) / 180;
+    els.push(<Circle key="last" cx={c + Math.cos(a) * (R + 12)} cy={c + Math.sin(a) * (R + 12)} r={4} fill="none" stroke="rgba(242,242,238,0.65)" strokeWidth={1.5} />);
+  }
   return (
-    <Svg width={W} height={130} viewBox={`0 0 ${W} 130`} style={{ alignSelf: 'center' }} accessible={false}>
-      {ticks}
-      <Circle cx={cx + Math.cos(ta) * (R + 13)} cy={cy + Math.sin(ta) * (R + 13)} r={7} fill={t.colors.text} />
-      {showLast ? (
-        <>
-          <Circle cx={cx + Math.cos(la) * (R + 13)} cy={cy + Math.sin(la) * (R + 13)} r={4} fill="none" stroke="rgba(242,242,238,0.65)" strokeWidth={1.5} />
-          <SvgText x={cx + Math.cos(la) * (R + 13) - 10} y={cy + Math.sin(la) * (R + 13) + 4} textAnchor="end" fontSize="11" fontFamily={t.fontsLoaded ? 'Barlow_400Regular' : undefined} fill="rgba(242,242,238,0.65)">last</SvgText>
-        </>
-      ) : null}
+    <Svg width={DIAL_BOX} height={DIAL_BOX} accessible={false}>
+      {els}
     </Svg>
   );
 });
+
+function WeightDial({ w, center, step, last, width, rot }) {
+  const t = useTheme();
+  const W = Math.min(360, width);
+  const H = 130;
+  const cy = 196; // the ring's centre sits below the window
+  return (
+    <View style={{ width: W, height: H, alignSelf: 'center', overflow: 'hidden' }} pointerEvents="none">
+      <Animated.View
+        style={{
+          position: 'absolute',
+          left: W / 2 - DIAL_BOX / 2,
+          top: cy - DIAL_BOX / 2,
+          width: DIAL_BOX,
+          height: DIAL_BOX,
+          transform: [{ rotate: rot.interpolate({ inputRange: [-3600, 3600], outputRange: ['-3600deg', '3600deg'] }) }],
+        }}
+      >
+        <DialRing center={center} step={step} last={last} fontsLoaded={t.fontsLoaded} />
+      </Animated.View>
+      {/* The fixed needle: a white tick and dot at the top. */}
+      <View style={{ position: 'absolute', left: W / 2 - 1, top: cy - DIAL_R - 20, width: 2, height: 26, borderRadius: 1, backgroundColor: t.colors.text }} />
+      <View style={{ position: 'absolute', left: W / 2 - 5, top: cy - DIAL_R - 26, width: 10, height: 10, borderRadius: 5, backgroundColor: t.colors.text }} />
+    </View>
+  );
+}
 
 function Round({ label, onPress, testID, icon }) {
   const t = useTheme();
@@ -127,9 +165,12 @@ function Round({ label, onPress, testID, icon }) {
 }
 
 const PX_PER_STEP = 22; // finger travel for one weight step on the dial
+export const RPES = [6, 7, 8, 9, 10];
 
-// The weight and reps for the set being logged.
-export function SetLogger({ card, k, val, step, unit, lastW, width, readyText, onVal }) {
+// The weight, reps and RPE for the set being logged.
+// onHold(true|false): a finger is on the dial, so the screen stops paging sideways
+// (Nheil, 2026-12-09: the slide fought the swipe between lifts and the scroll down).
+export function SetLogger({ card, k, val, step, unit, lastW, width, readyText, rpeTarget, onVal, onHold }) {
   const t = useTheme();
   const c = t.colors;
   const [typing, setTyping] = useState(false);
@@ -141,55 +182,81 @@ export function SetLogger({ card, k, val, step, unit, lastW, width, readyText, o
     const v = txt.replace(',', '.').trim();
     if (v !== '' && !Number.isNaN(+v) && +v >= 0) onVal({ ...val, w: String(+v) });
   };
-  // Slide the dial (Nheil, 2026-12-09): drag sideways on the arc to change the weight one
-  // step per tick spacing, with a light buzz per step. The arc keeps the touch, so the
-  // page doesn't flip to the next lift while you drag; swipe below it to change lifts.
+  // The ring is drawn around `center` and turned by `rot` (degrees). When the weight drifts
+  // far from the centre the ring is redrawn around it (off-screen labels would be wrong).
+  const [center, setCenter] = useState(() => +val.w || 0);
+  const rot = useRef(new Animated.Value(0)).current;
+  const rotFor = (w, cen = center) => (-(w - cen) / step) * DEG_PER_STEP;
   const [dragW, setDragW] = useState(null);
   const live = useRef({});
-  Object.assign(live.current, { val, step, onVal });
+  Object.assign(live.current, { val, step, onVal, onHold, center });
+  // −/+ and typing: swing the ring to the new weight.
+  const wNow = +val.w || 0;
+  React.useEffect(() => {
+    if (live.current.dragging) return;
+    if (Math.abs(wNow - center) > 6 * step) {
+      setCenter(wNow);
+      rot.setValue(0);
+      return;
+    }
+    Animated.spring(rot, { toValue: rotFor(wNow), useNativeDriver: true, friction: 7, tension: 70 }).start();
+  }, [wNow, step]); // eslint-disable-line react-hooks/exhaustive-deps
   const pan = useRef(
     PanResponder.create({
-      onStartShouldSetPanResponder: () => live.current.val.w !== '',
-      onMoveShouldSetPanResponder: () => live.current.val.w !== '',
+      // Only a sideways drag turns the dial; up/down still scrolls the page.
+      onStartShouldSetPanResponder: () => false,
+      onMoveShouldSetPanResponder: (_, g) => live.current.val.w !== '' && Math.abs(g.dx) > 6 && Math.abs(g.dx) > Math.abs(g.dy) * 1.2,
       onPanResponderTerminationRequest: () => false,
       onShouldBlockNativeResponder: () => true,
       onPanResponderGrant: () => {
-        live.current.base = +live.current.val.w || 0;
-        live.current.n = 0;
+        const L = live.current;
+        L.dragging = true;
+        L.base = +L.val.w || 0;
+        L.n = 0;
+        rot.stopAnimation();
       },
       onPanResponderMove: (_, g) => {
-        if (live.current.base == null) {
-          live.current.base = +live.current.val.w || 0;
-          live.current.n = 0;
-        }
-        const n = Math.round(g.dx / PX_PER_STEP);
-        if (n === live.current.n) return;
-        live.current.n = n;
-        const w = stepWeight(String(live.current.base), live.current.step, n);
+        const L = live.current;
+        if (L.base == null) return;
+        // The ring follows the finger smoothly; the number moves one step at a time.
+        const steps = g.dx / PX_PER_STEP;
+        const minSteps = -L.base / L.step; // never below 0
+        const s2 = Math.max(minSteps, steps);
+        rot.setValue((-(L.base - L.center) / L.step - s2) * DEG_PER_STEP);
+        const n = Math.max(Math.ceil(minSteps), Math.round(s2));
+        if (n === L.n) return;
+        L.n = n;
         tap();
-        setDragW(w);
+        setDragW(stepWeight(String(L.base), L.step, n));
       },
-      onPanResponderRelease: () => {
-        const { n, base, step: st, val: v, onVal: set } = live.current;
-        live.current.base = null;
-        setDragW(null);
-        if (n) set({ ...v, w: stepWeight(String(base), st, n) });
-      },
-      onPanResponderTerminate: () => {
-        live.current.base = null;
-        setDragW(null);
-      },
+      onPanResponderRelease: () => end(true),
+      onPanResponderTerminate: () => end(false),
     }),
   ).current;
+  function end(save) {
+    const L = live.current;
+    const { n, base, step: st, val: v, onVal: set } = L;
+    L.dragging = false;
+    L.base = null;
+    if (L.onHold) L.onHold(false);
+    setDragW(null);
+    const w = save && n ? +stepWeight(String(base), st, n) : +v.w || 0;
+    // Settle on the step with a little spring, like a needle coming to rest.
+    Animated.spring(rot, { toValue: (-(w - L.center) / st) * DEG_PER_STEP, useNativeDriver: true, friction: 6, tension: 80 }).start();
+    if (save && n) set({ ...v, w: String(w) });
+  }
   const shownW = dragW != null ? dragW : val.w;
-  const wNum = +shownW || 0;
   const repsTarget = card.x.reps ? String(card.x.reps) : '';
+  const rpe = val.e != null ? String(val.e) : '';
   return (
     <View>
       <View style={{ marginTop: 8 }}>
         {val.w !== '' ? (
           <View
             {...pan.panHandlers}
+            onTouchStart={() => onHold && onHold(true)}
+            onTouchEnd={() => !live.current.dragging && onHold && onHold(false)}
+            onTouchCancel={() => !live.current.dragging && onHold && onHold(false)}
             testID={`dial-${i}`}
             style={{ userSelect: 'none' }}
             accessible
@@ -198,12 +265,12 @@ export function SetLogger({ card, k, val, step, unit, lastW, width, readyText, o
             accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
             onAccessibilityAction={(e) => onVal({ ...val, w: stepWeight(val.w, step, e.nativeEvent.actionName === 'increment' ? 1 : -1) })}
           >
-            <WeightArc w={wNum} step={step} last={lastW} width={width} />
+            <WeightDial w={+shownW || 0} center={center} step={step} last={lastW} width={width} rot={rot} />
           </View>
         ) : (
           <View style={{ height: 40 }} />
         )}
-        <View style={{ alignItems: 'center', marginTop: val.w !== '' ? -36 : 0 }}>
+        <View style={{ alignItems: 'center', marginTop: val.w !== '' ? -36 : 0 }} pointerEvents="box-none">
           {typing ? (
             <TextInput
               autoFocus
@@ -234,7 +301,7 @@ export function SetLogger({ card, k, val, step, unit, lastW, width, readyText, o
               </Text>
             </Pressable>
           )}
-          <Text tone="muted" style={{ fontSize: 13, marginTop: 2 }}>{readyText || (val.w !== '' ? `${unit} · tap to type` : 'First time · tap to enter weight')}</Text>
+          <Text tone="muted" style={{ fontSize: 13, marginTop: 2 }}>{readyText || (val.w !== '' ? `${unit} · slide the dial or tap to type` : 'First time · tap to enter weight')}</Text>
         </View>
         <View style={{ position: 'absolute', left: 0, right: 0, bottom: 4, flexDirection: 'row', justifyContent: 'space-between' }} pointerEvents="box-none">
           <Round icon="remove" label={`${step} ${unit} less`} testID={`w-down-${i}`} onPress={() => onVal({ ...val, w: stepWeight(val.w, step, -1) })} />
@@ -254,50 +321,96 @@ export function SetLogger({ card, k, val, step, unit, lastW, width, readyText, o
           <Round icon="add" label="One rep more" testID={`r-up-${i}`} onPress={() => onVal({ ...val, r: String((+val.r || 0) + 1) })} />
         </View>
       </View>
+      {/* RPE back on the logging screen (Nheil, 2026-12-09), optional: tap again to clear. */}
+      <View style={{ marginTop: 22 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' }}>
+          <Text variant="eyebrow" tone="muted">RPE</Text>
+          <Text tone="muted" style={{ fontSize: 13 }}>{rpeTarget ? `Target ${rpeTarget} · optional` : 'Optional'}</Text>
+        </View>
+        <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }} accessibilityRole="radiogroup" accessibilityLabel="RPE, how hard the set was. Optional">
+          {RPES.map((v) => {
+            const on = +rpe === v;
+            return (
+              <Pressable
+                key={v}
+                onPress={() => {
+                  tap();
+                  onVal({ ...val, e: on ? '' : String(v) });
+                }}
+                accessibilityRole="radio"
+                accessibilityLabel={`RPE ${v}${v === 10 ? ', no reps left' : `, ${10 - v} reps left`}`}
+                accessibilityState={{ selected: on }}
+                testID={`rpe-${i}-${v}`}
+                style={{ flex: 1, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? c.text : 'transparent', borderWidth: 1, borderColor: on ? c.text : +rpeTarget === v ? 'rgba(255,255,255,0.45)' : 'rgba(255,255,255,0.16)' }}
+              >
+                <Text style={{ fontSize: 16, color: on ? c.bg : c.text }}>{String(v)}</Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      </View>
     </View>
   );
 }
 
-// Right after Log set: "Set 2 logged · 190 × 8", vs last time, and "How hard?" 7–10.
-export function LoggedCard({ card, k, w, r, vs, unit, rpe, onHow }) {
+export function LoggedCard({ card, k, w, r, vs, unit, rpe, best, style }) {
   const t = useTheme();
   const c = t.colors;
   const row = card.rows[k];
   const tone = vs.tone === 'gain' ? c.gain : vs.tone === 'drop' ? c.drop : c.textMuted;
+  // The reward (Nheil, 2026-12-09: "more rewarding"): the card pops in, the check
+  // circle bounces, and a lime ring pulses out once. Native driver only.
+  const pop = useRef(new Animated.Value(0)).current;
+  const ring = useRef(new Animated.Value(0)).current;
+  React.useEffect(() => {
+    pop.setValue(0);
+    ring.setValue(0);
+    Animated.parallel([
+      Animated.spring(pop, { toValue: 1, friction: 5, tension: 120, useNativeDriver: true }),
+      Animated.timing(ring, { toValue: 1, duration: 650, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
+    ]).start();
+  }, [k, w, r]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <View testID={`logged-${card.i}`} style={{ borderRadius: 24, backgroundColor: c.accentSoft, borderWidth: 1, borderColor: c.accentLine, paddingVertical: 14, paddingHorizontal: 16, marginTop: 20 }}>
+    <Animated.View
+      testID={`logged-${card.i}`}
+      style={{
+        borderRadius: 24,
+        backgroundColor: '#141A05', // lime-tinted, opaque so it floats over the page
+        borderWidth: 1,
+        borderColor: c.accentLine,
+        paddingVertical: 14,
+        paddingHorizontal: 16,
+        marginTop: 20,
+        opacity: pop.interpolate({ inputRange: [0, 0.4, 1], outputRange: [0, 1, 1], extrapolate: 'clamp' }),
+        transform: [{ translateY: pop.interpolate({ inputRange: [0, 1], outputRange: [14, 0] }) }, { scale: pop.interpolate({ inputRange: [0, 1], outputRange: [0.94, 1] }) }],
+        ...style,
+      }}
+    >
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-        <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: c.accent, alignItems: 'center', justifyContent: 'center' }}>
-          <Ionicons name="checkmark" size={22} color={c.onAccent} />
+        <View style={{ width: 40, height: 40, alignItems: 'center', justifyContent: 'center' }}>
+          <Animated.View
+            pointerEvents="none"
+            style={{
+              position: 'absolute', width: 40, height: 40, borderRadius: 20, borderWidth: 2, borderColor: c.accent,
+              opacity: ring.interpolate({ inputRange: [0, 1], outputRange: [0.9, 0] }),
+              transform: [{ scale: ring.interpolate({ inputRange: [0, 1], outputRange: [1, 2.1] }) }],
+            }}
+          />
+          <Animated.View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: c.accent, alignItems: 'center', justifyContent: 'center', transform: [{ scale: pop.interpolate({ inputRange: [0, 1], outputRange: [0.4, 1] }) }] }}>
+            <Ionicons name={best ? 'star' : 'checkmark'} size={22} color={c.onAccent} />
+          </Animated.View>
         </View>
         <View style={{ flex: 1 }}>
-          <Text variant="bodyStrong" accessibilityLiveRegion="polite">{`Set ${row ? row.label : k + 1} logged · ${w} × ${r}`}</Text>
-          <Text style={{ fontSize: 13, marginTop: 2, color: tone }} testID={`vs-last-${card.i}`}>{vs.text}</Text>
+          {best ? (
+            <View testID={`set-best-${card.i}`} style={{ alignSelf: 'flex-start', height: 24, paddingHorizontal: 10, borderRadius: 12, backgroundColor: c.accent, justifyContent: 'center', marginBottom: 4 }}>
+              <Text variant="eyebrow" style={{ color: c.onAccent, fontSize: 11 }}>New best</Text>
+            </View>
+          ) : null}
+          <Text variant="bodyStrong" accessibilityLiveRegion="polite">{`${best ? 'New best! ' : ''}Set ${row ? row.label : k + 1} logged · ${w} × ${r}${rpe ? ` @ ${rpe}` : ''}`}</Text>
+          <Text style={{ fontSize: 13, marginTop: 2, color: best ? c.gain : tone }} testID={`vs-last-${card.i}`}>{best ? `▲ est. 1RM ${best.est} ${unit} · old best ${best.prev}` : vs.text}</Text>
         </View>
       </View>
-      <Text tone="muted" style={{ fontSize: 13, marginTop: 12 }}>How hard was it? Optional</Text>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 }} accessibilityRole="radiogroup" accessibilityLabel="How hard was it? Optional">
-        {[7, 8, 9, 10].map((v) => {
-          const on = +rpe === v;
-          return (
-            <Pressable
-              key={v}
-              onPress={() => {
-                tap();
-                onHow(on ? '' : String(v));
-              }}
-              accessibilityRole="radio"
-              accessibilityLabel={`RPE ${v}`}
-              accessibilityState={{ selected: on }}
-              testID={`how-${card.i}-${v}`}
-              style={{ flex: 1, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? c.text : 'transparent', borderWidth: 1, borderColor: on ? c.text : 'rgba(255,255,255,0.18)' }}
-            >
-              <Text style={{ fontSize: 15, color: on ? c.bg : c.text }}>{String(v)}</Text>
-            </Pressable>
-          );
-        })}
-      </View>
-    </View>
+    </Animated.View>
   );
 }
 

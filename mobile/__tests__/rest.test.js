@@ -162,7 +162,9 @@ describe('S6 Workout screen', () => {
     await advance(10e3);
     expect(screen.getByTestId('rest-left').props.children).toBe('3:35');
     await fireEvent.press(screen.getByTestId('rest-plus'));
-    expect(screen.getByTestId('rest-left').props.children).toBe('4:05'); // +30s (launch look)
+    expect(screen.getByTestId('rest-left').props.children).toBe('3:50'); // +15s (Nheil, 2026-12-09)
+    await fireEvent.press(screen.getByTestId('rest-minus'));
+    expect(screen.getByTestId('rest-left').props.children).toBe('3:35'); // −15s
     expect(Haptics.selectionAsync).toHaveBeenCalled(); // buttons buzz
 
     await fireEvent.press(screen.getByTestId('rest-skip'));
