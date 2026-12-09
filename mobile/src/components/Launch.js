@@ -1,5 +1,5 @@
 import React from 'react';
-import { Pressable, View } from 'react-native';
+import { Animated, Pressable, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useTheme } from '../theme';
 import { Text } from './Text';
@@ -11,16 +11,23 @@ import { tap } from '../device/haptics';
 // The main action: a lime pill, label on the left, a dark circle with a lime icon on the
 // right ("Start Push A ▶", "Log set 2 · 190 × 8 ✓", "Next: Incline DB press →").
 // size: md (64 tall) | lg (72, live workout thumb zone).
-export function GoButton({ label, detail, icon = 'play', onPress, size = 'md', disabled = false, testID, accessibilityLabel, accessibilityHint, style }) {
+export function GoButton({ label, detail, icon = 'play', onPress, size = 'md', disabled = false, testID, accessibilityLabel, accessibilityHint, style, buzz = true }) {
   const t = useTheme();
   const c = t.colors;
   const h = size === 'lg' ? 72 : 64;
   const ball = size === 'lg' ? 56 : 48;
+  // A springy press (Nheil, 2026-12-09: the log button should feel rewarding): it sinks
+  // under the thumb and bounces back. Native driver.
+  const sc = React.useRef(new Animated.Value(1)).current;
+  const springTo = (v, f = 6) => Animated.spring(sc, { toValue: v, friction: f, tension: 220, useNativeDriver: true }).start();
   return (
+    <Animated.View style={[{ transform: [{ scale: sc }] }, style]}>
     <Pressable
       testID={testID}
+      onPressIn={disabled ? undefined : () => springTo(0.94, 8)}
+      onPressOut={disabled ? undefined : () => springTo(1, 3.5)}
       onPress={disabled ? undefined : (e) => {
-        tap();
+        if (buzz) tap();
         if (onPress) onPress(e);
       }}
       disabled={disabled}
@@ -38,10 +45,8 @@ export function GoButton({ label, detail, icon = 'play', onPress, size = 'md', d
           justifyContent: 'space-between',
           paddingLeft: 26,
           paddingRight: (h - ball) / 2,
-          opacity: pressed ? 0.85 : 1,
-          transform: [{ scale: pressed && !disabled ? 0.985 : 1 }],
+          opacity: pressed ? 0.92 : 1,
         },
-        style,
       ]}
     >
       <Text variant="bodyStrong" numberOfLines={1} style={{ flexShrink: 1, fontSize: 18, lineHeight: 22, color: disabled ? c.textMuted : c.onAccent }}>{label}</Text>
@@ -52,6 +57,7 @@ export function GoButton({ label, detail, icon = 'play', onPress, size = 'md', d
         </View>
       </View>
     </Pressable>
+    </Animated.View>
   );
 }
 

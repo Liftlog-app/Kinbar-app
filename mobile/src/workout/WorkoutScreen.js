@@ -3,7 +3,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { easeWeek } from '../program/plans';
 import { Animated, AppState, Easing, Modal, PanResponder, Pressable, ScrollView, TextInput, View, useWindowDimensions } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import Svg, { Line } from 'react-native-svg';
+import Svg, { Circle, Line } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme';
 import { Button, CircleButton, GoButton, KeepIsland, OutlinePill, Sheet, Text, TipIsland, ToastIsland } from '../components';
@@ -13,7 +13,7 @@ import { addToDay, blockText, breakSince, dayStatus, easeBackPatch, hasWeeks, li
 import { BackIsland, DayCards, LiftIsland, PageDots, WeekGrid } from './DayParts';
 import { stepReps } from '../program/simple';
 import { LiftOrder, useToast } from './LiftOrder';
-import { tap } from '../device/haptics';
+import { tap, logged as hapticLogged } from '../device/haptics';
 import { useData, useStore } from '../data';
 import { createCoach } from '../coach';
 import { cardModel, collectEx, endDoc, liveText, painKey, painStatus, raceTotals, readyChip, readyPatch, startWorkout, swapPatch, todayWeek } from './logic';
@@ -26,7 +26,7 @@ import { RoutinePage, WorkoutHome } from '../routines/WorkoutHome';
 import { restView, useRestState } from './rest';
 import { RestBar } from './RestBar';
 import { LiftDone, LoggedCard, SetChips, SetLogger } from './FocusPage';
-import { finishModel, liftSummary, nextSet, prefill, vsLast, weightStep } from './focusLog';
+import { finishModel, liftSummary, nextSet, prefill, setBest, vsLast, weightStep } from './focusLog';
 import { FinishView } from './FinishView';
 import { FeelSheet, feelPatch, shouldAskFeel } from './FeelSheet';
 import { useKeepAwakeWhile } from '../device/keepAwake';
@@ -446,6 +446,7 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
     setArmed(null);
     clearTimeout(timer.current);
     timer.current = null;
+    rest.stop(); // the rest timer ends with the workout (Nheil, 2026-12-09)
     const ex = collectEx(coach, cards);
     let d = saved;
     if (Object.keys(ex).length) d = coach.sessionDoc(ex)[1];
@@ -588,8 +589,8 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
   const [cd, setCd] = useState(0); // 2, 1, then 0 (done)
   const [cdShown, setCdShown] = useState(false);
   // Fresh animation values each time focus opens, so nothing from a closed view lingers.
-  const { cdBar, cdFade, enter } = useMemo(
-    () => ({ cdBar: new Animated.Value(1), cdFade: new Animated.Value(0), enter: new Animated.Value(1) }),
+  const { cdBar, cdFade, enter, cdSweep, cdPop, cdIn } = useMemo(
+    () => ({ cdBar: new Animated.Value(1), cdFade: new Animated.Value(0), enter: new Animated.Value(1), cdSweep: new Animated.Value(0), cdPop: new Animated.Value(1), cdIn: new Animated.Value(1) }),
     [focus.open], // eslint-disable-line react-hooks/exhaustive-deps
   );
   useEffect(() => {
@@ -605,19 +606,32 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
     setCdShown(true);
     cdFade.setValue(1);
     cdBar.setValue(1);
+    cdSweep.setValue(0);
+    cdIn.setValue(0);
     enter.setValue(0);
     tap();
-    Animated.timing(cdBar, { toValue: 0, duration: 2000, easing: Easing.linear, useNativeDriver: true }).start();
+    // A moving meter (Nheil, 2026-12-09): the ring eases in, a lime arc with a bright head
+    // sweeps round once over the 2 seconds, and each number pops in.
+    const pop = () => {
+      cdPop.setValue(0);
+      Animated.spring(cdPop, { toValue: 1, friction: 6, tension: 140, useNativeDriver: true }).start();
+    };
+    pop();
+    Animated.timing(cdIn, { toValue: 1, duration: 420, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+    Animated.timing(cdBar, { toValue: 0, duration: 2000, easing: Easing.inOut(Easing.sin), useNativeDriver: true }).start();
+    Animated.timing(cdSweep, { toValue: 1, duration: 2000, easing: Easing.inOut(Easing.sin), useNativeDriver: false }).start();
     const h1 = setTimeout(() => {
       setCd(1);
+      pop();
       tap();
     }, 1000);
     const h2 = setTimeout(() => {
       countdownPlayed(cdNow);
       setCd(0);
+      pop();
       tap();
       Animated.parallel([
-        Animated.timing(cdFade, { toValue: 0, duration: 380, easing: Easing.out(Easing.quad), useNativeDriver: true }),
+        Animated.timing(cdFade, { toValue: 0, duration: 520, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
         Animated.timing(enter, { toValue: 1, duration: 620, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
       ]).start(({ finished }) => finished && setCdShown(false));
     }, 2000);
@@ -629,6 +643,7 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
       clearTimeout(h1);
       clearTimeout(h2);
       cdBar.stopAnimation();
+      cdSweep.stopAnimation();
       cdFade.stopAnimation();
       enter.stopAnimation();
       setCd(0);
@@ -723,7 +738,17 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
   // set never counts as done until you log it.
   const [sel, setSel] = useState({}); // lift name -> set picked with a chip
   const [pend, setPend] = useState({}); // "<session>|<lift>|<set>" -> { w, r }
-  const [logged, setLogged] = useState(null); // { n, k, w, r, vs }: the card after Log set
+  const [logged, setLogged] = useState(null); // { n, k, w, r, e, best, vs }: the card after Log set
+  const [tableOpen, setTableOpen] = useState({}); // lift name -> set details unfolded
+  const detailsOpen = (c) => (tableOpen[c.x.n] != null ? tableOpen[c.x.n] : detailsByDefault());
+  const [dialHold, setDialHold] = useState(false);
+  const [loggedVis, setLoggedVis] = useState(false); // the floating set-logged card
+  useEffect(() => {
+    if (!logged) return undefined;
+    setLoggedVis(true);
+    const h = setTimeout(() => setLoggedVis(false), logged.best ? 6000 : 4000);
+    return () => clearTimeout(h);
+  }, [logged]); // a finger on the weight dial: no paging
   const selOf = (c) => {
     const s = sel[c.x.n];
     return s != null && c.rows[s] ? s : nextSet(c);
@@ -751,22 +776,26 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
       return;
     }
     const w = v.w !== '' ? v.w : row.phW;
+    // NEW BEST on this set, against every earlier workout and today's earlier sets.
+    const earlier = c.rows.filter((r2) => r2.done && r2.k !== k).map((r2) => ({ w: r2.w !== '' ? r2.w : r2.phW, r: r2.r, e: r2.e }));
+    const best = setBest(coach, data, id, c.x.n, todayIso, { w, r: v.r, e: v.e }, earlier);
+    hapticLogged(!!best);
     onType(c.x.n, k, 'w', w);
     onType(c.x.n, k, 'r', v.r);
     if (!row.done) onSetDone(c.i, k, 'r', v.r);
+    // RPE (optional) after the reps, so the rest length adapts to it like the HTML app.
+    if ((v.e || '') !== (row.e || '')) {
+      onType(c.x.n, k, 'e', v.e || '');
+      if (v.e) onSetDone(c.i, k, 'e', v.e);
+    }
     setPend((m) => {
       const nm = { ...m };
       delete nm[pendKey(c, k)];
       return nm;
     });
     setSel((m) => ({ ...m, [c.x.n]: undefined }));
-    setLogged({ n: c.x.n, k, w, r: v.r, vs: vsLast(coach.lastFor(c.x.n, id, todayIso), k, w, v.r, u) });
+    setLogged({ n: c.x.n, k, w, r: v.r, e: v.e || '', best, vs: vsLast(coach.lastFor(c.x.n, id, todayIso), k, w, v.r, u) });
   }
-  function howHard(c, k, v) {
-    onType(c.x.n, k, 'e', v);
-    if (v) onSetDone(c.i, k, 'e', v);
-  }
-
   function renderCard(c, n) {
     if (c.skipped) {
       return (
@@ -809,7 +838,15 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
           onPainOverride={() => painOverride(c.x)}
         />
         <View style={{ marginTop: 16 }}>
-          <SetChips card={c} sel={k} unit={u} valOf={(r) => (r.done ? { w: r.w !== '' ? r.w : r.phW, r: r.r } : valOf(c, r))} onPick={(k2) => pickSet(c, k2)} />
+          <SetChips card={c} sel={k} unit={u} valOf={(r) => (r.done ? { w: r.w !== '' ? r.w : r.phW, r: r.r } : valOf(c, r))} onPick={(k2) => pickSet(c, k2)}
+            onAdd={() =>
+              setExtras((all) => {
+                const e = { ...(all[id] || {}) };
+                e[c.x.n] = (e[c.x.n] || 0) + 1;
+                return { ...all, [id]: e };
+              })
+            }
+          />
         </View>
         {row ? (
           <SetLogger
@@ -822,16 +859,28 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
             lastW={lastSet && +lastSet.w > 0 ? +lastSet.w : null}
             width={pageW - 30}
             readyText={isLogged && !row.done ? `${u} · set ${row.label} is ready` : ''}
+            rpeTarget={c.rows.length ? String(coach.rpeFor(c.x)) : ''}
             onVal={(v) => setVal(c, k, v)}
+            onHold={setDialHold}
           />
         ) : null}
-        {isLogged ? (
-          <LoggedCard card={c} k={logged.k} w={logged.w} r={logged.r} vs={logged.vs} unit={u} rpe={c.rows[logged.k].e} onHow={(v) => howHard(c, logged.k, v)} />
-        ) : null}
-        {!row ? <LiftDone card={c} unit={u} sum={liftSummary(coach, data, id, c, todayIso, coach.rpeFor(c.x))} /> : null}
-        {/* Every set as a table (below the fold): change a logged set, RPE, warm-ups, + Add set. */}
-        <View style={{ marginTop: 120 }}>
-          <Text variant="eyebrow" tone="muted">All sets · edit</Text>
+        {!row ? <LiftDone card={c} unit={u} sum={liftSummary(coach, data, id, c, todayIso)} /> : null}
+        {/* The full set table (warm-ups, plates, ghost, every set) is folded away behind one
+            quiet link (Nheil, 2026-12-09: no extra logging bits at the bottom of focus). */}
+        <Pressable
+          onPress={() => {
+            tap();
+            setTableOpen((m) => ({ ...m, [c.x.n]: !m[c.x.n] }));
+          }}
+          accessibilityRole="button"
+          accessibilityState={{ expanded: !!detailsOpen(c) }}
+          testID={`edit-sets-${c.i}`}
+          style={{ marginTop: 56, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6 }}
+        >
+          <Text tone="muted" style={{ fontSize: 14 }}>{detailsOpen(c) ? 'Hide set details' : 'Set details · warm-ups'}</Text>
+          <Ionicons name={detailsOpen(c) ? 'chevron-up' : 'chevron-down'} size={14} color={t.colors.textMuted} />
+        </Pressable>
+        {detailsOpen(c) ? (
           <ExerciseCard
             card={c}
             part="table"
@@ -849,7 +898,7 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
               })
             }
           />
-        </View>
+        ) : null}
       </View>
     );
   }
@@ -871,6 +920,7 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
           label={`${row.done ? 'Update' : 'Log'} set ${row.label}`}
           detail={w !== '' || v.r !== '' ? `${w || '–'} × ${v.r || '–'}` : ''}
           onPress={() => logSet(curCard, curK)}
+          buzz={false}
           testID="log-set"
         />
       );
@@ -969,6 +1019,7 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
             ref={pager}
             horizontal
             pagingEnabled
+            scrollEnabled={!dialHold}
             showsHorizontalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
             onMomentumScrollEnd={(e) => setPage(Math.round(e.nativeEvent.contentOffset.x / pageW))}
@@ -1043,6 +1094,13 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
         {action || resting ? <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: insets.bottom + 104, backgroundColor: t.colors.bg }} /> : null}
         {action ? <View style={{ position: 'absolute', left: 16, right: 16, bottom: insets.bottom + 16 }}>{action}</View> : null}
         <RestBar timer={rest} now={now} coach={coach} bottomInset={insets.bottom} />
+        {/* The set-logged card floats just above the thumb zone, so the reward is seen at
+            once, then slides away after a few seconds. */}
+        {loggedVis && logged && curCard && logged.n === curCard.x.n && curCard.rows[logged.k] && !listOpen ? (
+          <View pointerEvents="none" style={{ position: 'absolute', left: 16, right: 16, bottom: insets.bottom + 16 + 72 + 12 + (resting && restView(restT, now()).why ? 22 : 0) }}>
+            <LoggedCard card={curCard} k={logged.k} w={logged.w} r={logged.r} vs={logged.vs} unit={u} rpe={logged.e} best={logged.best} style={{ marginTop: 0 }} />
+          </View>
+        ) : null}
 
         {listOpen ? (
           <Animated.View
@@ -1116,12 +1174,49 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
 
         {cdShown ? (
           <Animated.View testID="countdown" accessibilityLiveRegion="assertive" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: t.colors.bg, alignItems: 'center', justifyContent: 'center', opacity: cdFade }}>
-            <View style={{ width: 300, height: 300, alignItems: 'center', justifyContent: 'center' }}>
-              <TickRing size={300} lit={cd >= 2 ? 30 : 60} />
-              <Text testID="countdown-n" variant="big" style={{ position: 'absolute', fontSize: 200, lineHeight: 220, color: t.colors.text }}>
+            <Animated.View
+              style={{
+                width: 300, height: 300, alignItems: 'center', justifyContent: 'center',
+                opacity: cdIn,
+                // In: grows from 0.86. Out: keeps growing as it fades (cdFade 1 → 0).
+                transform: [
+                  { scale: cdIn.interpolate({ inputRange: [0, 1], outputRange: [0.86, 1] }) },
+                  { scale: cdFade.interpolate({ inputRange: [0, 1], outputRange: [1.14, 1] }) },
+                ],
+              }}
+            >
+              <TickRing size={300} />
+              <Svg width={300} height={300} style={{ position: 'absolute', transform: [{ rotate: '-90deg' }] }}>
+                <AnimatedCircle
+                  cx={150}
+                  cy={150}
+                  r={CD_R}
+                  fill="none"
+                  stroke={t.colors.accent}
+                  strokeWidth={3}
+                  strokeLinecap="round"
+                  strokeDasharray={`${CD_LEN} ${CD_LEN}`}
+                  strokeDashoffset={cdSweep.interpolate({ inputRange: [0, 1], outputRange: [CD_LEN, 0] })}
+                />
+              </Svg>
+              {/* The meter's head: a lime dot riding the ring (native driver). */}
+              <Animated.View
+                pointerEvents="none"
+                style={{ position: 'absolute', width: 300, height: 300, transform: [{ rotate: cdBar.interpolate({ inputRange: [0, 1], outputRange: ['360deg', '0deg'] }) }] }}
+              >
+                <View style={{ position: 'absolute', left: 150 - 7, top: 150 - CD_R - 7, width: 14, height: 14, borderRadius: 7, backgroundColor: t.colors.accent, boxShadow: '0 0 12px rgba(198,244,50,0.7)' }} />
+              </Animated.View>
+              <Animated.Text
+                testID="countdown-n"
+                style={{
+                  position: 'absolute', ...t.type('big'), fontSize: 200, lineHeight: 220, color: t.colors.text,
+                  opacity: cdPop.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0, 1, 1], extrapolate: 'clamp' }),
+                  transform: [{ scale: cdPop.interpolate({ inputRange: [0, 1], outputRange: [1.35, 1] }) }],
+                }}
+              >
                 {cd > 0 ? String(cd) : 'Go'}
-              </Text>
-            </View>
+              </Animated.Text>
+            </Animated.View>
             <Text variant="eyebrow" tone="muted" style={{ marginTop: 48 }}>Starting</Text>
             <Text variant="hero" style={{ marginTop: 6 }}>{dn}</Text>
             {cards[0] && !cards[0].skipped ? (
@@ -1415,10 +1510,9 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
           ) : null}
         </View>
       ) : null}
-      {focusShown ? null : <RestBar timer={rest} now={now} coach={coach} bottomInset={tabSpace} />}
       {focusShown ? null : swapSheet}
       {focusShown ? null : (
-        <ToastIsland text={toast.toast && toast.toast.text} action={toast.toast && toast.toast.action} onAction={toast.toast && toast.toast.onAction} color={color} bottom={tabSpace + 76 + (resting ? 96 : 0)} />
+        <ToastIsland text={toast.toast && toast.toast.text} action={toast.toast && toast.toast.action} onAction={toast.toast && toast.toast.onAction} color={color} bottom={tabSpace + 76} />
       )}
       <KeepIsland visible={!!keep && !focusShown} title={keep ? keep.title : ''} rows={keep ? keep.rows : []} color={color} onKeep={() => keepChanges(true)} onToday={() => keepChanges(false)} />
       <Sheet visible={menuOpen} onClose={() => setMenuOpen(false)} title={coach.prog().name ? String(coach.prog().name).replace(/ · 15-week blocks/, '') : 'Your plan'} testID="program-menu-sheet">
@@ -1570,9 +1664,16 @@ function ListChip({ n, of, color, glow, onPress, testID }) {
   );
 }
 
-// The countdown's ring of 60 ticks, the first `lit` in lime (every 5th one longer).
-// Drawn once per number (2, 1), not per frame.
-const TickRing = React.memo(function TickRing({ size, lit }) {
+// Set details start folded. The older screen tests type straight into the set table, so
+// jest.setup.js unfolds it by default with this global (the launch-look tests fold it).
+const detailsByDefault = () => !!globalThis.__kinbarDetailsOpen;
+
+// The countdown's ring of 60 quiet ticks (every 5th one longer), drawn once; the lime
+// arc and its head sweep over it.
+const CD_R = 150 - 26;
+const CD_LEN = 2 * Math.PI * CD_R;
+const AnimatedCircle = Animated.createAnimatedComponent(Circle);
+const TickRing = React.memo(function TickRing({ size }) {
   const t = useTheme();
   const c = size / 2;
   const r1 = c - 4;
@@ -1589,7 +1690,7 @@ const TickRing = React.memo(function TickRing({ size, lit }) {
             y1={c + Math.sin(a) * r1}
             x2={c + Math.cos(a) * r2}
             y2={c + Math.sin(a) * r2}
-            stroke={i < lit ? t.colors.accent : 'rgba(255,255,255,0.16)'}
+            stroke="rgba(255,255,255,0.2)"
             strokeWidth={big ? 2 : 1.3}
             strokeLinecap="round"
           />

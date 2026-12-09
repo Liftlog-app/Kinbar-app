@@ -53,9 +53,11 @@ async function openDay() {
 beforeEach(() => {
   jest.useFakeTimers({ now: T0 });
   resetRestTimer(null);
+  globalThis.__kinbarDetailsOpen = false; // the launch look folds the set table
 });
 afterEach(() => {
   jest.useRealTimers();
+  globalThis.__kinbarDetailsOpen = true;
 });
 
 function lum(hex) {
@@ -102,9 +104,9 @@ describe('no colours for program days (Nheil, 2026-12-09)', () => {
 
 describe('logging helpers', () => {
   test('pre-fill uses typed values, else the suggestion; −/+ steps; compared with last time', () => {
-    expect(prefill({ w: '', r: '', phW: '190', phR: '8' })).toEqual({ w: '190', r: '8' });
-    expect(prefill({ w: '200', r: '6', phW: '190', phR: '8' })).toEqual({ w: '200', r: '6' });
-    expect(prefill({ w: '', r: '', phW: '', phR: 'max' })).toEqual({ w: '', r: '' });
+    expect(prefill({ w: '', r: '', phW: '190', phR: '8' })).toEqual({ w: '190', r: '8', e: '' });
+    expect(prefill({ w: '200', r: '6', e: '9', phW: '190', phR: '8' })).toEqual({ w: '200', r: '6', e: '9' });
+    expect(prefill({ w: '', r: '', phW: '', phR: 'max' })).toEqual({ w: '', r: '', e: '' });
     expect(stepWeight('190', 5, 1)).toBe('195');
     expect(stepWeight('2.5', 5, -1)).toBe('0');
     const last = { sets: [{ w: 185, r: 8 }] };
@@ -146,7 +148,7 @@ describe('How do you feel today?', () => {
 });
 
 describe('one-tap logging in focus', () => {
-  test('pre-filled set → −/+ → Log set → rest pill + logged card → How hard? → next set', async () => {
+  test('pre-filled set → −/+ → RPE → Log set → rest pill + logged card → next set', async () => {
     const store = await openApp(LAST);
     await openDay();
     await press('start');
@@ -166,6 +168,10 @@ describe('one-tap logging in focus', () => {
     expect(screen.getByTestId('big-w-0').props.accessibilityLabel).toBe(`${w + 10} lb. Tap to type a weight`);
     await press('r-down-0');
     const reps = screen.getByTestId('big-r-0').props.children;
+    // RPE is back on the logging screen (optional); the set table stays folded.
+    expect(screen.queryByTestId('e-0-0')).toBeNull();
+    await press('rpe-0-8');
+    expect(screen.getByTestId('rpe-0-8').props.accessibilityState.selected).toBe(true);
     // Nothing saved until Log set.
     expect(screen.getByTestId('chip-0-0').props.accessibilityLabel).not.toMatch(/logged/);
     await press('log-set');
@@ -175,7 +181,8 @@ describe('one-tap logging in focus', () => {
     expect(screen.getByTestId('logged-0')).toBeTruthy();
     expect(screen.getByTestId('vs-last-0').props.children).toBe(`▲ ${w + 10 - 185} lb more than last time`);
     expect(screen.getByTestId('sub-0').props.children[0]).toMatch(/^Set 2 of 4 · rest first$/);
-    await press('how-0-8');
+    expect(screen.getByTestId('logged-0')).toHaveTextContent(/@ 8/);
+    await press('edit-sets-0'); // the folded table opens on demand
     expect(screen.getByTestId('e-0-0').props.value).toBe('8');
     await advance(1300); // autosave
     const set = store.get().sessions[ID].ex['Bench press'][0];
@@ -197,6 +204,9 @@ describe('one-tap logging in focus', () => {
       await fireEvent.changeText(screen.getByTestId('big-w-in-0'), '200');
       await fireEvent(screen.getByTestId('big-w-in-0'), 'endEditing');
       await press('log-set');
+      // NEW BEST pops on the first set that beats every earlier workout, not on repeats.
+      if (k === 0) expect(screen.getByTestId('set-best-0')).toBeTruthy();
+      else expect(screen.queryByTestId('set-best-0')).toBeNull();
       if (screen.queryByTestId('rest-skip')) await press('rest-skip');
     }
     expect(screen.getByTestId('lift-done-0')).toBeTruthy();
@@ -212,5 +222,35 @@ describe('one-tap logging in focus', () => {
     await press('finish-done');
     expect(screen.queryByTestId('finish-view')).toBeNull();
     expect(store.get().sessions[ID].end).toBeTruthy();
+  });
+
+  test('rest: only inside focus, −15 / +15, and it stops when the workout ends', async () => {
+    await openApp(LAST);
+    await openDay();
+    await press('start');
+    await press('feel-skip');
+    await advance(2500);
+    await press('log-set');
+    const left = () => screen.getByTestId('rest-left').props.children;
+    const sec = (s) => +s.split(':')[0] * 60 + +s.split(':')[1];
+    const a = sec(left());
+    await press('rest-plus');
+    expect(sec(left())).toBe(a + 15);
+    await press('rest-minus');
+    await press('rest-minus');
+    expect(sec(left())).toBe(a - 15);
+    // Leave focus: the tab pill carries the rest; no second rest island on the day screen.
+    await press('focus-exit');
+    expect(screen.queryByTestId('rest-bar')).toBeNull();
+    expect(screen.getByTestId('mini-clock').props.children).toMatch(/^Rest /);
+    // Back in and End: the timer goes with the workout.
+    await press('mini-bar');
+    await press('end-top');
+    await press('end-top');
+    await press('finish-done');
+    expect(screen.queryByTestId('rest-bar')).toBeNull();
+    expect(screen.queryByTestId('mini-bar')).toBeNull();
+    const { getRestTimer } = require('../src/workout/appRest');
+    expect(getRestTimer().get().end || 0).toBe(0);
   });
 });

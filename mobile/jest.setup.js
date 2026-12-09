@@ -69,3 +69,7 @@ jest.mock('@shopify/react-native-skia', () => {
     Skia: { RuntimeEffect: { Make: (src) => (typeof src === 'string' && src.includes('half4 main') ? { mock: true } : null) } },
   };
 });
+
+// Older screen tests type straight into the focus page's set table, which the launch look
+// folds behind "Set details". Unfold it for them; launchlook.test.js folds it again.
+globalThis.__kinbarDetailsOpen = true;

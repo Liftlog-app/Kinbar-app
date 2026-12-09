@@ -10,10 +10,10 @@ export function nextSet(card) {
 
 // Pre-filled weight and reps for a row: what was typed, else the coach's suggestion.
 export function prefill(row) {
-  if (!row) return { w: '', r: '' };
+  if (!row) return { w: '', r: '', e: '' };
   const w = row.w !== '' ? row.w : row.phW || '';
   const r = row.r !== '' ? row.r : /^\d+$/.test(row.phR || '') ? row.phR : '';
-  return { w: String(w), r: String(r) };
+  return { w: String(w), r: String(r), e: row.e != null && row.e !== '' ? String(row.e) : '' };
 }
 
 // Weight step for −/+: the smallest plate pair on a barbell, else 5 lb / 2.5 kg.
@@ -54,10 +54,13 @@ function oldBest(coach, data, name, id, todayIso) {
 
 // Once every set is logged: volume, the best set, and NEW BEST when it beats every earlier
 // workout by more than 0.5 % (the History / Home record rule). The first log is not a best.
-export function liftSummary(coach, data, id, card, todayIso, rpeFor) {
+// Sets are compared the same way on both sides: RPE when logged, else as an all-out set, so
+// a target RPE never makes today look stronger than an old set with no RPE (Nheil,
+// 2026-12-09: NEW BEST did not show; it is now also checked on every logged set).
+export function liftSummary(coach, data, id, card, todayIso) {
   const sets = card.rows
     .filter((r) => r.done)
-    .map((r) => ({ w: +(r.w !== '' ? r.w : r.phW) || 0, r: +r.r || 0, e: +r.e || 0, t: rpeFor }));
+    .map((r) => ({ w: +(r.w !== '' ? r.w : r.phW) || 0, r: +r.r || 0, e: +r.e || 0 }));
   const vol = sets.reduce((a, s) => a + s.w * s.r, 0);
   let best = null;
   let bestV = 0;
@@ -127,4 +130,16 @@ function bestSet(coach, sets) {
     }
   }
   return b;
+}
+
+// NEW BEST on the set just logged: its est. 1RM beats every earlier workout by more than
+// 0.5 % (and today's earlier sets of the lift, so it fires once per new high). null if not.
+export function setBest(coach, data, id, name, todayIso, set, todaySets) {
+  const prev = oldBest(coach, data, name, id, todayIso);
+  if (!(prev > 0)) return null;
+  const x = { w: +set.w || 0, r: +set.r || 0, e: +set.e || 0 };
+  const est = coach.bestEst([x]);
+  const before = coach.bestEst((todaySets || []).map((s) => ({ w: +s.w || 0, r: +s.r || 0, e: +s.e || 0 })));
+  if (!(est > prev * 1.005) || est <= before) return null;
+  return { est: Math.round(est), prev: Math.round(Math.max(prev, before)) };
 }
