@@ -12,7 +12,7 @@ How to read it:
 ## Phase 1 · Decisions (Nheil, about 15 minutes, unblocks the rest)
 
 - [X] **Nheil** · Final name is "Kinbar"? (Ironsong is on hold.) The store name, icon and listing all hang on this. S
-- [x] **Nheil** · Which "nice to have" steps wait until after launch? **Decided 2026-12-09: Lean v1, all four wait.** Suggested: launch without Builder part 2 (S12, copy weeks, supersets, share by QR), Lift Rank (S15–S16) and accounts/sync (S18). Lift Rank is marked a launch Must in `decisions.md`, so this needs your yes. S
+- [x] **Nheil** · Which "nice to have" steps wait until after launch? **Decided 2026-12-09/10: Builder part 2 (S12), Lift Rank (S15–S16), usage analytics (S19), Pro, light mode and iPhone wait; accounts + cloud sync (S18) ship at launch; Body uses the 3D body; Home = crisp orb + Up next + weekly streak.** Full split: "At launch / After launch" below and the PRD. S
 - [X] **Nheil** · Free at launch, Pro later? (Recommended: yes. Pricing questions stay open in `roadmap.md`.) S
 - [x] **Nheil** · **Decided 2026-12-09: new app ID `com.nheil.kinbar`, import file for old data.** App ID: ship as `com.nheil.liftlog` so it updates over the old Lift Log APK (the current plan), or start fresh as `com.nheil.kinbar`. Lift Log was never on the Play Store, so fresh is simpler if few people use the old APK. S
 
@@ -31,25 +31,34 @@ How to read it:
 - [ ] Sets come pre-filled with the coach's suggestion; one tap ✓ logs a set; "How hard?" (RPE) is optional. M
 - [ ] Weeks roll over on their own (End week moves under Advanced). S
 - [ ] Readiness asked once in Start workout, not as a red dot. S
+- [ ] Home in the launch look: crisp orb, an "Up next" row and a weekly streak on the first screen. S
+- [ ] Launch look everywhere: pure black, Volt lime `#C6F432` as the one accent, no day colours, Appearance switch hidden (dark only). M
 
 **Missing screens**
 - [ ] History (S13): calendar, workout list, edit/delete, monthly summary. Today it's a placeholder. L
 - [ ] Settings (S17): units, plates, **backup / restore / export**, About with credits. Export matters: with no accounts, it's the only way to keep data if a phone is lost. M
-- [ ] Body (S14): pain log with body map + disclaimer, bodyweight tracker. M
+- [ ] Body (S14): pain log on the rotatable 3D body (search to zoom) + disclaimer, bodyweight tracker. Built light: simplified model, draws only while the Body screen is open, glow baked in, still-picture fallback on very old phones. L
 - [ ] Empty states for a brand-new user (no workouts yet) on every tab. S
 - [ ] Health disclaimer shown once at setup ("training guidance, not medical advice"). S
 
-**Only if kept for launch in Phase 1**
-- [ ] Lift Rank data + screen (S15–S16). L
-- [ ] Accounts + cloud backup (S18). If accounts ship, Play also requires an in-app **and** a web way to delete the account. L
-- [ ] Builder part 2 (S12). L
+**Accounts and old data (in v1, decided 2026-12-09)**
+- [ ] Accounts + cloud sync (S18): optional Sign in with Google on Supabase, workouts backed up and synced, the app works fully without an account. Check database row-level security. L
+- [ ] Delete account in the app **and** on a web page that works without the app (Google Play rule); deleting removes the server data too. S
 - [ ] Move old Lift Log data into Kinbar (S20): import file from the HTML app. M
+
+**After launch (not v1)**
+- Builder part 2 (S12): copy weeks, supersets, custom exercises, share by QR
+- Lift Rank (S15–S16)
+- Usage analytics (S19) and the Pro subscription
+- Light mode and the iPhone app
+- Ideas list (Kin Mode, "Why this weight?", import from Strong/Hevy, PR share cards, short-workout mode, Cut coach, AI program import)
 
 ## Phase 3 · Smoothness pass (required before upload)
 
 Your rule from 2026-12-02: measure on a real mid-range Android phone in a release build, then fix.
 - [ ] Measure first: cold start time, frame rate scrolling Home / Workout / Program / History, typing in the set grid. S
 - [ ] Targets: 60 fps, cold start under 2 s, taps answer at once. Fix what misses (memoised rows, long lists that only draw what's on screen, timers that redraw only their own text, no live blur on Android). M
+- [ ] 3D body: 60 fps while rotating on a cheap Android phone, stops drawing off-screen; fallback to the still picture if it can't keep up. S
 - [ ] Orb on Home: confirm Skia orb stays smooth and pauses off-screen; battery drain check with the app open 10 minutes. S
 - [ ] Before/after numbers written in the PR. S
 
@@ -65,6 +74,8 @@ Your rule from 2026-12-02: measure on a real mid-range Android phone in a releas
 ## Phase 5 · Store build
 
 - [ ] **Nheil** · Create the Google Play developer account ($25 one time) and finish identity verification (can take a few days, so start early). S
+- [ ] **Nheil** · Create the Supabase account (free plan for testing; Pro $25/month once real users rely on it, since free projects pause after a week unused). S
+- [ ] **Nheil** · Google sign-in key in Google Cloud (Claude gives the steps; needs the release key's fingerprint). S
 - [ ] Private release signing key: Claude makes the workflow; **Nheil** creates/stores the key in GitHub secrets and keeps a backup somewhere safe (losing it means no updates). Play App Signing on. S
 - [ ] Release workflow: builds an **.aab** (Play needs this, not an APK) from a version tag, with the real app ID. Dev APKs keep working as now. M
 - [ ] Version numbers: version name 1.0.0, version code always going up (already uses the build number). S
@@ -74,9 +85,10 @@ Your rule from 2026-12-02: measure on a real mid-range Android phone in a releas
 
 ## Phase 6 · Store listing and legal
 
-- [ ] Privacy policy page (e.g. on GitHub Pages or the domain): what's stored (on the phone only, unless accounts ship), no ads, no tracking, no selling data, how to delete, contact email. S
+- [ ] Privacy policy page (e.g. on GitHub Pages or the domain): what's stored (on the phone; workouts in Supabase only for signed-in users), no ads, no tracking, no selling data, how to delete, contact email. S
+- [ ] Account deletion web page (e.g. GitHub Pages), linked in the Data safety form. S
 - [ ] **Nheil** · Support email address (a free Gmail is fine to start). S
-- [ ] Data safety form in Play Console (Claude writes the answers, **Nheil** pastes them). S
+- [ ] Data safety form in Play Console: declares health & fitness data for signed-in users, encrypted in transit, deletable, plus the deletion link (Claude writes the answers, **Nheil** pastes them). S
 - [ ] Content rating questionnaire, target audience (13+ or 18+), "no ads" declaration, health apps declaration. Claude drafts, **Nheil** submits. S
 - [ ] Store text: app name, 80-character short description, full description (update the Lift Log draft in `ops/marketing/store-listing.md` to Kinbar). S
 - [ ] Graphics: 512×512 icon, 1024×500 feature graphic, 4–8 phone screenshots (1080×1920 or more). M
@@ -98,12 +110,12 @@ Your rule from 2026-12-02: measure on a real mid-range Android phone in a releas
 
 1. Phase 1 decisions (you, today).
 2. **Start the Play account now** (Phase 5, first item): identity checks take days and the 14-day test can't start without it.
-3. Core workflow friction items, then History, then Settings with export.
+3. Core workflow friction items and Home, then Settings with export, accounts + sync, the 3D Body and the import file.
 4. Smoothness pass.
 5. Store build + privacy policy + listing, in parallel.
 6. Closed test for 14 days with 12+ testers; fix as you go.
 7. Production.
 
-Rough time if Lift Rank, accounts and Builder part 2 wait: about 2–3 weeks of building, then the 14-day test.
+Rough time with accounts and the 3D body in v1: about 3.5–4.5 weeks of building, then the 14-day test.
 
 Sources: [Play target API requirement](https://support.google.com/googleplay/android-developer/answer/11926878), [Play testing requirement for new personal accounts](https://support.google.com/googleplay/android-developer/answer/14151465), [Play preview asset sizes](https://support.google.com/googleplay/android-developer/answer/9866151).
