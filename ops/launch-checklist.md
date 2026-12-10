@@ -28,11 +28,19 @@ How to read it:
 
 **Core workflow (open Workout → start → log sets → finish → coach sets up next)**
 - [ ] Setup questions open on their own the first time the app is opened (and guess lb/kg from the phone's region). S
-- [ ] Sets come pre-filled with the coach's suggestion; one tap ✓ logs a set; "How hard?" (RPE) is optional. M
+- [ ] Sets come pre-filled with the coach's suggestion; one tap ✓ logs a set; RPE shown by default (can be skipped). M
 - [ ] Weeks roll over on their own (End week moves under Advanced). S
 - [ ] Readiness asked once in Start workout, not as a red dot. S
 - [ ] Home in the launch look: crisp orb, an "Up next" row and a weekly streak on the first screen. S
 - [ ] Launch look everywhere: pure black, Volt lime `#C6F432` as the one accent, no day colours, Appearance switch hidden (dark only). M
+
+**Serious lifters (audience narrowed 2026-12-10: powerlifters, serious lifters, performance athletes)**
+- [ ] Defaults flipped: RPE on, estimated 1RM shown on every lift, blocks and % visible (not behind Advanced). S
+- [ ] Half-step RPE (7.5, 8.5, 9.5) with RIR shown beside it. S
+- [ ] Big-3 total (squat, bench, deadlift e1RM) + DOTS score on Home; DOTS uses bodyweight from Body and sex from setup. M
+- [ ] Setup goal "Strength sport / meet": a plan built on the competition lifts and variations, with % and RPE. M
+- [ ] Attempt picker: opener, second and third attempt from your e1RM. S
+- [ ] CSV export in Settings (with backup/restore). S
 
 **Missing screens**
 - [ ] History (S13): calendar, workout list, edit/delete, monthly summary. Today it's a placeholder. L
@@ -44,14 +52,16 @@ How to read it:
 **Accounts and old data (in v1, decided 2026-12-09)**
 - [ ] Accounts + cloud sync (S18): optional Sign in with Google on Supabase, workouts backed up and synced, the app works fully without an account. Check database row-level security. L
 - [ ] Delete account in the app **and** on a web page that works without the app (Google Play rule); deleting removes the server data too. S
-- [ ] Move old Lift Log data into Kinbar (S20): import file from the HTML app. M
+- [ ] One importer (S20): old Lift Log file from the HTML app + Strong/Hevy CSV, so serious lifters bring their history. M
 
 **After launch (not v1)**
 - Builder part 2 (S12): copy weeks, supersets, custom exercises, share by QR
-- Lift Rank (S15–S16)
+- Lift Rank (S15–S16): first update after launch, pairs with DOTS
+- Meet date with peaking timed to it; read-only share link for a coach
+- Not planned: velocity tracking (needs extra hardware), tools for coaches managing clients
 - Usage analytics (S19) and the Pro subscription
 - Light mode and the iPhone app
-- Ideas list (Kin Mode, "Why this weight?", import from Strong/Hevy, PR share cards, short-workout mode, Cut coach, AI program import)
+- Ideas list (Kin Mode, "Why this weight?", PR share cards, short-workout mode, Cut coach, AI program import)
 
 ## Phase 3 · Smoothness pass (required before upload)
 
@@ -110,12 +120,12 @@ Your rule from 2026-12-02: measure on a real mid-range Android phone in a releas
 
 1. Phase 1 decisions (you, today).
 2. **Start the Play account now** (Phase 5, first item): identity checks take days and the 14-day test can't start without it.
-3. Core workflow friction items and Home, then Settings with export, accounts + sync, the 3D Body and the import file.
+3. Core workflow friction items and Home, the serious-lifter items, then Settings with export, accounts + sync, the 3D Body and the importer.
 4. Smoothness pass.
 5. Store build + privacy policy + listing, in parallel.
 6. Closed test for 14 days with 12+ testers; fix as you go.
 7. Production.
 
-Rough time with accounts and the 3D body in v1: about 3.5–4.5 weeks of building, then the 14-day test.
+Rough time with accounts, the 3D body and the serious-lifter items in v1: about 5–6 weeks of building, then the 14-day test.
 
 Sources: [Play target API requirement](https://support.google.com/googleplay/android-developer/answer/11926878), [Play testing requirement for new personal accounts](https://support.google.com/googleplay/android-developer/answer/14151465), [Play preview asset sizes](https://support.google.com/googleplay/android-developer/answer/9866151).
