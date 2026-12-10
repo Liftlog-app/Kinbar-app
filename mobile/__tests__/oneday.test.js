@@ -147,7 +147,7 @@ describe('tap a lift in a workout: today only, End asks to keep it', () => {
     expect(store.get().sessions[id].ed.list.find((e) => e.rm)).toMatchObject({ n: 'Seated DB shoulder press', rm: true });
     expect(screen.getByTestId('ex-1').props.accessibilityLabel).toMatch(/^2\. Incline DB press/);
     expect(store.get().profile.program).toBeUndefined(); // the plan hasn't changed yet
-    await press('resume');
+    await press('mini-bar'); // the tab pill timer is the way back
     await press('end-top');
     await press('end-top');
     expect(screen.getByTestId('keep-island')).toBeTruthy();

@@ -225,8 +225,8 @@ describe('S6 Workout screen', () => {
     expect(activateKeepAwakeAsync).toHaveBeenCalledWith('kinbar-workout');
     await type('r-0-0', '5');
     await advance(1300);
-    await fireEvent.press(screen.getByTestId('end-bottom'));
-    await fireEvent.press(screen.getByTestId('end-bottom'));
+    await fireEvent.press(screen.getByTestId('end-top'));
+    await fireEvent.press(screen.getByTestId('end-top'));
     expect(deactivateKeepAwake).toHaveBeenCalledWith('kinbar-workout');
   });
 });

@@ -305,10 +305,7 @@ export function SetLogger({ card, k, val, step, unit, lastW, width, readyText, r
           )}
           <Text tone="muted" style={{ fontSize: 13, marginTop: 2 }}>{readyText || (val.w !== '' ? `${unit} · slide the dial or tap to type` : 'First time · tap to enter weight')}</Text>
         </View>
-        <View style={{ position: 'absolute', left: 0, right: 0, bottom: 4, flexDirection: 'row', justifyContent: 'space-between' }} pointerEvents="box-none">
-          <Round icon="remove" label={`${step} ${unit} less`} testID={`w-down-${i}`} onPress={() => onVal({ ...val, w: stepWeight(val.w, step, -1) })} />
-          <Round icon="add" label={`${step} ${unit} more`} testID={`w-up-${i}`} onPress={() => onVal({ ...val, w: stepWeight(val.w, step, 1) })} />
-        </View>
+        {/* No weight −/+ here: the dial does it (Nheil, 2026-12-10); screen readers step the dial. */}
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 24 }}>
         <View>

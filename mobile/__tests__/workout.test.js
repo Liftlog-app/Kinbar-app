@@ -134,9 +134,9 @@ describe('S5 Workout screen', () => {
     expect(screen.getByTestId('save-note').props.children).toMatch(/last saved/);
 
     await advance(40 * 6e4);
-    await fireEvent.press(screen.getByTestId('end-bottom'));
+    await fireEvent.press(screen.getByTestId('end-top'));
     expect(store.get().sessions['2026-12-02_pushA'].live).toBe(true); // first tap only arms
-    await fireEvent.press(screen.getByTestId('end-bottom'));
+    await fireEvent.press(screen.getByTestId('end-top'));
     s = store.get().sessions['2026-12-02_pushA'];
     expect(s.live).toBe(false);
     expect(s.dur).toBeGreaterThanOrEqual(1);
