@@ -178,7 +178,20 @@ export function todayWeek(coach, todayIso, k) {
   // today keeps that session, so Start workout again reopens it with its sets (Nheil,
   // 2026-12-09: it gave a clean page while the day still showed as done).
   const ended = coach.endedW();
-  return ss.some((d) => coach.sW(d) < W && ended.includes(coach.sW(d))) ? W : null;
+  // A new week starts this day clean (Nheil, 2026-12-10: doing several days on one date
+  // made week 2 reopen week 1's session with its sets). Only the workout that closed the
+  // old week keeps its session, so Start workout again still reopens it.
+  const all = Object.values(coach.__data().sessions);
+  const closer = (Wo) => {
+    let best = null;
+    for (const x of all) if (x && !x.live && x.end && coach.sW(x) === Wo && (!best || x.end > best.end)) best = x;
+    return best;
+  };
+  return ss.some((d) => {
+    const Wo = coach.sW(d);
+    if (Wo >= W) return false;
+    return ended.includes(Wo) || closer(Wo) !== d;
+  }) ? W : null;
 }
 
 // Day chips: only the days with lifting in the week shown (the picked day always stays).

@@ -10,7 +10,7 @@ import { Button, CircleButton, GoButton, KeepIsland, OutlinePill, Sheet, Text, T
 import { ExercisePicker } from '../program/ExercisePicker';
 import { applyEdits, changesFor, keepPatch, listOf, opAdd, opMove, opRemove, opSwap, opTarget, ordinal, reorderPatch, undoOf } from './edits';
 import { addToDay, blockText, breakSince, dayStatus, easeBackPatch, hasWeeks, liftDays, liftFieldPatch, liftRef, liftRemovePatch, pad2, previewRows, stillToDo, weekGrid, weekPill } from './day';
-import { BackIsland, DayCards, LiftIsland, PageDots, WeekGrid } from './DayParts';
+import { BackIsland, DayCards, LiftIsland, WeekGrid } from './DayParts';
 import { stepReps } from '../program/simple';
 import { LiftOrder, useToast } from './LiftOrder';
 import { tap, logged as hapticLogged } from '../device/haptics';
@@ -826,34 +826,55 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
     setSel((m) => ({ ...m, [c.x.n]: k }));
     setLogged(null);
   }
-  // Delete set (Nheil, 2026-12-10): tap a logged set, then Delete set. The set is cleared,
-  // so it's the next one up again and the coach fills it from the sets still logged; Undo
-  // on the island puts it back exactly as it was.
-  function writeSet(n, k, v) {
-    setDrafts((all) => {
-      const d = { ...(all[id] || {}) };
-      const arr = [...(d[n] || [])];
-      arr[k] = { ...(arr[k] || {}), ...v };
-      d[n] = arr;
-      return { ...all, [id]: d };
-    });
-    clearTimeout(timer.current);
-    timer.current = setTimeout(autosave, AUTOSAVE_MS);
+  // Delete set (Nheil, 2026-12-10): tap a logged set, then Delete set. The whole set goes
+  // (4 sets become 3, later sets move up), and the coach refills what's left from the sets
+  // still logged. Undo on the island puts every set back as it was.
+  function setRows(n, rows, extra) {
+    setDrafts((all) => ({ ...all, [id]: { ...(all[id] || {}), [n]: rows } }));
+    setExtras((all) => ({ ...all, [id]: { ...(all[id] || {}), [n]: extra } }));
   }
-  function deleteSet(c, k) {
+  async function deleteSet(c, k) {
     const row = c.rows[k];
     if (!row || !row.done) return;
-    const prev = { w: row.w, r: row.r, e: row.e };
+    const n = c.x.n;
+    const before = c.rows.map((r) => ({ w: r.w, r: r.r, e: r.e }));
+    const only = c.rows.length < 2; // a lift's only set is cleared, not removed
+    const after = only ? [{ w: '', r: '', e: '' }] : before.filter((_, j) => j !== k);
+    const ex0 = (extras[id] && extras[id][n]) || 0;
     tap();
-    writeSet(c.x.n, k, { w: '', r: '', e: '' });
+    clearTimeout(timer.current);
+    timer.current = null;
     setPend((m) => {
-      const nm = { ...m };
-      delete nm[pendKey(c, k)];
+      const nm = {};
+      for (const [key, v] of Object.entries(m)) if (!key.startsWith(`${id}|${n}|`)) nm[key] = v;
       return nm;
     });
-    setSel((m) => ({ ...m, [c.x.n]: undefined }));
+    setSel((m) => ({ ...m, [n]: undefined }));
     setLogged(null);
-    toast.show(`Set ${row.label} deleted`, 'Undo', () => writeSet(c.x.n, k, prev));
+    const cur = store.get().sessions[id];
+    if (live && cur) {
+      // In a live workout the set count is today's edit, saved on the session with the
+      // sets themselves, so the deleted set stays gone after a restart.
+      const rows2 = only ? [] : c.rows.filter((_, j) => j !== k).map((r, j) => ({ ...r, k: j }));
+      const sets = collectEx(coach, [{ ...c, rows: rows2 }])[n] || [];
+      const ex = { ...(cur.ex || {}) };
+      if (sets.length) ex[n] = sets;
+      else delete ex[n];
+      setRows(n, after, 0);
+      await store.putSession(id, { ...cur, ex, ed: { list: opTarget(listOf(plan, cur.ed), c.i, 'sets', after.length) } });
+      toast.show(`Set ${row.label} deleted`, 'Undo', async () => {
+        setRows(n, before, ex0);
+        await store.putSession(id, { ...store.get().sessions[id], ex: cur.ex, ed: cur.ed });
+      });
+      return;
+    }
+    setRows(n, after, only ? ex0 : ex0 - 1);
+    timer.current = setTimeout(autosave, AUTOSAVE_MS);
+    toast.show(`Set ${row.label} deleted`, 'Undo', () => {
+      setRows(n, before, ex0);
+      clearTimeout(timer.current);
+      timer.current = setTimeout(autosave, AUTOSAVE_MS);
+    });
   }
   function logSet(c, k) {
     const row = c.rows[k];
@@ -1338,6 +1359,10 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
   // Today's workout finished the week: say so, and what starts the next one.
   const dayWeekDone = !routine && saved && saved.end && !saved.live ? safeCall(() => weekDoneModel(coach, coach.sW(saved))) : null;
   const ewm = routine || live ? null : safeCall(() => endWeekMenu(coach));
+  // The week strip shows the week of the day on screen (a finished week stays in view).
+  const stripW = routine ? null : peek || safeCall(() => coach.vW()) || coach.curW();
+  const stripDays = routine || !stripW ? [] : safeCall(() => liftDays(coach, stripW)) || [];
+  const stripDone = stripDays.filter((d) => coach.doneThisWeek(d.k, stripW)).length;
   const upNextName = upNext ? (allDays.find((d) => d.k === upNext) || {}).n : '';
   const autoPlan = !routine && hasWeeks(coach);
   const st = routine || peek ? null : dayStatus(coach, k);
@@ -1402,7 +1427,24 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
               </Pressable>
             )}
           </View>
-          {peek ? null : (
+          {plan.length && !peek ? (
+            <Pressable
+              onPress={() => {
+                tap();
+                setRdOpen(true);
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={askReady ? 'How ready are you today?' : rchip ? rchip.text : 'Readiness'}
+              testID="ready-open"
+              hitSlop={4}
+              style={({ pressed }) => ({ width: t.tap, height: t.tap, borderRadius: t.tap / 2, borderWidth: 1, borderColor: t.colors.line, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}
+            >
+              {/* Readiness keeps its own button (Nheil, 2026-12-10). */}
+              <Ionicons name="flash-outline" size={20} color={rchip || pains ? t.colors.text : t.colors.hint} />
+              {pains ? <View style={{ position: 'absolute', top: 9, right: 9, width: 7, height: 7, borderRadius: 4, backgroundColor: t.colors.warn }} /> : null}
+            </Pressable>
+          ) : null}
+          {peek || routine ? null : (
             <Pressable
               onPress={() => {
                 tap();
@@ -1415,8 +1457,6 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
               style={({ pressed }) => ({ width: t.tap, height: t.tap, borderRadius: t.tap / 2, borderWidth: 1, borderColor: t.colors.line, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}
             >
               <Ionicons name="ellipsis-horizontal" size={18} color={t.colors.text} />
-              {/* Readiness moved into this menu; a logged pain still shows a dot here. */}
-              {pains ? <View style={{ position: 'absolute', top: 9, right: 9, width: 7, height: 7, borderRadius: 4, backgroundColor: t.colors.warn }} /> : null}
             </Pressable>
           )}
         </View>
@@ -1434,15 +1474,64 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
           />
         ) : null}
 
+        {/* The week at a glance (Nheil, 2026-12-10: progress and End week must be obvious):
+            "Week 2 of 15 · 2 of 6 done", a bar per day (done lime, this day white; tap one to
+            open it) and End week right there while days are left. */}
+        {stripDays.length && !weeksOpen ? (
+          <View testID="week-strip" style={{ marginTop: 28 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 44 }}>
+              <Text style={{ flexShrink: 1 }} numberOfLines={1} testID="week-strip-text">
+                <Text variant="figure" style={{ fontSize: 28, lineHeight: 32 }}>{coach.wkLabel(stripW)}</Text>
+                <Text tone="muted" style={{ fontSize: 14 }}>{`  ${stripDone} of ${stripDays.length} done`}</Text>
+              </Text>
+              {ewm && ewm.W === stripW && !peek ? (
+                <OutlinePill
+                  label={armed === 'endw' ? 'Tap again to end' : 'End week'}
+                  accessibilityLabel={`${ewm.title}. ${ewm.sub}`}
+                  onPress={endWeekNow}
+                  testID="strip-end-week"
+                  height={44}
+                  style={armed === 'endw' ? { borderColor: t.colors.danger, paddingHorizontal: 14 } : { paddingHorizontal: 14 }}
+                />
+              ) : null}
+            </View>
+            <View style={{ flexDirection: 'row', gap: 5, marginTop: 10 }}>
+              {stripDays.map((d) => {
+                const done = !!coach.doneThisWeek(d.k, stripW);
+                const on = d.k === k;
+                return (
+                  <Pressable
+                    key={d.k}
+                    onPress={() => {
+                      if (on || live) return;
+                      tap();
+                      pickDay(d.k);
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${d.n}${done ? ', done' : ''}${on ? ', open' : ''}`}
+                    testID={`strip-${d.k}`}
+                    hitSlop={{ top: 8, bottom: 8 }}
+                    style={{ flex: 1, alignItems: 'center', minHeight: 44 }}
+                  >
+                    <View style={{ alignSelf: 'stretch', height: 6, borderRadius: 3, backgroundColor: done ? t.colors.accent : on ? t.colors.text : t.colors.fillOn }} />
+                    <Text numberOfLines={1} style={{ fontSize: 11, marginTop: 6, color: on ? t.colors.text : done ? t.colors.accentText : t.colors.hint, fontWeight: on ? '600' : '400' }}>
+                      {`${done ? '✓ ' : ''}${d.n}`}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+        ) : null}
+
         {/* The day, big. Swipe for the other days, or tap the name for the day cards. */}
         <Animated.View {...(swipeable ? swipe.panHandlers : null)} testID="day-body" style={[{ gap: t.space.xl }, dayAnimStyle]}>
-        <View testID="day-head" style={{ gap: t.space.sm, marginTop: weeksOpen ? 0 : 40 }}>
+        <View testID="day-head" style={{ gap: t.space.sm, marginTop: weeksOpen ? 0 : stripDays.length ? 24 : 40 }}>
           {!routine && swipeDays.length ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
               <Text variant="eyebrow" tone="muted" testID="day-line" numberOfLines={1} style={{ flexShrink: 1 }}>
                 {`Day ${pad2(dayNo + 1)} of ${pad2(allDays.length)}${bText ? ` · ${bText}` : ''}`}
               </Text>
-              <PageDots n={swipeDays.length} at={dayIdx} />
             </View>
           ) : null}
           <Pressable
@@ -1605,34 +1694,6 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
       <KeepIsland visible={!!keep && !focusShown} title={keep ? keep.title : ''} rows={keep ? keep.rows : []} color={color} onKeep={() => keepChanges(true)} onToday={() => keepChanges(false)} />
       <Sheet visible={menuOpen} onClose={() => { setMenuOpen(false); if (armed === 'endw') setArmed(null); }} title={routine ? dn : coach.prog().name ? String(coach.prog().name).replace(/ · 15-week blocks/, '') : 'Your plan'} testID="program-menu-sheet">
         <View>
-          <Pressable
-            onPress={() => {
-              setMenuOpen(false);
-              setRdOpen(true);
-            }}
-            accessibilityRole="button"
-            accessibilityLabel={askReady ? 'How ready are you today?' : rchip ? rchip.text : 'Readiness'}
-            testID="ready-open"
-            style={({ pressed }) => ({ minHeight: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', opacity: pressed ? 0.6 : 1 })}
-          >
-            <Text>How do you feel?</Text>
-            <Text tone="muted">{rchip ? rchip.text : pains ? 'Pain logged' : 'Readiness, pain'} ›</Text>
-          </Pressable>
-          {ewm ? (
-            <View testID="end-week-row" style={{ minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 8 }}>
-              <View style={{ flex: 1 }}>
-                <Text>{ewm.title}</Text>
-                <Text tone="muted" style={{ fontSize: 13, marginTop: 2 }}>{ewm.sub}</Text>
-              </View>
-              <OutlinePill
-                label={armed === 'endw' ? 'Tap again' : 'End week'}
-                onPress={endWeekNow}
-                testID="menu-end-week"
-                height={44}
-                style={armed === 'endw' ? { borderColor: t.colors.danger } : null}
-              />
-            </View>
-          ) : null}
           {(routine ? [] : [
             ['program-plans', 'Your plans', 'Switch or start a plan', 'plans'],
             ['program-advanced', 'Advanced', 'Blocks, RPE, rest', 'advanced'],

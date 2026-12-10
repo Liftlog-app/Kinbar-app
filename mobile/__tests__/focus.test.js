@@ -55,8 +55,7 @@ describe('Workout overview', () => {
     await fireEvent.press(screen.getByTestId('day-pick'));
     expect(screen.getByTestId('day-pushA').props.accessibilityState).toMatchObject({ checked: true });
     expect(screen.getByTestId('meta-line').props.children).toMatch(/^\d+ lifts · \d+ sets( · up next)?$/);
-    expect(screen.getByTestId('program-menu')).toBeTruthy(); // readiness lives in ···
-    expect(screen.queryByTestId('ready-open')).toBeNull();
+    expect(screen.getByTestId('ready-open')).toBeTruthy(); // readiness has its own button
     expect(screen.queryByTestId('ready-card')).toBeNull();
     expect(screen.getByTestId('start')).toBeTruthy();
     expect(screen.getByTestId('ex-0')).toBeTruthy();
@@ -268,7 +267,6 @@ describe('Workout v3 (Nheil, 2026-12-03)', () => {
     await openApp();
     await openWorkoutTab();
     expect(screen.queryByTestId('ready-card')).toBeNull();
-    await fireEvent.press(screen.getByTestId('program-menu'));
     await fireEvent.press(screen.getByTestId('ready-open'));
     expect(screen.getByTestId('ready-card')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('ex-0'));
