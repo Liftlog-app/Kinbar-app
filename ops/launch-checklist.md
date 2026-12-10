@@ -30,8 +30,8 @@ How to read it:
 - [ ] Setup questions open on their own the first time the app is opened (and guess lb/kg from the phone's region). S
 - [ ] Sets come pre-filled with the coach's suggestion; one tap ✓ logs a set; RPE shown by default (can be skipped). M
 - [ ] Weeks roll over on their own (End week moves under Advanced). S
-- [ ] Readiness asked once in Start workout, not as a red dot. S
-- [ ] Home in the launch look: crisp orb, an "Up next" row and a weekly streak on the first screen. S
+- [ ] Readiness: one tap at Start workout, not a red dot. S
+- [ ] Home in the launch look: total, DOTS/GL and weeks to meet, crisp orb, an "Up next" row and a weekly streak; lift trends show squat, bench and deadlift. S
 - [ ] Launch look everywhere: pure black, Volt lime `#C6F432` as the one accent, no day colours, Appearance switch hidden (dark only). M
 
 **Powerlifting (audience narrowed 2026-12-10: powerlifters only)**
@@ -47,14 +47,15 @@ Core loop now: pick your block or set a meet → open Workout → start → log 
 - [ ] Comp-lift variations: Spoto press, Larsen press, pin press, deficit deadlift, block pull, SSB squat. S
 - [ ] Plate math with comp collars (2.5 kg each) and a kg-first option. S
 - [ ] Meet results log next to training. S
+- [ ] Plan and attempt guardrails (wireframe v2 edge cases): meet under 6 weeks away runs Peak + Taper only; over 16 weeks starts with off-season blocks; 7+ days missed asks to pick up or stay on schedule. M
 - [ ] CSV export in Settings (with backup/restore). S
 - [ ] Programs first in Workout; Routines shrink to a small "Free session" link. Hypertrophy presets leave setup (existing plans keep working). S
 - Rule: readiness stays one tap; accessories stay lean.
 - Open (Nheil): Home orb as is or smaller below the numbers; 3D body at launch (current) or as an update.
 
 **Missing screens**
-- [ ] History (S13): calendar, workout list, edit/delete, monthly summary. Today it's a placeholder. L
-- [ ] Settings (S17): units, plates, **backup / restore / export**, About with credits. Export matters: with no accounts, it's the only way to keep data if a phone is lost. M
+- [x] History (S13): calendar, workout list, edit/delete, records (PR 53).
+- [ ] Settings (S17): units, plates and collars, **backup / restore / CSV export**, About with credits. M
 - [ ] Body (S14): pain log on the rotatable 3D body (search to zoom) + disclaimer, bodyweight tracker. Built light: simplified model, draws only while the Body screen is open, glow baked in, still-picture fallback on very old phones. L
 - [ ] Empty states for a brand-new user (no workouts yet) on every tab. S
 - [ ] Health disclaimer shown once at setup ("training guidance, not medical advice"). S
@@ -71,7 +72,8 @@ Core loop now: pick your block or set a meet → open Workout → start → log 
 - Not planned: velocity tracking (needs extra hardware), tools for coaches managing clients
 - Usage analytics (S19) and the Pro subscription
 - Light mode and the iPhone app
-- Ideas list (Kin Mode, "Why this weight?", PR share cards, short-workout mode, Cut coach, AI program import)
+- Ideas list (coach share link, meet-day mode, federation qualifying totals, "Why this weight?", PR forecast, PR share cards, Comeback mode, Kin Mode, weight-class cut helper, AI program import)
+- Retired with the powerlifting-only decision: for-everyone/beginner-first defaults, Routines as half of Workout, goal and gym/home setup questions, hypertrophy presets, short-workout mode, plan tweak chips, general Cut coach (full list in PRD section 13)
 
 ## Phase 3 · Smoothness pass (required before upload)
 
@@ -136,6 +138,6 @@ Your rule from 2026-12-02: measure on a real mid-range Android phone in a releas
 6. Closed test for 14 days with 12+ testers; fix as you go.
 7. Production.
 
-Rough time with accounts, the 3D body and the powerlifting items in v1: about 6–7 weeks of building (5–6 without the 3D body), then the 14-day test.
+Rough time with accounts, the 3D body and the powerlifting items in v1: about 6.5–7.5 weeks of building, including 2 days of plan and attempt guardrails (5.5–6.5 without the 3D body), then the 14-day test.
 
 Sources: [Play target API requirement](https://support.google.com/googleplay/android-developer/answer/11926878), [Play testing requirement for new personal accounts](https://support.google.com/googleplay/android-developer/answer/14151465), [Play preview asset sizes](https://support.google.com/googleplay/android-developer/answer/9866151).
