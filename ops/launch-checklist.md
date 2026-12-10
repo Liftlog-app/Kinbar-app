@@ -34,13 +34,23 @@ How to read it:
 - [ ] Home in the launch look: crisp orb, an "Up next" row and a weekly streak on the first screen. S
 - [ ] Launch look everywhere: pure black, Volt lime `#C6F432` as the one accent, no day colours, Appearance switch hidden (dark only). M
 
-**Serious lifters (audience narrowed 2026-12-10: powerlifters, serious lifters, performance athletes)**
-- [ ] Defaults flipped: RPE on, estimated 1RM shown on every lift, blocks and % visible (not behind Advanced). S
-- [ ] Half-step RPE (7.5, 8.5, 9.5) with RIR shown beside it. S
-- [ ] Big-3 total (squat, bench, deadlift e1RM) + DOTS score on Home; DOTS uses bodyweight from Body and sex from setup. M
-- [ ] Setup goal "Strength sport / meet": a plan built on the competition lifts and variations, with % and RPE. M
-- [ ] Attempt picker: opener, second and third attempt from your e1RM. S
+**Powerlifting (audience narrowed 2026-12-10: powerlifters only)**
+Core loop now: pick your block or set a meet → open Workout → start → log sets with RPE → finish → coach updates your maxes and sets up next. "No meet planned" = off-season blocks.
+- [ ] Setup: meet date or "No meet planned", current maxes, days a week, bodyweight, comp style chips (sumo/conventional, high/low bar). Drops goal and gym/home. M
+- [ ] Off-season blocks: volume or hypertrophy, then strength, 4–6 weeks each with a deload, aimed at estimated total. M
+- [ ] Meet plan: peaks back from the meet date, then tapers; rebuilds when the date moves; whole plan visible. L
+- [ ] Attempt picker: opener, second, third from recent top sets and RPE, in kg and lb. S
+- [ ] Home numbers: estimated total, DOTS with IPF GL beside it, weeks to meet (off-season: what changed this block). M
+- [ ] RPE in half steps with RIR; RPE and estimated 1RM on by default (blocks and % not behind Advanced). S
+- [ ] Optional top single at RPE 8. S
+- [ ] Notes per lift carry forward to the next session. S
+- [ ] Comp-lift variations: Spoto press, Larsen press, pin press, deficit deadlift, block pull, SSB squat. S
+- [ ] Plate math with comp collars (2.5 kg each) and a kg-first option. S
+- [ ] Meet results log next to training. S
 - [ ] CSV export in Settings (with backup/restore). S
+- [ ] Programs first in Workout; Routines shrink to a small "Free session" link. Hypertrophy presets leave setup (existing plans keep working). S
+- Rule: readiness stays one tap; accessories stay lean.
+- Open (Nheil): Home orb as is or smaller below the numbers; 3D body at launch (current) or as an update.
 
 **Missing screens**
 - [ ] History (S13): calendar, workout list, edit/delete, monthly summary. Today it's a placeholder. L
@@ -56,8 +66,8 @@ How to read it:
 
 **After launch (not v1)**
 - Builder part 2 (S12): copy weeks, supersets, custom exercises, share by QR
-- Lift Rank (S15–S16): first update after launch, pairs with DOTS
-- Meet date with peaking timed to it; read-only share link for a coach
+- Lift Rank (S15–S16): first update after launch, ranked against real meet results
+- Read-only share link for a coach; meet-day mode (warm-up room timing between attempts); federation qualifying totals
 - Not planned: velocity tracking (needs extra hardware), tools for coaches managing clients
 - Usage analytics (S19) and the Pro subscription
 - Light mode and the iPhone app
@@ -120,12 +130,12 @@ Your rule from 2026-12-02: measure on a real mid-range Android phone in a releas
 
 1. Phase 1 decisions (you, today).
 2. **Start the Play account now** (Phase 5, first item): identity checks take days and the 14-day test can't start without it.
-3. Core workflow friction items and Home, the serious-lifter items, then Settings with export, accounts + sync, the 3D Body and the importer.
+3. Core workflow friction items and Home, the powerlifting items, then Settings with export, accounts + sync, the 3D Body and the importer.
 4. Smoothness pass.
 5. Store build + privacy policy + listing, in parallel.
 6. Closed test for 14 days with 12+ testers; fix as you go.
 7. Production.
 
-Rough time with accounts, the 3D body and the serious-lifter items in v1: about 5–6 weeks of building, then the 14-day test.
+Rough time with accounts, the 3D body and the powerlifting items in v1: about 6–7 weeks of building (5–6 without the 3D body), then the 14-day test.
 
 Sources: [Play target API requirement](https://support.google.com/googleplay/android-developer/answer/11926878), [Play testing requirement for new personal accounts](https://support.google.com/googleplay/android-developer/answer/14151465), [Play preview asset sizes](https://support.google.com/googleplay/android-developer/answer/9866151).
