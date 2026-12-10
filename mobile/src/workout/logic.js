@@ -369,3 +369,50 @@ export async function startWorkout(store, coach, now) {
   await store.putSession(sid, doc);
   return sid;
 }
+
+// Week done (Nheil, 2026-12-10). Weeks already roll over on their own once every day is
+// done; this names the moment. W is the week of the workout just finished. Null unless
+// that week is complete by its workouts (a week closed with End week doesn't celebrate).
+export function weekDoneModel(coach, W) {
+  if (!W || coach.endedW().includes(W) || !coach.weekDone(W)) return null;
+  const p = coach.prog();
+  const days = p.days.filter((d) => coach.planFor(d.k, coach.wkOf(W)).length);
+  if (!days.length) return null;
+  const first = p.days.find((d) => coach.planFor(d.k, coach.wkOf(W + 1)).length);
+  // Lifts that went up: best estimated max this week vs the week before.
+  const best = (wk) => {
+    const m = {};
+    for (const s of Object.values(coach.__data().sessions)) {
+      if (!s || !s.ex || s.live || coach.sW(s) !== wk) continue;
+      for (const [n, st] of Object.entries(s.ex)) {
+        const e = coach.bestEst((st || []).filter((x) => +x.r > 0));
+        if (e > (m[n] || 0)) m[n] = e;
+      }
+    }
+    return m;
+  };
+  const now = best(W);
+  const before = best(W - 1);
+  const up = Object.keys(now).filter((n) => before[n] > 0 && now[n] > before[n] * 1.005).length;
+  return {
+    W,
+    label: `${coach.wkLabel(W)} done`,
+    days: days.map((d) => d.n),
+    line: `${days.length} of ${days.length} workouts${up ? ` · ${up} lift${up === 1 ? '' : 's'} went up` : ''}`,
+    next: first ? `${coach.wkLabel(W + 1)} starts with ${first.n}` : `${coach.wkLabel(W + 1)} is next`,
+  };
+}
+
+// "End week N" in the day screen's ··· menu: only while the current week has days left.
+export function endWeekMenu(coach) {
+  const W = coach.curW();
+  const wk = coach.wkOf(W);
+  const left = coach.prog().days.filter((d) => coach.planFor(d.k, wk).length && !coach.doneThisWeek(d.k, W));
+  if (!left.length) return null;
+  const names = left.map((d) => d.n).join(', ');
+  return {
+    W,
+    title: `End ${coach.wkLabel(W)}`,
+    sub: `${left.length} day${left.length === 1 ? '' : 's'} left: ${names}. ${left.length === 1 ? 'It’s' : 'They’re'} skipped and ${coach.wkLabel(W + 1)} starts.`,
+  };
+}

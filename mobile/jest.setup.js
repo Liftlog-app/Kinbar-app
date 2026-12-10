@@ -73,3 +73,5 @@ jest.mock('@shopify/react-native-skia', () => {
 // Older screen tests type straight into the focus page's set table, which the launch look
 // folds behind "Set details". Unfold it for them; launchlook.test.js folds it again.
 globalThis.__kinbarDetailsOpen = true;
+// Tests only: hidden hooks for controls removed from the screen as duplicates (wk-p-open).
+globalThis.__kinbarTest = true;

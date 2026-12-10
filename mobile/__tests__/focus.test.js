@@ -55,7 +55,8 @@ describe('Workout overview', () => {
     await fireEvent.press(screen.getByTestId('day-pick'));
     expect(screen.getByTestId('day-pushA').props.accessibilityState).toMatchObject({ checked: true });
     expect(screen.getByTestId('meta-line').props.children).toMatch(/^\d+ lifts · \d+ sets( · up next)?$/);
-    expect(screen.getByTestId('ready-open')).toBeTruthy();
+    expect(screen.getByTestId('program-menu')).toBeTruthy(); // readiness lives in ···
+    expect(screen.queryByTestId('ready-open')).toBeNull();
     expect(screen.queryByTestId('ready-card')).toBeNull();
     expect(screen.getByTestId('start')).toBeTruthy();
     expect(screen.getByTestId('ex-0')).toBeTruthy();
@@ -74,7 +75,7 @@ describe('Workout overview', () => {
     expect(screen.queryByTestId('countdown')).toBeNull(); // no countdown without Start
     expect(screen.queryByTestId('live-clock')).toBeNull();
     expect(screen.getByTestId('save')).toBeTruthy();
-    expect(screen.getByTestId('up-next-0')).toBeTruthy();
+    expect(screen.queryByTestId('up-next-0')).toBeNull(); // Next is the button / swipe only
     await fireEvent.press(screen.getByTestId('focus-exit'));
     expect(screen.queryByTestId('focus')).toBeNull();
   });
@@ -113,8 +114,8 @@ describe('Start → countdown → focus mode', () => {
     expect(screen.queryByTestId('focus')).toBeNull();
     expect(store.get().sessions[ID].live).toBe(true);
     await advance(60e3);
-    expect(screen.getByTestId('resume').props.accessibilityLabel).toBe('Back to workout · 1:02');
-    await fireEvent.press(screen.getByTestId('resume'));
+    expect(screen.queryByTestId('resume')).toBeNull(); // no Back to workout button: the tab pill timer does it
+    await fireEvent.press(screen.getByTestId('mini-bar'));
     expect(screen.getByTestId('focus')).toBeTruthy();
     expect(screen.queryByTestId('countdown')).toBeNull(); // no second countdown
     expect(screen.getByTestId('live-clock').props.children).toBe('1:02');
@@ -244,10 +245,10 @@ describe('Workout v3 (Nheil, 2026-12-03)', () => {
     expect(screen.getByTestId('countdown-n').props.children).toBe('2');
     // Spam back (Android back closes focus) mid-countdown.
     await fireEvent.press(screen.getByTestId('focus-exit'));
-    await fireEvent.press(screen.getByTestId('resume'));
+    await fireEvent.press(screen.getByTestId('mini-bar'));
     await fireEvent.press(screen.getByTestId('focus-exit'));
     await advance(5000);
-    await fireEvent.press(screen.getByTestId('resume'));
+    await fireEvent.press(screen.getByTestId('mini-bar'));
     expect(screen.queryByTestId('countdown')).toBeNull();
     expect(screen.getByTestId('w-0-0')).toBeTruthy();
     expect(store.get().sessions[ID].live).toBe(true);
@@ -267,6 +268,7 @@ describe('Workout v3 (Nheil, 2026-12-03)', () => {
     await openApp();
     await openWorkoutTab();
     expect(screen.queryByTestId('ready-card')).toBeNull();
+    await fireEvent.press(screen.getByTestId('program-menu'));
     await fireEvent.press(screen.getByTestId('ready-open'));
     expect(screen.getByTestId('ready-card')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('ex-0'));

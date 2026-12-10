@@ -16,7 +16,7 @@ const longDate = (iso) => {
 // total lifted, each lift's best set last time → today (green up, red down, a lime BEST
 // tag for a new best), and what the coach set up next. The workout is already saved when
 // this shows; Done just closes it.
-export function FinishView({ model, dayName, next, onDone }) {
+export function FinishView({ model, week, dayName, next, onDone }) {
   const t = useTheme();
   const c = t.colors;
   const insets = useSafeAreaInsets();
@@ -35,6 +35,27 @@ export function FinishView({ model, dayName, next, onDone }) {
               </View>
             ))}
           </View>
+
+          {week ? (
+            <View testID="finish-week-done" accessible accessibilityLabel={`${week.label}. ${week.line}. ${week.next}.`} style={{ marginTop: 28, borderRadius: 24, borderWidth: 1, borderColor: c.accentLine, backgroundColor: c.accentSoft, padding: 18 }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: c.accent, alignItems: 'center', justifyContent: 'center' }}>
+                  <Ionicons name="checkmark" size={18} color={c.onAccent} />
+                </View>
+                <Text variant="eyebrow" style={{ color: c.accentText }}>{week.label}</Text>
+              </View>
+              <View style={{ flexDirection: 'row', gap: 4, marginTop: 16 }}>
+                {week.days.map((n, i) => (
+                  <View key={i} style={{ flex: 1, alignItems: 'center' }}>
+                    <View style={{ alignSelf: 'stretch', height: 5, borderRadius: 3, backgroundColor: c.accent }} />
+                    <Text tone="muted" style={{ fontSize: 11, marginTop: 6, textAlign: 'center' }} numberOfLines={2}>{n}</Text>
+                  </View>
+                ))}
+              </View>
+              <Text style={{ fontSize: 17, marginTop: 12 }}>{week.line}</Text>
+              <Text tone="muted" style={{ fontSize: 13, marginTop: 3 }}>{week.next}</Text>
+            </View>
+          ) : null}
 
           {model.lifts.length ? (
             <View style={{ marginTop: 32 }}>
@@ -65,7 +86,7 @@ export function FinishView({ model, dayName, next, onDone }) {
             </View>
           ) : null}
 
-          {next ? (
+          {next && !week ? (
             <View testID="finish-next" style={{ marginTop: 28, borderRadius: 24, borderWidth: 1, borderColor: c.line, paddingVertical: 16, paddingHorizontal: 18, flexDirection: 'row', alignItems: 'center' }}>
               <View style={{ flex: 1 }}>
                 <Text variant="eyebrow" tone="muted">Coach set up next</Text>

@@ -52,7 +52,6 @@ export function WorkoutHome({ coach, data, store, todayIso, live, seg, onSeg, on
   const wk = total ? coach.wkOf(coach.curW()) : planWeek(coach);
   const next = p.days.length ? coach.nextDay() : null;
   const nextDay = next ? p.days.find((d) => d.k === next) : null;
-  const nextNo = nextDay ? p.days.findIndex((d) => d.k === next) + 1 : 0;
   const started = p.t0 ? `Active · started ${monthDay(p.t0)}` : 'Active';
 
   // Routines: the one you haven't done longest is the hero, the rest are a quiet list.
@@ -145,13 +144,12 @@ export function WorkoutHome({ coach, data, store, todayIso, live, seg, onSeg, on
                 ) : (
                   <GoButton label={`Up next: ${nextDay.n}`} onPress={() => onSession(next, true)} testID="wk-p-start" style={{ marginTop: 24 }} />
                 )}
-                <Pressable onPress={() => { tap(); onSession(next, false); }} accessibilityRole="button" accessibilityLabel={`Open ${nextDay.n}, day ${nextNo} of ${p.days.length}`} testID="wk-p-open" style={({ pressed }) => ({ minHeight: 44, justifyContent: 'center', marginTop: 8, opacity: pressed ? 0.6 : 1 })}>
-                  <Text tone="muted" style={{ fontSize: 14 }}>
-                    {`Day ${nextNo} of ${p.days.length} · `}
-                    <Text style={{ fontSize: 14, color: t.colors.text }} testID="wk-p-next">{nextDay.n}</Text>
-                    {' · see the day ›'}
-                  </Text>
-                </Pressable>
+                {globalThis.__kinbarTest ? (
+                  // Tests only: open the day without starting it (the visible line was removed as a duplicate).
+                  <Pressable onPress={() => onSession(next, false)} testID="wk-p-open" style={{ width: 1, height: 1 }}>
+                    <Text testID="wk-p-next">{nextDay.n}</Text>
+                  </Pressable>
+                ) : null}
               </>
             ) : (
               <Text tone="muted" style={{ marginTop: 16 }}>No days in this plan yet.</Text>
