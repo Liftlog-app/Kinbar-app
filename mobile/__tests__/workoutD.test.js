@@ -143,7 +143,6 @@ describe('S8 logic (same rules as the HTML app)', () => {
 describe('S8 Workout screen', () => {
   test('readiness: answer, targets drop, chip shows, tap the chip to answer again', async () => {
     const store = await openWorkout();
-    await fireEvent.press(screen.getByTestId('program-menu'));
     await fireEvent.press(screen.getByTestId('ready-open')); // the readiness row is folded until tapped
     expect(screen.getByTestId('ready-card')).toBeTruthy();
     expect(screen.getByTestId('e-0-0').props.placeholder).toBe('7');
@@ -166,7 +165,6 @@ describe('S8 Workout screen', () => {
 
   test('readiness: Skip hides the card; a great day shows the PR chance', async () => {
     await openWorkout();
-    await fireEvent.press(screen.getByTestId('program-menu'));
     await fireEvent.press(screen.getByTestId('ready-open')); // the readiness row is folded until tapped
     await fireEvent.press(screen.getByTestId('rd-skip'));
     expect(screen.queryByTestId('ready-card')).toBeNull();
@@ -175,7 +173,6 @@ describe('S8 Workout screen', () => {
     await openWorkout({ ...stalled(1, ready(5, 5, 5)) });
     await fireEvent.press(screen.getByTestId('day-pick')); // the day picker opens from the title
     await fireEvent.press(screen.getByTestId('day-pushA'));
-    await fireEvent.press(screen.getByTestId('program-menu'));
     await fireEvent.press(screen.getByTestId('ready-open')); // readiness lives behind the pulse icon
     expect(screen.queryByTestId('ready-card')).toBeNull();
     expect(screen.getByTestId('ready-chip').props.accessibilityLabel).toBe('Readiness 5.0/5 · PR day');
@@ -218,7 +215,6 @@ describe('S8 Workout screen', () => {
 
   test('pain: a sore shoulder swaps bench to floor press; "Use Bench press anyway" undoes it for today', async () => {
     const store = await openWorkout({ profile: { start: '2026-11-30', unit: 'lb', pain: { 'shoulder-R': { lvl: 5 } }, ...ready(4, 4, 4) }, sessions: {} });
-    await fireEvent.press(screen.getByTestId('program-menu'));
     await fireEvent.press(screen.getByTestId('ready-open')); // pain status sits in the readiness sheet
     expect(screen.getByTestId('pain-chip').props.accessibilityLabel).toBe('Right shoulder 5/10 · adjusted');
     expect(screen.getAllByText('Floor press').length).toBeGreaterThan(0);
@@ -241,7 +237,6 @@ describe('S8 Workout screen', () => {
 
   test('readiness buttons and note buttons are at least 44 px', async () => {
     await openWorkout({ profile: { start: '2026-11-30', unit: 'lb', pain: { 'shoulder-R': { lvl: 5 } } }, sessions: {} });
-    await fireEvent.press(screen.getByTestId('program-menu'));
     await fireEvent.press(screen.getByTestId('ready-open')); // the readiness row is folded until tapped
     const flat = (s) => (Array.isArray(s) ? Object.assign({}, ...s.map(flat)) : typeof s === 'function' ? flat(s({ pressed: false })) : s || {});
     for (const id of ['rd-sl-1', 'rd-en-5', 'rd-save', 'rd-skip', 'pain-0-btn']) {

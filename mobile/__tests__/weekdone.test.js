@@ -74,43 +74,70 @@ test('a normal workout gets no Week done card', async () => {
   expect(screen.queryByTestId('finish-week-done')).toBeNull();
 });
 
-test('End week N sits in ··· while days are left: tap twice, Undo reopens it', async () => {
+test('the week strip: progress up top, End week one tap away (tap twice), Undo reopens it', async () => {
   const store = await openApp({ '2026-11-30_pushA': mk('2026-11-30', 'pushA') });
-  await press('program-menu');
-  expect(screen.getByTestId('end-week-row')).toBeTruthy();
-  expect(screen.getByText('End Week 1')).toBeTruthy();
-  expect(screen.getByText(/^5 days left: Pull A, Legs A, Push B, Pull B, Legs B\. They’re skipped and Week 2 starts\.$/)).toBeTruthy();
-  await press('menu-end-week');
+  expect(screen.getByTestId('week-strip')).toBeTruthy();
+  expect(screen.getByText('  1 of 6 done')).toBeTruthy();
+  expect(screen.getByTestId('strip-pushA').props.accessibilityLabel).toBe('Push A, done');
+  expect(screen.queryByText('End Week 1')).toBeNull(); // not in ··· any more
+  await press('strip-end-week');
   expect(store.get().profile && store.get().profile.endW).toBeFalsy(); // first tap only arms
-  await press('menu-end-week');
+  await press('strip-end-week');
   expect(store.get().profile.endW).toEqual([1]);
   expect(screen.getByText(/Week 1 ended/)).toBeTruthy();
   await press('toast-island-action');
   expect(store.get().profile.endW).toEqual([]);
 });
 
-test('readiness lives in ···, not behind its own icon', async () => {
+test('tap a day on the strip to open it', async () => {
   await openApp({});
-  expect(screen.queryByTestId('ready-open')).toBeNull();
+  await press('strip-legsA');
+  expect(screen.getByTestId('day-title').props.children).toBe('Legs A');
+});
+
+test('a new week starts clean even when last week\'s days were done on the same date', async () => {
+  // All six of week 1 done today; Legs B (last) closed the week.
+  const today = (s, endOff) => ({ date: '2026-12-02', s, start: T0 - 3e6, end: T0 - endOff, updated: T0 - endOff, dur: 20, ex: { 'Bench press': [{ w: 100, r: 5 }] } });
+  const sessions = {};
+  ['pushA', 'pullA', 'legsA', 'pushB', 'pullB', 'legsB'].forEach((k, i) => (sessions[`2026-12-02_${k}`] = today(k, 6e5 - i * 6e4)));
+  const store = createStore({ storage: memStorage({ [STORAGE_KEY]: JSON.stringify({ profile: null, sessions }) }), now: () => Date.now() });
+  await render(<App store={store} />);
+  await screen.findByTestId('screen-Home');
+  await press('tab-Workout');
+  await press('wk-p-open');
+  expect(screen.getByTestId('day-title').props.children).toBe('Push A'); // week 2 up next
+  expect(screen.getByTestId('start')).toBeTruthy();
+  expect(screen.queryByTestId('start-again')).toBeNull();
+  expect(screen.getByText('  0 of 6 done')).toBeTruthy();
+  // The workout that closed week 1 still reopens with its sets.
+  await press('strip-legsB');
+  expect(screen.queryByTestId('start-again')).toBeTruthy();
+});
+
+test('readiness has its own button again (Nheil, 2026-12-10)', async () => {
+  await openApp({});
   await press('program-menu');
+  expect(screen.queryByText('How do you feel?')).toBeNull(); // not in ··· any more
   await press('ready-open');
   expect(screen.getByText(/How do you feel|How ready/i)).toBeTruthy();
 });
 
-test('Delete set: tap a logged set, delete it, the coach fills it again; Undo puts it back', async () => {
+test('Delete set removes the whole set (4 → 3), the coach refills; Undo puts it back', async () => {
   const store = await openApp({});
   await startAndLog(123);
+  expect(screen.getByTestId('chip-0-3')).toBeTruthy(); // 4 sets of bench
   expect(screen.getByTestId('chip-0-0').props.accessibilityLabel).toMatch(/logged, 123 by/);
   expect(screen.queryByTestId('delete-set-0')).toBeNull(); // only for a picked, logged set
   await press('chip-0-0');
   await press('delete-set-0');
+  expect(screen.queryByTestId('chip-0-3')).toBeNull(); // the set is gone, not just emptied
   expect(screen.getByTestId('chip-0-0').props.accessibilityLabel).not.toMatch(/logged/);
-  // Set 1 is the next one up again, pre-filled from the coach (not the deleted 123).
   expect(screen.getByTestId('big-w-0').props.accessibilityLabel).not.toMatch(/^123 /);
-  await advance(1300);
   const s = Object.values(store.get().sessions).find((d) => d.live);
   expect((s.ex && s.ex['Bench press']) || []).toEqual([]);
+  expect(s.ed.list[0].sets).toBe(3); // saved, so it stays gone after a restart
   expect(screen.getByText('Set 1 deleted')).toBeTruthy();
   await press('toast-island-action');
+  expect(screen.getByTestId('chip-0-3')).toBeTruthy();
   expect(screen.getByTestId('chip-0-0').props.accessibilityLabel).toMatch(/logged, 123 by/);
 });
