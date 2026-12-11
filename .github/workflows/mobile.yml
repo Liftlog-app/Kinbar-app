@@ -2,8 +2,10 @@ name: Kinbar mobile (Expo)
 
 # Tests the Expo app in mobile/ on pull requests. On pushes to main it also builds
 # a dev APK (app ID com.nheil.kinbar.dev, installs next to Lift Log) and publishes
-# it as a prerelease "kinbar-dev-N". Signed with the fixed dev key in mobile/keys
-# so each new dev APK installs over the last one.
+# it as a prerelease "Kinbar V2 build N" (tag kinbar-v2-N; Nheil, 2026-12-11: builds are
+# named Kinbar V2 and count from 1). N is one more than the highest kinbar-v2-N release, so
+# it is not the run number; the run number still sets versionCode, which must keep growing
+# so each APK installs over the last. Signed with the fixed dev key in mobile/keys.
 on:
   pull_request:
     # src/index.html too: mobile/src/coach/core.js is copied from it and a test checks they match.
@@ -81,10 +83,12 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          N="${{ github.run_number }}"
-          cp android/app/build/outputs/apk/release/app-release.apk "Kinbar-dev-$N.apk"
-          gh release create "kinbar-dev-$N" "Kinbar-dev-$N.apk" \
+          LAST=$(gh api --paginate "repos/${{ github.repository }}/releases?per_page=100" --jq '.[].tag_name' | sed -n 's/^kinbar-v2-\([0-9][0-9]*\)$/\1/p' | sort -n | tail -1)
+          LAST=${LAST:-0}
+          N=$((LAST + 1))
+          cp android/app/build/outputs/apk/release/app-release.apk "Kinbar-V2-build-$N.apk"
+          gh release create "kinbar-v2-$N" "Kinbar-V2-build-$N.apk" \
             --target "${{ github.sha }}" \
-            --title "Kinbar dev $N (Expo rebuild)" \
+            --title "Kinbar V2 build $N" \
             --notes "Dev build of the new Kinbar app. Installs next to Lift Log (app ID com.nheil.kinbar.dev) and does not touch its data. Not a release." \
             --prerelease --latest=false
