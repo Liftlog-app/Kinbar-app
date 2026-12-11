@@ -169,6 +169,7 @@ describe('one-tap logging in focus', () => {
     await step('increment');
     await step('decrement');
     expect(screen.getByTestId('big-w-0').props.accessibilityLabel).toBe(`${w + 10} lb. Tap to type a weight`);
+    await step('increment'); // just over last week's 185 (the suggestion is 175)
     await press('r-down-0');
     const reps = screen.getByTestId('big-r-0').props.children;
     // RPE is back on the logging screen (optional); the set table stays folded.
@@ -182,7 +183,7 @@ describe('one-tap logging in focus', () => {
     expect(screen.getByTestId('rest-bar')).toBeTruthy();
     expect(screen.queryByTestId('log-set')).toBeNull(); // the rest pill takes its place
     expect(screen.getByTestId('logged-0')).toBeTruthy();
-    expect(screen.getByTestId('vs-last-0').props.children).toBe(`▲ ${w + 10 - 185} lb more than last time`);
+    expect(screen.getByTestId('vs-last-0').props.children).toBe(`▲ ${w + 15 - 185} lb more than last time`);
     expect(screen.getByTestId('sub-0').props.children[0]).toMatch(/^Set 2 of 4 · rest first$/);
     expect(screen.getByTestId('logged-0')).toHaveTextContent(/@ 8/);
     // Under the logger: only warm-ups and plates, folded; no set table.
@@ -191,7 +192,7 @@ describe('one-tap logging in focus', () => {
     expect(screen.queryByTestId('e-0-0')).toBeNull();
     await advance(1300); // autosave
     const set = store.get().sessions[ID].ex['Bench press'][0];
-    expect(set).toMatchObject({ w: w + 10, r: +reps, e: 8 });
+    expect(set).toMatchObject({ w: w + 15, r: +reps, e: 8 });
     await press('rest-skip');
     expect(screen.getByTestId('log-set')).toBeTruthy();
     expect(screen.getByTestId('log-set').props.accessibilityLabel).toMatch(/^Log set 2, /);

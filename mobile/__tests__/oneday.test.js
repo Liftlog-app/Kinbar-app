@@ -13,7 +13,7 @@ const skipFeel = async () => {
 
 
 // One day screen (Nheil, 2026-12-06): the program opens on its up-next day, tap a lift for
-// the island, the program waits for you, back after a break, "still to do this week", and
+// the island, plan weeks (now on the calendar), back after a break, "still to do this week", and
 // looking ahead at other weeks.
 
 const T0 = new Date(2026, 11, 2, 18, 0).getTime(); // Wed 2 Dec 2026, 6 pm local
@@ -47,25 +47,35 @@ beforeEach(() => {
 });
 afterEach(() => jest.useRealTimers());
 
-describe('the program waits for you', () => {
-  test('a half-done week stays the week: no calendar skips', () => {
+// Plan weeks follow the calendar (PRD scheduling, Nheil 2026-12-11; replaces "the program
+// waits for you" of 2026-12-06): a day not done by the week's end is skipped, never stacked.
+describe('plan weeks follow the calendar', () => {
+  test('a half-done week is left behind: its missed days are skipped, not stacked', () => {
     // Week 1 all done, week 2 only Push A, then nothing until week 3 on the calendar.
     const c = coachFor(data([...weekOf(1, 16), S('2026-11-23', 'pushA', 2)]));
     expect(c.wOf('2026-12-02')).toBe(3); // the calendar says week 3
-    expect(c.curW()).toBe(2); // the program is still in week 2
-    expect(c.nextDay()).toBe('pullA');
+    expect(c.curW()).toBe(3); // and so does the plan
+    expect(c.nextDay()).toBe('pullA'); // Up next is the next day in order after the last one done
+    expect(c.prog().days.filter((d) => c.planFor(d.k, c.wkOf(3)).length)).toHaveLength(6); // still 6 days, nothing added
   });
 
-  test('a finished week moves on by one, however long the gap', () => {
+  test('after a gap the plan is on the calendar week, not one after the last done', () => {
     const c = coachFor(data(weekOf(1, 16)));
-    expect(c.curW()).toBe(2);
+    expect(c.curW()).toBe(3);
     expect(c.nextDay()).toBe('pushA');
   });
 
-  test('the HTML app answer (calendar) is still there for the parity check', () => {
+  test('a week finished early still moves on to the next one (as in the HTML app)', () => {
+    const early = ['2026-11-30', '2026-11-30', '2026-12-01', '2026-12-01', '2026-12-02', '2026-12-02']; // all 6 by Wednesday
+    const c = coachFor(data([...weekOf(1, 16), ...weekOf(2, 23), ...DAYS.map((k, i) => S(early[i], k, 3))]));
+    expect(c.weekDone(3)).toBe(true);
+    expect(c.curW()).toBe(4);
+  });
+
+  test('Kinbar and the HTML app agree on the week now', () => {
     const d = data([...weekOf(1, 16), S('2026-11-23', 'pushA', 2)]);
     const c = createCoach({ now: () => T0, data: d, html: true, view: { date: '2026-12-02', k: null } });
-    expect(c.curW()).toBe(3);
+    expect(c.curW()).toBe(coachFor(d).curW());
   });
 });
 
@@ -85,11 +95,11 @@ describe('back after a break', () => {
     expect(breakSince(coachFor(d))).toEqual({ last: '2026-11-21', days: 11 });
     const store = await openProgram(d);
     expect(screen.getByTestId('back-island')).toBeTruthy();
-    expect(screen.getByTestId('back-text').props.children).toMatch(/^It's been 11 days\. You're on week 2 of 15, Push A up next\./);
+    expect(screen.getByTestId('back-text').props.children).toMatch(/^It's been 11 days\. You're on week 3 of 15, Push A up next\./);
     await press('back-ease');
     const p = store.get().profile;
     expect(p.backAt).toBe('2026-11-21');
-    expect(p.program.ease).toBe(2);
+    expect(p.program.ease).toBe(3);
     expect(screen.queryByTestId('back-island')).toBeNull();
     expect(breakSince(coachFor(store.get()))).toBeNull(); // asked once per break
   });

@@ -2,6 +2,7 @@ import { createCoach as createCore } from './core';
 import { DAY_INK } from '../theme/tokens';
 import { hooks } from '../program/builder';
 import { isRoutineKey, routineFor, routinePlan } from '../routines/logic';
+import { e1 as chartE1, weightFor } from './rpeChart';
 
 // Kinbar coaching logic (rebuild step S4). core.js is the HTML app's own code, copied
 // unchanged by scripts/sync-coach.js, so suggestions, plateaus, ghosts, warm-ups, plates,
@@ -22,7 +23,12 @@ export function createCoach(ctx = {}) {
   let core = null;
   const planFor = (p, k, wk) => (isRoutineKey(k) ? routinePlan(core.__data(), k) : hooks.planFor(p, k, wk));
   // ctx.html: the HTML app's own answers (coach.test.js compares the two apps).
-  const curW = (p) => (ctx.html ? null : waitWeek(core, p));
+  // Plan weeks follow the calendar (PRD scheduling, Nheil 2026-12-11): the curW hook is gone,
+  // so the week is the calendar week (or the next one when this week's days are all done
+  // early, as in the HTML app). A day not done by the week's end is skipped, never stacked.
+  // Estimated maxes come from the RPE chart (src/coach/rpeChart.js), both ways.
+  const e1 = (p, w, r, rpe) => (ctx.html ? null : chartE1(w, r, rpe));
+  const w1 = (p, est, r, rpe) => (ctx.html ? null : weightFor(est, r, rpe));
   // Routines repeat any time (Nheil, 2026-12-09): today's run of a routine is the live one,
   // else its plain key (finished runs move to "<id>_2", "_3" … at End and stay in History).
   const sidFor = (p, date, k) => {
@@ -30,7 +36,7 @@ export function createCoach(ctx = {}) {
     const ss = core.__data().sessions || {};
     return Object.keys(ss).find((id) => ss[id] && ss[id].date === date && ss[id].s === k && ss[id].live === true) || `${date}_${k}`;
   };
-  core = createCore({ ...ctx, hooks: { ...hooks, planFor, curW, sidFor } });
+  core = createCore({ ...ctx, hooks: { ...hooks, planFor, sidFor, e1, w1 } });
   // Kinbar gives program days no colour of their own (launch look, 2026-12-09).
   if (!ctx.html) core.dayColor = () => DAY_INK;
   const sessionDoc = core.sessionDoc;
@@ -44,29 +50,6 @@ export function createCoach(ctx = {}) {
     return out;
   };
   return core;
-}
-
-// The program waits for you (Nheil, 2026-12-06): its week moves on only when that week's
-// days are done (or ended with End week), never because the calendar did. A week or two
-// off picks up in the unfinished week: new workouts are saved into it (the session's pw,
-// as the HTML app already does for a week finished early). null = the calendar answer,
-// i.e. nothing is waiting.
-export function waitWeek(core, p) {
-  const days = (p && p.days) || [];
-  if (!days.length) return null;
-  const keys = new Set(days.map((d) => d.k));
-  const w0 = p.w0 > 0 ? p.w0 : 0;
-  let last = 0;
-  for (const d of Object.values(core.__data().sessions || {})) {
-    if (!d || !keys.has(d.s) || !core.isLogged(d) || (p.t0 && d.date < p.t0)) continue;
-    const W = core.sW(d);
-    if (W >= w0 && W > last) last = W;
-  }
-  const cal = core.wOf(core.iso(core.today()));
-  if (!last || cal <= last) return null;
-  let c = last;
-  for (let i = 0; i < 520 && core.weekDone(c); i++) c++;
-  return c < cal ? c : null;
 }
 
 // Two rules that are inline in the HTML app's event handlers, as plain functions.

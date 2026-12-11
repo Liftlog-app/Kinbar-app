@@ -7,6 +7,7 @@ import { planWeek } from '../program/plans';
 // coaching maths they call (suggest, phWeights, sessionDoc, ...) is the copied core.
 
 import { ruleWeight } from '../program/builder';
+import { weightFor } from '../coach/rpeChart';
 
 // One exercise card. draft: what the lifter typed for this exercise ([{w, r, e}] strings),
 // extra: sets added with "+ Add set". Mirrors renderToday: S5 sets and suggestions, S7
@@ -312,7 +313,7 @@ export function prChance(coach, x, sg, i) {
   if (v == null || v < 4.5) return null;
   const work = +sg.w(0) || 0;
   const reps = coach.repsFor(x, 0);
-  const raw = sg.est / (1 + (reps + 0.5) / 30);
+  const raw = weightFor(sg.est, reps, 9.5); // the RPE chart, like the rest of the coach
   let top = coach.roundW(raw, x.n);
   if (top <= work) top = coach.isBarbell(x.n) ? +(work + coach.barStep()).toFixed(2) : work + (coach.unit() === 'kg' ? 2.5 : 5);
   // Coarse plates can force a big jump: no PR chance if rounding puts it over 5 % above.
