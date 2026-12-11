@@ -65,8 +65,9 @@ describe('S5 workout logic', () => {
     expect(empty.needsFirstSet).toBe(true);
     expect(empty.rows.map((r) => r.phW)).toEqual(['', '', '']);
     const one = cardModel(coach, x, 0, 'id', null, [{ w: '200', r: '5', e: '8' }]);
-    expect(one.suggestion).toEqual({ w: 185, reps: 8, multi: false, plates: '45 + 25 per side' });
-    expect(one.rows[1].phW).toBe('185');
+    // RPE chart: 200 × 5 @ 8 → max 246.6; 8 @ 8 is 73.9 % = 182.2 → 180.
+    expect(one.suggestion).toEqual({ w: 180, reps: 8, multi: false, plates: '45 + 10 + 10 + 2.5 per side' });
+    expect(one.rows[1].phW).toBe('180');
     expect(one.rows[1].phR).toBe('8');
     expect(one.rows[1].phE).toBe('8');
   });
@@ -124,7 +125,7 @@ describe('S5 Workout screen', () => {
     await type('e-0-0', '8');
     // suggestion for the other sets appears straight away
     expect(screen.getByTestId('suggest-0')).toBeTruthy();
-    expect(screen.getByTestId('w-0-1').props.placeholder).toBe('180'); // the copied coach's suggest()/phWeights() answer for 200×5 @ RPE 8
+    expect(screen.getByTestId('w-0-1').props.placeholder).toBe('175'); // the coach's suggest()/phWeights() answer for 200×5 @ RPE 8 (RPE chart)
     // nothing saved until 1.2 s after the last keystroke
     expect(store.get().sessions['2026-12-02_pushA'].ex).toEqual({});
     await advance(1300);

@@ -256,15 +256,19 @@ describe('S4 equivalence with the HTML app', () => {
 describe('S4 hand-checked rules', () => {
   const k = createCoach({ now: () => NOW, data: { profile: { unit: 'lb' }, sessions: {} }, view: { date: '2026-12-02' } });
 
-  test('estimated 1RM: 200 × 5 at RPE 8 is 200 × (1 + 7/30)', () => {
-    expect(k.e1(200, 5, 8)).toBeCloseTo(246.667, 3);
-    expect(k.estSet({ w: 200, r: 5 })).toBeCloseTo(233.333, 3); // no RPE counts as 10
+  // Kinbar uses the RPE chart (src/coach/rpeChart.js, 2026-12-11); the HTML app keeps Epley.
+  test('estimated 1RM: 200 × 5 at RPE 8 is 200 / 81.1 % on the RPE chart', () => {
+    expect(k.e1(200, 5, 8)).toBeCloseTo(200 / 0.811, 6);
+    expect(k.estSet({ w: 200, r: 5 })).toBeCloseTo(200 / 0.863, 6); // no RPE counts as 10
+    expect(k.e1(200, 1, 10)).toBe(200); // a true max single is the max
+    const html = createCoach({ html: true, now: () => NOW, data: { profile: { unit: 'lb' }, sessions: {} }, view: { date: '2026-12-02' } });
+    expect(html.e1(200, 5, 8)).toBeCloseTo(246.667, 3); // HTML app: 200 × (1 + 7/30)
   });
 
-  test('next weight: from a 200 × 5 @ 8 set, 8 reps at RPE 8 rounds to 185 lb', () => {
+  test('next weight: from a 200 × 5 @ 8 set, 8 reps at RPE 8 rounds to 180 lb', () => {
     const sg = k.suggest({ n: 'Back squat', reps: '8', rpe: 8 }, [{ w: 200, r: 5, e: 8 }], null);
     expect(sg.src).toBe('today');
-    expect(sg.w(0)).toBe(185); // 246.67 / (1 + 10/30) = 185
+    expect(sg.w(0)).toBe(180); // 246.6 × 73.9 % = 182.2, rounded to the 5 lb bar step
   });
 
   test('plates and warm-ups for 225 lb', () => {

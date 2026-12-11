@@ -1,6 +1,7 @@
 import { createCoach } from '../src/coach';
 import { blockAt, build, hooks, pctFor, toV2, totalWeeks } from '../src/program/builder';
 import { editProgram } from '../src/program/logic';
+import { weightFor } from '../src/coach/rpeChart';
 
 // Plan math that is in the app today, run many times (testing plan layer 2, 2026-12-11):
 // Builder blocks and weeks, the 15-week periodized plan, estimated maxes, and the rule that
@@ -105,23 +106,49 @@ describe('15-week periodized plan (Hypertrophy, Strength, Peak, test week)', () 
   });
 });
 
-describe('estimated max (e1RM, RPE-adjusted)', () => {
+describe('estimated max (RPE chart, Nheil 2026-12-11)', () => {
   const coach = coachWith(LEGACY);
-  // Finding (2026-12-11): the formula is Epley, which puts a true max single 3.3 % above the
-  // weight lifted (w × 31/30). For powerlifters a meet or tested single IS the max, so Home's
-  // estimated total would read high. core.js is shared with the HTML app, so this is flagged
-  // for Nheil, not changed here.
-  test('today: a single at RPE 10 reads 3.3% over the weight lifted (Epley)', () => {
-    for (let w = 20; w <= 400; w += 2.5) expect(coach.e1(w, 1, 10)).toBeCloseTo((w * 31) / 30, 9);
+  test('a single at RPE 10 is exactly the weight lifted', () => {
+    for (let w = 20; w <= 400; w += 2.5) expect(coach.e1(w, 1, 10)).toBeCloseTo(w, 9);
   });
-  test.todo('PRD maxes: a single at RPE 10 counts as exactly the weight lifted');
-  test('more reps, or reps in reserve (lower RPE), always mean a higher estimate', () => {
-    for (let r = 1; r < 12; r++) expect(coach.e1(100, r + 1, 9)).toBeGreaterThan(coach.e1(100, r, 9));
-    for (let rpe = 6; rpe < 10; rpe += 0.5) expect(coach.e1(100, 3, rpe)).toBeGreaterThan(coach.e1(100, 3, rpe + 0.5));
+  test('the chart’s published cells (Tuchscherer / RTS)', () => {
+    const pct = (r, rpe) => Math.round((1000 * 1000) / coach.e1(1000, r, rpe)) / 10;
+    expect(pct(1, 10)).toBe(100);
+    expect(pct(2, 10)).toBe(95.5);
+    expect(pct(3, 10)).toBe(92.2);
+    expect(pct(1, 8)).toBe(92.2); // 3 @ 10 and 1 @ 8 are the same cell
+    expect(pct(1, 6.5)).toBe(87.8);
+    expect(pct(5, 8)).toBe(81.1);
+    expect(pct(10, 10)).toBe(73.9);
+  });
+  test('more reps, or reps in reserve (lower RPE), always mean a higher estimate, 1–20 reps', () => {
+    for (let r = 1; r < 20; r++) expect(coach.e1(100, r + 1, 9)).toBeGreaterThan(coach.e1(100, r, 9));
+    for (let rpe = 5; rpe < 10; rpe += 0.5) expect(coach.e1(100, 3, rpe)).toBeGreaterThan(coach.e1(100, 3, rpe + 0.5));
+  });
+  test('no jump where the chart ends (10 reps @ 6.5) and the formula takes over', () => {
+    const a = coach.e1(100, 10, 6.5);
+    const b = coach.e1(100, 10, 6.25);
+    const c = coach.e1(100, 10.5, 6.5);
+    expect(Math.abs(b - a) / a).toBeLessThan(0.02);
+    expect(Math.abs(c - a) / a).toBeLessThan(0.02);
+  });
+  test('estimate → suggested weight → estimate comes back to the same max (one table both ways)', () => {
+    const r = rng(4);
+    for (let i = 0; i < 1000; i++) {
+      const est = 60 + r() * 300;
+      const reps = 1 + Math.floor(r() * 12);
+      const rpe = 6 + Math.floor(r() * 9) / 2;
+      const w = weightFor(est, reps, rpe);
+      expect(coach.e1(w, reps, rpe)).toBeCloseTo(est, 6);
+    }
   });
   test('a set logged without RPE counts as RPE 10', () => {
     expect(coach.estSet({ w: 100, r: 5 })).toBe(coach.e1(100, 5, 10));
     expect(coach.estSet({ w: 100, r: 5, e: 8 })).toBe(coach.e1(100, 5, 8));
+  });
+  test('the HTML app keeps Epley (it is being retired)', () => {
+    const html = coachWith(LEGACY, {}, { html: true });
+    expect(html.e1(200, 1, 10)).toBeCloseTo((200 * 31) / 30, 9);
   });
 });
 
@@ -159,7 +186,7 @@ describe('done weeks never change: plan edits leave logged workouts alone', () =
   });
 });
 
-describe('weeks and missed days (today’s behaviour vs the PRD)', () => {
+describe('weeks follow the calendar; missed days are skipped, never stacked (PRD scheduling)', () => {
   const logged = (date, s) => ({ date, s, ex: { x: [{ w: 100, r: 5 }] } });
   // Week 1 fully done, week 2 only Day A, today is in calendar week 3.
   const sessions = { w1a: logged('2026-11-30', 'a'), w1b: logged('2026-12-02', 'b'), w2a: logged('2026-12-07', 'a') };
@@ -168,13 +195,29 @@ describe('weeks and missed days (today’s behaviour vs the PRD)', () => {
     expect(coach.weekDone(1)).toBe(true);
     expect(coach.weekDone(2)).toBe(false);
   });
-  test('today: the plan waits in the unfinished week (waitWeek, Nheil 2026-12-06)', () => {
-    expect(coachWith(LEGACY, sessions).curW()).toBe(2);
-    expect(coachWith(LEGACY, sessions, { html: true }).curW()).toBe(3); // the HTML app follows the calendar
+  test('week 2’s Day B is skipped and week 3 starts on time', () => {
+    const coach = coachWith(LEGACY, sessions);
+    expect(coach.curW()).toBe(3);
+    expect(coach.curW()).toBe(coachWith(LEGACY, sessions, { html: true }).curW());
+    expect(LEGACY.days.filter((d) => coach.planFor(d.k, coach.wkOf(3)).length)).toHaveLength(2); // nothing added
   });
-  // PRD section 5 "Scheduling" (OK'd 2026-12-11) says plan weeks follow the calendar and a day
-  // not done by the week's end is skipped, never stacked. That is the opposite of waitWeek
-  // above, so it needs Nheil's call before the meet plan is built; for a meet plan the date
-  // is fixed, so the calendar rule is the one that can hold.
-  test.todo('PRD: plan weeks follow the calendar; Day B of week 2 is skipped and week 3 starts on time');
+  test('any gap, 1–40 weeks: the plan is on the calendar week, for every mix of missed days', () => {
+    const r = rng(5);
+    for (let i = 0; i < 300; i++) {
+      const weeks = 1 + Math.floor(r() * 40);
+      const ss = {};
+      for (let w = 0; w < weeks; w++) {
+        for (const [k, off] of [['a', 0], ['b', 2]]) {
+          if (r() < 0.6) {
+            const d = new Date(Date.UTC(2026, 10, 30 + 7 * w + off)).toISOString().slice(0, 10);
+            ss[`${d}_${k}`] = logged(d, k);
+          }
+        }
+      }
+      const now = Date.UTC(2026, 10, 30 + 7 * weeks + 3, 12);
+      const c = createCoach({ now: () => now, data: { profile: { start: START, unit: 'kg', program: LEGACY }, sessions: ss }, view: { date: null, k: null } });
+      const cal = c.wOf(c.iso(c.today()));
+      expect(c.curW()).toBe(c.weekDone(cal) ? cal + 1 : cal); // calendar, or the next one if this week is already done
+    }
+  });
 });
