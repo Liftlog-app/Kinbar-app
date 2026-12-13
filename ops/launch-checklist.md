@@ -49,13 +49,17 @@ Core loop now: pick your block or set a meet → open Workout → start → log 
 - [ ] Meet results log next to training. S
 - [ ] Plan and attempt guardrails (wireframe v2 edge cases): meet under 6 weeks away runs Peak + Taper only; over 16 weeks starts with off-season blocks; 7+ days missed asks to pick up or stay on schedule. M
 - [ ] CSV export in Settings (with backup/restore). S
-- [ ] Programs first in Workout; Routines shrink to a small "Free session" link. Hypertrophy presets leave setup (existing plans keep working). S
+- [ ] One meet per plan, aimed at the final meet; smaller meets on the way are not planned for. Rule
+- [ ] End block early (off-season only) from Plan settings: pick the next block, done weeks stay, new block starts at week 1. Meet prep never switches blocks. S
+- [ ] Build my own program: you set blocks and %, Kinbar fills weights; Your programs sheet (switch pauses, never deletes; Resume or Start over); program-done screen; All programs list with rename/delete. M
+- [ ] Workout screen as one list of all lifts with a keypad sheet (kg, reps, RPE, plate math) and mid-session swap from each lift's ⋯. M
+- [ ] Programs first in Workout; Routines shrink to "Free session": a blank one-day workout (pick lifts or start empty), counts for history and maxes, never moves the plan. Hypertrophy presets leave setup (existing plans keep working). S
 - Rule: readiness stays one tap; accessories stay lean.
 - Open (Nheil): Home orb as is or smaller below the numbers; 3D body at launch (current) or as an update.
 
 **Missing screens**
 - [x] History (S13): calendar, workout list, edit/delete, records (PR 53).
-- [ ] Settings (S17): units, plates and collars, **backup / restore / CSV export**, About with credits. M
+- [ ] Settings (S17) under More: You (bodyweight, sex, class, federation), units and score, gym (bar, plates, collars), workout options, notifications, data (**import · CSV export**, backup / restore, delete all), About with credits. Plan options stay in the plan's ⚙. M
 - [ ] Body (S14): pain log on the rotatable 3D body (search to zoom) + disclaimer, bodyweight tracker. Built light: simplified model, draws only while the Body screen is open, glow baked in, still-picture fallback on very old phones. L
 - [ ] Empty states for a brand-new user (no workouts yet) on every tab. S
 - [ ] Health disclaimer shown once at setup ("training guidance, not medical advice"). S
@@ -63,7 +67,7 @@ Core loop now: pick your block or set a meet → open Workout → start → log 
 **Accounts and old data (in v1, decided 2026-12-09)**
 - [ ] Accounts + cloud sync (S18): optional Sign in with Google on Supabase, workouts backed up and synced, the app works fully without an account. Check database row-level security. L
 - [ ] Delete account in the app **and** on a web page that works without the app (Google Play rule); deleting removes the server data too. S
-- [ ] One importer (S20): old Lift Log file from the HTML app + Strong/Hevy CSV, so serious lifters bring their history. M
+- [ ] Importer (S20): Strong or Hevy CSV (the user exports it from that app), so lifters bring their history. Lift Log import dropped from v1 (2026-12-13). M
 
 **After launch (not v1)**
 - Builder part 2 (S12): copy weeks, supersets, custom exercises, share by QR
@@ -72,7 +76,7 @@ Core loop now: pick your block or set a meet → open Workout → start → log 
 - Not planned: velocity tracking (needs extra hardware), tools for coaches managing clients
 - Usage analytics (S19) and the Pro subscription
 - Light mode and the iPhone app
-- Ideas list (coach share link, meet-day mode, federation qualifying totals, "Why this weight?", PR forecast, PR share cards, Comeback mode, Kin Mode, weight-class cut helper, AI program import)
+- Ideas list (coach share link, meet-day mode, federation qualifying totals, "Why this weight?", PR forecast, PR share cards, Comeback mode, Kin Mode, weight-class cut helper, AI program import: paste text, a sheet, a PDF or a screenshot, AI fills Build my own, needs a server, ~1–2 weeks)
 - Retired with the powerlifting-only decision: for-everyone/beginner-first defaults, Routines as half of Workout, goal and gym/home setup questions, hypertrophy presets, short-workout mode, plan tweak chips, general Cut coach (full list in PRD section 13)
 
 ## Phase 3 · Smoothness pass (required before upload)
