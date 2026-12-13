@@ -31,7 +31,7 @@ How to read it:
 - [ ] Sets come pre-filled with the coach's suggestion; one tap ✓ logs a set; RPE shown by default (can be skipped). M
 - [ ] Weeks roll over on their own (End week moves under Advanced). S
 - [ ] Readiness: one tap at Start workout, not a red dot. S
-- [ ] Home in the launch look: total, DOTS/GL and weeks to meet, crisp orb, an "Up next" row and a weekly streak; lift trends show squat, bench and deadlift. S
+- [ ] Home in the launch look: total, DOTS/GL and weeks to meet, an "Up next" row (no orb, decided 2026-12-13) and a weekly streak; lift trends show squat, bench and deadlift. S
 - [ ] Launch look everywhere: pure black, Volt lime `#C6F432` as the one accent, no day colours, Appearance switch hidden (dark only). M
 
 **Powerlifting (audience narrowed 2026-12-10: powerlifters only)**
@@ -55,7 +55,7 @@ Core loop now: pick your block or set a meet → open Workout → start → log 
 - [ ] Workout screen as one list of all lifts with a keypad sheet (kg, reps, RPE, plate math) and mid-session swap from each lift's ⋯. M
 - [ ] Programs first in Workout; Routines shrink to "Free session": a blank one-day workout (pick lifts or start empty), counts for history and maxes, never moves the plan. Hypertrophy presets leave setup (existing plans keep working). S
 - Rule: readiness stays one tap; accessories stay lean.
-- Open (Nheil): Home orb as is or smaller below the numbers; 3D body at launch (current) or as an update.
+- Decided 2026-12-13: no Home orb; 3D body ships at launch; plan weeks follow the calendar and RPE 10 singles read true (PR 64, merged).
 
 **Missing screens**
 - [x] History (S13): calendar, workout list, edit/delete, records (PR 53).
@@ -85,7 +85,6 @@ Your rule from 2026-12-02: measure on a real mid-range Android phone in a releas
 - [ ] Measure first: cold start time, frame rate scrolling Home / Workout / Program / History, typing in the set grid. S
 - [ ] Targets: 60 fps, cold start under 2 s, taps answer at once. Fix what misses (memoised rows, long lists that only draw what's on screen, timers that redraw only their own text, no live blur on Android). M
 - [ ] 3D body: 60 fps while rotating on a cheap Android phone, stops drawing off-screen; fallback to the still picture if it can't keep up. S
-- [ ] Orb on Home: confirm Skia orb stays smooth and pauses off-screen; battery drain check with the app open 10 minutes. S
 - [ ] Before/after numbers written in the PR. S
 
 ## Phase 4 · Quality and safety checks
