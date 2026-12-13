@@ -14,7 +14,7 @@ How to read it:
 - [X] **Nheil** · Final name is "Kinbar"? (Ironsong is on hold.) The store name, icon and listing all hang on this. S
 - [x] **Nheil** · Which "nice to have" steps wait until after launch? **Decided 2026-12-09/10: Builder part 2 (S12), Lift Rank (S15–S16), usage analytics (S19), Pro, light mode and iPhone wait; accounts + cloud sync (S18) ship at launch; Body uses the 3D body; Home = crisp orb + Up next + weekly streak.** Full split: "At launch / After launch" below and the PRD. S
 - [X] **Nheil** · Free at launch, Pro later? (Recommended: yes. Pricing questions stay open in `roadmap.md`.) S
-- [x] **Nheil** · **Decided 2026-12-09: new app ID `com.nheil.kinbar`, import file for old data.** App ID: ship as `com.nheil.liftlog` so it updates over the old Lift Log APK (the current plan), or start fresh as `com.nheil.kinbar`. Lift Log was never on the Play Store, so fresh is simpler if few people use the old APK. S
+- [x] **Nheil** · **Decided 2026-12-09: new app ID `com.nheil.kinbar`. No Lift Log import (2026-12-13: Nheil was its only user).** App ID: ship as `com.nheil.liftlog` so it updates over the old Lift Log APK (the current plan), or start fresh as `com.nheil.kinbar`. Lift Log was never on the Play Store, so fresh is simpler if few people use the old APK. S
 
 ## Phase 2 · Finish the app
 
