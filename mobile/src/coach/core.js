@@ -232,7 +232,7 @@ const roundW=(w,name)=>{if(name&&isBarbell(name)){const g=gear(),b=+g.bar||0,st=
 function bestEst(sets){let b=0;for(const x of sets||[]){if(+x.w>0&&+x.r>0)b=Math.max(b,estSet(x))}return b}
 function suggest(x,todaySets,last){
   if(!repsFor(x,0))return null;let est=bestEst(todaySets),src='today';
-  if(!est&&last){est=bestEst(last.sets);src='last'}
+  if(!est&&last){est=__hook('est',x.n,last)||bestEst(last.sets);src='last'}
   if(!est)return null;
   return {est,src,w:k=>{const r=repsFor(x,k);return r?roundW(__hook('w1',est,r,rpeFor(x))||est/(1+(r+10-rpeFor(x))/30),x.n):''}};
 }

@@ -79,6 +79,9 @@ const HOOKS = [
   // w1 is its inverse, the weight for r reps at an RPE. null = the HTML app's Epley.
   ['const e1=(w,r,rpe)=>w*(1+(r+10-(rpe||10))/30);', 'const e1=(w,r,rpe)=>{const __e=__hook(\'e1\',w,r,rpe);return __e!=null?__e:w*(1+(r+10-(rpe||10))/30)};'],
   ['return r?roundW(est/(1+(r+10-rpeFor(x))/30),x.n):\'\'', 'return r?roundW(__hook(\'w1\',est,r,rpeFor(x))||est/(1+(r+10-rpeFor(x))/30),x.n):\'\''],
+  // Kinbar (2026-12-19): with no sets yet today, the weights come from a steady max over the
+  // last few sessions (src/coach/maxes.js), not from the last session alone. null = HTML app.
+  ["if(!est&&last){est=bestEst(last.sets);src='last'}", "if(!est&&last){est=__hook('est',x.n,last)||bestEst(last.sets);src='last'}"],
 ];
 function hook(code) {
   for (const [from, to] of HOOKS) {
