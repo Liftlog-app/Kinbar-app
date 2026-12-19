@@ -3,6 +3,8 @@ import { DAY_INK } from '../theme/tokens';
 import { hooks } from '../program/builder';
 import { isRoutineKey, routineFor, routinePlan } from '../routines/logic';
 import { e1 as chartE1, weightFor } from './rpeChart';
+import { liftMax } from './maxes';
+import { fixNote } from './notes';
 
 // Kinbar coaching logic (rebuild step S4). core.js is the HTML app's own code, copied
 // unchanged by scripts/sync-coach.js, so suggestions, plateaus, ghosts, warm-ups, plates,
@@ -21,7 +23,15 @@ import { e1 as chartE1, weightFor } from './rpeChart';
 // the coach works on routine workouts unchanged.
 export function createCoach(ctx = {}) {
   let core = null;
-  const planFor = (p, k, wk) => (isRoutineKey(k) ? routinePlan(core.__data(), k) : hooks.planFor(p, k, wk));
+  // The 15-week plan's notes follow the RPE chart (src/coach/notes.js); off with html: true.
+  const htmlPlan = (p, k, wk) => {
+    if (ctx.html) return null;
+    const day = p.days.find((d) => d.k === k);
+    if (!day) return null;
+    const plan = p.ppl && core.B1[k] ? core.pplPlan(wk, k) : p.periodize ? core.periodize(day.ex, wk) : null;
+    return plan && plan.map(fixNote);
+  };
+  const planFor = (p, k, wk) => (isRoutineKey(k) ? routinePlan(core.__data(), k) : hooks.planFor(p, k, wk) || htmlPlan(p, k, wk));
   // ctx.html: the HTML app's own answers (coach.test.js compares the two apps).
   // Plan weeks follow the calendar (PRD scheduling, Nheil 2026-12-11): the curW hook is gone,
   // so the week is the calendar week (or the next one when this week's days are all done
@@ -29,6 +39,8 @@ export function createCoach(ctx = {}) {
   // Estimated maxes come from the RPE chart (src/coach/rpeChart.js), both ways.
   const e1 = (p, w, r, rpe) => (ctx.html ? null : chartE1(w, r, rpe));
   const w1 = (p, est, r, rpe) => (ctx.html ? null : weightFor(est, r, rpe));
+  // Next session's weights from a steady max, not one session (src/coach/maxes.js).
+  const est = (p, name, last) => (ctx.html ? null : liftMax(core.__data().sessions, name, last && last.date));
   // Routines repeat any time (Nheil, 2026-12-09): today's run of a routine is the live one,
   // else its plain key (finished runs move to "<id>_2", "_3" … at End and stay in History).
   const sidFor = (p, date, k) => {
@@ -36,7 +48,7 @@ export function createCoach(ctx = {}) {
     const ss = core.__data().sessions || {};
     return Object.keys(ss).find((id) => ss[id] && ss[id].date === date && ss[id].s === k && ss[id].live === true) || `${date}_${k}`;
   };
-  core = createCore({ ...ctx, hooks: { ...hooks, planFor, sidFor, e1, w1 } });
+  core = createCore({ ...ctx, hooks: { ...hooks, planFor, sidFor, e1, w1, est } });
   // Kinbar gives program days no colour of their own (launch look, 2026-12-09).
   if (!ctx.html) core.dayColor = () => DAY_INK;
   const sessionDoc = core.sessionDoc;
