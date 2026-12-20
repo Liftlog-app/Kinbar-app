@@ -139,3 +139,25 @@ test('Your plan opens the meet plan (08): bars per week, pick a week, this week\
   await fireEvent.press(screen.getByTestId('plan-back'));
   expect(screen.getByTestId('wk-up-next')).toBeTruthy();
 });
+
+test('More → Delete all data asks once, wipes everything and starts setup again', async () => {
+  globalThis.__kinbarTest = false;
+  const store = createStore({ storage: memStorage(), now: () => Date.now() });
+  await store.load();
+  const c = coachWith();
+  await store.putProfile(setupPatch(c, { ...defaults(c, TODAY), maxes: { Squat: '200', Bench: '140', Deadlift: '240' } }, TODAY));
+  await store.putSession('s1', { date: TODAY, s: 'A', ex: { Squat: [{ w: 150, r: 5 }] } });
+  await render(<App store={store} />);
+  await screen.findByTestId('screen-Home');
+  await fireEvent.press(screen.getByTestId('tab-More'));
+  await fireEvent.press(screen.getByTestId('wipe'));
+  await fireEvent.press(screen.getByTestId('wipe-cancel'));
+  expect(store.get().profile.plan).toBeTruthy();
+  globalThis.__kinbarNoSetup = false;
+  await fireEvent.press(screen.getByTestId('wipe'));
+  await fireEvent.press(screen.getByTestId('wipe-confirm'));
+  await act(async () => {});
+  expect(store.get().profile.plan).toBeUndefined();
+  expect(Object.keys(store.get().sessions)).toHaveLength(0);
+  expect(screen.getByTestId('plan-setup')).toBeTruthy();
+});

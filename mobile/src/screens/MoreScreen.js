@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -11,6 +11,7 @@ import { moreModel } from '../home/logic';
 import { MORE_LINKS } from '../navigation/tabs';
 import { tap } from '../device/haptics';
 import { useTabSpace } from '../navigation/GlassTabBar';
+import { resetRestTimer } from '../workout/appRest';
 
 const SCHEMES = [
   ['system', 'System'],
@@ -79,6 +80,9 @@ export function MoreScreen({ tab, now = () => Date.now() }) {
   const { scheme, setScheme } = useAppearance();
   const { data, error } = useData();
   const store = useStore();
+  // Delete all data (Settings 42; Nheil 2026-12-20, for testing): asks once, then wipes
+  // workouts and profile and goes to Home, where setup 1-4 starts again.
+  const [wipe, setWipe] = useState(false);
   const coach = useMemo(() => createCoach({ now }), [now]);
   coach.set({ data });
   let model = { program: '', history: '' };
@@ -132,6 +136,36 @@ export function MoreScreen({ tab, now = () => Date.now() }) {
             <Text variant="caption" testID="data-status" tone={error ? 'danger' : 'muted'} style={{ flex: 1, textAlign: 'right' }}>
               {error ? 'Could not save on this device.' : `Saved on this device · ${count} ${count === 1 ? 'workout' : 'workouts'}`}
             </Text>
+          </View>
+          <View style={[row, { borderTopWidth: 1, borderColor: t.colors.border, flexWrap: 'wrap' }]}>
+            {wipe ? (
+              <>
+                <Text variant="body" style={{ flex: 1, minWidth: 160 }} testID="wipe-ask">Delete everything and start setup again? This can't be undone.</Text>
+                <View style={{ flexDirection: 'row', gap: t.space.sm }}>
+                  <Pressable onPress={() => setWipe(false)} accessibilityRole="button" testID="wipe-cancel" style={{ minHeight: 44, paddingHorizontal: t.space.lg, borderRadius: 999, borderWidth: 1, borderColor: t.colors.border, justifyContent: 'center' }}>
+                    <Text variant="caption">Cancel</Text>
+                  </Pressable>
+                  <Pressable
+                    onPress={async () => {
+                      tap();
+                      setWipe(false);
+                      resetRestTimer(null);
+                      await store.replaceAll({ profile: {}, sessions: {} }, { quiet: false });
+                      nav.navigate('Home');
+                    }}
+                    accessibilityRole="button"
+                    testID="wipe-confirm"
+                    style={{ minHeight: 44, paddingHorizontal: t.space.lg, borderRadius: 999, backgroundColor: t.colors.drop, justifyContent: 'center' }}
+                  >
+                    <Text variant="caption" style={{ color: '#fff' }}>Delete</Text>
+                  </Pressable>
+                </View>
+              </>
+            ) : (
+              <Pressable onPress={() => setWipe(true)} accessibilityRole="button" testID="wipe" style={{ flex: 1, minHeight: 44, justifyContent: 'center' }}>
+                <Text variant="body" style={{ color: t.colors.drop }}>Delete all data</Text>
+              </Pressable>
+            )}
           </View>
         </Card>
 
