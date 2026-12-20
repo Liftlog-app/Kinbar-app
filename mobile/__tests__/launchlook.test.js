@@ -116,15 +116,17 @@ describe('logging helpers', () => {
   });
 });
 
-describe('How do you feel today?', () => {
+describe('Readiness check at Start (wireframe 10a)', () => {
   test('asked once at Start; the answer is today’s readiness and the workout starts', async () => {
     const store = await openApp();
     await openDay();
     await press('start');
     expect(screen.getByTestId('feel-sheet')).toBeTruthy();
     expect(screen.queryByTestId('countdown')).toBeNull(); // not started yet
-    await press('feel-2');
-    expect(screen.getByTestId('feel-line').props.children).toMatch(/Lighter today/);
+    await press('feel-sl-2');
+    await press('feel-so-2');
+    await press('feel-en-2');
+    expect(screen.getByTestId('feel-line').props.children).toMatch(/^Lighter day/);
     await press('feel-start');
     expect(store.get().profile.ready).toEqual({ date: '2026-12-02', sl: 2, so: 2, en: 2 });
     expect(store.get().sessions[ID].live).toBe(true);

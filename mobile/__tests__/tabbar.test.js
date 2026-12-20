@@ -79,7 +79,8 @@ test('the pill is solid with text tabs and no blur layer', async () => {
 test('More shows where you are next to History, with no lines', async () => {
   await openApp();
   await fireEvent.press(screen.getByTestId('tab-More'));
-  expect(screen.getByTestId('more-mist')).toBeTruthy();
+  expect(screen.queryByTestId('more-mist')).toBeNull(); // no glow in the bento look
+  expect(screen.getByTestId('more-programs')).toBeTruthy(); // Your programs (wireframe 39)
   expect(screen.getByTestId('more-History-detail').props.children).toBe('0 workouts');
   const st = StyleSheet.flatten(screen.getByTestId('more-History').props.style);
   expect(st.borderBottomWidth || 0).toBe(0);

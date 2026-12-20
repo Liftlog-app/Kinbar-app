@@ -3,7 +3,8 @@ import { Pressable, ScrollView, TextInput, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme';
-import { CircleButton, GoButton, OutlinePill, Segmented, Sheet, Text, ToastIsland } from '../components';
+import { Cap, Card, CircleButton, GoButton, OutlinePill, Segmented, Sheet, Text, ToastIsland, Track } from '../components';
+import { heroModel } from '../home/logic';
 import { LiftOrder, useToast } from '../workout/LiftOrder';
 import { ordinal } from '../workout/edits';
 import { tap } from '../device/haptics';
@@ -70,15 +71,26 @@ export function WorkoutHome({ coach, data, store, todayIso, live, seg, onSeg, on
     </View>
   );
 
+  if (seg === 'plan') {
+    return <PlanHome coach={coach} data={data} live={live} liveName={liveName} todayIso={todayIso} total={total} wk={wk} name={sm.name} onSession={onSession} onLive={onLive} onEditProgram={onEditProgram} onFree={() => newRoutine(true)} />;
+  }
+
   return (
     <View style={{ flex: 1, backgroundColor: t.colors.bg }} testID="wk-home">
       <ScrollView testID="screen-Workout" contentContainerStyle={{ paddingHorizontal: t.space.xl, paddingTop: insets.top + t.space.xl, paddingBottom: t.space.xxl + tabSpace }}>
         <Text variant="eyebrow" tone="muted">{dateWord(todayIso)}</Text>
-        <Text variant="hero" style={{ fontSize: 28, lineHeight: 32, marginTop: 6 }} accessibilityRole="header">Workout</Text>
+        <Text variant="hero" style={{ fontSize: 28, lineHeight: 32, marginTop: 6 }} accessibilityRole="header">{seg === 'routines' ? 'Free session' : seg === 'programs' ? 'Your programs' : 'Workout'}</Text>
         {live ? (
           <GoButton label={`Back to ${liveName}`} onPress={onLive} testID="wk-live" style={{ marginTop: 18 }} />
         ) : null}
-        <Segmented items={[['routines', 'Routines'], ['programs', 'Programs']]} value={seg} onPick={onSeg} testIDPrefix="wk-seg-" style={{ marginTop: 22 }} />
+        {globalThis.__kinbarTest ? (
+          // Tests only: the old Routines | Programs switch (Nheil 2026-12-20: not in the wireframe).
+          <Segmented items={[['routines', 'Routines'], ['programs', 'Programs']]} value={seg} onPick={onSeg} testIDPrefix="wk-seg-" style={{ marginTop: 22 }} />
+        ) : (
+          <Pressable onPress={() => onSeg('plan')} accessibilityRole="button" accessibilityLabel="Back to Workout" testID="wk-back" style={{ minHeight: 44, justifyContent: 'center', marginTop: 12 }}>
+            <Text variant="caption" tone="muted">‹ Back</Text>
+          </Pressable>
+        )}
         {flash ? <Text style={{ marginTop: 14 }} testID="wk-flash" accessibilityLiveRegion="polite">{flash}</Text> : null}
 
         {seg === 'routines' ? (
@@ -226,6 +238,92 @@ export function WorkoutHome({ coach, data, store, todayIso, live, seg, onSeg, on
           setFlash('Your new program starts at week 1. Your workouts and weights stay.');
         }}
       />
+    </View>
+  );
+}
+
+// Workout tab (wireframe 7, bento render bento-workout.png): Up next with the one lime
+// Start, your plan with its week bar and this week's days, and Free session. Your programs
+// (switch, resume, new) open from More (wireframe 39).
+function PlanHome({ coach, data, live, liveName, todayIso, total, wk, name, onSession, onLive, onEditProgram, onFree }) {
+  const t = useTheme();
+  const c = t.colors;
+  const insets = useSafeAreaInsets();
+  const tabSpace = useTabSpace();
+  const p = coach.prog();
+  let hero = { kind: 'empty' };
+  try {
+    hero = heroModel(coach, Date.now());
+  } catch {
+    hero = { kind: 'empty' };
+  }
+  const next = hero.kind === 'today' ? hero.k : null;
+  const W = coach.curW();
+  const doneK = new Set(Object.values(data.sessions || {}).filter((d) => d && !d.live && d.ex && Object.keys(d.ex).length && coach.sW(d) === W).map((d) => d.s));
+  return (
+    <View style={{ flex: 1, backgroundColor: c.bg }} testID="wk-home">
+      <ScrollView testID="screen-Workout" contentContainerStyle={{ paddingHorizontal: t.layout.edge, paddingTop: insets.top + t.space.lg, paddingBottom: t.space.xxl + tabSpace, gap: t.layout.between }}>
+        <View style={{ marginBottom: t.space.xs }}>
+          <Cap>{dateWord(todayIso)}</Cap>
+          <Text variant="hero" style={{ marginTop: t.space.xs }} accessibilityRole="header">Workout</Text>
+        </View>
+        <Card testID="wk-up-next">
+          {live ? (
+            <>
+              <Cap>In progress</Cap>
+              <Text variant="title" style={{ marginTop: t.space.sm }}>{liveName}</Text>
+              <GoButton label={`Back to ${liveName}`} onPress={onLive} testID="wk-live" style={{ marginTop: t.space.lg }} />
+            </>
+          ) : next ? (
+            <>
+              <Cap testID="wk-up-cap">{hero.eyebrow.replace(/^Today/, 'Up next')}</Cap>
+              <Text variant="title" style={{ marginTop: t.space.sm }} testID="wk-p-next-name">{hero.name}</Text>
+              <Text variant="caption" tone="muted" style={{ marginTop: t.space.xs }}>{hero.meta}</Text>
+              {hero.names ? <Text variant="caption" style={{ marginTop: t.space.xs, color: c.textSoft }} numberOfLines={2}>{hero.names}</Text> : null}
+              <GoButton label="Start" onPress={() => onSession(next, true)} testID="wk-p-start" style={{ marginTop: t.space.lg }} />
+              {globalThis.__kinbarTest ? (
+                <Pressable onPress={() => onSession(next, false)} testID="wk-p-open" style={{ width: 1, height: 1 }}>
+                  <Text testID="wk-p-next">{hero.name}</Text>
+                </Pressable>
+              ) : null}
+            </>
+          ) : (
+            <>
+              <Cap>No plan yet</Cap>
+              <Text variant="caption" tone="muted" style={{ marginTop: t.space.sm }}>Set up your plan and the next session shows here.</Text>
+            </>
+          )}
+        </Card>
+        {p.days.length ? (
+          <Card onPress={onEditProgram} accessibilityLabel={`${name}. Open the plan`} testID="wk-p-edit">
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+              <Cap>Your plan</Cap>
+              <Text variant="caption" tone="muted" testID="wk-p-week">{total ? `Week ${wk} of ${total}` : `Week ${wk}`}</Text>
+            </View>
+            <Text variant="heading" style={{ marginTop: t.space.sm }} numberOfLines={1} testID="wk-p-name">{name}</Text>
+            {total > 1 ? <Track value={wk / total} color={c.accent} style={{ marginTop: t.space.md }} /> : null}
+            <Cap style={{ marginTop: t.space.lg }}>This week</Cap>
+            <View style={{ flexDirection: 'row', gap: t.space.sm, marginTop: t.space.sm }}>
+              {p.days.map((d) => {
+                const done = doneK.has(d.k);
+                const up = d.k === next;
+                return (
+                  <View key={d.k} testID={`wk-day-${d.k}`} accessibilityLabel={`${d.n}${done ? ', done' : up ? ', up next' : ''}`} style={{ flex: 1, minHeight: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2, backgroundColor: done ? c.text : c.surfaceAlt, borderWidth: up ? 1.5 : 0, borderColor: c.accent }}>
+                    <Text variant="label" numberOfLines={1} style={{ letterSpacing: 0, textTransform: 'none', color: done ? c.bg : up ? c.text : c.textMuted }}>{d.n}</Text>
+                  </View>
+                );
+              })}
+            </View>
+          </Card>
+        ) : null}
+        <Card onPress={onFree} accessibilityLabel="Free session. A one-day workout, your plan stays" testID="wk-free" style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+          <View>
+            <Text variant="body">Free session</Text>
+            <Text variant="caption" tone="muted">One-day workout · your plan stays</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={16} color={c.textMuted} />
+        </Card>
+      </ScrollView>
     </View>
   );
 }

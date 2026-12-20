@@ -4,13 +4,13 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { useTheme } from '../theme';
-import { Button, Cap, Card, GoButton, Num, Sheet, Text, Track, deltaColor, fmtDelta } from '../components';
+import { Cap, Card, GoButton, Num, Text, Track, deltaColor, fmtDelta } from '../components';
 import { useData, useStore } from '../data';
 import { createCoach } from '../coach';
 import { readyPatch } from '../workout/logic';
 import { openFocus, openWorkoutDay } from '../workout/nav';
-import { endWeekModel, endWeekPatch, heroModel, recentRecords, reopenWeekPatch, reportModel, tilesModel, weekModel } from './logic';
-import { orbAsk, READY_STEPS, SORE_LEVELS, SORE_SPOTS, sorePatch } from './orb';
+import { heroModel, weekModel } from './logic';
+import { READY_STEPS, SORE_LEVELS, SORE_SPOTS, sorePatch } from './orb';
 import { bentoModel } from './bento';
 import { useTabSpace } from '../navigation/GlassTabBar';
 
@@ -22,11 +22,10 @@ export function resetHomeAsks() {
   goalLaterDay = null;
 }
 
-// Home, bento look (Nheil, 2026-12-18/19; no orb, decided 2026-12-13). Top to bottom:
-// today's session card with the one lime Start, the question Kinbar needs first
-// (readiness before you train, sore after a hard day, weekly goal once), Est. total with
-// DOTS / IPF GL, the last 30 days, est. maxes + readiness, the pain check row, then the
-// latest record, coach report and This week (End week). Gains green, drops red.
+// Home, bento look matching wireframe 5 (Nheil, 2026-12-20: strip what the wireframe
+// doesn't have). Today's session card with the one lime Start, Est. total with DOTS /
+// IPF GL, the last 30 days, est. maxes + today's readiness, and the Body · pain check row.
+// Gains green, drops red, no change grey.
 export function HomeScreen({ now = () => Date.now() }) {
   const t = useTheme();
   const c = t.colors;
@@ -54,17 +53,12 @@ export function HomeScreen({ now = () => Date.now() }) {
   const live = hero.kind === 'live';
   const week = safe(() => weekModel(coach), { W: 1, label: 'This week', count: 0, planned: 0, days: [], streak: 0, vol: 0, mins: 0 });
   const goal = (data.profile && data.profile.weekGoal) || week.planned;
-  const ew = safe(() => endWeekModel(coach, week.W), null);
-  const prs = safe(() => recentRecords(coach), []);
-  const tiles = safe(() => tilesModel(coach), { report: { RW: 1, label: '' }, program: '', history: '', body: '' });
   const b = safe(() => bentoModel(coach), null);
   const [soreOpen, setSoreOpen] = useState(false);
-  const autoAsk = safe(() => orbAsk(coach, { readySkipped: readySkipDay === td, goalLater: goalLaterDay === td }), null);
-  const ask = soreOpen ? { kind: 'sore', id: `pain-${td}`, dn: 'today', manual: true } : autoAsk;
+  // Wireframe 5: Home asks nothing. Readiness is asked at Start (10a); the pain check opens
+  // from the Body row.
+  const ask = soreOpen ? { kind: 'sore', id: `pain-${td}`, dn: 'today', manual: true } : null;
 
-  const [armed, setArmed] = useState(false);
-  const [ewMsg, setEwMsg] = useState('');
-  const [reportW, setReportW] = useState(null);
   const [, bump] = useState(0);
 
   // Live clock while a workout runs.
@@ -74,29 +68,11 @@ export function HomeScreen({ now = () => Date.now() }) {
     return () => clearInterval(h);
   }, [live]);
 
-  function openDay(k, focus) {
-    openWorkoutDay(k);
+  function openDay(k, focus, start = false) {
+    openWorkoutDay(k, start);
     if (focus) openFocus();
     nav.navigate('Workout');
   }
-  async function endWeek() {
-    if (!armed) {
-      setArmed(true);
-      setEwMsg('');
-      return;
-    }
-    setArmed(false);
-    const r = endWeekPatch(coach, week.W);
-    setEwMsg(r.msg);
-    await store.putProfile(r.patch);
-  }
-  async function reopen(W) {
-    setArmed(false);
-    const r = reopenWeekPatch(coach, W);
-    setEwMsg(r.msg);
-    await store.putProfile(r.patch);
-  }
-  const latest = prs[0];
   const u = b ? b.unit : coach.unit();
 
   return (
@@ -130,7 +106,7 @@ export function HomeScreen({ now = () => Date.now() }) {
               <Text variant="title" style={{ marginTop: t.space.sm }} testID="orb-title">{hero.name}</Text>
               <Text variant="caption" tone="muted" style={{ marginTop: t.space.xs }} testID="hero-meta">{hero.meta}</Text>
               {hero.doneLine ? <Text variant="caption" tone="muted" style={{ marginTop: t.space.xs }}>{hero.doneLine}</Text> : null}
-              <GoButton label="Start session" onPress={() => openDay(hero.k)} testID="hero-start" accessibilityHint="Opens today's workout" style={{ marginTop: t.space.lg }} />
+              <GoButton label="Start session" onPress={() => openDay(hero.k, false, true)} testID="hero-start" accessibilityHint="Starts today's workout" style={{ marginTop: t.space.lg }} />
             </>
           ) : (
             <>
@@ -224,20 +200,6 @@ export function HomeScreen({ now = () => Date.now() }) {
                   </View>
                 ))}
               </View>
-              {week.streak ? (
-                <Text variant="caption" tone="muted" style={{ marginTop: t.space.md }}>
-                  <Text variant="caption" testID="streak" tone="muted">{String(week.streak)}</Text>-week streak
-                </Text>
-              ) : null}
-              <View style={{ marginTop: t.space.xs }}>
-                {ewMsg ? <Text variant="caption" tone="muted" accessibilityLiveRegion="polite" testID="ew-msg">{ewMsg}</Text> : null}
-                {!ew ? null : live ? (
-                  <Text variant="caption" tone="muted">Finish your workout to end the week.</Text>
-                ) : (
-                  <LinkText label={armed ? ew.armedLabel : ew.endLabel} danger={armed} onPress={endWeek} testID="end-week" />
-                )}
-                {ew && ew.undo ? <LinkText label={ew.undo.label} onPress={() => reopen(ew.undo.W)} testID="undo-week" /> : null}
-              </View>
             </Card>
 
             <View style={{ flexDirection: 'row', gap: t.layout.between }}>
@@ -274,18 +236,7 @@ export function HomeScreen({ now = () => Date.now() }) {
                     </View>
                   ))
                 ) : (
-                  <Pressable
-                    onPress={() => {
-                      readySkipDay = null;
-                      bump((n) => n + 1);
-                    }}
-                    accessibilityRole="button"
-                    accessibilityLabel="Check in before you train"
-                    testID="ready-checkin"
-                    style={{ minHeight: t.tap, justifyContent: 'center', marginTop: t.space.sm }}
-                  >
-                    <Text variant="caption" tone="muted">Not checked in today</Text>
-                  </Pressable>
+                  <Text variant="caption" tone="muted" style={{ marginTop: t.space.sm }} testID="ready-none">Checked when you start a session</Text>
                 )}
               </Card>
             </View>
@@ -297,34 +248,6 @@ export function HomeScreen({ now = () => Date.now() }) {
           </>
         ) : null}
 
-        <Card testID="records-card">
-          <Cap>Latest record</Cap>
-          {latest ? (
-            <Pressable
-              onPress={() => nav.navigate('History')}
-              accessibilityRole="button"
-              accessibilityLabel={`${latest.n}, up ${latest.pct} percent. See all records in History`}
-              testID={`pr-${latest.n}`}
-              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'flex-end', gap: t.space.md, marginTop: t.space.sm, minHeight: t.tap, opacity: pressed ? 0.6 : 1 })}
-            >
-              <View style={{ flex: 1, gap: t.space.xs }}>
-                <Text variant="heading">{latest.n}</Text>
-                <Text variant="caption" tone="muted">{latest.when} · est. 1RM {latest.est} {u}</Text>
-              </View>
-              <Text variant="heading" style={{ color: c.gain }}>+{latest.pct}%</Text>
-              <Ionicons name="chevron-forward" size={16} color={c.textMuted} style={{ marginBottom: 4 }} />
-            </Pressable>
-          ) : (
-            <Text variant="caption" tone="muted" style={{ marginTop: t.space.sm }}>No new records in the last 3 weeks yet. They show up here when a lift beats its best.</Text>
-          )}
-        </Card>
-
-        <Card onPress={() => setReportW(tiles.report.RW)} accessibilityLabel={`Coach report, ${tiles.report.label}`} testID="tile-report" style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-          <Text variant="body">Coach report</Text>
-          <Text variant="caption" tone="muted" numberOfLines={1} style={{ flexShrink: 1, marginLeft: t.space.md }}>{tiles.report.label} ›</Text>
-        </Card>
-
-        <ReportSheet coach={coach} RW={reportW} onClose={() => setReportW(null)} onMove={setReportW} />
       </ScrollView>
     </View>
   );
@@ -477,53 +400,5 @@ function LinkText({ label, onPress, danger, testID }) {
     >
       <Text variant="eyebrow" style={{ color: danger ? t.colors.danger : t.colors.text }}>{label}</Text>
     </Pressable>
-  );
-}
-
-// Weekly coach report with ‹ › to move between weeks.
-function ReportSheet({ coach, RW, onClose, onMove }) {
-  const t = useTheme();
-  let r = null;
-  try {
-    r = RW ? reportModel(coach, RW) : null;
-  } catch {
-    r = null;
-  }
-  return (
-    <Sheet visible={!!r} onClose={onClose} title={r ? r.title : ''} testID="report-sheet">
-      {r ? (
-        <View style={{ gap: t.space.md }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.sm }}>
-            <Button label="‹" variant="outline" size="sm" disabled={!r.canPrev} onPress={() => onMove(RW - 1)} accessibilityHint="Previous week" testID="report-prev" />
-            <Text tone="muted" style={{ flex: 1, textAlign: 'center' }} testID="report-range">{r.range}</Text>
-            <Button label="›" variant="outline" size="sm" disabled={!r.canNext} onPress={() => onMove(RW + 1)} accessibilityHint="Next week" testID="report-next" />
-          </View>
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm }}>
-            {r.stats.map((s) => (
-              <View key={s.k} style={{ width: '48%', flexGrow: 1, backgroundColor: t.colors.surfaceAlt, borderRadius: t.radius.md, padding: t.space.sm }}>
-                <Text variant="caption" tone="muted">{s.k}</Text>
-                <Text variant="title" testID={`report-${s.k}`}>{s.v}</Text>
-                <Text variant="caption" tone="muted">{s.s}</Text>
-              </View>
-            ))}
-          </View>
-          <Text variant="heading">Focus for next week</Text>
-          {r.focus.map((f, i) => (
-            <Text key={i} testID={`focus-${i}`}>• {f}</Text>
-          ))}
-          {r.lifts.length ? (
-            <View style={{ gap: t.space.xs }}>
-              {r.lifts.map((l) => (
-                <View key={l.n} style={{ flexDirection: 'row', gap: t.space.sm }}>
-                  <Text style={{ flex: 1 }}>{l.n}</Text>
-                  <Text variant="bodyStrong">{l.best}</Text>
-                  <Text style={{ width: 80, textAlign: 'right', color: l.dir === 'up' ? t.colors.ok : l.dir === 'down' ? t.colors.danger : t.colors.textMuted }}>{l.vs}</Text>
-                </View>
-              ))}
-            </View>
-          ) : null}
-        </View>
-      ) : null}
-    </Sheet>
   );
 }
