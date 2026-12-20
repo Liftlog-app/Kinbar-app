@@ -52,7 +52,7 @@ export function SetupFlow({ coach, visible, onClose, onStart }) {
 
         {!done ? (
           <ScrollView contentContainerStyle={{ paddingHorizontal: t.space.xl, paddingTop: 44, paddingBottom: 60 }}>
-            <Text variant="hero" style={{ fontSize: 36, lineHeight: 42 }} testID="setup-question">{q.title}</Text>
+            <Text variant="hero" style={{ fontSize: 28, lineHeight: 32 }} testID="setup-question">{q.title}</Text>
             {q.id === 'days' ? (
               <>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 40 }} accessibilityRole="radiogroup">
@@ -68,7 +68,7 @@ export function SetupFlow({ coach, visible, onClose, onStart }) {
                         testID={`setup-days-${o.v}`}
                         style={{ width: 70, height: 70, borderRadius: 35, alignItems: 'center', justifyContent: 'center', ...(on ? { backgroundColor: t.colors.text } : chip(false)) }}
                       >
-                        <Text variant="stat" style={{ fontSize: 32, lineHeight: 38, color: on ? t.colors.bg : t.colors.text }}>{o.label}</Text>
+                        <Text variant="stat" style={{ fontSize: 40, lineHeight: 44, color: on ? t.colors.bg : t.colors.text }}>{o.label}</Text>
                       </Pressable>
                     );
                   })}
@@ -100,12 +100,12 @@ export function SetupFlow({ coach, visible, onClose, onStart }) {
         ) : (
           <ScrollView contentContainerStyle={{ paddingHorizontal: t.space.xl, paddingTop: 20, paddingBottom: insets.bottom + 40 }} testID="setup-plan">
             <Text variant="eyebrow" tone="muted">Made for you</Text>
-            <Text variant="hero" style={{ fontSize: 44, lineHeight: 50, marginTop: 10 }} testID="setup-plan-name">{plan.name}</Text>
+            <Text variant="hero" style={{ fontSize: 28, lineHeight: 32, marginTop: 10 }} testID="setup-plan-name">{plan.name}</Text>
             <Text tone="muted" style={{ marginTop: 10 }}>{plan.meta}</Text>
             <View style={{ marginTop: 30 }}>
               {plan.days.map((d) => (
                 <View key={d.k} style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', minHeight: 56 }}>
-                  <Text variant="hero" style={{ fontSize: 26, lineHeight: 32 }}>{d.n}</Text>
+                  <Text variant="hero" style={{ fontSize: 28, lineHeight: 32 }}>{d.n}</Text>
                   <Text variant="eyebrow" tone="muted">{`${d.lifts} lifts`}</Text>
                 </View>
               ))}

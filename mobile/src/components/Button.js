@@ -5,6 +5,7 @@ import { Text } from './Text';
 import { tap } from '../device/haptics';
 
 // variant: primary | secondary | outline | ghost | danger. size: md (52) | sm (44, the minimum).
+// Bento rule (Nheil, 2026-12-19): ONE lime primary per screen; everything else outline or grey.
 export function Button({
   label, onPress, variant = 'primary', size = 'md', disabled = false, loading = false,
   icon = null, block = false, accessibilityHint, style, testID,
@@ -12,9 +13,9 @@ export function Button({
   const t = useTheme();
   const c = t.colors;
   const fill = {
-    primary: { bg: c.primary, fg: c.onPrimary, border: c.primary },
-    secondary: { bg: c.secondary, fg: c.onSecondary, border: c.secondary },
-    outline: { bg: 'transparent', fg: c.text, border: c.border },
+    primary: { bg: c.accent, fg: c.onAccent, border: c.accent },
+    secondary: { bg: c.surfaceAlt, fg: c.text, border: c.surfaceAlt },
+    outline: { bg: 'transparent', fg: c.text, border: c.line },
     ghost: { bg: 'transparent', fg: c.text, border: 'transparent' },
     danger: { bg: c.danger, fg: c.onDanger, border: c.danger },
   }[variant] || {};
@@ -37,8 +38,8 @@ export function Button({
         {
           minHeight: height,
           minWidth: t.tap,
-          paddingHorizontal: size === 'sm' ? t.space.md : t.space.lg,
-          borderRadius: t.radius.md,
+          paddingHorizontal: size === 'sm' ? t.space.lg : t.space.xl,
+          borderRadius: t.radius.pill,
           borderWidth: 1,
           borderColor: fill.border,
           backgroundColor: fill.bg,

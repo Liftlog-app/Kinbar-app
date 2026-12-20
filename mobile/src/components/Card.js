@@ -2,20 +2,16 @@ import React from 'react';
 import { Pressable, View } from 'react-native';
 import { useTheme } from '../theme';
 
-// Card with 14 px corners. accent: 'push' | 'pull' | 'legs' adds a plate-colour stripe.
-// Pass onPress to make the whole card a button (give it an accessibilityLabel).
-export function Card({ children, accent, onPress, accessibilityLabel, style, testID }) {
+// Bento card (Nheil, 2026-12-18): a rounded dark grey block on pure black, no border,
+// 24 px corners, 16 px inside. Pass onPress to make the whole card a button (give it an
+// accessibilityLabel). accent is ignored now (no plate colours in the launch look).
+export function Card({ children, onPress, accessibilityLabel, style, testID }) {
   const t = useTheme();
   const base = {
     backgroundColor: t.colors.surface,
-    borderColor: t.colors.border,
-    borderWidth: 1,
     borderRadius: t.radius.card,
-    padding: t.space.lg,
+    padding: t.layout.inCard,
     overflow: 'hidden',
-    ...(accent && t.plates[accent]
-      ? { borderLeftWidth: 4, borderLeftColor: t.plates[accent] }
-      : null),
   };
   if (onPress) {
     return (

@@ -48,14 +48,14 @@ describe('theme tokens', () => {
     expect(TAP).toBeGreaterThanOrEqual(44);
   });
 
-  test('typography uses Barlow when loaded, system weights otherwise', () => {
+  test('typography uses Plus Jakarta Sans when loaded, system weights otherwise', () => {
     for (const v of textVariants) {
       const on = typography(v, true);
       const off = typography(v, false);
       expect(Object.values(fonts)).toContain(on.fontFamily);
       expect(off.fontFamily).toBeUndefined();
       expect(off.fontWeight).toBeDefined();
-      expect(on.fontSize).toBeGreaterThanOrEqual(13);
+      expect([12, 14, 16, 20, 28, 40]).toContain(on.fontSize); // locked type scale
     }
     expect(typography('body', true).fontSize).toBe(16);
   });

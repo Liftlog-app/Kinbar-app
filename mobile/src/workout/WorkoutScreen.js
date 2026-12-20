@@ -913,7 +913,7 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
     if (c.skipped) {
       return (
         <View testID={`card-${c.i}`} style={{ gap: t.space.sm }}>
-          <Text variant="hero" tone="muted" accessibilityRole="header" style={{ fontSize: 34, lineHeight: 40 }}>{c.x.n}</Text>
+          <Text variant="hero" tone="muted" accessibilityRole="header" style={{ fontSize: 28, lineHeight: 32 }}>{c.x.n}</Text>
           <CardNote kind="pain" text={c.x.pain} action="Do it anyway" onAction={() => painOverride(c.x)} testID={`pain-${c.i}`} />
         </View>
       );
@@ -935,10 +935,10 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
         {hold ? (
           // Hold the name: a shortcut to the list of today's lifts (same as the ☰ chip).
           <Pressable onLongPress={hold} delayLongPress={450} accessibilityRole="header" accessibilityHint="Hold to see all of today's lifts" testID={`name-${c.i}`}>
-            <Text variant="hero" style={{ fontSize: 34, lineHeight: 40 }}>{c.x.n}</Text>
+            <Text variant="hero" style={{ fontSize: 28, lineHeight: 32 }}>{c.x.n}</Text>
           </Pressable>
         ) : (
-          <Text variant="hero" accessibilityRole="header" style={{ fontSize: 34, lineHeight: 40 }}>{c.x.n}</Text>
+          <Text variant="hero" accessibilityRole="header" style={{ fontSize: 28, lineHeight: 32 }}>{c.x.n}</Text>
         )}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 4, minHeight: 32 }}>
           <Text tone="muted" style={{ fontSize: 14, flex: 1 }} testID={`sub-${c.i}`}>
@@ -955,7 +955,7 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
               style={({ pressed }) => ({ height: 32, paddingHorizontal: 12, borderRadius: 16, borderWidth: 1, borderColor: t.colors.danger, flexDirection: 'row', alignItems: 'center', gap: 5, opacity: pressed ? 0.6 : 1 })}
             >
               <Ionicons name="trash-outline" size={14} color={t.colors.danger} />
-              <Text style={{ fontSize: 13, color: t.colors.danger }}>Delete set</Text>
+              <Text style={{ fontSize: 12, color: t.colors.danger }}>Delete set</Text>
             </Pressable>
           ) : null}
         </View>
@@ -1102,7 +1102,7 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
             {live ? (
               <LiveClock coach={coach} start={saved.start} now={now}>
                 {(clock) => (
-                  <Text variant="figure" testID="live-clock" accessibilityLiveRegion="polite" accessibilityLabel={`Workout time ${clock}`} style={{ fontSize: 24, lineHeight: 28, fontVariant: ['tabular-nums'] }}>{clock}</Text>
+                  <Text variant="figure" testID="live-clock" accessibilityLiveRegion="polite" accessibilityLabel={`Workout time ${clock}`} style={{ fontSize: 28, lineHeight: 32, fontVariant: ['tabular-nums'] }}>{clock}</Text>
                 )}
               </LiveClock>
             ) : (
@@ -1401,7 +1401,7 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
               style={({ pressed }) => ({ height: t.tap, marginLeft: -6, paddingRight: 8, flexDirection: 'row', alignItems: 'center', gap: 2, opacity: pressed ? 0.6 : 1 })}
             >
               <Ionicons name="chevron-back" size={20} color={t.colors.textMuted} />
-              <Text tone="muted" style={{ fontSize: 15 }}>Workout</Text>
+              <Text tone="muted" style={{ fontSize: 14 }}>Workout</Text>
             </Pressable>
           ) : null}
           <View style={{ flex: 1, flexDirection: 'row' }}>
@@ -1514,7 +1514,7 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
                     style={{ flex: 1, alignItems: 'center', minHeight: 44 }}
                   >
                     <View style={{ alignSelf: 'stretch', height: 6, borderRadius: 3, backgroundColor: done ? t.colors.accent : on ? t.colors.text : t.colors.fillOn }} />
-                    <Text numberOfLines={1} style={{ fontSize: 11, marginTop: 6, color: on ? t.colors.text : done ? t.colors.accentText : t.colors.hint, fontWeight: on ? '600' : '400' }}>
+                    <Text numberOfLines={1} style={{ fontSize: 12, marginTop: 6, color: on ? t.colors.text : done ? t.colors.accentText : t.colors.hint, fontWeight: on ? '600' : '400' }}>
                       {`${done ? '✓ ' : ''}${d.n}`}
                     </Text>
                   </Pressable>
@@ -1547,7 +1547,7 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
             testID="day-pick"
             style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: t.space.sm, alignSelf: 'flex-start', minHeight: t.tap, opacity: pressed ? 0.7 : 1 })}
           >
-            <Text variant="hero" testID="day-title" style={{ fontSize: 52, lineHeight: 58 }}>{dn}</Text>
+            <Text variant="hero" testID="day-title" style={{ fontSize: 28, lineHeight: 32 }}>{dn}</Text>
             {routine ? null : <Ionicons name={dayOpen ? 'chevron-up' : 'chevron-down'} size={22} color={t.colors.textMuted} style={{ marginTop: 8 }} />}
           </Pressable>
           {dayOpen && !routine ? (
@@ -1589,8 +1589,8 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
               <View key={r.n + i} testID={`peek-${i}`} accessible accessibilityLabel={`${i + 1}. ${r.n}, ${r.target}${r.was ? `, was ${r.was}` : ''}`} style={{ minHeight: 58, flexDirection: 'row', alignItems: 'center', gap: 14, borderBottomWidth: 1, borderBottomColor: t.colors.border }}>
                 <Text variant="heading" style={{ width: 26, color: t.colors.hint, fontVariant: ['tabular-nums'] }}>{pad2(i + 1)}</Text>
                 <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text numberOfLines={1} style={{ fontSize: 18, lineHeight: 22, color: t.colors.text }}>{r.n}</Text>
-                  <Text numberOfLines={1} style={{ fontSize: 13, lineHeight: 17, color: t.colors.textMuted }}>{r.was ? `${r.target} · was ${r.was}` : r.target}</Text>
+                  <Text numberOfLines={1} style={{ fontSize: 16, lineHeight: 22, color: t.colors.text }}>{r.n}</Text>
+                  <Text numberOfLines={1} style={{ fontSize: 12, lineHeight: 16, color: t.colors.textMuted }}>{r.was ? `${r.target} · was ${r.was}` : r.target}</Text>
                 </View>
               </View>
             ))}

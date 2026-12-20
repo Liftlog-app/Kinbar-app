@@ -58,9 +58,9 @@ export function DayCards({ days, selected, onPick }) {
                 backgroundColor: on ? t.colors.text : 'transparent', opacity: pressed ? 0.7 : 1,
               })}
             >
-              <Text style={{ fontSize: 15, color: on ? t.colors.bg : t.colors.textMuted, fontVariant: ['tabular-nums'] }}>{pad2(d.i + 1)}</Text>
-              <Text numberOfLines={1} style={{ fontSize: 17, color: on ? t.colors.bg : t.colors.text }}>{d.n}</Text>
-              <Text variant="eyebrow" numberOfLines={1} style={{ fontSize: 13, color: on ? t.colors.bg : t.colors.textMuted }}>{d.status || '–'}</Text>
+              <Text style={{ fontSize: 14, color: on ? t.colors.bg : t.colors.textMuted, fontVariant: ['tabular-nums'] }}>{pad2(d.i + 1)}</Text>
+              <Text numberOfLines={1} style={{ fontSize: 16, color: on ? t.colors.bg : t.colors.text }}>{d.n}</Text>
+              <Text variant="eyebrow" numberOfLines={1} style={{ fontSize: 12, color: on ? t.colors.bg : t.colors.textMuted }}>{d.status || '–'}</Text>
             </Pressable>
           );
         })}
@@ -98,7 +98,7 @@ export function WeekGrid({ groups, selectedW, onPick }) {
                   })}
                 >
                   <Text style={{ fontSize: 20, lineHeight: 24, color: on ? t.colors.bg : t.colors.text, fontVariant: ['tabular-nums'] }}>{String(w.wk)}</Text>
-                  {w.tag ? <Text style={{ fontSize: 10, lineHeight: 12, letterSpacing: 1, color: on ? t.colors.bg : t.colors.textMuted }}>{w.tag.toUpperCase()}</Text> : null}
+                  {w.tag ? <Text style={{ fontSize: 12, lineHeight: 16, letterSpacing: 1, color: on ? t.colors.bg : t.colors.textMuted }}>{w.tag.toUpperCase()}</Text> : null}
                 </Pressable>
               );
             })}
@@ -130,7 +130,7 @@ function Stepper({ label, value, onDown, onUp, testID }) {
         <Pressable onPress={onDown} accessibilityRole="button" accessibilityLabel={`Fewer ${label.toLowerCase()}`} testID={`${testID}-dn`} style={({ pressed }) => ({ ...btn, opacity: pressed ? 0.6 : 1 })}>
           <Ionicons name="remove" size={20} color={t.colors.textMuted} />
         </Pressable>
-        <Text style={{ ...t.type('hero'), fontSize: 36, lineHeight: 42, minWidth: 30, textAlign: 'center', color: t.colors.text }} testID={testID}>{String(value)}</Text>
+        <Text style={{ ...t.type('hero'), fontSize: 40, lineHeight: 44, minWidth: 30, textAlign: 'center', color: t.colors.text }} testID={testID}>{String(value)}</Text>
         <Pressable onPress={onUp} accessibilityRole="button" accessibilityLabel={`More ${label.toLowerCase()}`} testID={`${testID}-up`} style={({ pressed }) => ({ ...btn, opacity: pressed ? 0.6 : 1 })}>
           <Ionicons name="add" size={20} color={t.colors.textMuted} />
         </Pressable>
@@ -153,7 +153,7 @@ export function LiftIsland({ lift, eyebrow, note, onSets, onReps, onSwap, onRemo
           <Pressable testID="lift-island" accessibilityViewIsModal onPress={() => {}} style={[islandStyle(t), { borderRadius: 30, paddingHorizontal: 22, paddingTop: 20, paddingBottom: 18, gap: 16 }]}>
             <View style={{ gap: 6 }}>
               <Text variant="eyebrow" tone="muted" testID="lift-eyebrow">{eyebrow}</Text>
-              <Text style={{ ...t.type('name'), fontSize: 26, lineHeight: 30, color: t.colors.text }} accessibilityRole="header" numberOfLines={2} testID="lift-name">{lift.n}</Text>
+              <Text style={{ ...t.type('name'), fontSize: 28, lineHeight: 32, color: t.colors.text }} accessibilityRole="header" numberOfLines={2} testID="lift-name">{lift.n}</Text>
             </View>
             <View style={{ flexDirection: 'row', gap: 22, flexWrap: 'wrap' }}>
               <Stepper label="Sets" value={lift.sets} testID="lift-sets" onDown={() => onSets(-1)} onUp={() => onSets(1)} />
@@ -198,7 +198,7 @@ export function BackIsland({ visible, title, text, onEase, onFull }) {
       <View style={{ flex: 1, backgroundColor: dark ? 'rgba(0,0,0,0.72)' : 'rgba(11,12,14,0.38)', justifyContent: 'center', paddingHorizontal: 18 }}>
         <Animated.View testID="back-island" accessibilityViewIsModal style={[islandStyle(t), { borderRadius: 32, paddingHorizontal: 22, paddingTop: 22, paddingBottom: 20, gap: 12 }, rise]}>
           <Text variant="eyebrow" tone="muted">Welcome back</Text>
-          <Text style={{ ...t.type('name'), fontSize: 26, lineHeight: 30, color: t.colors.text }} accessibilityRole="header" testID="back-title">{title}</Text>
+          <Text style={{ ...t.type('name'), fontSize: 28, lineHeight: 32, color: t.colors.text }} accessibilityRole="header" testID="back-title">{title}</Text>
           <Text tone="muted" testID="back-text">{text}</Text>
           <View style={{ flexDirection: 'row', gap: 10, marginTop: 4 }}>
             <Button label="Full weights" variant="outline" onPress={onFull} testID="back-full" style={{ flex: 1, borderRadius: t.radius.pill, borderColor: dark ? 'rgba(255,255,255,0.24)' : t.colors.border }} />

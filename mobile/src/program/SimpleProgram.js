@@ -42,7 +42,7 @@ export function SimpleProgram({ coach, save, onAdvanced }) {
     <View style={{ flex: 1, backgroundColor: t.colors.bg }} testID="screen-Program">
       <TopMist color={dark ? '#ffffff' : '#000000'} inner={dark ? 0.2 : 0.07} mid={dark ? 0.05 : 0.02} />
       <ScrollView testID="program-simple" contentContainerStyle={{ paddingHorizontal: t.space.xl, paddingTop: insets.top + t.space.md, paddingBottom: t.space.xxl + tabSpace }}>
-        <Text variant="hero" style={{ fontSize: 40, lineHeight: 46, marginTop: 8 }}>Your plans</Text>
+        <Text variant="hero" style={{ fontSize: 28, lineHeight: 32, marginTop: 8 }}>Your plans</Text>
         {flash ? <Text style={{ marginTop: 10 }} testID="simple-flash" accessibilityLiveRegion="polite">{flash}</Text> : null}
         <View style={{ marginTop: 26 }}>
           <View style={{ minHeight: 80, justifyContent: 'center' }} testID="plans-now">

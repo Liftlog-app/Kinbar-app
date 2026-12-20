@@ -49,7 +49,7 @@ export function SetChips({ card, sel, valOf, onPick, onAdd, unit }) {
         <Text style={{ fontSize: 12, lineHeight: 15, color: row.done ? c.accentText : on ? c.text : c.textMuted }} numberOfLines={1}>
           {`${row.done ? '✓ ' : ''}Set ${row.label}`}
         </Text>
-        <Text variant="figure" style={{ fontSize: 19, lineHeight: 22, color: row.done || on ? c.text : c.hint }} numberOfLines={1}>{txt}</Text>
+        <Text variant="figure" style={{ fontSize: 20, lineHeight: 24, color: row.done || on ? c.text : c.hint }} numberOfLines={1}>{txt}</Text>
       </Pressable>
     );
   });
@@ -102,7 +102,7 @@ const DialRing = React.memo(function DialRing({ center, step, last, fontsLoaded 
       const v = +(center + (i / 5) * step).toFixed(2);
       if (v >= 0 && Math.abs(i) <= 45) {
         els.push(
-          <SvgText key={`l${i}`} x={c + Math.cos(a) * (R - 30)} y={c + Math.sin(a) * (R - 30) + 4} textAnchor="middle" fontSize="11" fontFamily={fontsLoaded ? 'Barlow_400Regular' : undefined} fill="rgba(242,242,238,0.5)" rotation={(i / 5) * DEG_PER_STEP} origin={`${c + Math.cos(a) * (R - 30)}, ${c + Math.sin(a) * (R - 30)}`}>
+          <SvgText key={`l${i}`} x={c + Math.cos(a) * (R - 30)} y={c + Math.sin(a) * (R - 30) + 4} textAnchor="middle" fontSize="12" fontFamily={fontsLoaded ? 'PlusJakartaSans_500Medium' : undefined} fill="rgba(242,242,238,0.5)" rotation={(i / 5) * DEG_PER_STEP} origin={`${c + Math.cos(a) * (R - 30)}, ${c + Math.sin(a) * (R - 30)}`}>
             {String(v)}
           </SvgText>,
         );
@@ -285,7 +285,7 @@ export function SetLogger({ card, k, val, step, unit, lastW, width, readyText, r
               selectTextOnFocus
               accessibilityLabel={`${card.x.n}, set ${row.label} weight in ${unit}`}
               testID={`big-w-in-${i}`}
-              style={{ ...t.type('big'), fontSize: 96, lineHeight: 104, color: c.text, textAlign: 'center', minWidth: 160, padding: 0, borderBottomWidth: 2, borderBottomColor: c.accent }}
+              style={{ ...t.type('big'), fontSize: 40, lineHeight: 44, color: c.text, textAlign: 'center', minWidth: 160, padding: 0, borderBottomWidth: 2, borderBottomColor: c.accent }}
             />
           ) : (
             <Pressable
@@ -303,18 +303,18 @@ export function SetLogger({ card, k, val, step, unit, lastW, width, readyText, r
               </Text>
             </Pressable>
           )}
-          <Text tone="muted" style={{ fontSize: 13, marginTop: 2 }}>{readyText || (val.w !== '' ? `${unit} · slide the dial or tap to type` : 'First time · tap to enter weight')}</Text>
+          <Text tone="muted" style={{ fontSize: 12, marginTop: 2 }}>{readyText || (val.w !== '' ? `${unit} · slide the dial or tap to type` : 'First time · tap to enter weight')}</Text>
         </View>
         {/* No weight −/+ here: the dial does it (Nheil, 2026-12-10); screen readers step the dial. */}
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 24 }}>
         <View>
           <Text variant="eyebrow" tone="muted">Reps</Text>
-          {repsTarget ? <Text tone="muted" style={{ fontSize: 13, marginTop: 2 }}>{`Target ${repsTarget}`}</Text> : null}
+          {repsTarget ? <Text tone="muted" style={{ fontSize: 12, marginTop: 2 }}>{`Target ${repsTarget}`}</Text> : null}
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 14 }}>
           <Round icon="remove" label="One rep less" testID={`r-down-${i}`} onPress={() => onVal({ ...val, r: String(Math.max(0, (+val.r || 0) - 1)) })} />
-          <Text variant="big" style={{ fontSize: 52, lineHeight: 58, minWidth: 44, textAlign: 'center', fontVariant: ['tabular-nums'] }} testID={`big-r-${i}`} accessibilityLabel={`${val.r || 0} reps`}>
+          <Text variant="big" style={{ fontSize: 40, lineHeight: 44, minWidth: 44, textAlign: 'center', fontVariant: ['tabular-nums'] }} testID={`big-r-${i}`} accessibilityLabel={`${val.r || 0} reps`}>
             {val.r !== '' ? val.r : '0'}
           </Text>
           <Round icon="add" label="One rep more" testID={`r-up-${i}`} onPress={() => onVal({ ...val, r: String((+val.r || 0) + 1) })} />
@@ -324,7 +324,7 @@ export function SetLogger({ card, k, val, step, unit, lastW, width, readyText, r
       <View style={{ marginTop: 22 }}>
         <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' }}>
           <Text variant="eyebrow" tone="muted">RPE</Text>
-          <Text tone="muted" style={{ fontSize: 13 }}>{rpeTarget ? `Target ${rpeTarget} · optional` : 'Optional'}</Text>
+          <Text tone="muted" style={{ fontSize: 12 }}>{rpeTarget ? `Target ${rpeTarget} · optional` : 'Optional'}</Text>
         </View>
         <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }} accessibilityRole="radiogroup" accessibilityLabel="RPE, how hard the set was. Optional">
           {RPES.map((v) => {
@@ -402,11 +402,11 @@ export function LoggedCard({ card, k, w, r, vs, unit, rpe, best, style }) {
         <View style={{ flex: 1 }}>
           {best ? (
             <View testID={`set-best-${card.i}`} style={{ alignSelf: 'flex-start', height: 24, paddingHorizontal: 10, borderRadius: 12, backgroundColor: c.accent, justifyContent: 'center', marginBottom: 4 }}>
-              <Text variant="eyebrow" style={{ color: c.onAccent, fontSize: 11 }}>New best</Text>
+              <Text variant="eyebrow" style={{ color: c.onAccent, fontSize: 12 }}>New best</Text>
             </View>
           ) : null}
           <Text variant="bodyStrong" accessibilityLiveRegion="polite">{`${best ? 'New best! ' : ''}Set ${row ? row.label : k + 1} logged · ${w} × ${r}${rpe ? ` @ ${rpe}` : ''}`}</Text>
-          <Text style={{ fontSize: 13, marginTop: 2, color: best ? c.gain : tone }} testID={`vs-last-${card.i}`}>{best ? `▲ est. 1RM ${best.est} ${unit} · old best ${best.prev}` : vs.text}</Text>
+          <Text style={{ fontSize: 12, marginTop: 2, color: best ? c.gain : tone }} testID={`vs-last-${card.i}`}>{best ? `▲ est. 1RM ${best.est} ${unit} · old best ${best.prev}` : vs.text}</Text>
         </View>
       </View>
     </Animated.View>
@@ -425,23 +425,23 @@ export function LiftDone({ card, sum, unit }) {
         {sum.isBest ? (
           <View testID={`new-best-${card.i}`} style={{ height: 30, paddingHorizontal: 14, borderRadius: 15, backgroundColor: c.accent, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
             <Ionicons name="star" size={12} color={c.onAccent} />
-            <Text variant="eyebrow" style={{ color: c.onAccent, fontSize: 13 }}>New best</Text>
+            <Text variant="eyebrow" style={{ color: c.onAccent, fontSize: 12 }}>New best</Text>
           </View>
         ) : (
           <Text variant="eyebrow" tone="muted">Best set today</Text>
         )}
-        <Text variant="big" style={{ fontSize: 72, lineHeight: 80, marginTop: 10 }}>{`${sum.best.w} × ${sum.best.r}`}</Text>
+        <Text variant="big" style={{ fontSize: 40, lineHeight: 44, marginTop: 10 }}>{`${sum.best.w} × ${sum.best.r}`}</Text>
         <Text style={{ fontSize: 14, marginTop: 4, color: sum.isBest ? c.gain : c.textMuted }}>
           {sum.isBest ? `▲ est. 1RM ${sum.est} ${unit} · old best ${sum.prev}` : `Est. 1RM ${sum.est} ${unit}`}
         </Text>
       </View>
       <View style={{ flexDirection: 'row', marginTop: 24 }}>
         <View style={{ flex: 1 }}>
-          <Text tone="muted" style={{ fontSize: 13 }}>Volume</Text>
+          <Text tone="muted" style={{ fontSize: 12 }}>Volume</Text>
           <Text variant="big" style={{ fontSize: 28, lineHeight: 32, marginTop: 4 }}>{`${fmtNum(sum.vol)} ${unit}`}</Text>
         </View>
         <View style={{ flex: 1, borderLeftWidth: 1, borderLeftColor: c.lineSoft, paddingLeft: 16 }}>
-          <Text tone="muted" style={{ fontSize: 13 }}>Sets</Text>
+          <Text tone="muted" style={{ fontSize: 12 }}>Sets</Text>
           <Text variant="big" style={{ fontSize: 28, lineHeight: 32, marginTop: 4 }}>{String(sum.n)}</Text>
         </View>
       </View>

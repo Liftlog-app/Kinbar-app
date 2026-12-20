@@ -109,7 +109,7 @@ export function MiniBar({ onOpen, now = () => Date.now(), restTimer }) {
             {right}
           </Text>
           {resting ? (
-            <Text variant="caption" numberOfLines={1} style={{ color: t.colors.hint, fontSize: 13, maxWidth: 80 }}>{live.dn || ''}</Text>
+            <Text variant="caption" numberOfLines={1} style={{ color: t.colors.hint, fontSize: 12, maxWidth: 80 }}>{live.dn || ''}</Text>
           ) : null}
         </View>
         {prog != null ? (

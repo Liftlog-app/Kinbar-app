@@ -99,7 +99,7 @@ export function MoreScreen({ tab, now = () => Date.now() }) {
         style={{ flex: 1 }}
         contentContainerStyle={{ paddingHorizontal: t.space.xl, paddingTop: insets.top + 40, paddingBottom: t.space.xxl + tabSpace }}
       >
-        <Text variant="hero" style={{ fontSize: 56, lineHeight: 60 }}>{tab.title}</Text>
+        <Text variant="hero" style={{ fontSize: 28, lineHeight: 32 }}>{tab.title}</Text>
 
         <View style={{ marginTop: 40, gap: 22 }}>
           {MORE_LINKS.map((l) => (
@@ -115,7 +115,7 @@ export function MoreScreen({ tab, now = () => Date.now() }) {
               hitSlop={6}
               style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'baseline', gap: 14, minHeight: 44, opacity: pressed ? 0.6 : 1 })}
             >
-              <Text variant="hero" style={{ fontSize: 34, lineHeight: 40 }}>{l.title}</Text>
+              <Text variant="hero" style={{ fontSize: 28, lineHeight: 32 }}>{l.title}</Text>
               {detail[l.name] ? (
                 <Text variant="eyebrow" tone="muted" testID={`more-${l.name}-detail`}>{detail[l.name]}</Text>
               ) : null}

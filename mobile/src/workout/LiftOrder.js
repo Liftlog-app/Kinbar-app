@@ -44,9 +44,9 @@ export function LiftOrder({ items, onMove, onPress, onDragging, canMove = true, 
               {String(i + 1).padStart(2, '0')}
             </Text>
             <View style={{ flex: 1, minWidth: 0 }}>
-              <Text numberOfLines={1} style={{ fontSize: 19, lineHeight: 23, color: it.dim ? t.colors.hint : t.colors.text }}>{it.n}</Text>
+              <Text numberOfLines={1} style={{ fontSize: 20, lineHeight: 24, color: it.dim ? t.colors.hint : t.colors.text }}>{it.n}</Text>
               {it.sub ? (
-                <Text numberOfLines={1} style={{ fontSize: 13, lineHeight: 17, color: t.colors.textMuted }}>{it.sub}</Text>
+                <Text numberOfLines={1} style={{ fontSize: 12, lineHeight: 16, color: t.colors.textMuted }}>{it.sub}</Text>
               ) : null}
             </View>
             {it.done ? <Ionicons name="checkmark" size={18} color={color || t.colors.accentText} /> : null}

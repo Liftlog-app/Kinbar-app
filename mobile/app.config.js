@@ -1,11 +1,12 @@
-// Kinbar Expo app config. Dev builds use their own app ID so they install
-// next to the current Lift Log app (com.nheil.liftlog) without touching its data.
+// Kinbar Expo app config. The bento build is its own app, "Kinbar V2" (Nheil, 2026-12-19),
+// so it installs next to the old Kinbar dev app (com.nheil.kinbar.dev) and Lift Log
+// (com.nheil.liftlog) instead of updating over them. It starts with its own empty data.
 // CI sets KINBAR_BUILD to the run number so each dev APK has a higher versionCode.
 const build = parseInt(process.env.KINBAR_BUILD || '1', 10);
 
 module.exports = {
   expo: {
-    name: 'Kinbar',
+    name: 'Kinbar V2',
     slug: 'kinbar',
     version: '0.1.0',
     orientation: 'portrait',
@@ -14,11 +15,11 @@ module.exports = {
     backgroundColor: '#0B0C0E',
     ios: {
       supportsTablet: false,
-      bundleIdentifier: 'com.nheil.kinbar.dev',
+      bundleIdentifier: 'com.nheil.kinbar.V2',
       buildNumber: String(build),
     },
     android: {
-      package: 'com.nheil.kinbar.dev',
+      package: 'com.nheil.kinbar.V2',
       versionCode: build,
       adaptiveIcon: {
         backgroundColor: '#0B0C0E',

@@ -221,8 +221,8 @@ export function HomeScreen({ now = () => Date.now() }) {
               />
             ) : (
               <View style={{ gap: t.space.md }} testID="orb-rest">
-                <Text variant="hero" style={{ fontSize: 40, lineHeight: 46 }} testID="orb-title">{orb.title}</Text>
-                <Text tone="muted" style={{ fontSize: 17, lineHeight: 24 }} testID="orb-line">{orb.line}</Text>
+                <Text variant="hero" style={{ fontSize: 28, lineHeight: 32 }} testID="orb-title">{orb.title}</Text>
+                <Text tone="muted" style={{ fontSize: 16, lineHeight: 22 }} testID="orb-line">{orb.line}</Text>
                 {live ? (
                   <>
                     <Text tone="muted" testID="hero-live">
@@ -285,7 +285,7 @@ export function HomeScreen({ now = () => Date.now() }) {
                       style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.md, paddingVertical: 14, borderBottomWidth: 1, borderColor: t.colors.border }}
                     >
                       <View style={{ flex: 1 }}>
-                        <Text style={{ fontSize: 18 }} numberOfLines={1}>{l.n}</Text>
+                        <Text style={{ fontSize: 16 }} numberOfLines={1}>{l.n}</Text>
                         <Text variant="caption" tone="muted">best est. {l.best} {coach.unit()}</Text>
                       </View>
                       <Spark pts={l.pts} color={c} />
@@ -315,10 +315,10 @@ export function HomeScreen({ now = () => Date.now() }) {
                 style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'flex-end', gap: t.space.md, marginTop: t.space.md, minHeight: t.tap, opacity: pressed ? 0.6 : 1 })}
               >
                 <View style={{ flex: 1, gap: t.space.xs }}>
-                  <Text variant="name" style={{ fontSize: 24, lineHeight: 30 }}>{latest.n}</Text>
+                  <Text variant="name" style={{ fontSize: 28, lineHeight: 32 }}>{latest.n}</Text>
                   <Text variant="eyebrow" tone="muted">{latest.when} · est. 1RM {latest.est} {coach.unit()}</Text>
                 </View>
-                <Text variant="name" style={{ fontSize: 24, lineHeight: 30, color: green }}>+{latest.pct}%</Text>
+                <Text variant="name" style={{ fontSize: 28, lineHeight: 32, color: green }}>+{latest.pct}%</Text>
                 <Ionicons name="chevron-forward" size={18} color={t.colors.hint} style={{ marginBottom: 6 }} />
               </Pressable>
             ) : (
@@ -468,7 +468,7 @@ function ChipsPanel({ chips, onPick, onClose }) {
               opacity: pressed ? 0.6 : 1,
             })}
           >
-            <Text style={{ fontSize: 17, flex: 1 }} numberOfLines={1}>{c.label}</Text>
+            <Text style={{ fontSize: 16, flex: 1 }} numberOfLines={1}>{c.label}</Text>
           </Pressable>
         ))
       ) : (
@@ -520,7 +520,7 @@ function AskPanel({ ask, onReady, onReadySkip, onSore, onGoal, onGoalLater }) {
     return (
       <View testID="ask-ready">
         <Text variant="eyebrow" tone="muted" testID="ask-step">Before you train · {step + 1} of 3</Text>
-        <Text variant="hero" style={{ fontSize: 36, lineHeight: 42, marginTop: t.space.sm }} testID="ask-q">{s.q}</Text>
+        <Text variant="hero" style={{ fontSize: 28, lineHeight: 32, marginTop: t.space.sm }} testID="ask-q">{s.q}</Text>
         <View style={row}>
           {s.a.map(([label, v], i) => (
             <Pill
@@ -548,7 +548,7 @@ function AskPanel({ ask, onReady, onReadySkip, onSore, onGoal, onGoalLater }) {
     return (
       <View testID="ask-goal">
         <Text variant="eyebrow" tone="muted">Your goal</Text>
-        <Text variant="hero" style={{ fontSize: 32, lineHeight: 38, marginTop: t.space.sm }}>How many days a week do you want to train?</Text>
+        <Text variant="hero" style={{ fontSize: 28, lineHeight: 32, marginTop: t.space.sm }}>How many days a week do you want to train?</Text>
         <View style={row}>
           {[2, 3, 4, 5, 6].map((n) => (
             <Pill key={n} label={String(n)} solid={n === ask.dflt} small style={{ flex: 1, paddingHorizontal: 0 }} testID={`goal-${n}`} onPress={() => onGoal(n)} />
@@ -568,7 +568,7 @@ function AskPanel({ ask, onReady, onReadySkip, onSore, onGoal, onGoalLater }) {
       <Text variant="eyebrow" tone="muted">After {ask.dn}</Text>
       {!spot ? (
         <>
-          <Text variant="hero" style={{ fontSize: 36, lineHeight: 42, marginTop: t.space.sm }}>Anything sore?</Text>
+          <Text variant="hero" style={{ fontSize: 28, lineHeight: 32, marginTop: t.space.sm }}>Anything sore?</Text>
           {step === 0 ? (
             <View style={row}>
               <Pill label="All good" solid style={{ flex: 1 }} testID="sore-no" onPress={() => onSore([], 0)} />
@@ -584,7 +584,7 @@ function AskPanel({ ask, onReady, onReadySkip, onSore, onGoal, onGoalLater }) {
         </>
       ) : area[2] && !keys ? (
         <>
-          <Text variant="hero" style={{ fontSize: 36, lineHeight: 42, marginTop: t.space.sm }}>Which {area[1].toLowerCase()}?</Text>
+          <Text variant="hero" style={{ fontSize: 28, lineHeight: 32, marginTop: t.space.sm }}>Which {area[1].toLowerCase()}?</Text>
           <View style={row}>
             <Pill label="Left" style={{ flex: 1 }} testID="sore-L" onPress={() => setKeys([spot + '-L'])} />
             <Pill label="Right" style={{ flex: 1 }} testID="sore-R" onPress={() => setKeys([spot + '-R'])} />
@@ -593,7 +593,7 @@ function AskPanel({ ask, onReady, onReadySkip, onSore, onGoal, onGoalLater }) {
         </>
       ) : (
         <>
-          <Text variant="hero" style={{ fontSize: 36, lineHeight: 42, marginTop: t.space.sm }}>How bad?</Text>
+          <Text variant="hero" style={{ fontSize: 28, lineHeight: 32, marginTop: t.space.sm }}>How bad?</Text>
           <View style={row}>
             {SORE_LEVELS.map(([label, lvl]) => (
               <Pill key={lvl} label={label} style={{ flex: 1, paddingHorizontal: t.space.sm }} testID={`sore-lvl-${lvl}`} onPress={() => onSore(keys || [spot], lvl)} />

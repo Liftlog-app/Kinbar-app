@@ -267,11 +267,11 @@ describe('S5 Workout screen', () => {
     expect(f.props.value).toBe(''); // nothing typed for the lifter
     expect(f.props.placeholder).not.toBe(''); // last weight shows as the hint
     const flat = (st) => Object.assign({}, ...[].concat(st).flat(Infinity).filter(Boolean));
-    expect(flat(f.props.style).fontFamily).toBe('Barlow_400Regular'); // dim, not bold like typed text
+    expect(flat(f.props.style).fontFamily).toBe('PlusJakartaSans_500Medium'); // dim, not bold like typed text
     expect(f.props.placeholderTextColor).not.toBe(flat(f.props.style).color);
     expect(store.get().sessions['2026-12-02_pushA'].ex).toEqual({});
     await type('w-0-0', '205');
-    expect(flat(screen.getByTestId('w-0-0').props.style).fontFamily).toBe('Barlow_600SemiBold');
+    expect(flat(screen.getByTestId('w-0-0').props.style).fontFamily).toBe('PlusJakartaSans_600SemiBold');
   });
 });
 

@@ -33,8 +33,8 @@ export function RestBar({ timer, now = () => Date.now(), coach, bottomInset = 0 
           <View style={{ height: 72, borderRadius: 36, borderWidth: 1, borderColor: c.line, backgroundColor: c.bg, overflow: 'hidden', flexDirection: 'row', alignItems: 'center', paddingLeft: 20, paddingRight: 8 }}>
             <View testID="rest-fill" style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: `${Math.round((1 - v.frac) * 100)}%`, backgroundColor: c.fill }} />
             <View style={{ flex: 1, flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
-              <Text tone="muted" style={{ fontSize: 13 }}>Rest</Text>
-              <Text variant="big" style={{ fontSize: 34, lineHeight: 38, fontVariant: ['tabular-nums'] }} testID="rest-left" accessibilityLiveRegion="polite" accessibilityLabel={`Rest, ${v.left} seconds left`}>
+              <Text tone="muted" style={{ fontSize: 12 }}>Rest</Text>
+              <Text variant="big" style={{ fontSize: 40, lineHeight: 44, fontVariant: ['tabular-nums'] }} testID="rest-left" accessibilityLiveRegion="polite" accessibilityLabel={`Rest, ${v.left} seconds left`}>
                 {mmss(v.left)}
               </Text>
             </View>
@@ -78,7 +78,7 @@ export function RestBar({ timer, now = () => Date.now(), coach, bottomInset = 0 
         </>
       ) : (
         <View style={{ height: 72, borderRadius: 36, backgroundColor: c.accent, flexDirection: 'row', alignItems: 'center', paddingLeft: 26, paddingRight: 8 }}>
-          <Text variant="bodyStrong" style={{ flex: 1, fontSize: 18, color: c.onAccent }} testID="rest-over" accessibilityLiveRegion="assertive">
+          <Text variant="bodyStrong" style={{ flex: 1, fontSize: 16, color: c.onAccent }} testID="rest-over" accessibilityLiveRegion="assertive">
             Rest over. Next set!
           </Text>
           <Pressable

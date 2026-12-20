@@ -47,7 +47,7 @@ export function FeelSheet({ visible, dayName, onAnswer, onSkip }) {
         >
           <View style={{ alignSelf: 'center', width: 38, height: 4, borderRadius: 2, backgroundColor: c.line, marginBottom: 18 }} />
           <Text variant="eyebrow" tone="muted">Before you start</Text>
-          <Text variant="hero" style={{ fontSize: 34, lineHeight: 40, marginTop: 6 }} accessibilityRole="header">How do you feel today?</Text>
+          <Text variant="hero" style={{ fontSize: 28, lineHeight: 32, marginTop: 6 }} accessibilityRole="header">How do you feel today?</Text>
           <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 24 }}>
             {FEELS.map(([n, word]) => {
               const on = v === n;
@@ -67,7 +67,7 @@ export function FeelSheet({ visible, dayName, onAnswer, onSkip }) {
                   <View style={{ width: 58, height: 58, borderRadius: 29, alignItems: 'center', justifyContent: 'center', backgroundColor: on ? c.text : 'transparent', borderWidth: on ? 0 : 1, borderColor: c.line }}>
                     <Text variant="figure" style={{ fontSize: 28, lineHeight: 32, color: on ? c.bg : c.text }}>{String(n)}</Text>
                   </View>
-                  <Text variant="caption" style={{ fontSize: 13, color: on ? c.text : c.hint }}>{word}</Text>
+                  <Text variant="caption" style={{ fontSize: 12, color: on ? c.text : c.hint }}>{word}</Text>
                 </Pressable>
               );
             })}
@@ -75,7 +75,7 @@ export function FeelSheet({ visible, dayName, onAnswer, onSkip }) {
           <Text variant="caption" tone="muted" style={{ textAlign: 'center', marginTop: 18 }} testID="feel-line" accessibilityLiveRegion="polite">{line}</Text>
           <GoButton label={`Start ${dayName}`} onPress={() => (v ? onAnswer(v) : onSkip())} testID="feel-start" style={{ marginTop: 16 }} />
           <Pressable onPress={onSkip} accessibilityRole="button" testID="feel-skip" style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center', marginTop: 6 }}>
-            <Text tone="muted" style={{ fontSize: 15 }}>Skip</Text>
+            <Text tone="muted" style={{ fontSize: 14 }}>Skip</Text>
           </Pressable>
         </View>
       </View>
