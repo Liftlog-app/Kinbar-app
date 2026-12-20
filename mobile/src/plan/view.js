@@ -1,0 +1,72 @@
+// Meet plan (08) and block plan (32) screen model: the whole plan from profile.plan, the top
+// set % per week for each comp lift (the bar chart), and a week's days with done / today / next.
+import { buildBlockPlan, buildMeetPlan, blockRuns } from './meet';
+import { weeksOut } from './rules';
+
+export const CHART_LIFTS = [['Squat', 'Squat'], ['Bench', 'Bench press'], ['Deadlift', 'Deadlift']];
+const DOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const dowOf = (iso) => DOW[(new Date(iso + 'T00:00:00Z').getUTCDay() + 6) % 7];
+
+export function planOf(profile) {
+  const s = profile && profile.plan;
+  if (!s || (s.kind !== 'meet' && s.kind !== 'off')) return null;
+  const o = { start: s.start, daysPerWeek: s.daysPerWeek, comp: s.comp, len: s.len };
+  return s.kind === 'meet' ? buildMeetPlan({ ...o, meet: s.meet }) : buildBlockPlan(o);
+}
+
+// Highest % for the comp lift's own sets in a week (null when it isn't trained that week).
+export function topPct(week, comp) {
+  let m = null;
+  for (const d of week.days) for (const l of d.lifts) if (l.n === comp && l.pct) m = Math.max(m || 0, l.pct);
+  return m;
+}
+
+const setLine = (l) => `${l.n} ${l.sets}×${l.reps}${l.pct ? ` @ ${Math.round(l.pct)}%` : ''}`;
+
+export function planView(coach, today) {
+  const data = coach.__data();
+  const plan = planOf(data.profile || {});
+  if (!plan) return null;
+  const N = plan.weeks.length;
+  // Off-season repeats its 12 weeks; a meet plan stays on its last week after the meet.
+  const raw = weeksOut(plan.start, today);
+  const cur = plan.kind === 'off' ? (raw - 1) % N : Math.min(N, raw) - 1;
+  const W = coach.curW();
+  const prog = coach.prog();
+  const names = Object.fromEntries((prog.days || []).map((d) => [d.k, d.n]));
+  const next = coach.nextDay();
+
+  const weekDays = (i) => {
+    const w = plan.weeks[i];
+    const Wi = W - (cur - i);
+    const done = new Set(
+      Object.values(data.sessions || {})
+        .filter((d) => d && !d.live && d.ex && Object.keys(d.ex).length && coach.sW(d) === Wi)
+        .map((d) => d.s),
+    );
+    const left = w.days.filter((d) => !done.has(d.k)).length;
+    return {
+      n: w.n,
+      block: w.block,
+      deload: !!w.deload,
+      done: w.days.length - left,
+      total: w.days.length,
+      days: w.days.map((d) => {
+        let status = null;
+        if (done.has(d.k)) status = 'done';
+        else if (i === cur && d.k === next) status = d.date === today ? 'today' : 'next';
+        return { k: d.k, dow: dowOf(d.date), name: names[d.k] || d.k, status, line: d.lifts.map(setLine).join(' · ') };
+      }),
+    };
+  };
+
+  return {
+    kind: plan.kind,
+    meet: plan.meet || null,
+    weeksLeft: plan.kind === 'meet' ? Math.max(0, N - cur) : null,
+    cur,
+    runs: blockRuns(plan),
+    bars: plan.weeks.map((w) => ({ n: w.n, block: w.block, top: Object.fromEntries(CHART_LIFTS.map(([lab, n]) => [lab, topPct(w, n)])) })),
+    weekDays,
+  };
+}

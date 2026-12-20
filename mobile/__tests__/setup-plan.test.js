@@ -116,3 +116,26 @@ test('a new lifter goes through setup 1-4 and lands on Home with the plan runnin
   expect(screen.queryByTestId('plan-setup')).toBeNull();
   expect(screen.getByTestId('max-Squat')).toBeTruthy();
 });
+
+test('Your plan opens the meet plan (08): bars per week, pick a week, this week\'s days', async () => {
+  globalThis.__kinbarTest = false;
+  const store = createStore({ storage: memStorage(), now: () => Date.now() });
+  await store.load();
+  const c = coachWith();
+  const a = { ...defaults(c, TODAY), maxes: { Squat: '200', Bench: '140', Deadlift: '240' } };
+  await store.putProfile(setupPatch(c, a, TODAY));
+  await render(<App store={store} />);
+  await screen.findByTestId('screen-Home');
+  await fireEvent.press(screen.getByTestId('tab-Workout'));
+  await fireEvent.press(screen.getByTestId('wk-p-edit'));
+  expect(screen.getByTestId('plan-title').props.children).toBe('Meet plan');
+  expect(screen.getByTestId('plan-sub').props.children).toBe('Sat 13 Feb · 11 wk');
+  expect(screen.getByTestId('plan-bar-11')).toBeTruthy();
+  expect(screen.getByTestId('plan-week-title').props.children).toBe('Week 1 · Volume');
+  expect(screen.getByTestId('plan-day-A-status').props.children).toBe('Next');
+  await fireEvent.press(screen.getByTestId('plan-bar-10'));
+  expect(screen.getByTestId('plan-week-title').props.children).toBe('Week 10 · Peak');
+  await fireEvent.press(screen.getByTestId('plan-lift-Bench'));
+  await fireEvent.press(screen.getByTestId('plan-back'));
+  expect(screen.getByTestId('wk-up-next')).toBeTruthy();
+});
