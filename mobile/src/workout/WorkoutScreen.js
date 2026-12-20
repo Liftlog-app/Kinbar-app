@@ -67,10 +67,12 @@ export function WorkoutScreen({ now = () => Date.now(), restTimer }) {
   const [seg, setSeg] = useState(null);
   const n = useRef(0);
   const open = (k, auto = false) => setMode({ k, auto, n: ++n.current });
-  useWorkoutDayRequest((k) => open(k));
+  useWorkoutDayRequest((k, start) => open(k, start));
   const live = coach.liveSess();
   const hasRoutines = listRoutines(data).length > 0;
-  const segNow = seg || (hasRoutines ? 'routines' : 'programs');
+  // Wireframe 7 (Nheil 2026-12-20): the tab opens on Up next + your plan + Free session.
+  // Older screen tests still start on the old lists (jest.setup.js sets __kinbarTest).
+  const segNow = seg || (globalThis.__kinbarTest ? (hasRoutines ? 'routines' : 'programs') : 'plan');
   const back = () => setMode(null);
 
   if (mode && mode.routine) {

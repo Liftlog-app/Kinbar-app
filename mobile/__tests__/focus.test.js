@@ -218,11 +218,10 @@ describe('Home', () => {
     expect(bg).not.toBe('#d8342c');
   });
 
-  test('Home Start session (bento, 2026-12-19) opens the day; Start there plays the countdown', async () => {
+  test('Home Start session starts the day: readiness (10a), then the countdown (2026-12-20)', async () => {
     await openApp();
     await fireEvent.press(screen.getByTestId('hero-start'));
-    await skipFeel();
-    await fireEvent.press(screen.getByTestId('start'));
+    expect(screen.getByTestId('feel-sheet')).toBeTruthy();
     await skipFeel();
     await act(async () => {});
     expect(await screen.findByTestId('focus')).toBeTruthy();
