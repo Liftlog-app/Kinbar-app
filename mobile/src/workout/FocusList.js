@@ -1,0 +1,217 @@
+import React from 'react';
+import { Pressable, ScrollView, View } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { useTheme } from '../theme';
+import { Cap, Card, Text } from '../components';
+import { tap } from '../device/haptics';
+import { stepWeight } from './focusLog';
+
+// Focus mode as one list (bento, Nheil 2026-12-19: "whole workout visible like Hevy";
+// renders bento-home/bento-focus-list.png + bento-focus-keypad.png). Time / volume / sets
+// tiles, then one card per lift with a set table: Set, Last, weight, reps, RPE and a tick.
+// The row up next is highlighted; tapping a cell opens the docked keypad below, its lime
+// ✓ (or the row's tick) logs the set. Hold a logged set's number to delete it.
+
+const FIELDS = ['w', 'r', 'e'];
+const COLS = { set: 32, last: 64, tick: 44 };
+
+export function FocusList({ cards, selOf, valOf, unit, lastFor, edit, onEdit, onLog, onDelete, onAddSet, onSwap, summary, bottomPad, renderNotes }) {
+  const t = useTheme();
+  const c = t.colors;
+  return (
+    <ScrollView
+      testID="focus-list-view"
+      contentContainerStyle={{ paddingHorizontal: t.layout.edge, paddingTop: t.space.lg, paddingBottom: bottomPad, gap: t.layout.between }}
+      keyboardShouldPersistTaps="handled"
+    >
+      <View style={{ flexDirection: 'row', gap: t.layout.between }}>
+        {summary.map(([label, value, id]) => (
+          <Card key={label} style={{ flex: 1 }}>
+            <Cap>{label}</Cap>
+            {typeof value === 'function' ? value() : <Text variant="stat" style={{ marginTop: t.space.xs }} testID={id} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>}
+          </Card>
+        ))}
+      </View>
+      {cards.map((card) => {
+        // Only the lift being worked on gets its next row highlighted.
+        const current = cards.find((x) => !x.skipped && x.rows.some((r) => !r.done));
+        if (card.skipped) {
+          return (
+            <Card key={card.i + '|' + card.x.n} testID={`lcard-${card.i}`}>
+              <Text variant="heading" tone="muted">{card.x.n}</Text>
+              {renderNotes(card)}
+            </Card>
+          );
+        }
+        const up = selOf(card);
+        const last = lastFor(card.x.n);
+        return (
+          <Card key={card.i + '|' + card.x.n} testID={`lcard-${card.i}`} style={{ paddingBottom: t.space.sm }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+              <Text variant="heading" numberOfLines={1} style={{ flexShrink: 1 }} accessibilityRole="header">{card.x.n}</Text>
+              {card.canSwap ? (
+                <Pressable onPress={() => onSwap(card)} accessibilityRole="button" accessibilityLabel={`Swap ${card.x.n}`} testID={`lswap-${card.i}`} hitSlop={8} style={{ width: t.tap, height: t.tap, alignItems: 'flex-end', justifyContent: 'center' }}>
+                  <Ionicons name="swap-horizontal" size={18} color={c.textMuted} />
+                </Pressable>
+              ) : null}
+            </View>
+            <Text variant="caption" tone="muted" style={{ marginBottom: t.space.sm }}>{`${card.target}${card.x.orig ? ` · swapped from ${card.x.orig}` : ''}`}</Text>
+            {renderNotes(card)}
+            <View style={{ flexDirection: 'row', alignItems: 'center', height: 24, marginTop: t.space.xs }}>
+              <Cap style={{ width: COLS.set }}>Set</Cap>
+              <Cap style={{ width: COLS.last }}>Last</Cap>
+              <Cap style={{ flex: 1, textAlign: 'right' }}>{unit}</Cap>
+              <Cap style={{ flex: 1, textAlign: 'right' }}>Reps</Cap>
+              <Cap style={{ flex: 1, textAlign: 'right' }}>RPE</Cap>
+              <View style={{ width: COLS.tick }} />
+            </View>
+            {card.rows.map((row) => {
+              const now = current === card && row.k === up && !row.done;
+              const v = row.done ? { w: row.w !== '' ? row.w : row.phW, r: row.r, e: row.e } : valOf(card, row);
+              const ls = last && last.sets ? last.sets[row.k] : null;
+              const editing = edit && edit.i === card.i && edit.k === row.k ? edit.f : null;
+              return (
+                <View
+                  key={row.k}
+                  testID={`lrow-${card.i}-${row.k}`}
+                  style={{ flexDirection: 'row', alignItems: 'center', minHeight: t.tap, marginHorizontal: -8, paddingHorizontal: 8, borderRadius: 12, backgroundColor: now || editing ? c.surfaceAlt : 'transparent' }}
+                >
+                  <Pressable
+                    onLongPress={row.done ? () => onDelete(card, row.k) : undefined}
+                    accessibilityLabel={row.done ? `Set ${row.label}, logged. Hold to delete.` : `Set ${row.label}`}
+                    style={{ width: COLS.set, minHeight: t.tap, justifyContent: 'center' }}
+                    testID={`lset-${card.i}-${row.k}`}
+                  >
+                    <Text variant="caption" style={{ color: row.done ? c.text : c.textMuted }}>{row.label}</Text>
+                  </Pressable>
+                  <Text variant="label" tone="muted" style={{ width: COLS.last, letterSpacing: 0 }} numberOfLines={1}>{ls && +ls.r > 0 ? `${ls.w}×${ls.r}` : '—'}</Text>
+                  {FIELDS.map((f) => {
+                    const on = editing === f;
+                    const val = v[f] !== '' && v[f] != null ? String(v[f]) : '';
+                    const hint = f === 'w' ? row.phW : f === 'r' ? row.phR : row.phE;
+                    return (
+                      <Pressable
+                        key={f}
+                        onPress={() => {
+                          tap();
+                          onEdit({ i: card.i, k: row.k, f, fresh: true });
+                        }}
+                        accessibilityRole="button"
+                        accessibilityLabel={`${card.x.n}, set ${row.label} ${f === 'w' ? 'weight' : f === 'r' ? 'reps' : 'RPE'}, ${val || hint || 'empty'}`}
+                        testID={`cell-${f}-${card.i}-${row.k}`}
+                        style={{ flex: 1, minHeight: 36, alignItems: 'flex-end', justifyContent: 'center' }}
+                      >
+                        <View style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, borderWidth: on ? 1.5 : 0, borderColor: c.accent, marginRight: -8 }}>
+                          <Text variant="bodyStrong" style={{ color: val ? (row.done || now || on ? c.text : c.textSoft) : c.textMuted }}>{val || (f === 'e' ? '—' : hint || '—')}</Text>
+                        </View>
+                      </Pressable>
+                    );
+                  })}
+                  <Pressable
+                    onPress={() => onLog(card, row.k)}
+                    accessibilityRole="button"
+                    accessibilityLabel={row.done ? `Update set ${row.label}` : `Log set ${row.label}`}
+                    testID={`tick-${card.i}-${row.k}`}
+                    style={{ width: COLS.tick, height: t.tap, alignItems: 'flex-end', justifyContent: 'center' }}
+                  >
+                    <View style={{ width: 32, height: 32, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: row.done ? c.accent : now ? c.border : c.surfaceAlt }}>
+                      <Ionicons name="checkmark" size={18} color={row.done ? c.onAccent : c.textMuted} />
+                    </View>
+                  </Pressable>
+                </View>
+              );
+            })}
+            <Pressable
+              onPress={() => {
+                tap();
+                onAddSet(card);
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="+ Add set"
+              testID={`ladd-${card.i}`}
+              style={{ minHeight: t.tap, justifyContent: 'center', alignSelf: 'flex-start' }}
+            >
+              <Text variant="caption" tone="muted">+ Add set</Text>
+            </Pressable>
+          </Card>
+        );
+      })}
+    </ScrollView>
+  );
+}
+
+// Typing a key into a field value. fresh: the first key replaces what was there.
+export function keyInto(val, key, fresh) {
+  const s = fresh ? '' : String(val || '');
+  if (key === 'del') return s.slice(0, -1);
+  if (key === '.') return s.includes('.') ? s : (s || '0') + '.';
+  return (s === '0' ? '' : s) + key;
+}
+
+// Docked keypad (render bento-focus-keypad.png): what is being typed, 3×4 keys, and a side
+// column of −/+ step, Next field and the lime ✓ that logs the set.
+export function KeyPad({ label, plates, step, onKey, onStep, onNext, onDone, bottomInset }) {
+  const t = useTheme();
+  const c = t.colors;
+  const key = (k, content, id) => (
+    <Pressable
+      key={k}
+      onPress={() => {
+        tap();
+        onKey(k);
+      }}
+      accessibilityRole="button"
+      accessibilityLabel={k === 'del' ? 'Delete' : k}
+      testID={`key-${id || k}`}
+      style={({ pressed }) => ({ flex: 1, height: 52, borderRadius: 16, backgroundColor: pressed ? c.border : c.surfaceAlt, alignItems: 'center', justifyContent: 'center' })}
+    >
+      {content || <Text variant="heading">{k}</Text>}
+    </Pressable>
+  );
+  const side = (labelText, onPress, id, lime) => (
+    <Pressable
+      key={id}
+      onPress={() => {
+        tap();
+        onPress();
+      }}
+      accessibilityRole="button"
+      accessibilityLabel={labelText === '✓' ? 'Log set' : labelText}
+      testID={`key-${id}`}
+      style={({ pressed }) => ({ height: 52, borderRadius: 16, backgroundColor: lime ? c.accent : pressed ? c.border : c.surfaceAlt, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.85 : 1 })}
+    >
+      {labelText === '✓' ? <Ionicons name="checkmark" size={22} color={c.onAccent} /> : <Text variant="caption" style={{ color: c.text }}>{labelText}</Text>}
+    </Pressable>
+  );
+  return (
+    <View testID="keypad" style={{ backgroundColor: c.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 16, paddingTop: 16, paddingBottom: bottomInset + 16 }}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
+        <Cap testID="keypad-label">{label}</Cap>
+        {plates ? <Text variant="label" tone="muted" style={{ letterSpacing: 0 }} numberOfLines={1}>{plates}</Text> : null}
+      </View>
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <View style={{ flex: 3, gap: 8 }}>
+          {[['1', '2', '3'], ['4', '5', '6'], ['7', '8', '9'], ['.', '0', 'del']].map((r) => (
+            <View key={r.join()} style={{ flexDirection: 'row', gap: 8 }}>
+              {r.map((k) => key(k, k === 'del' ? <Ionicons name="backspace-outline" size={20} color={c.text} /> : null, k === '.' ? 'dot' : k))}
+            </View>
+          ))}
+        </View>
+        <View style={{ flex: 1, gap: 8 }}>
+          {side(`−${step}`, () => onStep(-1), 'minus')}
+          {side(`+${step}`, () => onStep(1), 'plus')}
+          {side('Next', onNext, 'next')}
+          {side('✓', onDone, 'done', true)}
+        </View>
+      </View>
+    </View>
+  );
+}
+
+// −/+ on the field being typed: weight by the plate step, reps by 1, RPE by 0.5 (6–10).
+export function stepField(f, val, step, dir) {
+  if (f === 'w') return stepWeight(val, step, dir);
+  if (f === 'r') return String(Math.max(0, (+val || 0) + dir));
+  const e = (+val || 8) + dir * 0.5;
+  return String(Math.min(10, Math.max(6, e)));
+}

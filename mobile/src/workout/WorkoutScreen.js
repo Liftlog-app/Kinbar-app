@@ -26,6 +26,7 @@ import { RoutinePage, WorkoutHome } from '../routines/WorkoutHome';
 import { restView, useRestState } from './rest';
 import { RestBar } from './RestBar';
 import { LiftDone, LoggedCard, SetChips, SetLogger } from './FocusPage';
+import { FocusList, KeyPad, keyInto, stepField } from './FocusList';
 import { finishModel, liftSummary, nextSet, prefill, setBest, vsLast, weightStep } from './focusLog';
 import { FinishView } from './FinishView';
 import { endWeekPatch, reopenWeekPatch } from '../home/logic';
@@ -715,7 +716,7 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
   }, [focus.open, focus.cd]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The one-time tip (first workout only): the ☰ chip glows and an island explains it.
-  const tipShown = focusShown && live && !cdShown && !listOpen && !addOpen && plan.length > 1 && !tipDone && !(data.profile && data.profile.tipReorder);
+  const tipShown = !LIST_MODE() && focusShown && live && !cdShown && !listOpen && !addOpen && plan.length > 1 && !tipDone && !(data.profile && data.profile.tipReorder);
 
   async function startFocus() {
     openFocus({ countdown: true, page: 0 });
@@ -805,6 +806,7 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
   const [logged, setLogged] = useState(null); // { n, k, w, r, e, best, vs }: the card after Log set
   const [tableOpen, setTableOpen] = useState({}); // lift name -> set details unfolded
   const [dialHold, setDialHold] = useState(false);
+  const [edit, setEdit] = useState(null); // focus list: { i, k, f, fresh } the cell on the keypad
   const [loggedVis, setLoggedVis] = useState(false); // the floating set-logged card
   useEffect(() => {
     if (!logged) return undefined;
@@ -1042,7 +1044,12 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
   const curCard = cards[page];
   const curK = curCard && !curCard.skipped ? selOf(curCard) : -1;
   let action = null;
-  if (focusShown && curCard && !resting && !listOpen) {
+  if (focusShown && LIST_MODE() && !listOpen) {
+    // Focus list: the ticks and the keypad log sets; the lime Finish shows once every set is in.
+    if (live && !edit && setsTotal && setsDone >= setsTotal) {
+      action = <GoButton size="lg" icon={null} label={armed === 'end' ? 'Tap again to finish' : 'Finish workout'} onPress={endFocus} testID="finish" />;
+    }
+  } else if (focusShown && curCard && !resting && !listOpen) {
     const nextCard = cards[page + 1];
     if (curK >= 0) {
       const row = curCard.rows[curK];
@@ -1065,6 +1072,70 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
       action = <GoButton size="lg" icon="flag" label={armed === 'end' ? 'Tap again to finish' : 'Finish workout'} onPress={endFocus} testID="finish" />;
     }
   }
+
+  // Focus list (bento): keypad typing into the cell being edited.
+  const editCard = edit ? cards.find((x) => x.i === edit.i) : null;
+  const editRow = editCard ? editCard.rows[edit.k] : null;
+  function editPatch(fn) {
+    if (!editRow) return;
+    const v = valOf(editCard, editRow);
+    setVal(editCard, edit.k, { ...v, [edit.f]: fn(v[edit.f], v) });
+    setEdit((e) => (e ? { ...e, fresh: false } : e));
+  }
+  function editNext() {
+    if (!editRow) return;
+    const fi = ['w', 'r', 'e'].indexOf(edit.f);
+    if (fi < 2) setEdit({ ...edit, f: ['w', 'r', 'e'][fi + 1], fresh: true });
+    else if (editCard.rows[edit.k + 1]) setEdit({ i: edit.i, k: edit.k + 1, f: 'w', fresh: true });
+    else setEdit(null);
+  }
+  function editDone() {
+    if (editCard && editRow) logSet(editCard, edit.k);
+    setEdit(null);
+  }
+  const volume = shown.reduce((n, cd) => n + cd.rows.filter((r) => r.done).reduce((a, r) => a + (+(r.w !== '' ? r.w : r.phW) || 0) * (+r.r || 0), 0), 0);
+  const listView = focusShown && LIST_MODE() ? (
+    <FocusList
+      cards={cards}
+      selOf={selOf}
+      valOf={valOf}
+      unit={u}
+      lastFor={(n) => coach.lastFor(n, id, todayIso)}
+      edit={edit}
+      onEdit={(e) => {
+        flush();
+        setEdit(e);
+      }}
+      onLog={(cd, k) => {
+        setEdit(null);
+        logSet(cd, k);
+      }}
+      onDelete={(cd, k) => deleteSet(cd, k)}
+      onAddSet={(cd) =>
+        setExtras((all) => {
+          const e = { ...(all[id] || {}) };
+          e[cd.x.n] = (e[cd.x.n] || 0) + 1;
+          return { ...all, [id]: e };
+        })
+      }
+      onSwap={(cd) => {
+        tap();
+        flush();
+        setSwapI(cd.i);
+      }}
+      summary={[
+        ['Time', live ? () => (
+          <LiveClock coach={coach} start={saved.start} now={now}>
+            {(clock) => <Text variant="stat" style={{ marginTop: t.space.xs }} testID="list-clock">{clock}</Text>}
+          </LiveClock>
+        ) : '—', 'list-time'],
+        ['Volume', Math.round(volume).toLocaleString('en-US'), 'list-volume'],
+        ['Sets', `${setsDone}/${setsTotal}`, 'list-sets'],
+      ]}
+      bottomPad={insets.bottom + (edit ? 380 : 140)}
+      renderNotes={(cd) => <ExerciseCard card={cd} part="notes" onPlateau={() => plateauAction(cd)} onPainOverride={() => painOverride(cd.x)} />}
+    />
+  ) : null;
 
   // Entering the workout: the exercises fade in and slide up. Only translate and opacity
   // are animated, on the native driver, so it stays smooth on any phone (no live blur, no
@@ -1098,8 +1169,8 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
           </Pressable>
           {live ? <View style={{ width: t.tap }} /> : null}
           <View style={{ flex: 1, alignItems: 'center' }}>
-            <Text variant="eyebrow" tone="muted" numberOfLines={1}>{dn}</Text>
-            {live ? (
+            {LIST_MODE() ? <Text variant="bodyStrong" numberOfLines={1} testID="list-title">{dn}</Text> : <Text variant="eyebrow" tone="muted" numberOfLines={1}>{dn}</Text>}
+            {LIST_MODE() ? null : live ? (
               <LiveClock coach={coach} start={saved.start} now={now}>
                 {(clock) => (
                   <Text variant="figure" testID="live-clock" accessibilityLiveRegion="polite" accessibilityLabel={`Workout time ${clock}`} style={{ fontSize: 28, lineHeight: 32, fontVariant: ['tabular-nums'] }}>{clock}</Text>
@@ -1138,7 +1209,7 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
               hitSlop={4}
               style={({ pressed }) => ({ minWidth: t.tap, height: t.tap, paddingHorizontal: t.space.md, borderRadius: t.tap / 2, borderWidth: 1, borderColor: armed === 'end' ? t.colors.danger : t.colors.line, backgroundColor: armed === 'end' ? t.colors.danger : 'transparent', alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}
             >
-              <Text variant="eyebrow" style={{ color: armed === 'end' ? t.colors.onDanger : t.colors.text }}>{armed === 'end' ? 'Sure?' : 'End'}</Text>
+              <Text variant="eyebrow" style={{ color: armed === 'end' ? t.colors.onDanger : t.colors.text }}>{armed === 'end' ? 'Sure?' : LIST_MODE() ? 'Finish' : 'End'}</Text>
             </Pressable>
           ) : (
             <View style={{ width: t.tap }} />
@@ -1150,6 +1221,7 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
         </View>
 
         <Animated.View style={[{ flex: 1 }, enterStyle]}>
+          {listView || (
           <ScrollView
             ref={pager}
             horizontal
@@ -1208,19 +1280,37 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
               );
             })}
           </ScrollView>
+          )}
         </Animated.View>
 
         {/* A black strip behind the thumb-zone button so the page never shows through. */}
         {action || resting ? <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: insets.bottom + 104, backgroundColor: t.colors.bg }} /> : null}
         {action ? <View style={{ position: 'absolute', left: 16, right: 16, bottom: insets.bottom + 16 }}>{action}</View> : null}
-        <RestBar timer={rest} now={now} coach={coach} bottomInset={insets.bottom} />
-        {/* The set-logged card floats just above the thumb zone, so the reward is seen at
-            once, then slides away after a few seconds. */}
-        {loggedVis && logged && curCard && logged.n === curCard.x.n && curCard.rows[logged.k] && !listOpen ? (
-          <View pointerEvents="none" style={{ position: 'absolute', left: 16, right: 16, bottom: insets.bottom + 16 + 72 + 12 + (resting && restView(restT, now()).why ? 22 : 0) }}>
-            <LoggedCard card={curCard} k={logged.k} w={logged.w} r={logged.r} vs={logged.vs} unit={u} rpe={logged.e} best={logged.best} style={{ marginTop: 0 }} />
+        {edit && editRow ? (
+          <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0 }}>
+            <KeyPad
+              label={`${editCard.x.n} · set ${editRow.label} · ${edit.f === 'w' ? u : edit.f === 'r' ? 'reps' : 'RPE'}`}
+              plates={edit.f === 'w' && editCard.suggestion && editCard.suggestion.plates ? editCard.suggestion.plates : ''}
+              step={edit.f === 'w' ? weightStep(coach, editCard.x.n) : edit.f === 'r' ? 1 : 0.5}
+              onKey={(k) => editPatch((val) => keyInto(val, k, edit.fresh))}
+              onStep={(dir) => editPatch((val) => stepField(edit.f, val || (edit.f === 'w' ? editRow.phW : ''), weightStep(coach, editCard.x.n), dir))}
+              onNext={editNext}
+              onDone={editDone}
+              bottomInset={insets.bottom}
+            />
           </View>
         ) : null}
+        {edit ? null : <RestBar timer={rest} now={now} coach={coach} bottomInset={insets.bottom} />}
+        {/* The set-logged card floats just above the thumb zone, so the reward is seen at
+            once, then slides away after a few seconds. */}
+        {(() => {
+          const lc = LIST_MODE() && logged ? cards.find((x) => x.x.n === logged.n) : curCard;
+          return loggedVis && logged && lc && !edit && logged.n === lc.x.n && lc.rows[logged.k] && !listOpen ? (
+          <View pointerEvents="none" style={{ position: 'absolute', left: 16, right: 16, bottom: insets.bottom + 16 + 72 + 12 + (resting && restView(restT, now()).why ? 22 : 0) }}>
+            <LoggedCard card={lc} k={logged.k} w={logged.w} r={logged.r} vs={logged.vs} unit={u} rpe={logged.e} best={logged.best} style={{ marginTop: 0 }} />
+          </View>
+        ) : null;
+        })()}
 
         {listOpen ? (
           <Animated.View
@@ -1845,6 +1935,9 @@ function ListChip({ n, of, color, glow, onPress, testID }) {
 // The older screen tests type straight into the old set table; jest.setup.js turns it on
 // with this global (the launch-look tests turn it off). The app never shows it.
 const legacyTable = () => !!globalThis.__kinbarDetailsOpen;
+// Focus as one list of set tables (bento, 2026-12-19). Older screen tests keep the paged
+// one-lift focus through this flag (jest.setup.js); focuslist.test.js turns it off.
+const LIST_MODE = () => !globalThis.__kinbarPagedFocus;
 
 // "<date>_r-<id>_2", "_3", …: where a finished routine run moves when it's started again.
 function againId(sessions, id) {

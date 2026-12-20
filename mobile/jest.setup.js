@@ -75,3 +75,5 @@ jest.mock('@shopify/react-native-skia', () => {
 globalThis.__kinbarDetailsOpen = true;
 // Tests only: hidden hooks for controls removed from the screen as duplicates (wk-p-open).
 globalThis.__kinbarTest = true;
+// Older focus tests drive the paged one-lift focus; the bento list is tested in focuslist.test.js.
+globalThis.__kinbarPagedFocus = true;
