@@ -5,8 +5,9 @@ import { useEffect, useRef, useSyncExternalStore } from 'react';
 let req = { k: null, seq: 0 };
 let handled = 0; // last request a Workout tab acted on
 const subs = new Set();
-export function openWorkoutDay(k) {
-  req = { k, seq: req.seq + 1 };
+// start: begin the workout right away (Home's Start session, wireframe 5 → 10a).
+export function openWorkoutDay(k, start = false) {
+  req = { k, start, seq: req.seq + 1 };
   subs.forEach((fn) => fn());
 }
 export function useWorkoutDayRequest(onRequest) {
@@ -24,7 +25,7 @@ export function useWorkoutDayRequest(onRequest) {
     if (cur.seq !== seen.current) {
       seen.current = cur.seq;
       handled = cur.seq;
-      if (cur.k) onRequest(cur.k);
+      if (cur.k) onRequest(cur.k, !!cur.start);
     }
   });
 }

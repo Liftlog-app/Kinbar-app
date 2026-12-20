@@ -170,7 +170,7 @@ describe('Orb Home logic (Nheil, 2026-12-07)', () => {
 });
 
 describe('Bento Home screen', () => {
-  test('today card with the one lime Start, opening the day in Workout without starting it', async () => {
+  test('today card with the one lime Start, which starts the day after the readiness check', async () => {
     const store = await openHome(withProfile(READY));
     const k = coachWith(DATA).nextDay();
     expect(screen.queryByTestId('orb')).toBeNull(); // no orb (Nheil, 2026-12-13)
@@ -178,44 +178,9 @@ describe('Bento Home screen', () => {
     expect(go.backgroundColor).toBe('#C6F432');
     await fireEvent.press(screen.getByTestId('hero-start'));
     await skipFeel();
-    await fireEvent.press(screen.getByTestId('day-pick'));
-    expect(screen.getByTestId(`day-${k}`).props.accessibilityState).toMatchObject({ checked: true });
-    expect(Object.values(store.get().sessions).some((d) => d.live)).toBe(false);
-  });
-
-  test('a new user answers readiness one question at a time, then sees the readiness bars', async () => {
-    const store = await openHome(null);
-    expect(text('ask-step')).toBe('Before you train · 1 of 3');
-    await fireEvent.press(screen.getByTestId('ready-sl-2'));
-    expect(text('ask-step')).toBe('Before you train · 2 of 3');
-    await fireEvent.press(screen.getByTestId('ready-so-4'));
-    await fireEvent.press(screen.getByTestId('ready-en-5'));
     await act(async () => {});
-    expect(store.get().profile.ready).toEqual({ date: '2026-12-02', sl: 2, so: 4, en: 5 });
-    expect(screen.queryByTestId('ask-ready')).toBeNull();
-    expect(screen.queryByTestId('ready-checkin')).toBeNull();
-  });
-
-  test('Skip readiness for today, then check in from the readiness card', async () => {
-    const store = await openHome(null);
-    await fireEvent.press(screen.getByTestId('ready-skip'));
-    expect(screen.queryByTestId('ask-ready')).toBeNull();
-    expect(store.get().profile && store.get().profile.ready).toBeFalsy();
-    await fireEvent.press(screen.getByTestId('ready-checkin'));
-    expect(screen.getByTestId('ask-ready')).toBeTruthy();
-  });
-
-  test('anything sore: spot, side and level go to the pain log', async () => {
-    const store = await openHome(withProfile({}, sess('2026-12-01', 'legsA', { 'Back squat': [{ w: 235, r: 5, e: 9 }] })));
-    expect(screen.getByTestId('ask-sore')).toBeTruthy();
-    await fireEvent.press(screen.getByTestId('sore-yes'));
-    await fireEvent.press(screen.getByTestId('sore-knee'));
-    await fireEvent.press(screen.getByTestId('sore-L'));
-    await fireEvent.press(screen.getByTestId('sore-lvl-5'));
-    await act(async () => {});
-    expect(store.get().profile.pain['knee-L'].lvl).toBe(5);
-    expect(store.get().profile.soreAsk).toBe('2026-12-01_legsA');
-    expect(screen.getByTestId('ask-ready')).toBeTruthy(); // next question
+    const liveS = Object.values(store.get().sessions).find((d) => d.live);
+    expect(liveS && liveS.s).toBe(k);
   });
 
   test('the pain check row opens the body spots any time', async () => {
@@ -229,15 +194,6 @@ describe('Bento Home screen', () => {
     expect(screen.getByTestId('pain-row').props.accessibilityLabel).toMatch(/1 spots logged/);
   });
 
-  test('weekly goal is asked once and shows in the 30-day card', async () => {
-    const store = await openHome(withProfile(READY));
-    await fireEvent.press(screen.getByTestId('goal-4'));
-    await act(async () => {});
-    expect(store.get().profile.weekGoal).toBe(4);
-    expect(screen.queryByTestId('ask-goal')).toBeNull();
-    expect(text('week-count')).toMatch(/1 of 4 this week$/);
-  });
-
   test('a workout in progress shows the clock and Continue', async () => {
     await openHome({ ...DATA, sessions: { ...DATA.sessions, ...sess('2026-12-02', 'pullA', { 'Barbell row': [set(155, 8)] }, { live: true, start: T0 - 125e3, dur: undefined }) } });
     expect(text('hero-live')).toBe('2:05 · 1 sets logged');
@@ -248,37 +204,24 @@ describe('Bento Home screen', () => {
     expect(screen.getByTestId('day-pullA').props.accessibilityState).toMatchObject({ checked: true });
   });
 
-  test('30 days, streak, End week (tap twice) and Undo', async () => {
-    const store = await openHome(withProfile({ ...READY, goalAsked: true }));
-    expect(text('week-count')).toMatch(/1 of 6 this week$/);
-    expect(screen.getByTestId('day30-2026-12-02')).toBeTruthy(); // today is the last pill
-    expect(screen.getByTestId('streak').props.children).toBe('2');
-    await fireEvent.press(screen.getByTestId('end-week'));
-    expect(store.get().profile.endW).toBeUndefined(); // armed only
-    await fireEvent.press(screen.getByTestId('end-week'));
-    await act(async () => {});
-    expect(store.get().profile.endW).toEqual([3]);
-    expect(screen.getByTestId('ew-msg').props.children).toBe("Week 3 ended. You're on Week 4 now.");
-    await fireEvent.press(screen.getByTestId('undo-week'));
-    await act(async () => {});
-    expect(store.get().profile.endW).toEqual([]);
+  test('Home asks nothing and has only the wireframe cards (2026-12-20)', async () => {
+    await openHome(null);
+    expect(screen.queryByTestId('ask-ready')).toBeNull(); // readiness is asked at Start (10a)
+    expect(screen.queryByTestId('ask-card')).toBeNull();
+    expect(screen.getByTestId('ready-none')).toBeTruthy();
+    for (const gone of ['end-week', 'tile-report', 'records-card', 'streak']) expect(screen.queryByTestId(gone)).toBeNull();
   });
 
-  test('est. maxes, records card and the coach report sheet', async () => {
+  test('the 30-day card: this week against the goal, today as the last pill', async () => {
+    await openHome(withProfile({ ...READY, goalAsked: true }));
+    expect(text('week-count')).toMatch(/1 of 6 this week$/);
+    expect(screen.getByTestId('day30-2026-12-02')).toBeTruthy();
+  });
+
+  test('est. maxes for the comp lifts', async () => {
     await openHome();
     expect(screen.getByTestId('max-Bench')).toBeTruthy();
-    expect(screen.getByTestId('pr-Bench press')).toBeTruthy();
-    await fireEvent.press(screen.getByTestId('tile-report'));
-    expect(screen.getByTestId('report-sheet').props.visible).toBe(true);
-    expect(screen.getByTestId('report-Workouts').props.children).toBe('3/6');
-    await fireEvent.press(screen.getByTestId('report-next'));
-    expect(screen.getByTestId('report-Workouts').props.children).toBe('1/6');
-  });
-
-  test('the latest record opens History', async () => {
-    await openHome();
-    await fireEvent.press(screen.getByTestId('pr-Bench press'));
-    expect(await screen.findByRole('header', { name: 'History' })).toBeTruthy();
+    expect(screen.getByTestId('max-Squat')).toBeTruthy();
   });
 
   test('a broken saved program does not crash the app', async () => {

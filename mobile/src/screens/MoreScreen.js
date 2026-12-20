@@ -3,7 +3,8 @@ import { Pressable, ScrollView, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { DARK_ONLY, useTheme, useAppearance } from '../theme';
-import { Text, TopMist } from '../components';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { Cap, Card, Feather, Text } from '../components';
 import { useData, useStore } from '../data';
 import { createCoach } from '../coach';
 import { moreModel } from '../home/logic';
@@ -30,7 +31,7 @@ function Segments({ label, items, value, onPick, testID }) {
       accessibilityRole="radiogroup"
       accessibilityLabel={label}
       testID={testID}
-      style={{ flexDirection: 'row', borderRadius: t.radius.pill, padding: 3, backgroundColor: dark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.05)' }}
+      style={{ flexDirection: 'row', borderRadius: t.radius.pill, padding: 3, backgroundColor: t.colors.surfaceAlt }}
     >
       {items.map(([k, text]) => {
         const on = value === k;
@@ -54,11 +55,11 @@ function Segments({ label, items, value, onPick, testID }) {
               borderRadius: t.radius.pill,
               alignItems: 'center',
               justifyContent: 'center',
-              backgroundColor: on ? (dark ? 'rgba(255,255,255,0.14)' : '#ffffff') : 'transparent',
+              backgroundColor: on ? t.colors.text : 'transparent',
               boxShadow: on ? (dark ? 'inset 0 1px 0 rgba(255,255,255,0.18)' : '0 1px 3px rgba(0,0,0,0.12)') : undefined,
             }}
           >
-            <Text variant="caption" style={{ color: on ? t.colors.text : t.colors.textMuted }}>{text}</Text>
+            <Text variant="caption" style={{ color: on ? t.colors.bg : t.colors.textSoft }}>{text}</Text>
           </Pressable>
         );
       })}
@@ -92,38 +93,29 @@ export function MoreScreen({ tab, now = () => Date.now() }) {
   const dark = t.mode === 'dark';
   const row = { minHeight: 60, flexDirection: 'row', alignItems: 'center', gap: t.space.md };
 
+  const link = (key, title, sub, onPress, label) => (
+    <Card key={key} onPress={() => { tap(); onPress(); }} accessibilityLabel={label || (sub ? `${title}, ${sub}` : title)} testID={`more-${key}`} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+      <View style={{ flex: 1 }}>
+        <Text variant="body">{title}</Text>
+        {sub ? <Text variant="caption" tone="muted" testID={`more-${key}-detail`}>{sub}</Text> : null}
+      </View>
+      <Ionicons name="chevron-forward" size={16} color={t.colors.textMuted} />
+    </Card>
+  );
+
+  // More (wireframe 16, bento render more.png): History and Your programs, then settings.
   return (
     <View testID={`screen-${tab.name}`} style={{ flex: 1, backgroundColor: t.colors.bg }}>
-      <TopMist testID="more-mist" color={dark ? '#ffffff' : '#000000'} inner={dark ? 0.2 : 0.07} mid={dark ? 0.05 : 0.02} />
       <ScrollView
         style={{ flex: 1 }}
-        contentContainerStyle={{ paddingHorizontal: t.space.xl, paddingTop: insets.top + 40, paddingBottom: t.space.xxl + tabSpace }}
+        contentContainerStyle={{ paddingHorizontal: t.layout.edge, paddingTop: insets.top + t.space.lg, paddingBottom: t.space.xxl + tabSpace, gap: t.layout.between }}
       >
-        <Text variant="hero" style={{ fontSize: 28, lineHeight: 32 }}>{tab.title}</Text>
+        <Text variant="hero" accessibilityRole="header" style={{ marginBottom: t.space.xs }}>{tab.title}</Text>
+        {MORE_LINKS.map((l) => link(l.name, l.title, detail[l.name], () => nav.navigate(l.name)))}
+        {link('programs', 'Your programs', model.program, () => nav.navigate('Program'))}
 
-        <View style={{ marginTop: 40, gap: 22 }}>
-          {MORE_LINKS.map((l) => (
-            <Pressable
-              key={l.name}
-              onPress={() => {
-                tap();
-                nav.navigate(l.name);
-              }}
-              accessibilityRole="button"
-              accessibilityLabel={detail[l.name] ? `${l.title}, ${detail[l.name]}` : l.title}
-              testID={`more-${l.name}`}
-              hitSlop={6}
-              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'baseline', gap: 14, minHeight: 44, opacity: pressed ? 0.6 : 1 })}
-            >
-              <Text variant="hero" style={{ fontSize: 28, lineHeight: 32 }}>{l.title}</Text>
-              {detail[l.name] ? (
-                <Text variant="eyebrow" tone="muted" testID={`more-${l.name}-detail`}>{detail[l.name]}</Text>
-              ) : null}
-            </Pressable>
-          ))}
-        </View>
-
-        <View style={{ marginTop: 64 }}>
+        <Cap style={{ marginTop: t.space.lg }}>Settings</Cap>
+        <Card style={{ paddingVertical: t.space.sm }}>
           {/* Dark only at launch (Nheil, 2026-12-09): the Appearance switch comes back with light mode. */}
           {DARK_ONLY ? null : (
             <View style={row}>
@@ -135,15 +127,18 @@ export function MoreScreen({ tab, now = () => Date.now() }) {
             <Text variant="body" style={{ flex: 1 }}>Units</Text>
             <Segments label="Units" items={UNITS} value={unit} onPick={(u) => store.setUnit(u)} testID="units" />
           </View>
-          <View style={[row, { paddingVertical: t.space.sm }]}>
+          <View style={[row, { borderTopWidth: 1, borderColor: t.colors.border }]}>
             <Text variant="body">Your data</Text>
             <Text variant="caption" testID="data-status" tone={error ? 'danger' : 'muted'} style={{ flex: 1, textAlign: 'right' }}>
               {error ? 'Could not save on this device.' : `Saved on this device · ${count} ${count === 1 ? 'workout' : 'workouts'}`}
             </Text>
           </View>
-        </View>
+        </Card>
 
-        <Text variant="eyebrow" tone="muted" style={{ marginTop: 48, opacity: 0.6 }}>Kinbar · dev build</Text>
+        <View style={{ alignItems: 'center', marginTop: t.space.xl, gap: t.space.sm, opacity: 0.6 }}>
+          <Feather size={20} color={t.colors.textMuted} />
+          <Text variant="label" tone="muted">Kinbar V2 · test build</Text>
+        </View>
       </ScrollView>
     </View>
   );
