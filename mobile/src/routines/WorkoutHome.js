@@ -63,7 +63,7 @@ export function WorkoutHome({ coach, data, store, todayIso, live, seg, onSeg, on
   const Row = ({ title, sub, onPress, testID, label, right }) => (
     <View style={{ minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
       <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} testID={testID} style={({ pressed }) => ({ flex: 1, minHeight: 56, justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}>
-        <Text style={{ fontSize: 18, lineHeight: 23 }} numberOfLines={1}>{title}</Text>
+        <Text style={{ fontSize: 16, lineHeight: 22 }} numberOfLines={1}>{title}</Text>
         {sub ? <Text variant="caption" style={{ color: t.colors.hint, marginTop: 2 }} numberOfLines={1}>{sub}</Text> : null}
       </Pressable>
       {right}
@@ -74,7 +74,7 @@ export function WorkoutHome({ coach, data, store, todayIso, live, seg, onSeg, on
     <View style={{ flex: 1, backgroundColor: t.colors.bg }} testID="wk-home">
       <ScrollView testID="screen-Workout" contentContainerStyle={{ paddingHorizontal: t.space.xl, paddingTop: insets.top + t.space.xl, paddingBottom: t.space.xxl + tabSpace }}>
         <Text variant="eyebrow" tone="muted">{dateWord(todayIso)}</Text>
-        <Text variant="hero" style={{ fontSize: 44, lineHeight: 50, marginTop: 6 }} accessibilityRole="header">Workout</Text>
+        <Text variant="hero" style={{ fontSize: 28, lineHeight: 32, marginTop: 6 }} accessibilityRole="header">Workout</Text>
         {live ? (
           <GoButton label={`Back to ${liveName}`} onPress={onLive} testID="wk-live" style={{ marginTop: 18 }} />
         ) : null}
@@ -87,7 +87,7 @@ export function WorkoutHome({ coach, data, store, todayIso, live, seg, onSeg, on
               <View>
                 <Text variant="eyebrow" tone="muted">{hero.suggested ? 'Suggested · least recent' : 'Your routine'}</Text>
                 <Pressable onPress={() => { tap(); onRoutine(hero.id); }} accessibilityRole="button" accessibilityLabel={`${hero.name}, ${heroMeta}. Open`} testID={`wk-r-${hero.id}`} style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
-                  <Text variant="hero" style={{ fontSize: 52, lineHeight: 58, marginTop: 8 }} numberOfLines={2}>{hero.name}</Text>
+                  <Text variant="hero" style={{ fontSize: 28, lineHeight: 32, marginTop: 8 }} numberOfLines={2}>{hero.name}</Text>
                   <Text tone="muted" style={{ fontSize: 14, marginTop: 6 }} testID="wk-r-hero-meta">{heroMeta}</Text>
                 </Pressable>
                 {live ? (
@@ -123,7 +123,7 @@ export function WorkoutHome({ coach, data, store, todayIso, live, seg, onSeg, on
           <View style={{ marginTop: 36 }} testID="wk-programs">
             <Text variant="eyebrow" tone="muted">{started}</Text>
             <Pressable onPress={() => { tap(); onEditProgram(); }} accessibilityRole="button" accessibilityLabel={`${sm.name}, active. Open the plan`} testID="wk-p-edit" style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}>
-              <Text variant="hero" style={{ fontSize: 52, lineHeight: 58, marginTop: 8 }} numberOfLines={2} testID="wk-p-name">{sm.name}</Text>
+              <Text variant="hero" style={{ fontSize: 28, lineHeight: 32, marginTop: 8 }} numberOfLines={2} testID="wk-p-name">{sm.name}</Text>
             </Pressable>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 8 }}>
               <Text tone="muted" style={{ fontSize: 14 }} testID="wk-p-week">{total ? `Week ${wk} of ${total}` : `Week ${wk}`}</Text>
@@ -312,7 +312,7 @@ export function RoutinePage({ coach, data, store, id, addFirst, todayIso, onBack
           accessibilityLabel="Routine name"
           maxLength={40}
           testID="wk-r-name"
-          style={{ ...t.type('hero'), fontSize: 44, lineHeight: 52, color: t.colors.text, padding: 0, marginTop: 8 }}
+          style={{ ...t.type('hero'), fontSize: 40, lineHeight: 44, color: t.colors.text, padding: 0, marginTop: 8 }}
         />
         <Text tone="muted" style={{ marginTop: 4 }} testID="wk-r-meta">
           {`${r.ex.length} lift${r.ex.length === 1 ? '' : 's'} · ${sets} sets${last ? ` · last done ${whenText(last, todayIso)}` : ''}`}

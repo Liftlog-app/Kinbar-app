@@ -90,5 +90,5 @@ jobs:
           gh release create "kinbar-v2-$N" "Kinbar-V2-build-$N.apk" \
             --target "${{ github.sha }}" \
             --title "Kinbar V2 build $N" \
-            --notes "Dev build of the new Kinbar app. Installs next to Lift Log (app ID com.nheil.kinbar.dev) and does not touch its data. Not a release." \
+            --notes "Dev build of the new Kinbar app. Installs as its own app, Kinbar V2 (app ID com.nheil.kinbar.V2), next to the old Kinbar dev app and Lift Log, and does not touch their data. Not a release." \
             --prerelease --latest=false

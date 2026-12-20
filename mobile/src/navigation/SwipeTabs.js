@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { TabRouter, createNavigatorFactory, useNavigationBuilder } from '@react-navigation/native';
-import { BlurTargetView } from 'expo-blur';
 import { useTheme } from '../theme';
 import { usePagerLocked } from '../workout/nav';
 
@@ -85,14 +84,13 @@ function SwipeTabNavigator({ id, initialRouteName, backBehavior, children, scree
   useEffect(() => () => clearTimeout(webTimer.current), []);
 
   const hidden = barIdx < 0 ? focused : null;
-  // Frosted tab bar (2026-12-03): on Android a blur can only sample views inside a
-  // BlurTargetView, so the pages live in one; the pill blurs just the small area under it.
+  // (No live blur on Android: the tab pill is solid since the bento look, 2026-12-19.)
   const blurTarget = useRef(null);
 
   return (
     <NavigationContent>
       <View style={{ flex: 1, backgroundColor: t.colors.bg }}>
-        <BlurTargetView ref={blurTarget} style={{ flex: 1, backgroundColor: t.colors.bg }}>
+        <View style={{ flex: 1, backgroundColor: t.colors.bg }}>
         <Animated.ScrollView
           ref={ref}
           testID="tab-pager"
@@ -118,7 +116,7 @@ function SwipeTabNavigator({ id, initialRouteName, backBehavior, children, scree
           ))}
         </Animated.ScrollView>
         {hidden ? <View style={[StyleSheet.absoluteFill, { backgroundColor: t.colors.bg }]}>{descriptors[hidden.key].render()}</View> : null}
-        </BlurTargetView>
+        </View>
         {tabBar({ state, navigation, descriptors, bar, scrollX, pageW: W, page, blurTarget })}
       </View>
     </NavigationContent>

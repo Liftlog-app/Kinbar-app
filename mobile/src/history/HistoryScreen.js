@@ -84,7 +84,7 @@ function Stat({ v, u, k, color, testID }) {
         {v}
         {u ? <Text variant="figure" tone="muted">{` ${u}`}</Text> : null}
       </Text>
-      <Text variant="eyebrow" tone="muted" style={{ fontSize: 13, marginTop: 2 }}>{k}</Text>
+      <Text variant="eyebrow" tone="muted" style={{ fontSize: 12, marginTop: 2 }}>{k}</Text>
     </View>
   );
 }
@@ -122,7 +122,7 @@ function Calendar({ mm, onDay }) {
     <View style={{ marginTop: 24 }} accessibilityLabel={`${mm.name} ${mm.year} calendar`}>
       <View style={{ flexDirection: 'row' }}>
         {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((x, i) => (
-          <Text key={i} variant="eyebrow" tone="muted" style={{ width: `${100 / 7}%`, textAlign: 'center', opacity: 0.6, fontSize: 13 }} accessible={false}>
+          <Text key={i} variant="eyebrow" tone="muted" style={{ width: `${100 / 7}%`, textAlign: 'center', opacity: 0.6, fontSize: 12 }} accessible={false}>
             {x}
           </Text>
         ))}
@@ -159,7 +159,7 @@ function Calendar({ mm, onDay }) {
               >
                 <Text
                   variant={has ? 'bodyStrong' : 'body'}
-                  style={{ fontSize: 15, color: has ? t.colors.bg : c.today ? t.colors.text : t.colors.textMuted, opacity: c.future ? 0.45 : 1 }}
+                  style={{ fontSize: 14, color: has ? t.colors.bg : c.today ? t.colors.text : t.colors.textMuted, opacity: c.future ? 0.45 : 1 }}
                 >
                   {c.day}
                 </Text>
@@ -177,7 +177,7 @@ function MonthView({ mm, unit, onMonth, onOpen }) {
   const c = upDown(t);
   return (
     <>
-      <Text variant="hero" style={{ fontSize: 48, lineHeight: 54, marginTop: 14 }}>History</Text>
+      <Text variant="hero" style={{ fontSize: 28, lineHeight: 32, marginTop: 14 }}>History</Text>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 24 }}>
         <Text variant="name" testID="hist-month">
           {mm.name} <Text variant="name" tone="muted" style={{ opacity: 0.6 }}>{mm.year}</Text>
@@ -229,12 +229,12 @@ function MonthView({ mm, unit, onMonth, onOpen }) {
             >
               <View style={{ width: 42 }}>
                 <Text variant="big" style={{ lineHeight: 34 }}>{r.day}</Text>
-                <Text variant="eyebrow" tone="muted" style={{ fontSize: 13 }}>{r.wd}</Text>
+                <Text variant="eyebrow" tone="muted" style={{ fontSize: 12 }}>{r.wd}</Text>
               </View>
               <View style={{ flex: 1 }}>
                 <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 10 }}>
-                  <Text variant="name" style={{ fontSize: 23, lineHeight: 28 }}>{r.name}</Text>
-                  {r.prs ? <Text variant="eyebrow" style={{ color: c.up, fontSize: 13 }}>{r.prs}</Text> : null}
+                  <Text variant="name" style={{ fontSize: 20, lineHeight: 24 }}>{r.name}</Text>
+                  {r.prs ? <Text variant="eyebrow" style={{ color: c.up, fontSize: 12 }}>{r.prs}</Text> : null}
                 </View>
                 <Text variant="caption" tone="muted" style={{ marginTop: 4 }}>{r.meta}</Text>
               </View>
@@ -254,7 +254,7 @@ function WorkoutView({ w }) {
   return (
     <>
       <Text variant="eyebrow" tone="muted" style={{ marginTop: 22 }}>{w.eyebrow}</Text>
-      <Text variant="hero" style={{ fontSize: 48, lineHeight: 54, marginTop: 8 }}>{w.name}</Text>
+      <Text variant="hero" style={{ fontSize: 28, lineHeight: 32, marginTop: 8 }}>{w.name}</Text>
       <View style={{ flexDirection: 'row', gap: 32, marginTop: 20 }}>
         {w.stats.map((s) => (
           <Stat key={s.k} v={s.v} u={s.u} k={s.k} testID={`hwd-${s.k}`} />
@@ -264,7 +264,7 @@ function WorkoutView({ w }) {
         {w.lifts.map((l, i) => (
           <View key={l.n} testID={`hwl-${l.n}`}>
             <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 10 }}>
-              <Text variant="eyebrow" tone="muted" style={{ fontSize: 13, opacity: 0.6, width: 22 }}>{String(i + 1).padStart(2, '0')}</Text>
+              <Text variant="eyebrow" tone="muted" style={{ fontSize: 12, opacity: 0.6, width: 22 }}>{String(i + 1).padStart(2, '0')}</Text>
               <Text variant="name" style={{ flex: 1, fontSize: 20 }}>{l.n}</Text>
               {l.change.text ? (
                 <Text variant="caption" testID={`hwc-${l.n}`} style={{ color: l.change.dir === 'up' ? c.up : l.change.dir === 'down' ? c.down : t.colors.textMuted }}>
@@ -297,7 +297,7 @@ function RecordsView({ rm, mode, onMode }) {
   const dark = t.mode === 'dark';
   return (
     <>
-      <Text variant="hero" style={{ fontSize: 48, lineHeight: 54, marginTop: 14 }}>Records</Text>
+      <Text variant="hero" style={{ fontSize: 28, lineHeight: 32, marginTop: 14 }}>Records</Text>
       <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', alignSelf: 'flex-start', marginTop: 20, padding: 3, borderRadius: 999, backgroundColor: dark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.05)' }}>
         {MODES.map(([k, label]) => {
           const on = k === mode;
@@ -324,7 +324,7 @@ function RecordsView({ rm, mode, onMode }) {
         <View style={{ marginTop: 28 }} testID="rec-hero">
           <Text variant="eyebrow" style={{ color: rm.hero.fresh ? c.up : t.colors.textMuted }}>{rm.hero.when}</Text>
           <Text variant="name" style={{ marginTop: 8 }}>{rm.hero.n}</Text>
-          <Text variant="big" style={{ fontSize: 72, lineHeight: 80, marginTop: 2 }}>
+          <Text variant="big" style={{ fontSize: 40, lineHeight: 44, marginTop: 2 }}>
             {rm.hero.w}
             {rm.hero.unit ? <Text variant="big" tone="muted">{` ${rm.hero.unit}`}</Text> : null}
             <Text variant="big" tone="muted" style={{ opacity: 0.5 }}>{'  ×  '}</Text>
@@ -340,7 +340,7 @@ function RecordsView({ rm, mode, onMode }) {
           return (
             <View key={l.n} style={{ width: '46%' }} testID={`rec-${l.n}`}>
               <Text variant="caption" tone="muted" numberOfLines={1}>{l.n}</Text>
-              <Text variant="big" style={{ fontSize: 30, lineHeight: 34, marginTop: 4 }} testID={`rec-v-${l.n}`}>
+              <Text variant="big" style={{ fontSize: 28, lineHeight: 32, marginTop: 4 }} testID={`rec-v-${l.n}`}>
                 {l.value}
                 {l.unit ? <Text variant="figure" tone="muted" style={{ fontSize: 16 }}>{` ${l.unit}`}</Text> : null}
                 {l.sub ? <Text variant="figure" tone="muted" style={{ fontSize: 16 }}>{` ${l.sub}`}</Text> : null}
@@ -349,7 +349,7 @@ function RecordsView({ rm, mode, onMode }) {
                 <Spark pts={l.pts} color={col} />
               </View>
               {l.change.text ? (
-                <Text variant="caption" style={{ color: col, fontSize: 13, marginTop: 4 }}>{l.change.text}</Text>
+                <Text variant="caption" style={{ color: col, fontSize: 12, marginTop: 4 }}>{l.change.text}</Text>
               ) : null}
             </View>
           );
@@ -390,7 +390,7 @@ function SearchView({ q, setQ, sm, onOpen, onCancel }) {
             returnKeyType="search"
             accessibilityLabel="Search a lift"
             testID="hist-q"
-            style={[t.type('body'), { flex: 1, color: t.colors.text, fontSize: 17, paddingVertical: 10 }, Platform.OS === 'web' ? { outlineStyle: 'none' } : null]}
+            style={[t.type('body'), { flex: 1, color: t.colors.text, fontSize: 16, paddingVertical: 10 }, Platform.OS === 'web' ? { outlineStyle: 'none' } : null]}
           />
         </View>
         <Pressable onPress={onCancel} accessibilityRole="button" accessibilityLabel="Cancel search" testID="hist-cancel" style={{ minHeight: 44, justifyContent: 'center' }}>
@@ -433,8 +433,8 @@ function SearchView({ q, setQ, sm, onOpen, onCancel }) {
             testID={`hq-hit-${h.id}`}
             style={({ pressed }) => ({ marginBottom: 22, opacity: pressed ? 0.6 : 1 })}
           >
-            <Text variant="eyebrow" tone="muted" style={{ fontSize: 13 }}>{h.eyebrow}</Text>
-            <Text variant="name" style={{ fontSize: 19, marginTop: 4 }}>{h.n}</Text>
+            <Text variant="eyebrow" tone="muted" style={{ fontSize: 12 }}>{h.eyebrow}</Text>
+            <Text variant="name" style={{ fontSize: 20, marginTop: 4 }}>{h.n}</Text>
             <Text variant="figure" style={{ marginTop: 4 }}>{h.sets.join('    ')}</Text>
           </Pressable>
         ))}

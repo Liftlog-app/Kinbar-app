@@ -4,7 +4,7 @@ import { useTheme } from '../theme';
 import { Text } from './Text';
 import { tap } from '../device/haptics';
 
-// Selectable chip (filters, RPE picks, options). selected shows the inverted fill.
+// Selectable chip (filters, RPE picks, options). Bento: grey pill, selected = white fill.
 // Inside a radio group pass role="radio"; default is a toggle-style button.
 export function Chip({ label, selected = false, onPress, role = 'button', disabled = false, style, testID }) {
   const t = useTheme();
@@ -26,9 +26,7 @@ export function Chip({ label, selected = false, onPress, role = 'button', disabl
           minWidth: t.tap,
           paddingHorizontal: t.space.md,
           borderRadius: t.radius.pill,
-          borderWidth: 1,
-          borderColor: selected ? c.primary : c.border,
-          backgroundColor: selected ? c.primary : 'transparent',
+          backgroundColor: selected ? c.text : c.surfaceAlt,
           alignItems: 'center',
           justifyContent: 'center',
           opacity: disabled ? 0.45 : pressed ? 0.8 : 1,
@@ -36,7 +34,7 @@ export function Chip({ label, selected = false, onPress, role = 'button', disabl
         style,
       ]}
     >
-      <Text variant="bodyStrong" style={{ color: selected ? c.onPrimary : c.text }}>{label}</Text>
+      <Text variant="caption" style={{ color: selected ? c.bg : c.textSoft }}>{label}</Text>
     </Pressable>
   );
 }

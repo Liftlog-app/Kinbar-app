@@ -48,13 +48,13 @@ export function KeepIsland({ visible, title, rows = [], color, onKeep, onToday }
             <Dot color={color} />
             <Text variant="eyebrow" tone="muted">{rows.length} change{rows.length === 1 ? '' : 's'}</Text>
           </View>
-          <Text style={{ ...t.type('name'), fontSize: 26, lineHeight: 30, color: t.colors.text, marginTop: 10 }} accessibilityRole="header" testID="keep-title">
+          <Text style={{ ...t.type('name'), fontSize: 28, lineHeight: 32, color: t.colors.text, marginTop: 10 }} accessibilityRole="header" testID="keep-title">
             {title}
           </Text>
           <View style={{ marginTop: 14 }}>
             {rows.map((r, i) => (
               <View key={r.k + i} testID={`keep-row-${i}`} style={{ flexDirection: 'row', gap: 14, alignItems: 'baseline', paddingVertical: 11, borderTopWidth: 1, borderTopColor: t.mode === 'dark' ? 'rgba(255,255,255,0.07)' : 'rgba(11,12,14,0.08)' }}>
-                <Text variant="eyebrow" tone="muted" style={{ width: 72, fontSize: 13 }}>{r.k}</Text>
+                <Text variant="eyebrow" tone="muted" style={{ width: 72, fontSize: 12 }}>{r.k}</Text>
                 <Text style={{ flex: 1, color: t.colors.text }}>{r.text}</Text>
               </View>
             ))}
@@ -109,7 +109,7 @@ export function TipIsland({ visible, text, color, onDone, bottom = 40 }) {
         <Dot color={color} />
         <Text variant="eyebrow" tone="muted">Tip</Text>
       </View>
-      <Text style={{ color: t.colors.text, fontSize: 17, lineHeight: 23 }}>{text}</Text>
+      <Text style={{ color: t.colors.text, fontSize: 16, lineHeight: 22 }}>{text}</Text>
       <Button label="Got it" size="sm" onPress={onDone} testID="tip-done" style={{ alignSelf: 'flex-end', borderRadius: t.radius.pill, minWidth: 96 }} />
     </Animated.View>
   );

@@ -30,7 +30,7 @@ beforeEach(() => {
 });
 afterEach(() => jest.useRealTimers());
 
-test('the tab bar is one floating pill of icon buttons with a bubble on the active tab', async () => {
+test('the tab bar is one floating pill with a white segment on the active tab', async () => {
   await openApp();
   const bar = StyleSheet.flatten(screen.getByTestId('tab-bar').props.style);
   expect(bar.borderRadius).toBeGreaterThanOrEqual(24);
@@ -68,11 +68,11 @@ test('tapping a tab still works, and Workout opens Program over the pager', asyn
   expect(selected('Workout')).toBe(true);
 });
 
-// Frosted pill (Nheil, 2026-12-03): what scrolls behind the pill is blurred (iPhone/web
-// natively, Android 12+ through a BlurTargetView around the pages).
-test('the pill has a blur layer under its tint', async () => {
+// Bento pill (Nheil, 2026-12-19): solid, no live blur; text tabs, active = white segment.
+test('the pill is solid with text tabs and no blur layer', async () => {
   await openApp();
-  expect(screen.getByTestId('tab-blur')).toBeTruthy();
+  expect(screen.queryByTestId('tab-blur')).toBeNull();
+  expect(screen.getByText('Workout')).toBeTruthy();
 });
 
 // More, "Simplest" + Chalk mist (Nheil, 2026-12-03).

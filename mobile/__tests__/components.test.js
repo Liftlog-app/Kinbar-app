@@ -32,12 +32,12 @@ describe('components', () => {
     expect(screen.getByTestId('busy').props.accessibilityState.busy).toBe(true);
   });
 
-  test('Button colours follow dark and light themes', async () => {
+  test('Button primary is the lime fill in both themes', async () => {
     const { unmount } = await wrap(<Button label="P" testID="p" />, 'dark');
-    expect(flat(screen.getByTestId('p')).backgroundColor).toBe(colors.dark.primary);
+    expect(flat(screen.getByTestId('p')).backgroundColor).toBe(colors.dark.accent);
     await unmount();
     await wrap(<Button label="P" testID="p" />, 'light');
-    expect(flat(screen.getByTestId('p')).backgroundColor).toBe(colors.light.primary);
+    expect(flat(screen.getByTestId('p')).backgroundColor).toBe(colors.light.accent);
   });
 
   test('Text headings are announced as headers and use theme colours', async () => {
@@ -46,7 +46,7 @@ describe('components', () => {
     expect(flat(screen.getByText('sub')).color).toBe(colors.light.textMuted);
   });
 
-  test('Card: plate accent stripe, pressable card is a 44 px button', async () => {
+  test('Card: bento block with no stripe, pressable card is a 44 px button', async () => {
     const onPress = jest.fn();
     await wrap(
       <>
@@ -55,8 +55,8 @@ describe('components', () => {
       </>,
     );
     const push = flat(screen.getByTestId('push'));
-    expect(push.borderLeftColor).toBe('#d8342c');
-    expect(push.borderRadius).toBe(14);
+    expect(push.borderLeftColor).toBeUndefined(); // no plate colours in the launch look
+    expect(push.borderRadius).toBe(24);
     await fireEvent.press(screen.getByRole('button', { name: 'Open' }));
     expect(onPress).toHaveBeenCalled();
     expect(flat(screen.getByTestId('tap')).minHeight).toBeGreaterThanOrEqual(44);

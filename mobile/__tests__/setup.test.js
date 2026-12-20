@@ -5,9 +5,9 @@ const config = require('../app.config.js').expo;
 
 describe('S0 setup', () => {
   test('dev app ID and name', () => {
-    expect(config.name).toBe('Kinbar');
-    expect(config.android.package).toBe('com.nheil.kinbar.dev');
-    expect(config.ios.bundleIdentifier).toBe('com.nheil.kinbar.dev');
+    expect(config.name).toBe('Kinbar V2');
+    expect(config.android.package).toBe('com.nheil.kinbar.V2');
+    expect(config.ios.bundleIdentifier).toBe('com.nheil.kinbar.V2');
     // Must never collide with the current app, or it would replace it.
     expect(config.android.package).not.toBe('com.nheil.liftlog');
   });
