@@ -213,18 +213,14 @@ describe('Home', () => {
       sessions: { [ID]: { date: '2026-12-02', W: 1, wk: 1, s: 'pushA', dn: 'Push A', ex: { 'Bench press': [{ w: 185, r: 8, e: 8 }] }, dur: 50, updated: 1 } },
     };
     await openApp(data);
-    const bg = [].concat(screen.getByTestId('wk-dot-2026-12-02').props.style).find((x) => x && x.backgroundColor).backgroundColor;
+    const bg = [].concat(screen.getByTestId('day30-2026-12-02').props.style).find((x) => x && x.backgroundColor).backgroundColor;
     expect([colors.light.text, colors.dark.text]).toContain(bg);
     expect(bg).not.toBe('#d8342c');
   });
 
-  test('Home has no Start (orb Home, 2026-12-07): the orb opens the day, Start there plays the countdown', async () => {
+  test('Home Start session (bento, 2026-12-19) opens the day; Start there plays the countdown', async () => {
     await openApp();
-    expect(screen.queryByTestId('hero-start')).toBeNull();
-    await fireEvent.press(screen.getByTestId('orb'));
-    await fireEvent.press(screen.getByTestId('chip-today'));
-    await skipFeel();
-    await fireEvent.press(screen.getByTestId('orb-open'));
+    await fireEvent.press(screen.getByTestId('hero-start'));
     await skipFeel();
     await fireEvent.press(screen.getByTestId('start'));
     await skipFeel();
