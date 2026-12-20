@@ -23,6 +23,8 @@ import { getRestTimer } from './appRest';
 import { closeFocus, countdownPlayed, focusNow, lockPager, openFocus, openProgramView, setFocusProgress, useFocus, useWorkoutDayRequest } from './nav';
 import { isRoutineKey, keepRoutine, lastDone, listRoutines, removeRoutine, renameLift, routineFor, routineKey, whenText } from '../routines/logic';
 import { RoutinePage, WorkoutHome } from '../routines/WorkoutHome';
+import { PlanScreen } from '../plan/PlanScreen';
+import { planOf } from '../plan/view';
 import { restView, useRestState } from './rest';
 import { RestBar } from './RestBar';
 import { LiftDone, LoggedCard, SetChips, SetLogger } from './FocusPage';
@@ -75,6 +77,8 @@ export function WorkoutScreen({ now = () => Date.now(), restTimer }) {
   const segNow = seg || (globalThis.__kinbarTest ? (hasRoutines ? 'routines' : 'programs') : 'plan');
   const back = () => setMode(null);
 
+  // Meet plan (08) / Block plan (32): from "Your plan" when Kinbar made the plan in setup.
+  if (mode && mode.plan) return <PlanScreen coach={coach} today={todayIso} onBack={back} onDay={(k) => open(k)} />;
   if (mode && mode.routine) {
     return (
       <RoutinePage
@@ -105,7 +109,7 @@ export function WorkoutScreen({ now = () => Date.now(), restTimer }) {
       onSeg={setSeg}
       onSession={open}
       onRoutine={(id, add) => setMode({ routine: id, add: !!add })}
-      onEditProgram={() => open(live && !isRoutineKey(live[1].s) ? live[1].s : coach.nextDay())}
+      onEditProgram={() => (planOf(data.profile) ? setMode({ plan: true }) : open(live && !isRoutineKey(live[1].s) ? live[1].s : coach.nextDay()))}
       onLive={() => {
         open(live[1].s);
         openFocus();
