@@ -13,6 +13,8 @@ import { heroModel, weekModel } from './logic';
 import { READY_STEPS, SORE_LEVELS, SORE_SPOTS, sorePatch } from './orb';
 import { bentoModel } from './bento';
 import { useTabSpace } from '../navigation/GlassTabBar';
+import { PlanSetup } from '../setup/PlanSetup';
+import { needsSetup, setupPatch } from '../setup/model';
 
 // Skipping readiness lasts for the rest of the day while the app is open.
 let readySkipDay = null;
@@ -55,6 +57,9 @@ export function HomeScreen({ now = () => Date.now() }) {
   const goal = (data.profile && data.profile.weekGoal) || week.planned;
   const b = safe(() => bentoModel(coach), null);
   const [soreOpen, setSoreOpen] = useState(false);
+  // Setup 1-4 (wireframes 01-04): on its own until a plan is made; again from Build your plan.
+  const [setupOpen, setSetupOpen] = useState(false);
+  const firstRun = needsSetup(data);
   // Wireframe 5: Home asks nothing. Readiness is asked at Start (10a); the pain check opens
   // from the Body row.
   const ask = soreOpen ? { kind: 'sore', id: `pain-${td}`, dn: 'today', manual: true } : null;
@@ -113,7 +118,7 @@ export function HomeScreen({ now = () => Date.now() }) {
               <Cap>Get started</Cap>
               <Text variant="title" style={{ marginTop: t.space.sm }} testID="orb-title">Set up your plan</Text>
               <Text variant="caption" tone="muted" style={{ marginTop: t.space.xs }}>Pick a program and Kinbar plans every session.</Text>
-              <GoButton label="Build your program" icon={null} onPress={() => nav.navigate('Program')} testID="hero-build" style={{ marginTop: t.space.lg }} />
+              <GoButton label="Build your plan" icon={null} onPress={() => setSetupOpen(true)} testID="hero-build" style={{ marginTop: t.space.lg }} />
             </>
           )}
         </Card>
@@ -249,6 +254,23 @@ export function HomeScreen({ now = () => Date.now() }) {
         ) : null}
 
       </ScrollView>
+      {firstRun || setupOpen ? (
+        <PlanSetup
+          coach={coach}
+          visible
+          today={td}
+          onClose={firstRun ? null : () => setSetupOpen(false)}
+          onOwn={() => {
+            store.putProfile({ plan: { kind: 'own', start: td } });
+            setSetupOpen(false);
+            nav.navigate('Program');
+          }}
+          onDone={async (a) => {
+            await store.putProfile(setupPatch(coach, a, td));
+            setSetupOpen(false);
+          }}
+        />
+      ) : null}
     </View>
   );
 }

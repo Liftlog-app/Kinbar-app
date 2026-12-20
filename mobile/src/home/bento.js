@@ -46,6 +46,9 @@ export function bentoModel(coach) {
     const n = liftName(sessions, loose, exact);
     const now = n ? liftMax(sessions, n, td) : null;
     const then = n ? liftMax(sessions, n, ago) : null;
+    // Before any logged sets: the max given in setup (profile.maxes), no change yet.
+    const seed = +((pr.maxes || {})[label]) || 0;
+    if (!now && seed) return { label, n, max: half(seed), delta: 0, seed: true };
     return { label, n, max: now ? half(now) : null, delta: now && then ? half(now - then) : now ? 0 : null };
   });
   const known = maxes.every((m) => m.max);

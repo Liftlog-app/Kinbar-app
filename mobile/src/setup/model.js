@@ -1,0 +1,101 @@
+// Setup 1-4 (wireframes 01-04, render bento-home/setup-flow.png): what the answers mean.
+// Saved on the profile (new fields only, nothing renamed):
+//   unit 'kg' | 'lb'           maxes { Squat, Bench, Deadlift } in that unit
+//   maxSrc 'tested' | 'est'    comp { squat: high|low, bench: medium|wide|close, dl: conv|sumo }
+//   bw (optional), sex 'M'|'F' plan { kind: meet|off, start, meet?, daysPerWeek, comp, len }
+// and the plan itself as the running program (src/plan/meet.js toProgram).
+import { addDays, mondayOf, weeksOut } from '../plan/rules';
+import { buildBlockPlan, buildMeetPlan, toProgram } from '../plan/meet';
+import { startPlanPatch } from '../program/plans';
+
+export const DOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const dowOf = (iso) => (new Date(iso + 'T00:00:00Z').getUTCDay() + 6) % 7; // 0 = Monday
+export const fmtDay = (iso) => `${DOW[dowOf(iso)]} ${+iso.slice(8, 10)} ${MONTHS[+iso.slice(5, 7) - 1]}`;
+
+export const COMP_CHOICES = {
+  squat: [['high', 'High bar'], ['low', 'Low bar']],
+  bench: [['medium', 'Medium grip'], ['wide', 'Wide'], ['close', 'Close']],
+  dl: [['conv', 'Conventional'], ['sumo', 'Sumo']],
+};
+export const LENGTHS = [[60, '60 min'], [75, '75 min'], [90, '90+']];
+
+export function defaults(coach, today) {
+  const pr = coach.__data().profile || {};
+  const m = pr.maxes || {};
+  return {
+    kind: 'meet',
+    meet: addDays(mondayOf(today), 7 * 10 + 5), // a Saturday, 11 weeks counting this one
+    unit: pr.unit || 'kg',
+    maxes: { Squat: m.Squat ? String(m.Squat) : '', Bench: m.Bench ? String(m.Bench) : '', Deadlift: m.Deadlift ? String(m.Deadlift) : '' },
+    maxSrc: pr.maxSrc || 'est',
+    comp: { squat: 'high', bench: 'medium', dl: 'conv', ...(pr.comp || {}) },
+    days: (pr.plan && pr.plan.daysPerWeek) || 4,
+    len: (pr.plan && pr.plan.len) || 75,
+    bw: pr.bw ? String(pr.bw) : '',
+    sex: pr.sex === 'F' ? 'F' : 'M',
+  };
+}
+
+// Move the meet by whole weeks (min: next week's same day if it would land on or before today).
+export function shiftMeet(meet, weeks, today) {
+  const next = addDays(meet, 7 * weeks);
+  return next > today ? next : meet;
+}
+export function setMeetDay(meet, dow, today) {
+  const d = addDays(mondayOf(meet), dow);
+  return d > today ? d : addDays(d, 7);
+}
+export const meetWeeks = (today, meet) => weeksOut(today, meet);
+
+const num = (v) => {
+  const n = parseFloat(String(v || '').replace(',', '.'));
+  return Number.isFinite(n) && n > 0 ? n : 0;
+};
+export const maxesOk = (a) => ['Squat', 'Bench', 'Deadlift'].every((k) => num(a.maxes[k]) > 0);
+
+// IPF weight class for a bodyweight (kg), e.g. "93 kg class" or "120+ kg class".
+const CLASSES = { M: [59, 66, 74, 83, 93, 105, 120], F: [47, 52, 57, 63, 69, 76, 84] };
+export function weightClass(bw, unit, sex) {
+  const kg = unit === 'lb' ? num(bw) * 0.45359237 : num(bw);
+  if (!kg) return null;
+  const list = CLASSES[sex === 'F' ? 'F' : 'M'];
+  const c = list.find((x) => kg <= x);
+  return c ? `${c} kg class` : `${list[list.length - 1]}+ kg class`;
+}
+
+export function planFrom(a, today) {
+  const o = { start: today, daysPerWeek: a.days, comp: a.comp, len: a.len };
+  return a.kind === 'meet' ? buildMeetPlan({ ...o, meet: a.meet }) : buildBlockPlan(o);
+}
+
+export function compLine(comp) {
+  const pick = (k) => (COMP_CHOICES[k].find((x) => x[0] === comp[k]) || COMP_CHOICES[k][0])[1].toLowerCase();
+  return `Comp lifts: ${pick('squat')} · ${pick('bench')} · ${pick('dl')}`;
+}
+
+// The profile patch that saves the answers and starts the plan.
+export function setupPatch(coach, a, today) {
+  const plan = planFrom(a, today);
+  const { program, swaps, plans } = startPlanPatch(coach, toProgram(plan), {});
+  const patch = {
+    unit: a.unit,
+    maxes: { Squat: num(a.maxes.Squat), Bench: num(a.maxes.Bench), Deadlift: num(a.maxes.Deadlift) },
+    maxSrc: a.maxSrc,
+    comp: { ...a.comp },
+    sex: a.sex,
+    plan: { kind: plan.kind, start: today, ...(plan.meet ? { meet: plan.meet } : {}), daysPerWeek: a.days, comp: { ...a.comp }, len: a.len },
+    program,
+    swaps,
+    plans,
+  };
+  if (num(a.bw)) patch.bw = num(a.bw);
+  return patch;
+}
+
+// Show setup on its own until a plan is made (or the lifter picked their own program).
+export const needsSetup = (data) => {
+  if (globalThis.__kinbarNoSetup) return false;
+  const pr = (data && data.profile) || {};
+  return !pr.plan;
+};

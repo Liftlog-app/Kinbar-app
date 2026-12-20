@@ -96,6 +96,7 @@ export function planEntry(e, wi) {
   if (e.rest > 0) x.rest = e.rest;
   if (e.prog && e.prog !== 'coach') x.prog = e.prog;
   if (e.inc > 0) x.inc = e.inc;
+  if (e.base) x.base = e.base;
   return x;
 }
 
@@ -145,11 +146,20 @@ export function bestMax(coach, name) {
   return b;
 }
 
+// The max given in setup (profile.maxes: { Squat, Bench, Deadlift }, in the app's unit).
+export function seedMax(coach, name) {
+  const m = (coach.__data().profile || {}).maxes || {};
+  const key = /squat/i.test(name) ? 'Squat' : /bench/i.test(name) ? 'Bench' : /deadlift/i.test(name) ? 'Deadlift' : null;
+  return (key && +m[key]) || 0;
+}
+
 // { w, why } for exercises whose rule sets the weight, else null (Kinbar coach / RPE).
 export function ruleWeight(coach, x, last) {
   const u = coach.unit();
   if (x.pct > 0) {
-    const m = bestMax(coach, x.n);
+    // Kinbar's plans (src/plan/meet.js): a variation's % is of its comp lift (base), and
+    // before any logged sets the max is the one given in setup (profile.maxes).
+    const m = bestMax(coach, x.base || x.n) || seedMax(coach, x.base || x.n);
     if (!m) return null;
     return { w: coach.roundW((m * x.pct) / 100, x.n), why: `${x.pct}% of your best estimated max (${Math.round(m)} ${u})` };
   }
