@@ -77,3 +77,5 @@ globalThis.__kinbarDetailsOpen = true;
 globalThis.__kinbarTest = true;
 // Older focus tests drive the paged one-lift focus; the bento list is tested in focuslist.test.js.
 globalThis.__kinbarPagedFocus = true;
+// Setup 1-4 shows on its own for a profile without a plan; older tests start past it.
+globalThis.__kinbarNoSetup = true;

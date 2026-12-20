@@ -1,0 +1,118 @@
+import { render, screen, fireEvent, act } from '@testing-library/react-native';
+import App from '../App';
+import { createStore } from '../src/data';
+import { createCoach } from '../src/coach';
+import { resetRestTimer } from '../src/workout/appRest';
+import { ruleWeight } from '../src/program/builder';
+import { buildBlockPlan, buildMeetPlan, toProgram, blockRuns } from '../src/plan/meet';
+import { checkMeetPlan } from '../src/plan/rules';
+import { setupPatch, weightClass, defaults } from '../src/setup/model';
+
+// Setup 1-4 (wireframes 01-04) and the plans behind it (src/plan/meet.js).
+const T0 = new Date(2026, 11, 2, 18, 0).getTime(); // Wed 2 Dec 2026
+const TODAY = '2026-12-02';
+function memStorage() {
+  const mem = new Map();
+  return { getItem: async (k) => (mem.has(k) ? mem.get(k) : null), setItem: async (k, v) => void mem.set(k, v) };
+}
+const coachWith = (profile = {}, sessions = {}) => {
+  const c = createCoach({ now: () => T0 });
+  c.set({ data: { profile, sessions }, view: { tab: 'home', date: TODAY, k: null, W: null } });
+  return c;
+};
+
+beforeEach(() => {
+  jest.useFakeTimers({ now: T0 });
+  resetRestTimer(null);
+});
+afterEach(() => {
+  globalThis.__kinbarNoSetup = true;
+  globalThis.__kinbarTest = true;
+  jest.useRealTimers();
+});
+
+describe('plans', () => {
+  test('an 11-week meet plan: Volume, Strength, Peak, Taper, meet in the last week', () => {
+    const p = buildMeetPlan({ start: TODAY, meet: '2027-02-13', daysPerWeek: 4 });
+    expect(checkMeetPlan(p)).toEqual([]);
+    expect(blockRuns(p)).toEqual([
+      { name: 'Volume', weeks: 4 },
+      { name: 'Strength', weeks: 3 },
+      { name: 'Peak', weeks: 3 },
+      { name: 'Taper', weeks: 1 },
+    ]);
+    const lastPeak = p.weeks[9].days.flatMap((d) => d.lifts).find((l) => l.reps === '1');
+    expect(lastPeak.pct).toBe(92.5); // last heavy single, 7-10 days out
+  });
+
+  test('variations follow comp style; accessories follow session length', () => {
+    const sumo = buildMeetPlan({ start: TODAY, meet: '2027-02-13', daysPerWeek: 4, comp: { dl: 'sumo' }, len: 90 });
+    const strDay = sumo.weeks[5].days.find((d) => d.k === 'D');
+    expect(strDay.lifts.map((l) => l.n)).toContain('Pause deadlift');
+    expect(strDay.lifts.filter((l) => l.slot === 'acc')).toHaveLength(3);
+  });
+
+  test('off-season: Hypertrophy 5, Strength 4, Peak & test 3, as a Builder program', () => {
+    const p = buildBlockPlan({ start: TODAY, daysPerWeek: 3 });
+    expect(blockRuns(p).map((b) => `${b.name} ${b.weeks}`)).toEqual(['Hypertrophy 5', 'Strength 4', 'Peak & test 3']);
+    const prog = toProgram(p);
+    expect(prog.v).toBe(2);
+    expect(prog.blocks).toHaveLength(12);
+    expect(prog.days.map((d) => d.k)).toEqual(['A', 'B', 'C']);
+  });
+
+  test('before any logged sets, % weights come from the setup maxes (variations from their comp lift)', () => {
+    const c = coachWith({ unit: 'kg', maxes: { Squat: 200, Bench: 140, Deadlift: 240 } });
+    expect(ruleWeight(c, { n: 'Squat', pct: 80, base: 'Squat' }, null).w).toBe(160);
+    expect(ruleWeight(c, { n: 'Spoto press', pct: 65, base: 'Bench press' }, null).w).toBe(90);
+  });
+
+  test('weight class and the saved setup', () => {
+    expect(weightClass('89.4', 'kg', 'M')).toBe('93 kg class');
+    expect(weightClass('130', 'kg', 'M')).toBe('120+ kg class');
+    expect(weightClass('130', 'lb', 'F')).toBe('63 kg class');
+    const c = coachWith();
+    const a = { ...defaults(c, TODAY), maxes: { Squat: '235', Bench: '152.5', Deadlift: '247.5' }, bw: '89.4' };
+    const patch = setupPatch(c, a, TODAY);
+    expect(patch.plan).toMatchObject({ kind: 'meet', start: TODAY, meet: '2027-02-13', daysPerWeek: 4, len: 75 });
+    expect(patch.maxes).toEqual({ Squat: 235, Bench: 152.5, Deadlift: 247.5 });
+    expect(patch.bw).toBe(89.4);
+    expect(patch.program.name).toBe('Meet plan');
+    expect(patch.program.blocks).toHaveLength(11);
+  });
+});
+
+test('a new lifter goes through setup 1-4 and lands on Home with the plan running', async () => {
+  globalThis.__kinbarNoSetup = false;
+  globalThis.__kinbarTest = false;
+  const store = createStore({ storage: memStorage(), now: () => Date.now() });
+  await render(<App store={store} />);
+  await screen.findByTestId('plan-setup');
+  expect(screen.getByTestId('setup-meet-date').props.children).toBe('Sat 13 Feb · 11 wk');
+  await fireEvent.press(screen.getByTestId('setup-meet-plus'));
+  expect(screen.getByTestId('setup-meet-date').props.children).toBe('Sat 20 Feb · 12 wk');
+  await fireEvent.press(screen.getByTestId('setup-next'));
+  // 2: maxes are needed before Next
+  expect(screen.getByTestId('setup-next').props.accessibilityState).toMatchObject({ disabled: true });
+  await fireEvent.changeText(screen.getByTestId('setup-max-Squat'), '235');
+  await fireEvent.changeText(screen.getByTestId('setup-max-Bench'), '152.5');
+  await fireEvent.changeText(screen.getByTestId('setup-max-Deadlift'), '247.5');
+  await fireEvent.press(screen.getByTestId('setup-comp-dl-sumo'));
+  await fireEvent.press(screen.getByTestId('setup-next'));
+  // 3
+  await fireEvent.press(screen.getByTestId('setup-days-4'));
+  await fireEvent.changeText(screen.getByTestId('setup-bw'), '89.4');
+  expect(screen.getByTestId('setup-class').props.children).toBe('93 kg class');
+  await fireEvent.press(screen.getByTestId('setup-next'));
+  // 4
+  expect(screen.getByTestId('setup-plan-name').props.children).toBe('Your meet plan');
+  expect(screen.getByTestId('setup-plan-meta').props.children).toBe('12 weeks to Sat 20 Feb · 4 days · ~75 min');
+  await fireEvent.press(screen.getByTestId('setup-start'));
+  await act(async () => {});
+  const pr = store.get().profile;
+  expect(pr.plan).toMatchObject({ kind: 'meet', meet: '2027-02-20', daysPerWeek: 4 });
+  expect(pr.comp.dl).toBe('sumo');
+  expect(pr.program.name).toBe('Meet plan');
+  expect(screen.queryByTestId('plan-setup')).toBeNull();
+  expect(screen.getByTestId('max-Squat')).toBeTruthy();
+});
