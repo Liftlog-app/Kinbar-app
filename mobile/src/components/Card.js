@@ -5,7 +5,7 @@ import { useTheme } from '../theme';
 // Bento card (Nheil, 2026-12-18): a rounded dark grey block on pure black, no border,
 // 24 px corners, 16 px inside. Pass onPress to make the whole card a button (give it an
 // accessibilityLabel). accent is ignored now (no plate colours in the launch look).
-export function Card({ children, onPress, accessibilityLabel, style, testID }) {
+export function Card({ children, onPress, accessibilityLabel, style, testID, accent, ...rest }) {
   const t = useTheme();
   const base = {
     backgroundColor: t.colors.surface,
@@ -26,5 +26,5 @@ export function Card({ children, onPress, accessibilityLabel, style, testID }) {
       </Pressable>
     );
   }
-  return <View testID={testID} style={[base, style]}>{children}</View>;
+  return <View testID={testID} accessibilityLabel={accessibilityLabel} style={[base, style]} {...rest}>{children}</View>;
 }

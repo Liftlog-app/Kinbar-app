@@ -3,7 +3,7 @@ import { Modal, ScrollView, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme';
-import { GoButton, Text } from '../components';
+import { Cap, Card, Feather, GoButton, Text } from '../components';
 
 const DAY = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const MONTH = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
@@ -12,10 +12,10 @@ const longDate = (iso) => {
   return `${DAY[d.getDay()]}, ${MONTH[d.getMonth()]} ${d.getDate()}`;
 };
 
-// Workout done (launch look, Nheil 2026-12-09): the end of the core loop. Time, sets and
-// total lifted, each lift's best set last time → today (green up, red down, a lime BEST
-// tag for a new best), and what the coach set up next. The workout is already saved when
-// this shows; Done just closes it.
+// Workout done (bento, Nheil 2026-12-19): the end of the core loop. The feather mark, the
+// day, then cards: time / sets / lifted, the week-done card, each lift's best set last
+// time → today (green up, red down, a white BEST tag for a new best) and what the coach
+// set up next. The workout is already saved when this shows; the lime Done just closes it.
 export function FinishView({ model, week, dayName, next, onDone }) {
   const t = useTheme();
   const c = t.colors;
@@ -24,81 +24,79 @@ export function FinishView({ model, week, dayName, next, onDone }) {
   return (
     <Modal visible transparent={false} animationType="fade" onRequestClose={onDone} statusBarTranslucent supportedOrientations={['portrait']}>
       <View testID="finish-view" style={{ flex: 1, backgroundColor: c.bg }}>
-        <ScrollView contentContainerStyle={{ paddingHorizontal: 24, paddingTop: insets.top + 28, paddingBottom: insets.bottom + 120 }}>
-          <Text variant="eyebrow" tone="muted">{`Workout done · ${longDate(model.date)}`}</Text>
-          <Text variant="hero" style={{ fontSize: 28, lineHeight: 32, marginTop: 8 }} accessibilityRole="header">{dayName}</Text>
-          <View style={{ flexDirection: 'row', marginTop: 20 }}>
-            {[['Time', model.time, 'finish-time'], ['Sets', model.sets, 'finish-sets'], ['Lifted', model.lifted, 'finish-lifted']].map(([k, v, id], i) => (
-              <View key={k} style={{ flex: 1, paddingLeft: i ? 16 : 0, borderLeftWidth: i ? 1 : 0, borderLeftColor: c.lineSoft }}>
-                <Text tone="muted" style={{ fontSize: 12 }}>{k}</Text>
-                <Text variant="big" style={{ fontSize: 28, lineHeight: 32, marginTop: 4 }} numberOfLines={1} adjustsFontSizeToFit testID={id}>{v}</Text>
-              </View>
+        <ScrollView contentContainerStyle={{ paddingHorizontal: 24, paddingTop: insets.top + 24, paddingBottom: insets.bottom + 104, gap: 12 }}>
+          <View style={{ marginBottom: 12 }}>
+            <Feather size={28} />
+            <Text variant="caption" tone="muted" style={{ marginTop: 8 }}>{`Workout done · ${longDate(model.date)}`}</Text>
+            <Text variant="title" style={{ marginTop: 4 }} accessibilityRole="header">{dayName}</Text>
+          </View>
+          <View style={{ flexDirection: 'row', gap: 12 }}>
+            {[['Time', model.time, 'finish-time'], ['Sets', model.sets, 'finish-sets'], ['Lifted', model.lifted, 'finish-lifted']].map(([k, v, id]) => (
+              <Card key={k} style={{ flex: 1 }}>
+                <Cap>{k}</Cap>
+                <Text variant="stat" style={{ marginTop: 8 }} numberOfLines={1} adjustsFontSizeToFit testID={id}>{v}</Text>
+              </Card>
             ))}
           </View>
 
           {week ? (
-            <View testID="finish-week-done" accessible accessibilityLabel={`${week.label}. ${week.line}. ${week.next}.`} style={{ marginTop: 28, borderRadius: 24, borderWidth: 1, borderColor: c.accentLine, backgroundColor: c.accentSoft, padding: 18 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: c.accent, alignItems: 'center', justifyContent: 'center' }}>
-                  <Ionicons name="checkmark" size={18} color={c.onAccent} />
-                </View>
-                <Text variant="eyebrow" style={{ color: c.accentText }}>{week.label}</Text>
+            <Card testID="finish-week-done" accessible accessibilityLabel={`${week.label}. ${week.line}. ${week.next}.`}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <Ionicons name="checkmark-circle" size={20} color={c.gain} />
+                <Cap tone={c.text}>{week.label}</Cap>
               </View>
               <View style={{ flexDirection: 'row', gap: 4, marginTop: 16 }}>
                 {week.days.map((n, i) => (
                   <View key={i} style={{ flex: 1, alignItems: 'center' }}>
-                    <View style={{ alignSelf: 'stretch', height: 5, borderRadius: 3, backgroundColor: c.accent }} />
-                    <Text tone="muted" style={{ fontSize: 12, marginTop: 6, textAlign: 'center' }} numberOfLines={2}>{n}</Text>
+                    <View style={{ alignSelf: 'stretch', height: 6, borderRadius: 3, backgroundColor: c.text }} />
+                    <Text variant="label" tone="muted" style={{ marginTop: 8, textAlign: 'center', textTransform: 'none', letterSpacing: 0 }} numberOfLines={2}>{n}</Text>
                   </View>
                 ))}
               </View>
-              <Text style={{ fontSize: 16, marginTop: 12 }}>{week.line}</Text>
-              <Text tone="muted" style={{ fontSize: 12, marginTop: 3 }}>{week.next}</Text>
-            </View>
+              <Text variant="body" style={{ marginTop: 12 }}>{week.line}</Text>
+              <Text variant="label" tone="muted" style={{ marginTop: 4, textTransform: 'none', letterSpacing: 0 }}>{week.next}</Text>
+            </Card>
           ) : null}
 
           {model.lifts.length ? (
-            <View style={{ marginTop: 32 }}>
+            <Card>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 }}>
-                <Text variant="eyebrow" tone="muted">Best set</Text>
-                <Text variant="eyebrow" tone="muted">Last → today</Text>
+                <Cap>Best set</Cap>
+                <Cap>Last → today</Cap>
               </View>
               {model.lifts.map((l, i) => (
-                <View key={l.n} testID={`finish-lift-${i}`} accessible accessibilityLabel={`${l.n}${l.isBest ? ', new best' : ''}. ${l.last ? `Last ${l.last.w} by ${l.last.r}, ` : ''}today ${l.best.w} by ${l.best.r}. ${l.delta.text}`} style={{ minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                <View key={l.n} testID={`finish-lift-${i}`} accessible accessibilityLabel={`${l.n}${l.isBest ? ', new best' : ''}. ${l.last ? `Last ${l.last.w} by ${l.last.r}, ` : ''}today ${l.best.w} by ${l.best.r}. ${l.delta.text}`} style={{ minHeight: 56, flexDirection: 'row', alignItems: 'center', gap: 12, borderTopWidth: i ? 1 : 0, borderColor: c.border }}>
                   <View style={{ flex: 1, minWidth: 0 }}>
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                      <Text numberOfLines={1} style={{ fontSize: 16, flexShrink: 1 }}>{l.n}</Text>
+                      <Text variant="caption" numberOfLines={1} style={{ flexShrink: 1, color: c.text }}>{l.n}</Text>
                       {l.isBest ? (
-                        <View testID={`finish-best-${i}`} style={{ paddingHorizontal: 6, paddingVertical: 1, borderRadius: 6, backgroundColor: c.accent }}>
-                          <Text style={{ fontSize: 12, lineHeight: 16, letterSpacing: 1, color: c.onAccent }}>BEST</Text>
+                        <View testID={`finish-best-${i}`} style={{ paddingHorizontal: 8, paddingVertical: 2, borderRadius: 999, backgroundColor: c.text }}>
+                          <Text variant="label" style={{ color: c.bg }}>BEST</Text>
                         </View>
                       ) : null}
                     </View>
-                    <Text style={{ fontSize: 12, marginTop: 2, color: l.delta.tone === 'gain' ? c.gain : l.delta.tone === 'drop' ? c.drop : c.hint }}>{l.delta.text}</Text>
+                    <Text variant="label" style={{ marginTop: 2, textTransform: 'none', letterSpacing: 0, color: l.delta.tone === 'gain' ? c.gain : l.delta.tone === 'drop' ? c.drop : c.textMuted }}>{l.delta.text}</Text>
                   </View>
                   <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
-                    {l.last ? <Text style={{ fontSize: 12, color: c.hint }}>{`${l.last.w} × ${l.last.r}`}</Text> : null}
-                    {l.last ? <Text style={{ fontSize: 12, color: c.hint }}>→</Text> : null}
-                    <Text variant="figure" style={{ fontSize: 20, lineHeight: 24 }}>{`${l.best.w} × ${l.best.r}`}</Text>
+                    {l.last ? <Text variant="label" tone="muted" style={{ letterSpacing: 0 }}>{`${l.last.w} × ${l.last.r}`}</Text> : null}
+                    {l.last ? <Text variant="label" tone="muted">→</Text> : null}
+                    <Text variant="figure">{`${l.best.w} × ${l.best.r}`}</Text>
                   </View>
                 </View>
               ))}
-            </View>
+            </Card>
           ) : null}
 
           {next && !week ? (
-            <View testID="finish-next" style={{ marginTop: 28, borderRadius: 24, borderWidth: 1, borderColor: c.line, paddingVertical: 16, paddingHorizontal: 18, flexDirection: 'row', alignItems: 'center' }}>
-              <View style={{ flex: 1 }}>
-                <Text variant="eyebrow" tone="muted">Coach set up next</Text>
-                <Text style={{ fontSize: 16, marginTop: 6 }}>{next.title}</Text>
-                {next.sub ? <Text tone="muted" style={{ fontSize: 12, marginTop: 3 }}>{next.sub}</Text> : null}
-              </View>
-              <Ionicons name="checkmark-circle-outline" size={22} color={c.textMuted} />
-            </View>
+            <Card testID="finish-next">
+              <Cap>Coach set up next</Cap>
+              <Text variant="heading" style={{ marginTop: 8 }}>{next.title}</Text>
+              {next.sub ? <Text variant="caption" style={{ marginTop: 4, color: c.textSoft }}>{next.sub}</Text> : null}
+            </Card>
           ) : null}
         </ScrollView>
-        <View style={{ position: 'absolute', left: 16, right: 16, bottom: insets.bottom + 16 }}>
-          <GoButton label="Done" icon="checkmark" size="lg" onPress={onDone} testID="finish-done" />
+        <View style={{ position: 'absolute', left: 24, right: 24, bottom: insets.bottom + 24 }}>
+          <GoButton label="Done" icon={null} size="lg" onPress={onDone} testID="finish-done" />
         </View>
       </View>
     </Modal>

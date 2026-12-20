@@ -204,21 +204,24 @@ export function HomeScreen({ now = () => Date.now() }) {
                   {b.sessions30} sessions · {week.count}{goal ? ' of ' + goal : ''} this week
                 </Text>
               </View>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm, marginTop: t.space.md }} accessibilityRole="summary" accessibilityLabel={`${b.sessions30} sessions in the last 30 days`}>
-                {b.days.map((d) => (
-                  <View
-                    key={d.date}
-                    testID={`day30-${d.date}`}
-                    style={{
-                      width: '8.2%',
-                      flexGrow: 1,
-                      height: 16,
-                      borderRadius: 8,
-                      backgroundColor: d.done ? c.text : d.today ? c.bg : c.border,
-                      borderWidth: d.today ? 2 : 0,
-                      borderColor: c.accent,
-                    }}
-                  />
+              <View style={{ gap: t.space.sm, marginTop: t.space.md }} accessibilityRole="summary" accessibilityLabel={`${b.sessions30} sessions in the last 30 days`}>
+                {[0, 1, 2].map((row) => (
+                  <View key={row} style={{ flexDirection: 'row', gap: t.space.sm }}>
+                    {b.days.slice(row * 10, row * 10 + 10).map((d) => (
+                      <View
+                        key={d.date}
+                        testID={`day30-${d.date}`}
+                        style={{
+                          flex: 1,
+                          height: 16,
+                          borderRadius: 8,
+                          backgroundColor: d.done ? c.text : d.today ? c.bg : c.border,
+                          borderWidth: d.today ? 2 : 0,
+                          borderColor: c.accent,
+                        }}
+                      />
+                    ))}
+                  </View>
                 ))}
               </View>
               {week.streak ? (
