@@ -166,12 +166,16 @@ export const OFF_BLOCKS = [
   ['str', 4],
   ['test', 3],
 ];
-export function buildBlockPlan(o) {
+export function buildBlockPlan(o, { from = 0, keep = [] } = {}) {
   const opts = optsOf(o);
   const m0 = mondayOf(o.start);
   const weeks = [];
   for (const [k, n] of OFF_BLOCKS) {
     for (let wi = 0; wi < n; wi++) {
+      if (weeks.length < from && keep[weeks.length]) {
+        weeks.push(copy(keep[weeks.length]));
+        continue;
+      }
       const kind = k === 'test' ? (wi === n - 1 ? 'test' : 'peak') : k;
       const w = makeWeek(weeks.length + 1, addDays(m0, 7 * weeks.length), kind, wi, opts, { deload: k !== 'test' && wi === n - 1 });
       weeks.push({ ...w, phase: 'off', block: BLOCK_NAMES[k] });

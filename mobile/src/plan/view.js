@@ -7,11 +7,21 @@ export const CHART_LIFTS = [['Squat', 'Squat'], ['Bench', 'Bench press'], ['Dead
 const DOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const dowOf = (iso) => DOW[(new Date(iso + 'T00:00:00Z').getUTCDay() + 6) % 7];
 
+// profile.plan is the plan's recipe. After a change (Plan settings, Move date) it carries the
+// recipe before it in prev and the week the change took effect in from: weeks before that are
+// rebuilt from prev, so the weeks you've done stay as they were.
+export function buildSpec(s) {
+  const o = { start: s.start, daysPerWeek: s.daysPerWeek, comp: s.comp, len: s.len };
+  const keep = s.prev && s.from > 0 ? { from: s.from, keep: buildSpec(s.prev).weeks } : {};
+  return s.kind === 'meet' ? buildMeetPlan({ ...o, meet: s.meet }, keep) : buildBlockPlan(o, keep);
+}
+
+// Kinbar's plan, while it is the program running (not after "Use your own").
 export function planOf(profile) {
   const s = profile && profile.plan;
   if (!s || (s.kind !== 'meet' && s.kind !== 'off')) return null;
-  const o = { start: s.start, daysPerWeek: s.daysPerWeek, comp: s.comp, len: s.len };
-  return s.kind === 'meet' ? buildMeetPlan({ ...o, meet: s.meet }) : buildBlockPlan(o);
+  if (profile.program && !profile.program.kinbar) return null;
+  return buildSpec(s);
 }
 
 // Highest % for the comp lift's own sets in a week (null when it isn't trained that week).

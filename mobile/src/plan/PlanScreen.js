@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme';
 import { Cap, Card, Segmented, Text } from '../components';
@@ -16,7 +17,7 @@ const LO = 60;
 const HI = 100;
 const H = 160;
 
-export function PlanScreen({ coach, today, onBack, onDay }) {
+export function PlanScreen({ coach, today, onBack, onDay, onSettings, onSwitch }) {
   const t = useTheme();
   const c = t.colors;
   const L = t.layout;
@@ -38,7 +39,17 @@ export function PlanScreen({ coach, today, onBack, onDay }) {
           <Text variant="body" tone="muted">‹ Workout</Text>
         </Pressable>
         <View>
-          <Text variant="title" accessibilityRole="header" testID="plan-title">{v.kind === 'meet' ? 'Meet plan' : 'Block plan'}</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+            <Pressable onPress={onSwitch} disabled={!onSwitch} accessibilityRole="button" accessibilityLabel="Switch program" testID="plan-switch" hitSlop={8} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 }}>
+              <Text variant="title" accessibilityRole="header" testID="plan-title">{v.kind === 'meet' ? 'Meet plan' : 'Block plan'}</Text>
+              {onSwitch ? <Ionicons name="chevron-down" size={20} color={c.textMuted} /> : null}
+            </Pressable>
+            {onSettings ? (
+              <Pressable onPress={onSettings} accessibilityRole="button" accessibilityLabel="Plan settings" testID="plan-settings" hitSlop={8} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center' }}>
+                <Ionicons name="settings-outline" size={20} color={c.text} />
+              </Pressable>
+            ) : null}
+          </View>
           <Text variant="caption" tone="muted" style={{ marginTop: 4 }} testID="plan-sub">
             {v.kind === 'meet' ? `${fmtDay(v.meet)} · ${v.weeksLeft} wk` : `Week ${v.cur + 1} of ${N} · ${v.bars[v.cur].block}`}
           </Text>

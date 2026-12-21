@@ -231,7 +231,7 @@ function coachDayName(plan, k) {
 }
 
 // A choice: white when picked, grey otherwise.
-function Pick({ on, label, onPress, testID, flex, big }) {
+export function Pick({ on, label, onPress, testID, flex, big }) {
   const t = useTheme();
   const c = t.colors;
   return (
