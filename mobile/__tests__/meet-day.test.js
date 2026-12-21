@@ -1,0 +1,124 @@
+import { render, screen, fireEvent } from '@testing-library/react-native';
+import App from '../App';
+import { createStore } from '../src/data';
+import { createCoach } from '../src/coach';
+import { resetRestTimer } from '../src/workout/appRest';
+import { attemptsModel, blankResult, bump, liftFacts, resultModel, resultPatch, suggest } from '../src/meet/model';
+import { defaults, setupPatch } from '../src/setup/model';
+
+// Attempts (13) and Meet results (15).
+const T0 = new Date(2026, 11, 2, 18, 0).getTime(); // Wed 2 Dec 2026
+const TODAY = '2026-12-02';
+function memStorage() {
+  const mem = new Map();
+  return { getItem: async (k) => (mem.has(k) ? mem.get(k) : null), setItem: async (k, v) => void mem.set(k, v) };
+}
+const coachWith = (profile = {}, sessions = {}) => {
+  const c = createCoach({ now: () => T0 });
+  c.set({ data: { profile, sessions }, view: { tab: 'home', date: TODAY, k: null, W: null } });
+  return c;
+};
+const MAXES = { Squat: 200, Bench: 140, Deadlift: 240 };
+const sess = (date, ex) => ({ [date + '_A']: { date, s: 'A', ex } });
+
+beforeEach(() => {
+  jest.useFakeTimers({ now: T0 });
+  resetRestTimer(null);
+});
+afterEach(() => {
+  globalThis.__kinbarTest = true;
+  jest.useRealTimers();
+});
+
+describe('attempts', () => {
+  test('from the setup maxes: about 91 / 96 / 101 %, opener rounded down to the plate step', () => {
+    const m = attemptsModel(coachWith({ maxes: MAXES, unit: 'kg', bw: 92, sex: 'M' }), TODAY);
+    expect(m.lifts.map((l) => l.att)).toEqual([
+      [180, 192.5, 202.5],
+      [125, 135, 142.5],
+      [217.5, 230, 242.5],
+    ]);
+    expect(m.total).toBe(587.5);
+    expect(m.dots).toBeGreaterThan(350);
+    expect(m.gl).toBeGreaterThan(70);
+  });
+
+  test('Safe and Bold move all three; attempts always go up', () => {
+    const f = { max: 200, recentBest: 0 };
+    const safe = suggest(f, 'safe', 'kg');
+    const bold = suggest(f, 'bold', 'kg');
+    expect(safe[2]).toBeLessThan(bold[2]);
+    for (const a of [safe, bold]) expect(a[0] <= a[1] && a[1] <= a[2]).toBe(true);
+    expect(suggest({ max: 440, recentBest: 0 }, 'normal', 'lb')).toEqual([400, 420, 445]);
+  });
+
+  test('the opener is never more than you lifted in the last 3 weeks; the top set is named', () => {
+    const c = coachWith({ maxes: MAXES, unit: 'kg' }, { ...sess('2026-11-22', { Squat: [{ w: 170, r: 3, e: 7 }] }), ...sess('2026-10-01', { Squat: [{ w: 200, r: 1, e: 10 }] }) });
+    const f = liftFacts(c, 'Squat', 'Squat', TODAY);
+    expect(f.recentBest).toBe(170);
+    expect(f.top).toMatchObject({ w: 170, r: 3, rpe: 7, date: '2026-11-22' });
+    const att = suggest(f, 'normal', 'kg');
+    expect(att[0]).toBe(170);
+  });
+
+  test('changing one attempt pushes the later ones up; a big 3rd warns', () => {
+    expect(bump([180, 190, 200], 1, 1, 'kg')).toEqual([180, 192.5, 200]);
+    expect(bump([180, 182.5, 185], 0, 1, 'kg')).toEqual([182.5, 182.5, 185]);
+    const c = coachWith({ maxes: MAXES, unit: 'kg' });
+    const m = attemptsModel(c, TODAY, { mode: 'normal', edits: { Squat: [180, 195, 215] } });
+    expect(m.lifts[0].warnings.join(' ')).toMatch(/3rd 215 is more than 2.5% over your best/);
+  });
+});
+
+describe('results', () => {
+  test('total from the best good attempt per lift, PR against the last meet, tested maxes', () => {
+    const pr = { maxes: MAXES, unit: 'kg', bw: 92, sex: 'M', meets: [{ date: '2026-06-01', total: 580 }] };
+    const lifts = blankResult({ Squat: [180, 192.5, 202.5], Bench: [125, 135, 142.5], Deadlift: [217.5, 230, 242.5] });
+    lifts.Squat[2].good = false;
+    const r = resultModel(pr, 'kg', lifts);
+    expect(r.total).toBe(192.5 + 142.5 + 242.5);
+    expect(r.pr).toBeNull();
+    expect(resultModel({ ...pr, meets: [{ total: 560 }] }, "kg", lifts).pr).toBe(17.5);
+    expect(r.good).toBe(8);
+    lifts.Deadlift.forEach((a) => (a.good = false));
+    expect(resultModel(pr, 'kg', lifts)).toMatchObject({ bombed: true, total: 0 });
+    lifts.Deadlift[2].good = true;
+    const p = resultPatch(pr, 'kg', { date: '2026-12-12' }, lifts);
+    expect(p.meets[0]).toMatchObject({ date: '2026-12-12', total: 577.5 });
+    expect(p.meets).toHaveLength(2);
+    expect(p.maxes).toEqual({ Squat: 200, Bench: 142.5, Deadlift: 242.5 });
+    expect(p.maxSrc).toBe('tested');
+  });
+});
+
+test('meet week: Attempts and Meet day · results from the Meet plan; saving opens setup', async () => {
+  globalThis.__kinbarTest = false;
+  const store = createStore({ storage: memStorage(), now: () => Date.now() });
+  await store.load();
+  const c = coachWith();
+  const start = '2026-09-30'; // meet Sat 12 Dec, this is week 10 of 11
+  const a = { ...defaults(c, start), maxes: { Squat: '200', Bench: '140', Deadlift: '240' }, bw: '92' };
+  await store.putProfile(setupPatch(c, a, start));
+  await render(<App store={store} />);
+  await screen.findByTestId('screen-Home');
+  await fireEvent.press(screen.getByTestId('tab-Workout'));
+  await fireEvent.press(screen.getByTestId('wk-p-edit'));
+  await fireEvent.press(screen.getByTestId('plan-attempts'));
+  expect(screen.getByTestId('att-Squat-2-w').props.children).toBe('202.5');
+  await fireEvent.press(screen.getByTestId('att-Squat-2'));
+  await fireEvent.press(screen.getByTestId('att-Squat-plus'));
+  expect(screen.getByTestId('att-Squat-2-w').props.children).toBe('205');
+  expect(store.get().profile.attempts).toMatchObject({ meet: '2026-12-12', edits: { Squat: [180, 192.5, 205] } });
+  await fireEvent.press(screen.getByTestId('att-mode-bold'));
+  expect(store.get().profile.attempts.edits).toEqual({});
+  await fireEvent.press(screen.getByTestId('attempts-page-back'));
+
+  await fireEvent.press(screen.getByTestId('plan-results'));
+  await fireEvent.press(screen.getByTestId('res-Squat-2'));
+  await fireEvent.press(screen.getByTestId('res-nolift'));
+  expect(screen.getByTestId('res-Squat-2-mark').props.children).toBe('✕');
+  expect(screen.getByTestId('res-meta').props.children).toMatch(/8 of 9 good/);
+  await fireEvent.press(screen.getByTestId('res-save'));
+  expect(store.get().profile.meets[0].date).toBe('2026-12-12');
+  expect(screen.getByTestId('plan-setup')).toBeTruthy();
+});
