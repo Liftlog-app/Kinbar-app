@@ -122,3 +122,35 @@ test('meet week: Attempts and Meet day · results from the Meet plan; saving ope
   expect(store.get().profile.meets[0].date).toBe('2026-12-12');
   expect(screen.getByTestId('plan-setup')).toBeTruthy();
 });
+
+describe('after the meet', () => {
+  const lifts = blankResult({ Squat: [180, 192.5, 202.5], Bench: [125, 135, 142.5], Deadlift: [217.5, 230, 242.5] });
+  const pr = { unit: 'kg', bw: 92, sex: 'M', meets: [{ date: '2026-11-28', name: 'Meet', unit: 'kg', lifts }, { date: '2026-06-01', unit: 'kg', total: 560, lifts: {} }] };
+  test('Home shows the last meet for 4 weeks, with its PR against the meets before it', () => {
+    const { recentMeet } = require('../src/meet/model');
+    const m = recentMeet(pr, TODAY);
+    expect(m).toMatchObject({ total: 587.5, pr: 27.5, good: 9 });
+    expect(recentMeet(pr, '2026-12-27')).toBeNull();
+    expect(recentMeet(pr, '2026-11-27')).toBeNull();
+  });
+
+  test('Home card and More → Meets', async () => {
+    globalThis.__kinbarTest = false;
+    const store = createStore({ storage: memStorage(), now: () => Date.now() });
+    await store.load();
+    const c = coachWith();
+    await store.putProfile({ ...setupPatch(c, { ...defaults(c, TODAY), maxes: { Squat: '200', Bench: '140', Deadlift: '240' } }, TODAY), ...pr });
+    await render(<App store={store} />);
+    await screen.findByTestId('screen-Home');
+    expect(screen.getByTestId('home-meet')).toBeTruthy();
+    expect(screen.getByTestId('home-meet-pr').props.children).toBe('+27.5 kg meet PR');
+    await fireEvent.press(screen.getByTestId('tab-More'));
+    expect(screen.getByTestId('more-meets-detail').props.children).toBe('2 meets');
+    await fireEvent.press(screen.getByTestId('more-meets'));
+    expect(screen.getByTestId('meets-page')).toBeTruthy();
+    expect(screen.getByTestId('meet-0')).toBeTruthy();
+    expect(screen.getByTestId('meet-1')).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('meets-back'));
+    expect(screen.queryByTestId('meets-page')).toBeNull();
+  });
+});

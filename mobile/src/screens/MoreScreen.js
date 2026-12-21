@@ -13,6 +13,9 @@ import { tap } from '../device/haptics';
 import Constants from 'expo-constants';
 import { useTabSpace } from '../navigation/GlassTabBar';
 import { resetRestTimer } from '../workout/appRest';
+import { Modal } from 'react-native';
+import { meetSummary } from '../meet/model';
+import { MeetCard } from '../meet/MeetCards';
 
 const SCHEMES = [
   ['system', 'System'],
@@ -84,6 +87,7 @@ export function MoreScreen({ tab, now = () => Date.now() }) {
   // Delete all data (Settings 42; Nheil 2026-12-20, for testing): asks once, then wipes
   // workouts and profile and goes to Home, where setup 1-4 starts again.
   const [wipe, setWipe] = useState(false);
+  const [meetsOpen, setMeetsOpen] = useState(false);
   const coach = useMemo(() => createCoach({ now }), [now]);
   coach.set({ data });
   let model = { program: '', history: '' };
@@ -118,6 +122,7 @@ export function MoreScreen({ tab, now = () => Date.now() }) {
         <Text variant="hero" accessibilityRole="header" style={{ marginBottom: t.space.xs }}>{tab.title}</Text>
         {MORE_LINKS.map((l) => link(l.name, l.title, detail[l.name], () => nav.navigate(l.name)))}
         {link('programs', 'Your programs', model.program, () => nav.navigate('Program'))}
+        {link('meets', 'Meets', meetsLine(data.profile), () => setMeetsOpen(true))}
 
         <Cap style={{ marginTop: t.space.lg }}>Settings</Cap>
         <Card style={{ paddingVertical: t.space.sm }}>
@@ -175,6 +180,7 @@ export function MoreScreen({ tab, now = () => Date.now() }) {
           <Text variant="label" tone="muted" testID="build-label">{buildLabel()}</Text>
         </View>
       </ScrollView>
+      {meetsOpen ? <MeetsPage profile={data.profile || {}} onClose={() => setMeetsOpen(false)} /> : null}
     </View>
   );
 }
@@ -183,4 +189,33 @@ export function MoreScreen({ tab, now = () => Date.now() }) {
 export function buildLabel() {
   const n = Constants.expoConfig && Constants.expoConfig.extra && Constants.expoConfig.extra.buildN;
   return n ? `Kinbar V2 · build ${n}` : 'Kinbar V2 · test build';
+}
+
+const meetsLine = (pr) => {
+  const n = ((pr && pr.meets) || []).length;
+  return n ? `${n} meet${n === 1 ? '' : 's'}` : 'Your meet results land here';
+};
+
+// More → Meets (wireframe 16 "Meets"): every saved meet result, newest first.
+function MeetsPage({ profile, onClose }) {
+  const t = useTheme();
+  const insets = useSafeAreaInsets();
+  const meets = profile.meets || [];
+  return (
+    <Modal visible animationType="slide" onRequestClose={onClose}>
+      <View style={{ flex: 1, backgroundColor: t.colors.bg }} testID="meets-page">
+        <ScrollView contentContainerStyle={{ paddingHorizontal: t.layout.edge, paddingTop: insets.top + 8, paddingBottom: insets.bottom + 32, gap: t.layout.between }}>
+          <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Back to More" testID="meets-back" hitSlop={8} style={{ minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' }}>
+            <Text variant="body" tone="muted">‹ More</Text>
+          </Pressable>
+          <Text variant="title" accessibilityRole="header">Meets</Text>
+          {meets.length ? (
+            meets.map((x, i) => <MeetCard key={x.date} m={meetSummary(profile, x)} testID={`meet-${i}`} />)
+          ) : (
+            <Text variant="body" tone="muted" testID="meets-empty">No meets yet. After a meet, log it from your Meet plan → Meet day · results.</Text>
+          )}
+        </ScrollView>
+      </View>
+    </Modal>
+  );
 }

@@ -12,6 +12,8 @@ import { openFocus, openWorkoutDay } from '../workout/nav';
 import { heroModel, weekModel } from './logic';
 import { READY_STEPS, SORE_LEVELS, SORE_SPOTS, sorePatch } from './orb';
 import { bentoModel } from './bento';
+import { recentMeet } from '../meet/model';
+import { MeetCard } from '../meet/MeetCards';
 import { useTabSpace } from '../navigation/GlassTabBar';
 import { PlanSetup } from '../setup/PlanSetup';
 import { needsSetup, setupPatch } from '../setup/model';
@@ -60,6 +62,8 @@ export function HomeScreen({ now = () => Date.now() }) {
   // Setup 1-4 (wireframes 01-04): on its own until a plan is made; again from Build your plan.
   const [setupOpen, setSetupOpen] = useState(false);
   const firstRun = needsSetup(data);
+  // Home after a meet (wireframe 30): the meet's result on top for 4 weeks.
+  const meetDone = safe(() => recentMeet(data.profile || {}, coach.iso(coach.today())), null);
   // Wireframe 5: Home asks nothing. Readiness is asked at Start (10a); the pain check opens
   // from the Body row.
   const ask = soreOpen ? { kind: 'sore', id: `pain-${td}`, dn: 'today', manual: true } : null;
@@ -151,6 +155,7 @@ export function HomeScreen({ now = () => Date.now() }) {
           </Card>
         ) : null}
 
+        {meetDone ? <MeetCard m={meetDone} home testID="home-meet" /> : null}
         {b ? (
           <>
             {/* One big card, then a stacked half card (alignment rules, 2026-12-19). */}
