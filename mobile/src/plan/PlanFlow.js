@@ -14,6 +14,7 @@ import { weeksOut } from './rules';
 import { PlanScreen } from './PlanScreen';
 import { changePatch, defaultMeet, movePreview, switchModel } from './settings';
 import { resumePlanPatch } from '../program/plans';
+import { AttemptsScreen, ResultsScreen } from '../meet/MeetScreens';
 
 // Kinbar's plan and the pages off it: Meet / Block plan (08 / 32) → ⚙ Plan settings (26 / 36)
 // → Move date (09) or Add a meet; title ⌄ → Your programs sheet (34).
@@ -39,7 +40,36 @@ export function PlanFlow({ coach, store, today, onBack, onDay }) {
         }}
       />
     );
-  } else body = <PlanScreen coach={coach} today={today} onBack={onBack} onDay={onDay} onSettings={() => setPage('settings')} onSwitch={() => setSheet(true)} />;
+  } else if (page === 'attempts') body = <AttemptsScreen coach={coach} store={store} today={today} meet={pr.plan.meet} Page={Page} onBack={() => setPage('plan')} />;
+  else if (page === 'results') {
+    body = (
+      <ResultsScreen
+        coach={coach}
+        store={store}
+        today={today}
+        meet={pr.plan.meet}
+        Page={Page}
+        onBack={() => setPage('plan')}
+        onSaved={() => {
+          setPage('plan');
+          setSetup(true);
+        }}
+      />
+    );
+  } else {
+    body = (
+      <PlanScreen
+        coach={coach}
+        today={today}
+        onBack={onBack}
+        onDay={onDay}
+        onSettings={() => setPage('settings')}
+        onSwitch={() => setSheet(true)}
+        onAttempts={() => setPage('attempts')}
+        onResults={() => setPage('results')}
+      />
+    );
+  }
 
   return (
     <>

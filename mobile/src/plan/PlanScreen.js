@@ -17,7 +17,7 @@ const LO = 60;
 const HI = 100;
 const H = 160;
 
-export function PlanScreen({ coach, today, onBack, onDay, onSettings, onSwitch }) {
+export function PlanScreen({ coach, today, onBack, onDay, onSettings, onSwitch, onAttempts, onResults }) {
   const t = useTheme();
   const c = t.colors;
   const L = t.layout;
@@ -118,6 +118,13 @@ export function PlanScreen({ coach, today, onBack, onDay, onSettings, onSwitch }
           <Cap style={{ textAlign: 'center', marginTop: 4, marginLeft: 36 }}>Week</Cap>
         </Card>
 
+        {v.kind === 'meet' && onAttempts ? (
+          <Card style={{ paddingVertical: 0 }} testID="plan-meet-rows">
+            <Row label="Attempts" sub="Opener, 2nd and 3rd from your top sets" onPress={onAttempts} testID="plan-attempts" />
+            {v.cur >= N - 2 && onResults ? <Row label="Meet day · results" sub="Log how each attempt went" onPress={onResults} testID="plan-results" border /> : null}
+          </Card>
+        ) : null}
+
         <Card testID="plan-week">
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 12 }}>
             <Text variant="heading" style={{ flex: 1 }} testID="plan-week-title">{`Week ${wk.n} · ${wk.block}${wk.deload ? ' · deload' : ''}`}</Text>
@@ -155,5 +162,28 @@ export function PlanScreen({ coach, today, onBack, onDay, onSettings, onSwitch }
         </Card>
       </ScrollView>
     </View>
+  );
+}
+
+function Row({ label, sub, onPress, testID, border }) {
+  const t = useTheme();
+  const c = t.colors;
+  return (
+    <Pressable
+      onPress={() => {
+        tap();
+        onPress();
+      }}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      testID={testID}
+      style={({ pressed }) => ({ minHeight: 64, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', gap: 12, borderTopWidth: border ? 1 : 0, borderTopColor: c.border, opacity: pressed ? 0.6 : 1 })}
+    >
+      <View style={{ flex: 1 }}>
+        <Text variant="bodyStrong">{label}</Text>
+        <Text variant="caption" tone="muted" style={{ marginTop: 4 }}>{sub}</Text>
+      </View>
+      <Ionicons name="chevron-forward" size={20} color={c.textMuted} />
+    </Pressable>
   );
 }
