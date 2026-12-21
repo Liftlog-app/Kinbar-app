@@ -41,7 +41,7 @@ describe('plans', () => {
       { name: 'Peak', weeks: 3 },
       { name: 'Taper', weeks: 1 },
     ]);
-    const lastPeak = p.weeks[9].days.flatMap((d) => d.lifts).find((l) => l.reps === '1');
+    const lastPeak = p.weeks[9].days.flatMap((d) => d.lifts).find((l) => l.reps === '1' && l.n === 'Squat');
     expect(lastPeak.pct).toBe(92.5); // last heavy single, 7-10 days out
   });
 
@@ -160,4 +160,13 @@ test('More → Delete all data asks once, wipes everything and starts setup agai
   expect(store.get().profile.plan).toBeUndefined();
   expect(Object.keys(store.get().sessions)).toHaveLength(0);
   expect(screen.getByTestId('plan-setup')).toBeTruthy();
+});
+
+test('the chart differs per lift: deadlift peaks lower and has no heavy pull in meet week; bench peaks higher', () => {
+  const { topPct } = require('../src/plan/view');
+  const p = buildMeetPlan({ start: TODAY, meet: '2027-02-13', daysPerWeek: 4 });
+  const row = (n) => p.weeks.map((w) => topPct(w, n));
+  expect(row('Squat').slice(7)).toEqual([87.5, 90, 92.5, 85]);
+  expect(row('Bench press').slice(7)).toEqual([90, 92.5, 92.5, 60]); // heavy bench day is Saturday, the meet day
+  expect(row('Deadlift').slice(7)).toEqual([85, 87.5, 90, 60]);
 });

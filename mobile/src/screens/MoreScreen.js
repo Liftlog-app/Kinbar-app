@@ -10,6 +10,7 @@ import { createCoach } from '../coach';
 import { moreModel } from '../home/logic';
 import { MORE_LINKS } from '../navigation/tabs';
 import { tap } from '../device/haptics';
+import Constants from 'expo-constants';
 import { useTabSpace } from '../navigation/GlassTabBar';
 import { resetRestTimer } from '../workout/appRest';
 
@@ -171,9 +172,15 @@ export function MoreScreen({ tab, now = () => Date.now() }) {
 
         <View style={{ alignItems: 'center', marginTop: t.space.xl, gap: t.space.sm, opacity: 0.6 }}>
           <Feather size={20} color={t.colors.textMuted} />
-          <Text variant="label" tone="muted">Kinbar V2 · test build</Text>
+          <Text variant="label" tone="muted" testID="build-label">{buildLabel()}</Text>
         </View>
       </ScrollView>
     </View>
   );
+}
+
+// "Kinbar V2 · build 7" on phones built by CI, so a tester can tell builds apart.
+export function buildLabel() {
+  const n = Constants.expoConfig && Constants.expoConfig.extra && Constants.expoConfig.extra.buildN;
+  return n ? `Kinbar V2 · build ${n}` : 'Kinbar V2 · test build';
 }

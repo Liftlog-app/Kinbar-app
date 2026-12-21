@@ -64,6 +64,13 @@ jobs:
 
       - run: npm ci --no-audit --no-fund
 
+      - name: Work out the build number (Kinbar V2 build N)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          LAST=$(gh api --paginate "repos/${{ github.repository }}/releases?per_page=100" --jq '.[].tag_name' | sed -n 's/^kinbar-v2-\([0-9][0-9]*\)$/\1/p' | sort -n | tail -1)
+          echo "KINBAR_V2_N=$(( ${LAST:-0} + 1 ))" >> "$GITHUB_ENV"
+
       - name: Generate the Android project
         env:
           CI: "1"
@@ -83,9 +90,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          LAST=$(gh api --paginate "repos/${{ github.repository }}/releases?per_page=100" --jq '.[].tag_name' | sed -n 's/^kinbar-v2-\([0-9][0-9]*\)$/\1/p' | sort -n | tail -1)
-          LAST=${LAST:-0}
-          N=$((LAST + 1))
+          N=$KINBAR_V2_N
           cp android/app/build/outputs/apk/release/app-release.apk "Kinbar-V2-build-$N.apk"
           gh release create "kinbar-v2-$N" "Kinbar-V2-build-$N.apk" \
             --target "${{ github.sha }}" \
