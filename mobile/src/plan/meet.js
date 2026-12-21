@@ -166,11 +166,21 @@ export const OFF_BLOCKS = [
   ['str', 4],
   ['test', 3],
 ];
+// End block early (wireframes 36 → 14): o.next = { k, at } starts the blocks over from block k
+// at plan week index at; the weeks before it stay as they were.
 export function buildBlockPlan(o, { from = 0, keep = [] } = {}) {
   const opts = optsOf(o);
   const m0 = mondayOf(o.start);
   const weeks = [];
-  for (const [k, n] of OFF_BLOCKS) {
+  const nx = o.next && OFF_BLOCKS.some(([k]) => k === o.next.k) ? o.next : null;
+  let order = OFF_BLOCKS;
+  if (nx) {
+    const i = OFF_BLOCKS.findIndex(([k]) => k === nx.k);
+    order = [...OFF_BLOCKS.slice(i), ...OFF_BLOCKS.slice(0, i)];
+    const base = buildBlockPlan({ ...o, next: null }, { from, keep }).weeks;
+    for (let i2 = 0; i2 < nx.at; i2++) weeks.push(i2 < from && keep[i2] ? copy(keep[i2]) : base[i2]);
+  }
+  for (const [k, n] of order) {
     for (let wi = 0; wi < n; wi++) {
       if (weeks.length < from && keep[weeks.length]) {
         weeks.push(copy(keep[weeks.length]));

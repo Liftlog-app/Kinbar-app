@@ -12,12 +12,14 @@ import { COMP_CHOICES, DOW, LENGTHS, fmtDay, setMeetDay, setupPatch, shiftMeet }
 import { DEFAULT_COMP } from './meet';
 import { weeksOut } from './rules';
 import { PlanScreen } from './PlanScreen';
-import { changePatch, defaultMeet, movePreview, switchModel } from './settings';
+import { blockNow, changePatch, defaultMeet, movePreview, nextBlockModel, switchModel } from './settings';
+import { bentoModel } from '../home/bento';
 import { resumePlanPatch } from '../program/plans';
 import { AttemptsScreen, ResultsScreen } from '../meet/MeetScreens';
 
 // Kinbar's plan and the pages off it: Meet / Block plan (08 / 32) → ⚙ Plan settings (26 / 36)
-// → Move date (09) or Add a meet; title ⌄ → Your programs sheet (34).
+// → Move date (09) or Add a meet, or (off-season) End block early → Next block (14);
+// title ⌄ → Your programs sheet (34).
 export function PlanFlow({ coach, store, today, onBack, onDay }) {
   const nav = useNavigation();
   const [page, setPage] = useState('plan');
@@ -27,7 +29,22 @@ export function PlanFlow({ coach, store, today, onBack, onDay }) {
   const put = (patch) => store.putProfile(patch);
 
   let body;
-  if (page === 'settings') body = <PlanSettings coach={coach} today={today} onBack={() => setPage('plan')} onMove={() => setPage('move')} onChange={(ch) => put(changePatch(coach, ch, today))} />;
+  if (page === 'settings') body = <PlanSettings coach={coach} today={today} onBack={() => setPage('plan')} onMove={() => setPage('move')} onEnd={() => setPage('next')} onChange={(ch) => put(changePatch(coach, ch, today))} />;
+  else if (page === 'next') {
+    body = (
+      <NextBlock
+        coach={coach}
+        today={today}
+        onBack={() => setPage('settings')}
+        onPrograms={() => setSheet(true)}
+        onMeet={() => setPage('move')}
+        onStart={async (k) => {
+          await put(changePatch(coach, { next: k }, today));
+          setPage('plan');
+        }}
+      />
+    );
+  }
   else if (page === 'move') {
     body = (
       <MoveDate
@@ -135,7 +152,7 @@ const LIFT_ROWS = [['Squat', 'squat'], ['Bench', 'bench'], ['Deadlift', 'dl']];
 
 // Plan settings (26 meet / 36 off-season): days, session length, comp style, meet date.
 // Taps apply at once; the weeks left reshape, done weeks stay.
-function PlanSettings({ coach, today, onBack, onMove, onChange }) {
+function PlanSettings({ coach, today, onBack, onMove, onEnd, onChange }) {
   const t = useTheme();
   const c = t.colors;
   const pr = coach.__data().profile || {};
@@ -179,9 +196,83 @@ function PlanSettings({ coach, today, onBack, onMove, onChange }) {
           <Text variant="caption" tone="muted" testID="ps-meet-value">{meet ? `${fmtDay(s.meet)} · Move ›` : 'Peak for a date ›'}</Text>
         </View>
       </Card>
+      {meet ? null : <EndRow spec={s} today={today} onPress={onEnd} />}
       <Text variant="caption" tone="muted" style={{ paddingHorizontal: 8 }}>
         {meet ? 'Changing days or the meet date reshapes the weeks left. Weeks done stay as they are.' : 'Changing days reshapes the weeks left. Weeks done stay as they are.'}
       </Text>
+    </Page>
+  );
+}
+
+function EndRow({ spec, today, onPress }) {
+  const b = blockNow(spec, today);
+  return (
+    <Card onPress={onPress} testID="ps-end" accessibilityLabel="End block early">
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+        <Text variant="body">End block early</Text>
+        <Text variant="caption" tone="muted" testID="ps-end-value">{`${b.name} · week ${b.week} of ${b.of} ›`}</Text>
+      </View>
+    </Card>
+  );
+}
+
+// Next block (14): pick the block that starts this week. Done weeks stay; weights come from
+// today's maxes. Or run one of your programs, or set a meet date instead.
+function NextBlock({ coach, today, onBack, onPrograms, onMeet, onStart }) {
+  const t = useTheme();
+  const c = t.colors;
+  const pr = coach.__data().profile || {};
+  const unit = coach.unit();
+  let up = null;
+  try {
+    const b = bentoModel(coach);
+    const seed = ['Squat', 'Bench', 'Deadlift'].reduce((a, k) => a + (+((pr.maxes || {})[k]) || 0), 0);
+    if (b.total && seed) up = Math.round((b.total - seed) * 2) / 2;
+  } catch (e) {
+    up = null;
+  }
+  const m = nextBlockModel(pr.plan, today, up ? `${up} ${unit}` : null);
+  const [pick, setPick] = useState(m.suggested);
+  const chosen = m.options.find((o) => o.k === pick);
+  return (
+    <Page
+      back="Plan settings"
+      onBack={onBack}
+      title="Pick your next block"
+      testID="next-page"
+      footer={<GoButton label={`Start ${chosen.name} block`} icon={null} size="lg" onPress={() => onStart(pick)} testID="nb-start" />}
+    >
+      <View style={{ gap: 4 }}>
+        <Text variant="label" tone="muted">{`Off-season · ${m.now.name}`}</Text>
+        <Text variant="body" tone="muted" testID="nb-line">{m.line}</Text>
+      </View>
+      {m.options.map((o) => {
+        const on = o.k === pick;
+        return (
+          <Card key={o.k} onPress={() => setPick(o.k)} testID={`nb-opt-${o.k}`} accessibilityLabel={`${o.name}${on ? ', selected' : ''}`} style={on ? { borderWidth: 2, borderColor: c.text } : { borderWidth: 2, borderColor: 'transparent' }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+              <View style={{ width: 20, height: 20, borderRadius: 10, borderWidth: on ? 6 : 2, borderColor: on ? c.text : '#444' }} />
+              <View style={{ flex: 1 }}>
+                <Text variant="bodyStrong">{`${o.name} · ${o.weeks} wk`}</Text>
+                <Text variant="caption" tone="muted" style={{ marginTop: 4 }}>{o.line}</Text>
+              </View>
+              {o.k === m.suggested ? <Pill>Suggested</Pill> : null}
+            </View>
+          </Card>
+        );
+      })}
+      <Card>
+        <Pressable onPress={onPrograms} accessibilityRole="button" testID="nb-programs" style={{ minHeight: 44, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+          <Text variant="body">Run one of your programs</Text>
+          <Text variant="caption" tone="muted">Your programs ›</Text>
+        </Pressable>
+        <View style={{ height: 1, backgroundColor: c.border, marginVertical: 4 }} />
+        <Pressable onPress={onMeet} accessibilityRole="button" testID="nb-meet" style={{ minHeight: 44, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+          <Text variant="body">Or set a meet date</Text>
+          <Text variant="caption" tone="muted">Add meet ›</Text>
+        </Pressable>
+      </Card>
+      <Text variant="caption" tone="muted" style={{ paddingHorizontal: 8 }}>Weeks you've done stay. The new block starts this week from today's maxes.</Text>
     </Page>
   );
 }
