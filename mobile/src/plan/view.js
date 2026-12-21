@@ -11,7 +11,7 @@ const dowOf = (iso) => DOW[(new Date(iso + 'T00:00:00Z').getUTCDay() + 6) % 7];
 // recipe before it in prev and the week the change took effect in from: weeks before that are
 // rebuilt from prev, so the weeks you've done stay as they were.
 export function buildSpec(s) {
-  const o = { start: s.start, daysPerWeek: s.daysPerWeek, comp: s.comp, len: s.len };
+  const o = { start: s.start, daysPerWeek: s.daysPerWeek, comp: s.comp, len: s.len, next: s.next };
   const keep = s.prev && s.from > 0 ? { from: s.from, keep: buildSpec(s.prev).weeks } : {};
   return s.kind === 'meet' ? buildMeetPlan({ ...o, meet: s.meet }, keep) : buildBlockPlan(o, keep);
 }

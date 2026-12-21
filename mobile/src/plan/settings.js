@@ -2,12 +2,12 @@
 // (renders bento-home/new-layouts.png: plansettings, rebuild). Every change rebuilds the weeks
 // left from this week on; weeks before it stay as they were (rules.doneWeeksKept). The coach's
 // week count (program.w0) is kept, so you stay in the same plan week.
-import { blockRuns, toProgram } from './meet';
+import { BLOCK_NAMES, OFF_BLOCKS, blockRuns, toProgram } from './meet';
 import { addDays, mondayOf, weeksOut } from './rules';
 import { buildSpec } from './view';
 import { pausedPlans, plansModel } from '../program/plans';
 
-const RECIPE = ['kind', 'start', 'meet', 'daysPerWeek', 'comp', 'len'];
+const RECIPE = ['kind', 'start', 'meet', 'daysPerWeek', 'comp', 'len', 'next'];
 const recipe = (s) => Object.fromEntries(RECIPE.filter((k) => s[k] != null).map((k) => [k, s[k]]));
 
 // The plan week index changes take effect from (this week), or -1 once the plan has run out
@@ -18,11 +18,14 @@ export function changeFrom(spec, today) {
   return raw > N ? -1 : Math.max(0, raw - 1);
 }
 
-// The new recipe for a change ({ meet }, { daysPerWeek }, { len }, { comp }, { kind:'meet', meet }).
+// The new recipe for a change ({ meet }, { daysPerWeek }, { len }, { comp }, { kind:'meet', meet },
+// or End block early's { next: blockKey }: the blocks start over from that block this week).
 export function changedSpec(spec, change, today) {
   const from = changeFrom(spec, today);
   const base = { ...recipe(spec), ...change };
   if (base.kind !== 'meet') delete base.meet;
+  if (change.next) base.next = { k: change.next, at: Math.max(0, from) };
+  else if (base.kind === 'meet' || from < 0) delete base.next;
   if (from < 0) return { ...base, start: today };
   if (from === 0) return base;
   return { ...base, prev: spec, from };
@@ -81,6 +84,37 @@ export function changeLines(before, after, from) {
   if (from === 1) out.push("Week 1 you've done stays as it is.");
   else if (from > 1) out.push(`Weeks 1–${from} you've done stay as they are.`);
   return out;
+}
+
+// End block early (36) → Next block (14): the block you're in, how far you got, the three
+// off-season blocks with the one after yours suggested, and the total gained so far.
+const BLOCK_LINES = {
+  hyp: 'More sets, lighter. Build muscle and work capacity.',
+  str: 'Heavier triples and doubles.',
+  test: 'Singles, then test your maxes in the gym.',
+};
+export function blockNow(spec, today) {
+  const plan = buildSpec(spec);
+  const N = plan.weeks.length;
+  const cur = (Math.max(1, weeksOut(spec.start, today)) - 1) % N;
+  let i = cur;
+  while (i > 0 && plan.weeks[i - 1].block === plan.weeks[cur].block) i--;
+  let j = cur;
+  while (j < N - 1 && plan.weeks[j + 1].block === plan.weeks[cur].block) j++;
+  const name = plan.weeks[cur].block;
+  const k = (Object.entries(BLOCK_NAMES).find(([key, v]) => v === name && OFF_BLOCKS.some(([b]) => b === key)) || [])[0] || null;
+  return { name, k, week: cur - i + 1, of: j - i + 1 };
+}
+export function nextBlockModel(spec, today, totalUp) {
+  const now = blockNow(spec, today);
+  const at = OFF_BLOCKS.findIndex(([k]) => k === now.k);
+  const suggested = OFF_BLOCKS[(at + 1) % OFF_BLOCKS.length][0];
+  return {
+    now,
+    line: `Ends at week ${now.week} of ${now.of}.${totalUp ? ` Total up ${totalUp > 0 ? '+' : ''}${totalUp} so far.` : ''}`,
+    suggested,
+    options: OFF_BLOCKS.map(([k, n]) => ({ k, name: BLOCK_NAMES[k], weeks: n, line: BLOCK_LINES[k] })),
+  };
 }
 
 // Add a meet to an off-season plan: a Saturday about 11 weeks out.

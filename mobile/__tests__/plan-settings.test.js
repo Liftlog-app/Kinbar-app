@@ -149,3 +149,51 @@ test('⌄ opens Your programs: Kinbar\'s plan running, create or rebuild', async
   await fireEvent.press(screen.getByTestId('switch-rebuild'));
   expect(screen.getByTestId('plan-setup')).toBeTruthy();
 });
+
+describe('End block early → Next block (36 → 14)', () => {
+  const { nextBlockModel } = require('../src/plan/settings');
+  const WEEK8 = '2027-01-20'; // Strength week 3 of 4
+
+  test('in Strength week 3: Peak & test is suggested; starting it keeps weeks 1-7 and runs Peak & test from week 8', () => {
+    const p = started('off');
+    const m = nextBlockModel(p.plan, WEEK8, null);
+    expect(m.now).toMatchObject({ name: 'Strength', k: 'str', week: 3, of: 4 });
+    expect(m.line).toBe('Ends at week 3 of 4.');
+    expect(m.suggested).toBe('test');
+    const spec = changedSpec(p.plan, { next: 'test' }, WEEK8);
+    expect(spec.next).toEqual({ k: 'test', at: 7 });
+    const before = buildSpec(p.plan);
+    const after = buildSpec(spec);
+    expect(after.weeks.slice(0, 7)).toEqual(before.weeks.slice(0, 7));
+    expect(after.weeks.slice(7).map((w) => w.block)).toEqual([...Array(3).fill('Peak & test'), ...Array(5).fill('Hypertrophy'), ...Array(4).fill('Strength')]);
+    expect(after.weeks.map((w) => w.n)).toEqual(after.weeks.map((_, i) => i + 1));
+  });
+
+  test('a later change keeps the new block order', () => {
+    const p = started('off');
+    const spec = changedSpec(p.plan, { next: 'hyp' }, WEEK8);
+    const later = changedSpec(spec, { daysPerWeek: 3 }, '2027-02-03'); // week 10
+    const a = buildSpec(spec);
+    const b = buildSpec(later);
+    expect(b.weeks.slice(0, 9)).toEqual(a.weeks.slice(0, 9));
+    expect(b.weeks.map((w) => w.block)).toEqual(a.weeks.map((w) => w.block));
+    expect(b.weeks[9].days).toHaveLength(3);
+    // adding a meet drops the off-season block order
+    expect(changedSpec(spec, { kind: 'meet', meet: '2027-05-01' }, WEEK8).next).toBeUndefined();
+  });
+});
+
+test('off-season ⚙ → End block early → pick Hypertrophy → Start: the plan runs it from this week', async () => {
+  jest.setSystemTime(new Date(2027, 0, 20, 18).getTime());
+  const store = await openPlan(started('off'));
+  await fireEvent.press(screen.getByTestId('plan-settings'));
+  expect(screen.getByTestId('ps-end-value').props.children).toBe('Strength · week 3 of 4 ›');
+  await fireEvent.press(screen.getByTestId('ps-end'));
+  expect(screen.getByTestId('nb-start')).toBeTruthy();
+  expect(screen.getByText('Start Peak & test block')).toBeTruthy();
+  await fireEvent.press(screen.getByTestId('nb-opt-hyp'));
+  await fireEvent.press(screen.getByTestId('nb-start'));
+  expect(store.get().profile.plan.next).toEqual({ k: 'hyp', at: 7 });
+  expect(buildSpec(store.get().profile.plan).weeks[7].block).toBe('Hypertrophy');
+  expect(screen.queryByTestId('next-page')).toBeNull();
+});
