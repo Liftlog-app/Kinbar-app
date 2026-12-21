@@ -18,6 +18,7 @@
 // (the HTML app's code, older builds) still sees a valid program. Nothing is renamed or removed.
 
 import { editProgram } from './logic';
+import { sessionBest, steadyMax } from '../coach/maxes';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const copy = (o) => JSON.parse(JSON.stringify(o));
@@ -153,15 +154,31 @@ export function seedMax(coach, name) {
   return (key && +m[key]) || 0;
 }
 
+// The max a plan's % sets are taken from (Kinbar's plans, Nheil 2026-12-21: a light 6-rep
+// set logged without an RPE used to count as a max effort and cut the rest of the day's
+// weights). It starts from the setup max and moves like the steady max (maxes.js: 1-6 reps
+// at RPE 7+, at most 2.5 % a session), counting only sets with an RPE logged and only
+// sessions before today, so weights never shift in the middle of a workout.
+export function planMax(coach, name) {
+  const seed = seedMax(coach, name);
+  if (!seed) return bestMax(coach, name);
+  const today = coach.iso(coach.today());
+  const ss = Object.values(coach.__data().sessions || {})
+    .filter((d) => d && !d.live && d.date < today && d.ex && (d.ex[name] || []).length)
+    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : (a.updated || 0) - (b.updated || 0)));
+  const bests = ss.slice(-6).map((d) => sessionBest(d.ex[name].filter((x) => +x.e > 0)));
+  return steadyMax([seed, ...bests]);
+}
+
 // { w, why } for exercises whose rule sets the weight, else null (Kinbar coach / RPE).
 export function ruleWeight(coach, x, last) {
   const u = coach.unit();
   if (x.pct > 0) {
     // Kinbar's plans (src/plan/meet.js): a variation's % is of its comp lift (base), and
     // before any logged sets the max is the one given in setup (profile.maxes).
-    const m = bestMax(coach, x.base || x.n) || seedMax(coach, x.base || x.n);
+    const m = planMax(coach, x.base || x.n);
     if (!m) return null;
-    return { w: coach.roundW((m * x.pct) / 100, x.n), why: `${x.pct}% of your best estimated max (${Math.round(m)} ${u})` };
+    return { w: coach.roundW((m * x.pct) / 100, x.n), why: `${x.pct}% of your ${seedMax(coach, x.base || x.n) ? '' : 'best '}estimated max (${Math.round(m)} ${u})` };
   }
   const top = last && last.sets && last.sets.length ? Math.max(...last.sets.map((s) => +s.w || 0)) : 0;
   if (!top) return null;

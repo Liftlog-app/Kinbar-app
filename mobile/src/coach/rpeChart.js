@@ -40,3 +40,19 @@ export function e1(w, reps, rpe) {
 
 // The weight for `reps` at `rpe` from an estimated max (before rounding to plates).
 export const weightFor = (est, reps, rpe) => (+reps >= 1 ? est * pctOfMax(reps, rpe) : null);
+
+// The other way round: the RPE a set of `reps` at `pct` % of max should feel like, to the
+// nearest half point (6–10). The grey RPE hint for a plan's %-based sets.
+export function rpeAt(pct, reps) {
+  if (!(+pct > 0) || !(+reps >= 1)) return null;
+  let best = 10;
+  let gap = Infinity;
+  for (let e = 10; e >= 6; e -= 0.5) {
+    const d = Math.abs(pctOfMax(reps, e) * 100 - +pct);
+    if (d < gap) {
+      gap = d;
+      best = e;
+    }
+  }
+  return best;
+}

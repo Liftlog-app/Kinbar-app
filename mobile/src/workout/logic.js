@@ -7,7 +7,7 @@ import { planWeek } from '../program/plans';
 // coaching maths they call (suggest, phWeights, sessionDoc, ...) is the copied core.
 
 import { ruleWeight } from '../program/builder';
-import { weightFor } from '../coach/rpeChart';
+import { rpeAt, weightFor } from '../coach/rpeChart';
 
 // One exercise card. draft: what the lifter typed for this exercise ([{w, r, e}] strings),
 // extra: sets added with "+ Add set". Mirrors renderToday: S5 sets and suggestions, S7
@@ -52,7 +52,7 @@ export function cardModel(coach, x0, i, id, saved, draft = [], extra = 0, opts =
       e: String(val(k, 'e')),
       phW: ph[k] === '' || ph[k] == null ? '' : String(ph[k]),
       phR: isB ? 'max' : coach.repsFor(x, k) ? String(coach.repsFor(x, k)) : '',
-      phE: reps0 ? String(coach.rpeFor(x)) : '',
+      phE: reps0 ? String((x.pct && rpeAt(x.pct, coach.repsFor(x, k) || reps0)) || coach.rpeFor(x)) : '',
       done: val(k, 'r') !== '' && +val(k, 'r') > 0,
     });
   }
@@ -67,6 +67,8 @@ export function cardModel(coach, x0, i, id, saved, draft = [], extra = 0, opts =
       : reps0 && sg
       ? { w: sg.w(0), reps: reps0, multi: String(x.reps).includes(','), plates: coach.isBarbell(x.n) ? coach.plateText(sg.w(0)) : '' }
       : null,
+    // A plan's set weight (a % of max): a logged set is checked against it, not last time.
+    planned: !!rule,
     needsFirstSet: !!reps0 && !sg && !rule,
     ghostLabel: g ? g.lab : '',
     // Warm-ups only before the first work set is logged (and not on a deload), as in the HTML app.
