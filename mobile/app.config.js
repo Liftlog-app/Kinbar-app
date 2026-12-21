@@ -3,12 +3,15 @@
 // (com.nheil.liftlog) instead of updating over them. It starts with its own empty data.
 // CI sets KINBAR_BUILD to the run number so each dev APK has a higher versionCode.
 const build = parseInt(process.env.KINBAR_BUILD || '1', 10);
+// CI also sets KINBAR_V2_N, the "Kinbar V2 build N" number, shown at the bottom of More.
+const buildN = process.env.KINBAR_V2_N || null;
 
 module.exports = {
   expo: {
     name: 'Kinbar V2',
     slug: 'kinbar',
     version: '0.1.0',
+    extra: { buildN },
     orientation: 'portrait',
     icon: './assets/icon.png',
     userInterfaceStyle: 'dark',

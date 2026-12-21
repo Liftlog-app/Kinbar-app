@@ -69,10 +69,29 @@ export const accCount = (len) => (len >= 90 ? 3 : len >= 75 ? 2 : 1);
 
 export const dayTemplates = (daysPerWeek) => DAY_SETS[Math.min(6, Math.max(3, daysPerWeek || 4))];
 
+// Per lift (Nheil 2026-12-20: the Squat / Bench / Deadlift chart should differ a little):
+// deadlift takes longest to recover, so its heavy work sits 2.5 % lower from Strength on, its
+// last heavy single is 90 % (10-14 days out on most layouts) and meet week has no heavy pull;
+// bench recovers fastest, so it peaks 2.5 % higher and practises a heavier opener.
+function forLift(lift, kind, role, p) {
+  if (!p || role !== 'heavy') return p;
+  const [sets, reps, pct] = p;
+  if (lift === 'dl') {
+    if (kind === 'taper') return PRESC.taper.light();
+    if (kind === 'last') return [2, '1', 90];
+    if (kind === 'str' || kind === 'peak') return [sets, reps, pct - 2.5];
+  }
+  if (lift === 'bench') {
+    if (kind === 'taper') return [1, '1', 87.5];
+    if (kind === 'peak') return [sets, reps, Math.min(pct + 2.5, 92.5)];
+  }
+  return p;
+}
+
 function dayLifts(tpl, kind, wi, { comp, len, deload }) {
   const out = [];
   for (const [lift, role] of tpl[3]) {
-    const p = PRESC[kind][role](wi);
+    const p = forLift(lift, kind, role, PRESC[kind][role](wi));
     if (!p) continue;
     let [sets, reps, pct] = p;
     if (deload) {
