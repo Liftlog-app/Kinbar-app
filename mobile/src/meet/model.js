@@ -123,3 +123,20 @@ export function resultPatch(pr, unit, meet, lifts) {
   const meets = [entry, ...(pr.meets || []).filter((x) => x.date !== meet.date)];
   return { meets, maxes, maxSrc: 'tested' };
 }
+
+// ---------- after the meet ----------
+
+// One saved meet for Home (homepost) and More → Meets: total, PR against the meets before it,
+// good count, best lifts and scores.
+export function meetSummary(pr, x) {
+  const older = (pr.meets || []).filter((m) => m.date < x.date);
+  const r = resultModel({ ...pr, bw: x.bw || pr.bw, meets: older }, x.unit, x.lifts || {});
+  return { date: x.date, name: x.name || 'Meet', unit: x.unit, ...r };
+}
+
+// Home shows the last meet for 4 weeks after it.
+export function recentMeet(pr, today) {
+  const x = (pr.meets || [])[0];
+  if (!x || !x.date || x.date > today || addDays(x.date, 28) < today) return null;
+  return meetSummary(pr, x);
+}
