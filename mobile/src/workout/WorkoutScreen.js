@@ -23,7 +23,7 @@ import { getRestTimer } from './appRest';
 import { closeFocus, countdownPlayed, focusNow, lockPager, openFocus, openProgramView, setFocusProgress, useFocus, useWorkoutDayRequest } from './nav';
 import { isRoutineKey, keepRoutine, lastDone, listRoutines, removeRoutine, renameLift, routineFor, routineKey, whenText } from '../routines/logic';
 import { RoutinePage, WorkoutHome } from '../routines/WorkoutHome';
-import { PlanScreen } from '../plan/PlanScreen';
+import { PlanFlow } from '../plan/PlanFlow';
 import { planOf } from '../plan/view';
 import { restView, useRestState } from './rest';
 import { RestBar } from './RestBar';
@@ -78,7 +78,7 @@ export function WorkoutScreen({ now = () => Date.now(), restTimer }) {
   const back = () => setMode(null);
 
   // Meet plan (08) / Block plan (32): from "Your plan" when Kinbar made the plan in setup.
-  if (mode && mode.plan) return <PlanScreen coach={coach} today={todayIso} onBack={back} onDay={(k) => open(k)} />;
+  if (mode && mode.plan && planOf(data.profile)) return <PlanFlow coach={coach} store={store} today={todayIso} onBack={back} onDay={(k) => open(k)} />;
   if (mode && mode.routine) {
     return (
       <RoutinePage

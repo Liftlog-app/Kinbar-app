@@ -9,6 +9,7 @@
 //   program.ease  an app week that runs lighter ("Ease back in")
 //   plans: [{ pid, name, program, swaps, wk, at }]  paused plans, newest first
 import { isBuilder } from './builder';
+import { weeksOut } from '../plan/rules';
 
 const MAX_PAUSED = 12;
 const copy = (x) => JSON.parse(JSON.stringify(x));
@@ -98,6 +99,9 @@ export function resumePlanPatch(coach, pid, { fresh = false, ease = false } = {}
   const W = startW(coach);
   const q = copy(x.program);
   q.w0 = W - (fresh ? 0 : Math.max(1, +x.wk || 1) - 1);
+  // Kinbar's plan follows the calendar (weeks to the meet), not where you left it.
+  const spec = (coach.__data().profile || {}).plan;
+  if (q.kinbar && spec && spec.start) q.w0 = W - Math.max(0, weeksOut(spec.start, coach.iso(coach.today())) - 1);
   q.t0 = coach.iso(coach.today());
   if (ease) q.ease = W;
   else delete q.ease;
