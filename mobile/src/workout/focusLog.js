@@ -41,6 +41,34 @@ export function vsLast(last, k, w, r, unit) {
   return { text: 'Same as last time', tone: 'same' };
 }
 
+// A plan set (its weight is a % of max) against what the plan asked for: "On target",
+// "▲ 1 rep over target", "▼ 2.5 kg under target". Under target is the only red.
+export function vsTarget(row, w, r, unit) {
+  const tw = +row.phW;
+  const tr = +row.phR;
+  if (!(tw > 0) || !(tr > 0)) return null;
+  const dw = +(+w - tw).toFixed(2);
+  const dr = +r - tr;
+  const reps = (n) => `${n} rep${n === 1 ? '' : 's'}`;
+  const under = [dw < 0 ? `${-dw} ${unit}` : null, dr < 0 ? reps(-dr) : null].filter(Boolean);
+  if (under.length) return { text: `▼ ${under.join(', ')} under target`, tone: 'drop' };
+  const over = [dw > 0 ? `${dw} ${unit}` : null, dr > 0 ? reps(dr) : null].filter(Boolean);
+  if (over.length) return { text: `▲ ${over.join(', ')} over target`, tone: 'gain' };
+  return { text: 'On target', tone: 'same' };
+}
+
+// Last time for a plan day: the last time you did this same day (Day C against last Day C),
+// since a plan's days differ on purpose (a light squat day after a heavy one isn't a drop).
+export function lastSameDay(sessions, dayK, name, exceptId, beforeDate) {
+  let best = null;
+  for (const [sid, d] of Object.entries(sessions || {})) {
+    if (sid === exceptId || !d || d.live || d.s !== dayK || !d.ex || !(d.ex[name] || []).length) continue;
+    if (beforeDate && d.date > beforeDate) continue;
+    if (!best || d.date > best.date || (d.date === best.date && (d.updated || 0) > (best.updated || 0))) best = d;
+  }
+  return best ? { date: best.date, sets: best.ex[name] } : null;
+}
+
 // The best est. 1RM for a lift in every other workout up to today.
 function oldBest(coach, data, name, id, todayIso) {
   let b = 0;

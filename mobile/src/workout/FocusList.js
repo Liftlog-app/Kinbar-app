@@ -88,7 +88,7 @@ export function FocusList({ cards, selOf, valOf, unit, lastFor, edit, onEdit, on
                   {FIELDS.map((f) => {
                     const on = editing === f;
                     const val = v[f] !== '' && v[f] != null ? String(v[f]) : '';
-                    const hint = f === 'w' ? row.phW : f === 'r' ? row.phR : row.phE;
+                    const hint = f === 'w' ? row.phW : f === 'r' ? row.phR : row.done ? '' : row.phE;
                     return (
                       <Pressable
                         key={f}
@@ -102,7 +102,7 @@ export function FocusList({ cards, selOf, valOf, unit, lastFor, edit, onEdit, on
                         style={{ flex: 1, minHeight: 36, alignItems: 'flex-end', justifyContent: 'center' }}
                       >
                         <View style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, borderWidth: on ? 1.5 : 0, borderColor: c.accent, marginRight: -8 }}>
-                          <Text variant="bodyStrong" style={{ color: val ? (row.done || now || on ? c.text : c.textSoft) : c.textMuted }}>{val || (f === 'e' ? '—' : hint || '—')}</Text>
+                          <Text variant="bodyStrong" style={{ color: val ? (row.done || now || on ? c.text : c.textSoft) : c.textMuted }}>{val || hint || '—'}</Text>
                         </View>
                       </Pressable>
                     );

@@ -29,7 +29,7 @@ import { restView, useRestState } from './rest';
 import { RestBar } from './RestBar';
 import { LiftDone, LoggedCard, SetChips, SetLogger } from './FocusPage';
 import { FocusList, KeyPad, keyInto, stepField } from './FocusList';
-import { finishModel, liftSummary, nextSet, prefill, setBest, vsLast, weightStep } from './focusLog';
+import { finishModel, lastSameDay, liftSummary, nextSet, prefill, setBest, vsLast, vsTarget, weightStep } from './focusLog';
 import { FinishView } from './FinishView';
 import { endWeekPatch, reopenWeekPatch } from '../home/logic';
 
@@ -810,6 +810,11 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
   const [sel, setSel] = useState({}); // lift name -> set picked with a chip
   const [pend, setPend] = useState({}); // "<session>|<lift>|<set>" -> { w, r }
   const [logged, setLogged] = useState(null); // { n, k, w, r, e, best, vs }: the card after Log set
+  // Last time: on Kinbar's plan, the last time you did this same day (its days differ on purpose).
+  const lastOf = (n) => {
+    const p = coach.prog() || {};
+    return p.kinbar ? lastSameDay(coach.__data().sessions, coach.__view().k, n, id, todayIso) : coach.lastFor(n, id, todayIso);
+  };
   const [tableOpen, setTableOpen] = useState({}); // lift name -> set details unfolded
   const [dialHold, setDialHold] = useState(false);
   const [edit, setEdit] = useState(null); // focus list: { i, k, f, fresh } the cell on the keypad
@@ -915,7 +920,7 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
       return nm;
     });
     setSel((m) => ({ ...m, [c.x.n]: undefined }));
-    setLogged({ n: c.x.n, k, w, r: v.r, e: v.e || '', best, vs: vsLast(coach.lastFor(c.x.n, id, todayIso), k, w, v.r, u) });
+    setLogged({ n: c.x.n, k, w, r: v.r, e: v.e || '', best, vs: (c.planned && vsTarget(row, w, v.r, u)) || vsLast(lastOf(c.x.n), k, w, v.r, u) });
   }
   function renderCard(c, n) {
     if (c.skipped) {
@@ -1106,7 +1111,7 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
       selOf={selOf}
       valOf={valOf}
       unit={u}
-      lastFor={(n) => coach.lastFor(n, id, todayIso)}
+      lastFor={lastOf}
       edit={edit}
       onEdit={(e) => {
         flush();
