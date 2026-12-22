@@ -171,7 +171,7 @@ function curPlan(){
   if(sv&&sv.ex){for(const n in sv.ex)if(!P.some(x=>x.n===n||x.orig===n||(x.porig===n&&!sv.ex[x.n])))P.push({n,sets:sv.ex[n].length,reps:'',rpe:null,extra:true})}
   return P;
 }
-const sW=d=>d&&d.pw>0?d.pw:wOf(d.date);
+const sW=d=>__hook('sW',d)===0?0:d&&d.pw>0?d.pw:wOf(d.date);
 const isLogged=d=>!!(d&&d.ex&&Object.keys(d.ex).length);
 const doneThisWeek=(k,W)=>Object.values(S.sessions).find(d=>d.s===k&&sW(d)===W&&isLogged(d));
 function planFor(k,wk){const __p=__hook('planFor',k,wk);if(__p)return __p;const p=prog(),day=p.days.find(d=>d.k===k);if(!day)return [];return p.ppl&&B1[k]?pplPlan(wk,k):p.periodize?periodize(day.ex,wk):day.ex.map(e=>({n:e.n,sets:e.sets,reps:e.reps,rpe:null}))}
@@ -209,7 +209,7 @@ function readyAdj(){const __r=__hook('readyAdj');if(__r!=null)return __r;const v
 const rpeFor=x=>Math.max(5,Math.min(10,(x.rpe||defRpe())+(x.test?0:readyAdj())));
 const rpeFactor=e=>e>=9.5?1.5:e>=9?1.25:e<=7?0.75:1;
 function plateau(name,beforeDate){
-  const ss=Object.values(S.sessions).filter(d=>d.date<beforeDate&&d.ex&&d.ex[name]&&d.ex[name].length).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:(a.updated||0)-(b.updated||0));
+  const ss=Object.values(S.sessions).filter(d=>!__hook('imported',d)&&d.date<beforeDate&&d.ex&&d.ex[name]&&d.ex[name].length).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:(a.updated||0)-(b.updated||0));
   if(ss.length<4)return 0;
   const best=ss.map(d=>bestEst(d.ex[name]));let bi=0;best.forEach((v,j)=>{if(v>=best[bi]*1.005)bi=j});
   return ss.length-1-bi;

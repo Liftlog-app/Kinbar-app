@@ -10,6 +10,7 @@ import { openFocus, openWorkoutDay } from '../workout/nav';
 import { heroModel, weekModel } from './logic';
 import { PainCheck } from '../body/PainCheck';
 import { bentoModel } from './bento';
+import { fmtDay } from '../setup/model';
 import { recentMeet } from '../meet/model';
 import { MeetCard } from '../meet/MeetCards';
 import { useTabSpace } from '../navigation/GlassTabBar';
@@ -20,6 +21,8 @@ import { needsSetup, setupPatch } from '../setup/model';
 // doesn't have). Today's session card with the one lime Start, Est. total with DOTS /
 // IPF GL, the last 30 days, est. maxes + today's readiness, and the Body · pain check row.
 // Gains green, drops red, no change grey.
+const dayMonth = (iso) => fmtDay(iso).split(' ').slice(1).join(' '); // "22 Dec"
+
 export function HomeScreen({ now = () => Date.now() }) {
   const t = useTheme();
   const c = t.colors;
@@ -126,18 +129,18 @@ export function HomeScreen({ now = () => Date.now() }) {
                 <View style={{ marginTop: t.space.md }}>
                   <Num value={b.total != null ? String(b.total) : '—'} unit={b.total != null ? u : null} testID="total" />
                   <Text variant="label" style={{ marginTop: t.space.sm, textTransform: 'none', letterSpacing: 0, color: b.total != null ? deltaColor(t, b.totalDelta) : c.textMuted }} testID="total-delta">
-                    {b.total != null ? `${fmtDelta(b.totalDelta, u)} in 30 days` : 'Log squat, bench and deadlift'}
+                    {b.total != null ? b.since && !b.totalDelta ? 'From your setup maxes' : `${fmtDelta(b.totalDelta, u)} ${b.since ? `since ${dayMonth(b.since)}` : 'in 30 days'}` : 'Log squat, bench and deadlift'}
                   </Text>
                 </View>
               </Card>
               <Card style={{ flex: 1, gap: t.space.md }} testID="scores-card">
                 <View>
                   <Cap>DOTS</Cap>
-                  <Num size="stat" value={b.scores ? String(b.scores.dots) : '—'} delta={b.scores ? b.scores.dotsDelta : null} style={{ marginTop: t.space.xs }} testID="dots" />
+                  <Num size="stat" value={b.scores ? String(b.scores.dots) : '—'} delta={b.scores && b.scores.dotsDelta ? b.scores.dotsDelta : null} style={{ marginTop: t.space.xs }} testID="dots" />
                 </View>
                 <View style={{ borderTopWidth: 1, borderColor: c.border, paddingTop: t.space.md }}>
                   <Cap>IPF GL</Cap>
-                  <Num size="stat" value={b.scores ? String(b.scores.gl) : '—'} delta={b.scores ? b.scores.glDelta : null} style={{ marginTop: t.space.xs }} testID="gl" />
+                  <Num size="stat" value={b.scores ? String(b.scores.gl) : '—'} delta={b.scores && b.scores.glDelta ? b.scores.glDelta : null} style={{ marginTop: t.space.xs }} testID="gl" />
                 </View>
                 {!b.scores ? <Text variant="label" tone="muted" style={{ textTransform: 'none', letterSpacing: 0 }}>Needs your bodyweight</Text> : null}
               </Card>
@@ -188,7 +191,7 @@ export function HomeScreen({ now = () => Date.now() }) {
                       <Text variant="caption">{m.label}</Text>
                       <View style={{ flexDirection: 'row', alignItems: 'baseline' }}>
                         <Text variant="stat">{m.max ? String(m.max) : '—'}</Text>
-                        {m.max ? <Text variant="unit" style={{ color: deltaColor(t, m.delta), marginLeft: 4 }}>{fmtDelta(m.delta)}</Text> : null}
+                        {m.max && m.delta ? <Text variant="unit" style={{ color: deltaColor(t, m.delta), marginLeft: 4 }}>{fmtDelta(m.delta)}</Text> : null}
                       </View>
                     </View>
                   ))}

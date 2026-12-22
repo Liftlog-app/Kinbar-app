@@ -84,6 +84,13 @@ export function PlanSetup({ coach, store, visible, today, onDone, onOwn, onClose
     </>
   );
 
+  // Imported maxes follow the unit. A number you typed yourself stays as typed, since the
+  // switch usually means "I meant lb".
+  const pickUnit = (unit) => {
+    const maxes = { ...a.maxes };
+    if (from) for (const [k, x] of Object.entries(from.m)) if (maxes[k] === String(toUnit(x.v, from.u, a.unit))) maxes[k] = String(toUnit(x.v, from.u, unit));
+    set({ unit, maxes });
+  };
   const LIFTS = [['Squat', 'squat'], ['Bench', 'bench'], ['Deadlift', 'dl']];
   // Under each lift after an import: the set its max came from, or that the file had none.
   const importNote = (label) => {
@@ -103,7 +110,7 @@ export function PlanSetup({ coach, store, visible, today, onDone, onOwn, onClose
       <Text variant="caption" tone="muted">2 of 4</Text>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 4 }}>
         <Text variant="title" testID="setup-question">Your lifts</Text>
-        <Segmented items={[['kg', 'kg'], ['lb', 'lb']]} value={a.unit} onPick={(u) => set({ unit: u })} testIDPrefix="setup-unit-" style={{ width: 120 }} />
+        <Segmented items={[['kg', 'kg'], ['lb', 'lb']]} value={a.unit} onPick={pickUnit} testIDPrefix="setup-unit-" style={{ width: 120 }} />
       </View>
       <Text variant="caption" tone="muted" style={{ marginTop: 4 }}>Best guess is fine. Kinbar corrects it from your sets.</Text>
       <View style={{ gap: L.between, marginTop: L.edge }}>

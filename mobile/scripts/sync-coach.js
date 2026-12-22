@@ -86,6 +86,11 @@ const HOOKS = [
   // rough day (src/coach/today.js) change today's lifts by their own rules. null = HTML app.
   ['  if(x.extra||painOver[key])return x;', "  if(x.extra||painOver[key])return x;const __q=__hook('pain',x);if(__q)return __q;"],
   ['function readyAdj(){', "function readyAdj(){const __r=__hook('readyAdj');if(__r!=null)return __r;"],
+  // Kinbar (2026-12-22): weeks start at 1, so every workout from before the start date
+  // (205 imported ones) counted as week 1. They get week 0. null = HTML app.
+  ['const sW=d=>', "const sW=d=>__hook('sW',d)===0?0:"],
+  // Kinbar (2026-12-22): "Stalled for N workouts" counts only workouts logged in Kinbar.
+  ['function plateau(name,beforeDate){\n  const ss=Object.values(S.sessions).filter(d=>', "function plateau(name,beforeDate){\n  const ss=Object.values(S.sessions).filter(d=>!__hook('imported',d)&&"],
 ];
 function hook(code) {
   for (const [from, to] of HOOKS) {

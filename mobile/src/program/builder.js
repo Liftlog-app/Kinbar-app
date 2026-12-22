@@ -161,20 +161,23 @@ export function seedMax(coach, name) {
 // it alone, and only sessions before today, so weights never shift during a workout.
 // Every session since that max was given counts: reading just the last few would lose the
 // progress made before them.
-export function planMax(coach, name, todaySets, lite) {
+// Workouts imported from another app don't count here: importing in the middle of a plan
+// leaves its weights alone until you choose "Use these maxes". upTo: the max as it stood
+// after that day (Home), instead of before today.
+export function planMax(coach, name, todaySets, lite, upTo) {
   const seed = seedMax(coach, name);
   if (!seed) return bestMax(coach, name);
   const today = coach.iso(coach.today());
   const since = maxSince(coach.__data().profile || {});
   const ss = Object.values(coach.__data().sessions || {})
-    .filter((d) => d && !d.live && d.date < today && d.date >= since && d.ex && (d.ex[name] || []).length)
+    .filter((d) => d && !d.live && !d.src && (upTo ? d.date <= upTo : d.date < today) && d.date >= since && d.ex && (d.ex[name] || []).length)
     .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : (a.updated || 0) - (b.updated || 0)));
   const best = (sets) => sessionBest((sets || []).filter((x) => +x.e > 0 && counts(x)));
   return steadyMax([seed, ...ss.map((d) => liteBest(d, name, best(d.ex[name]))), lite ? { v: best(todaySets), lite: true } : best(todaySets)]);
 }
 
 // The day the setup max was given: profile.maxAt, else the first start of this plan.
-function maxSince(pr) {
+export function maxSince(pr) {
   if (pr.maxAt) return pr.maxAt;
   let s = pr.plan;
   while (s && s.prev) s = s.prev;
