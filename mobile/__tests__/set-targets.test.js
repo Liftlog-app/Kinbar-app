@@ -62,6 +62,9 @@ describe('plan weights come from a steady max', () => {
   test('last week: sets without an RPE are not read as max efforts; with one, the max moves 2.5 % at most', () => {
     const noRpe = { a: { date: '2026-12-02', s: 'A', ex: { Squat: [{ w: 130, r: 6 }] } } };
     expect(ruleWeight(coachOf(noRpe), x).w).toBe(ruleWeight(coachOf({}), x).w);
+    // a light day logged at the recommended RPE 6 leaves the max alone too
+    const light = { a: { date: '2026-12-02', s: 'A', ex: { Squat: [{ w: 130, r: 6, e: 6 }] } } };
+    expect(ruleWeight(coachOf(light), x).w).toBe(ruleWeight(coachOf({}), x).w);
     const easy = { a: { date: '2026-12-02', s: 'C', ex: { Squat: [{ w: 170, r: 3, e: 7 }] } } };
     const m = ruleWeight(coachOf(easy), x);
     expect(m.why).toMatch(/^65% of your estimated max \(202 /);

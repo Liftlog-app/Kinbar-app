@@ -13,7 +13,9 @@ import { stepWeight } from './focusLog';
 // ✓ (or the row's tick) logs the set. Hold a logged set's number to delete it.
 
 const FIELDS = ['w', 'r', 'e'];
-const COLS = { set: 32, last: 64, tick: 44 };
+const COLS = { set: 24, last: 64, tick: 40 };
+// The weight gets the most room: a phone cut "102.5" down to "102.." in equal columns.
+const GROW = { w: 1.6, r: 0.9, e: 0.9 };
 
 export function FocusList({ cards, selOf, valOf, unit, lastFor, edit, onEdit, onLog, onDelete, onAddSet, onSwap, summary, bottomPad, renderNotes }) {
   const t = useTheme();
@@ -60,9 +62,9 @@ export function FocusList({ cards, selOf, valOf, unit, lastFor, edit, onEdit, on
             <View style={{ flexDirection: 'row', alignItems: 'center', height: 24, marginTop: t.space.xs }}>
               <Cap style={{ width: COLS.set }}>Set</Cap>
               <Cap style={{ width: COLS.last }}>Last</Cap>
-              <Cap style={{ flex: 1, textAlign: 'right' }}>{unit}</Cap>
-              <Cap style={{ flex: 1, textAlign: 'right' }}>Reps</Cap>
-              <Cap style={{ flex: 1, textAlign: 'right' }}>RPE</Cap>
+              <Cap style={{ flex: GROW.w, textAlign: 'right' }}>{unit}</Cap>
+              <Cap style={{ flex: GROW.r, textAlign: 'right' }}>Reps</Cap>
+              <Cap style={{ flex: GROW.e, textAlign: 'right' }}>RPE</Cap>
               <View style={{ width: COLS.tick }} />
             </View>
             {card.rows.map((row) => {
@@ -88,7 +90,9 @@ export function FocusList({ cards, selOf, valOf, unit, lastFor, edit, onEdit, on
                   <Text variant="label" tone="muted" style={{ width: COLS.last, letterSpacing: 0 }} numberOfLines={1}>{ls && +ls.r > 0 ? `${ls.w}×${ls.r}` : '—'}</Text>
                   {FIELDS.map((f) => {
                     const on = editing === f;
-                    const val = v[f] !== '' && v[f] != null ? String(v[f]) : '';
+                    const raw = v[f] !== '' && v[f] != null ? String(v[f]) : '';
+                    // A lone "1" left in RPE isn't an RPE: show the recommended one again.
+                    const val = f === 'e' && !on && !row.done && !rpeOk(raw) ? '' : raw;
                     const hint = f === 'w' ? row.phW : f === 'r' ? row.phR : row.done ? '' : row.phE;
                     return (
                       <Pressable
@@ -100,10 +104,10 @@ export function FocusList({ cards, selOf, valOf, unit, lastFor, edit, onEdit, on
                         accessibilityRole="button"
                         accessibilityLabel={`${card.x.n}, set ${row.label} ${f === 'w' ? 'weight' : f === 'r' ? 'reps' : 'RPE'}, ${val || hint || 'empty'}`}
                         testID={`cell-${f}-${card.i}-${row.k}`}
-                        style={{ flex: 1, minHeight: 36, alignItems: 'flex-end', justifyContent: 'center' }}
+                        style={{ flex: GROW[f], minHeight: 36, alignItems: 'flex-end', justifyContent: 'center' }}
                       >
                         <View style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, borderWidth: on ? 1.5 : 0, borderColor: c.accent, marginRight: -8 }}>
-                          <Text variant="bodyStrong" numberOfLines={1} style={{ color: val ? (row.done || now || on ? c.text : c.textSoft) : c.textMuted }}>{val || hint || '—'}</Text>
+                          <Text variant="bodyStrong" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: val ? (row.done || now || on ? c.text : c.textSoft) : c.textMuted }}>{val || hint || '—'}</Text>
                         </View>
                       </Pressable>
                     );
@@ -219,13 +223,23 @@ export function stepField(f, val, step, dir) {
   return String(Math.min(10, Math.max(6, e)));
 }
 
+// An RPE that can be logged: 6 to 10 in half points, else ''.
+export function rpeOk(e) {
+  const n = parseFloat(e);
+  return n >= 6 && n <= 10 && Number.isInteger(n * 2) ? String(n) : '';
+}
+
 // What a field can hold, so a long number never breaks the table: weight up to 4 digits and
-// 2 decimals (6 characters in all), reps up to 2 digits, RPE 1–10 in half points. A key that breaks it is ignored.
+// 2 decimals (6 characters in all), reps up to 2 digits, RPE 6-10 in half points. A key that
+// doesn't fit is ignored; on RPE a new digit starts over (8 then 9 is 9). "1" is kept while
+// typing because it can become 10; it is never logged on its own (rpeOk).
 export function fitField(f, next, prev) {
   const s = String(next);
   if (s === '') return s;
   if (f === 'w') return s.length <= 6 && /^\d{1,4}(\.\d{0,2})?$/.test(s) ? s : prev;
   if (f === 'r') return /^\d{1,2}$/.test(s) ? String(+s) : prev;
-  if (!/^\d{1,2}(\.[05]?)?$/.test(s) || +s > 10 || (s.includes('.') && +s >= 10 && /\.5$/.test(s))) return prev;
-  return s;
+  const fits = (x) => /^(1|10|[6-9](\.[05]?)?)$/.test(x);
+  if (fits(s)) return s;
+  const last = s.slice(-1);
+  return s.length > 1 && fits(last) ? last : prev;
 }

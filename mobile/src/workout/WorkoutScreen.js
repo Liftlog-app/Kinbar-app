@@ -28,7 +28,7 @@ import { planOf } from '../plan/view';
 import { restView, useRestState } from './rest';
 import { RestBar } from './RestBar';
 import { LiftDone, LoggedCard, SetChips, SetLogger } from './FocusPage';
-import { FocusList, KeyPad, fitField, keyInto, stepField } from './FocusList';
+import { FocusList, KeyPad, fitField, keyInto, rpeOk, stepField } from './FocusList';
 import { finishModel, lastSameDay, liftSummary, nextSet, prefill, setBest, vsLast, vsTarget, weightStep } from './focusLog';
 import { FinishView } from './FinishView';
 import { endWeekPatch, reopenWeekPatch } from '../home/logic';
@@ -822,7 +822,7 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
   useEffect(() => {
     if (!logged) return undefined;
     setLoggedVis(true);
-    const h = setTimeout(() => setLoggedVis(false), logged.best ? 6000 : 4000);
+    const h = setTimeout(() => setLoggedVis(false), LIST_MODE() ? NOTE_MS : logged.best ? 6000 : 4000);
     return () => clearTimeout(h);
   }, [logged]); // a finger on the weight dial: no paging
   const selOf = (c) => {
@@ -899,12 +899,14 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
     onType(c.x.n, k, 'e', '');
     setLogged(null);
     if (restT.i === c.i && restT.k === k) rest.stop(); // the rest this set started
-    toast.show(`Set ${row.label} unlogged`);
+    toast.show(`Set ${row.label} unlogged`, undefined, undefined, NOTE_MS);
   }
   function logSet(c, k) {
     const row = c.rows[k];
     if (!row) return;
-    const v = valOf(c, row);
+    const typed = valOf(c, row);
+    // A blank (or half-typed) RPE is logged as the recommended one shown in grey.
+    const v = LIST_MODE() ? { ...typed, e: rpeOk(typed.e) || rpeOk(row.phE) } : typed;
     if (!(+v.r > 0)) {
       toast.show('Add reps first');
       return;
@@ -916,7 +918,7 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
     const w = v.w !== '' ? v.w : row.phW;
     // NEW BEST on this set, against every earlier workout and today's earlier sets.
     const earlier = c.rows.filter((r2) => r2.done && r2.k !== k).map((r2) => ({ w: r2.w !== '' ? r2.w : r2.phW, r: r2.r, e: r2.e }));
-    const best = setBest(coach, data, id, c.x.n, todayIso, { w, r: v.r, e: v.e }, earlier);
+    const best = setBest(coach, data, id, c.x.n, todayIso, { w, r: v.r, e: LIST_MODE() ? rpeOk(typed.e) : v.e }, earlier); // a filled-in RPE never makes a best
     hapticLogged(!!best);
     onType(c.x.n, k, 'w', w);
     onType(c.x.n, k, 'r', v.r);
@@ -924,7 +926,8 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
     // RPE (optional) after the reps, so the rest length adapts to it like the HTML app.
     if ((v.e || '') !== (row.e || '')) {
       onType(c.x.n, k, 'e', v.e || '');
-      if (v.e) onSetDone(c.i, k, 'e', v.e);
+      // Only an RPE you typed changes the rest length.
+      if (v.e && (!LIST_MODE() || rpeOk(typed.e))) onSetDone(c.i, k, 'e', v.e);
     }
     setPend((m) => {
       const nm = { ...m };
@@ -932,6 +935,7 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
       return nm;
     });
     setSel((m) => ({ ...m, [c.x.n]: undefined }));
+    toast.hide();
     setLogged({ n: c.x.n, k, w, r: v.r, e: v.e || '', best, vs: (c.planned && vsTarget(row, w, v.r, u)) || vsLast(lastOf(c.x.n), k, w, v.r, u) });
   }
   function renderCard(c, n) {
@@ -1102,7 +1106,10 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
   function editPatch(fn) {
     if (!editRow) return;
     const v = valOf(editCard, editRow);
-    setVal(editCard, edit.k, { ...v, [edit.f]: fitField(edit.f, fn(v[edit.f], v), v[edit.f]) });
+    const want = fn(v[edit.f], v);
+    const got = fitField(edit.f, want, v[edit.f]);
+    if (got === v[edit.f] && got !== want) return; // a key that doesn't fit changes nothing
+    setVal(editCard, edit.k, { ...v, [edit.f]: got });
     setEdit((e) => (e ? { ...e, fresh: false } : e));
   }
   function editNext() {
@@ -1964,6 +1971,8 @@ const legacyTable = () => !!globalThis.__kinbarDetailsOpen;
 // Focus as one list of set tables (bento, 2026-12-19). Older screen tests keep the paged
 // one-lift focus through this flag (jest.setup.js); focuslist.test.js turns it off.
 const LIST_MODE = () => !globalThis.__kinbarPagedFocus;
+// "Set logged" and "Set unlogged" replace each other and stay 1 second (Nheil 2026-12-21).
+const NOTE_MS = 1000;
 
 // "<date>_r-<id>_2", "_3", …: where a finished routine run moves when it's started again.
 function againId(sessions, id) {

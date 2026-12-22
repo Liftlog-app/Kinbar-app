@@ -18,7 +18,7 @@
 // (the HTML app's code, older builds) still sees a valid program. Nothing is renamed or removed.
 
 import { editProgram } from './logic';
-import { sessionBest, steadyMax } from '../coach/maxes';
+import { counts, sessionBest, steadyMax } from '../coach/maxes';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const copy = (o) => JSON.parse(JSON.stringify(o));
@@ -157,7 +157,8 @@ export function seedMax(coach, name) {
 // The max a plan's % sets are taken from (Kinbar's plans, Nheil 2026-12-21: a light 6-rep
 // set logged without an RPE used to count as a max effort and cut the rest of the day's
 // weights). It starts from the setup max and moves like the steady max (maxes.js: 1-6 reps
-// at RPE 7+, at most 2.5 % a session), counting only sets with an RPE logged and only
+// at RPE 7+, at most 2.5 % a session; an easy session leaves it alone), counting only sets
+// with an RPE logged and only
 // sessions before today, so weights never shift in the middle of a workout.
 export function planMax(coach, name) {
   const seed = seedMax(coach, name);
@@ -166,7 +167,7 @@ export function planMax(coach, name) {
   const ss = Object.values(coach.__data().sessions || {})
     .filter((d) => d && !d.live && d.date < today && d.ex && (d.ex[name] || []).length)
     .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : (a.updated || 0) - (b.updated || 0)));
-  const bests = ss.slice(-6).map((d) => sessionBest(d.ex[name].filter((x) => +x.e > 0)));
+  const bests = ss.slice(-6).map((d) => sessionBest(d.ex[name].filter((x) => +x.e > 0 && counts(x))));
   return steadyMax([seed, ...bests]);
 }
 

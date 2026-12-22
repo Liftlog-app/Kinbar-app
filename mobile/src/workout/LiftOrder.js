@@ -67,10 +67,10 @@ export function useToast(ms = 4500) {
     setToast(null);
   }, []);
   const show = useCallback(
-    (text, action, onAction) => {
+    (text, action, onAction, forMs) => {
       clearTimeout(h.current);
       setToast({ text, action, onAction });
-      h.current = setTimeout(() => setToast(null), ms);
+      h.current = setTimeout(() => setToast(null), forMs || ms);
     },
     [ms],
   );
