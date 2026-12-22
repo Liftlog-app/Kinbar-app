@@ -59,6 +59,11 @@ export function convertUnits(data, to, at = Date.now()) {
   if (from === to) return { ...data, profile };
   profile.program = convertProgram(profile.program, from, to);
   if (profile.program === undefined) delete profile.program;
+  // The setup maxes and bodyweight are typed in the app's unit, so they convert too.
+  const conv = (v) => (+v > 0 ? Math.round((from === 'lb' ? +v / 2.20462 : +v * 2.20462) * 100) / 100 : v);
+  if (profile.maxes) profile.maxes = Object.fromEntries(Object.entries(profile.maxes).map(([k, v]) => [k, conv(v)]));
+  if (profile.bw) profile.bw = conv(profile.bw);
+  delete profile.attempts; // picked in the old unit's plates; suggested again in the new one
   const sessions = {};
   for (const [id, s] of Object.entries(data.sessions || {})) sessions[id] = convertSession(s, from, to, at);
   return { ...data, profile, sessions };

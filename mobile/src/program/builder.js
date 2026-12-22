@@ -156,19 +156,29 @@ export function seedMax(coach, name) {
 
 // The max a plan's % sets are taken from (Kinbar's plans, Nheil 2026-12-21: a light 6-rep
 // set logged without an RPE used to count as a max effort and cut the rest of the day's
-// weights). It starts from the setup max and moves like the steady max (maxes.js: 1-6 reps
-// at RPE 7+, at most 2.5 % a session; an easy session leaves it alone), counting only sets
-// with an RPE logged and only
-// sessions before today, so weights never shift in the middle of a workout.
-export function planMax(coach, name) {
+// weights). It starts from the setup max and moves like the steady max (maxes.js: at most
+// 2.5 % a session). Only sets of 1-6 reps logged at RPE 7+ count, so an easy session leaves
+// it alone, and only sessions before today, so weights never shift during a workout.
+// Every session since that max was given counts: reading just the last few would lose the
+// progress made before them.
+export function planMax(coach, name, todaySets) {
   const seed = seedMax(coach, name);
   if (!seed) return bestMax(coach, name);
   const today = coach.iso(coach.today());
+  const since = maxSince(coach.__data().profile || {});
   const ss = Object.values(coach.__data().sessions || {})
-    .filter((d) => d && !d.live && d.date < today && d.ex && (d.ex[name] || []).length)
+    .filter((d) => d && !d.live && d.date < today && d.date >= since && d.ex && (d.ex[name] || []).length)
     .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : (a.updated || 0) - (b.updated || 0)));
-  const bests = ss.slice(-6).map((d) => sessionBest(d.ex[name].filter((x) => +x.e > 0 && counts(x))));
-  return steadyMax([seed, ...bests]);
+  const best = (sets) => sessionBest((sets || []).filter((x) => +x.e > 0 && counts(x)));
+  return steadyMax([seed, ...ss.map((d) => best(d.ex[name])), best(todaySets)]);
+}
+
+// The day the setup max was given: profile.maxAt, else the first start of this plan.
+function maxSince(pr) {
+  if (pr.maxAt) return pr.maxAt;
+  let s = pr.plan;
+  while (s && s.prev) s = s.prev;
+  return (s && s.start) || '';
 }
 
 // { w, why } for exercises whose rule sets the weight, else null (Kinbar coach / RPE).

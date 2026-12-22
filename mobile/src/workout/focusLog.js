@@ -3,6 +3,9 @@
 // and the lift's summary once every set is in.
 
 // The set to log next: the first one without reps. -1 when every set is done.
+import { counts } from '../coach/maxes';
+import { planMax } from '../program/builder';
+
 export function nextSet(card) {
   if (!card || card.skipped) return -1;
   return card.rows.findIndex((r) => !r.done);
@@ -108,6 +111,44 @@ export const fmtNum = (n) => Math.round(n).toLocaleString('en-US');
 
 // The finish summary (launch look): time, sets, total lifted, and each lift's best set
 // today against its best set last time, with NEW BEST marks. ended: the saved session doc.
+// The day after the one just finished. The coach's nextDay stays on a day done today, so on
+// Finish it would name the same workout again.
+export function afterToday(coach, k, name) {
+  const days = coach.prog().days;
+  const i = days.findIndex((d) => d.k === k);
+  if (coach.nextDay() !== k || i < 0) return name;
+  return days[(i + 1) % days.length].n;
+}
+
+// "Why it changed" on Finish: each comp lift's max on Kinbar's plan before and after today.
+export function whyChanged(coach, ex) {
+  const u = coach.unit();
+  const half = (v) => Math.round(v * 2) / 2;
+  const out = [];
+  for (const [label, n] of [['Squat', 'Squat'], ['Bench', 'Bench press'], ['Deadlift', 'Deadlift']]) {
+    const sets = ((ex || {})[n] || []).filter((x) => +x.r > 0);
+    if (!sets.length) continue;
+    const a = planMax(coach, n);
+    const b = planMax(coach, n, sets);
+    if (!a || !b) continue;
+    const hard = sets.filter((x) => +x.e > 0 && counts(x));
+    if (!hard.length) {
+      const blank = sets.every((x) => !(+x.e > 0));
+      out.push({ label, tone: 'same', text: `${label} max stays at ${half(a)} ${u}.`, why: blank ? 'No RPE logged today.' : 'Today was light, so it doesn’t count toward your max.' });
+      continue;
+    }
+    const top = bestSet(coach, hard);
+    const d = half(b) - half(a);
+    out.push({
+      label,
+      tone: d > 0 ? 'gain' : d < 0 ? 'drop' : 'same',
+      text: d ? `${label} max ${half(a)} → ${half(b)} ${u}.` : `${label} max stays at ${half(a)} ${u}.`,
+      why: `${top.w} × ${top.r} at RPE ${top.e} ${d > 0 ? 'was stronger than planned.' : d < 0 ? 'was harder than planned.' : 'was right on plan.'}`,
+    });
+  }
+  return out;
+}
+
 export function finishModel(coach, data, id, ended, setsTotal) {
   if (!ended || !ended.ex) return null;
   const u = coach.unit();

@@ -12,6 +12,7 @@ import { COMP_CHOICES, DOW, LENGTHS, fmtDay, setMeetDay, setupPatch, shiftMeet }
 import { DEFAULT_COMP } from './meet';
 import { weeksOut } from './rules';
 import { PlanScreen } from './PlanScreen';
+import { DayEdit } from './DayEdit';
 import { blockNow, changePatch, defaultMeet, movePreview, nextBlockModel, switchModel } from './settings';
 import { bentoModel } from '../home/bento';
 import { resumePlanPatch } from '../program/plans';
@@ -23,6 +24,7 @@ import { AttemptsScreen, ResultsScreen } from '../meet/MeetScreens';
 export function PlanFlow({ coach, store, today, onBack, onDay }) {
   const nav = useNavigation();
   const [page, setPage] = useState('plan');
+  const [day, setDay] = useState(null); // { week, k, now } the day open in Edit a day
   const [sheet, setSheet] = useState(false);
   const [setup, setSetup] = useState(false);
   const pr = coach.__data().profile || {};
@@ -57,6 +59,8 @@ export function PlanFlow({ coach, store, today, onBack, onDay }) {
         }}
       />
     );
+  } else if (page === 'day' && day) {
+    body = <DayEdit coach={coach} store={store} week={day.week} dayK={day.k} Page={Page} onBack={() => setPage('plan')} onStart={day.now && onDay ? () => onDay(day.k) : null} />;
   } else if (page === 'attempts') body = <AttemptsScreen coach={coach} store={store} today={today} meet={pr.plan.meet} Page={Page} onBack={() => setPage('plan')} />;
   else if (page === 'results') {
     body = (
@@ -79,7 +83,12 @@ export function PlanFlow({ coach, store, today, onBack, onDay }) {
         coach={coach}
         today={today}
         onBack={onBack}
-        onDay={onDay}
+        onDay={(d) => {
+          // A workout already under way on that day opens instead: its sets belong to the lifts it started with.
+          if (d.now && Object.values(coach.__data().sessions || {}).some((x) => x && x.live && x.s === d.k)) return onDay(d.k);
+          setDay(d);
+          return setPage('day');
+        }}
         onSettings={() => setPage('settings')}
         onSwitch={() => setSheet(true)}
         onAttempts={() => setPage('attempts')}
@@ -199,6 +208,7 @@ function PlanSettings({ coach, today, onBack, onMove, onEnd, onChange }) {
       {meet ? null : <EndRow spec={s} today={today} onPress={onEnd} />}
       <Text variant="caption" tone="muted" style={{ paddingHorizontal: 8 }}>
         {meet ? 'Changing days or the meet date reshapes the weeks left. Weeks done stay as they are.' : 'Changing days reshapes the weeks left. Weeks done stay as they are.'}
+        {(s.edits || []).length ? ' Changing days also clears your day edits.' : ''}
       </Text>
     </Page>
   );

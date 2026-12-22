@@ -29,8 +29,11 @@ import { restView, useRestState } from './rest';
 import { RestBar } from './RestBar';
 import { LiftDone, LoggedCard, SetChips, SetLogger } from './FocusPage';
 import { FocusList, KeyPad, fitField, keyInto, rpeOk, stepField } from './FocusList';
-import { finishModel, lastSameDay, liftSummary, nextSet, prefill, setBest, vsLast, vsTarget, weightStep } from './focusLog';
+import { afterToday, finishModel, whyChanged, lastSameDay, liftSummary, nextSet, prefill, setBest, vsLast, vsTarget, weightStep } from './focusLog';
 import { FinishView } from './FinishView';
+import { CuesSheet } from './CuesSheet';
+import { addEdits, weekNow } from '../plan/settings';
+import { isComp, keepEdits, planKeep } from '../plan/edits';
 import { endWeekPatch, reopenWeekPatch } from '../home/logic';
 
 const safeCall = (f) => {
@@ -179,6 +182,7 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
   const [savedAt, setSavedAt] = useState('');
   const [wuDone, setWuDone] = useState({}); // ticked warm-up sets (not saved, like the HTML app)
   const [swapI, setSwapI] = useState(null); // card whose swap sheet is open
+  const [cuesFor, setCuesFor] = useState(null); // lift whose How-to sheet is open
   const [keepOpen, setKeepOpen] = useState(false); // "Save as a routine?" after an empty workout
   const [keepName, setKeepName] = useState('');
   const [keep, setKeep] = useState(null); // { rows, final, wk, title }: "Keep these for next …?"
@@ -245,13 +249,18 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
 
   // Swap an exercise (or back to the original) for every workout of this day, as the
   // HTML app's swapgo / swapreset: typed sets move to the new name; past logs stay.
+  // Kinbar's plan is rebuilt from its recipe, so kept changes are saved there (plan/edits.js).
+  const onPlan = () => !routine && !!(coach.prog() || {}).kinbar && !!(data.profile || {}).plan;
   async function doSwap(i, name) {
     flush();
     const x = plan[i];
     setSwapI(null);
     if (!x || !name) return;
     // In a live workout a swap is for today; End asks whether to keep it.
-    const patch = live ? null : routine ? renameLift(data, routine.id, x.orig || x.n, name) : swapPatch(coach, k, x, name);
+    const patch = live ? null
+      : routine ? renameLift(data, routine.id, x.orig || x.n, name)
+      : onPlan() ? addEdits(coach, [{ week: weekNow(data.profile.plan, todayIso), k, scope: 'on', op: 'swap', lift: x.n, n: name }])
+      : swapPatch(coach, k, x, name);
     if (!live && !patch) return;
     setDrafts((all) => {
       const d = all[id];
@@ -505,9 +514,10 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
     // What changed today (swaps, added lifts, order, extra sets), for the keep island.
     const p0 = coach.prog();
     const fixedSets = !routine && !!(p0.ppl || p0.periodize); // 15-week plans set sets per week
-    const ch = live
+    const ch0 = live
       ? changesFor(rawPlan, plan, (n) => ((d && d.ex && d.ex[n]) || []).length, (n) => fixedSets || !!backoff[id + '|' + n] || !!dlMap[id + '|' + n], saved && saved.ed)
       : { rows: [] };
+    const ch = live && onPlan() ? planKeep(ch0) : ch0;
     const askKeep = ch.rows.length > 0 && !(routine && routine.temp);
     toast.hide();
     if (askKeep) setKeep({ rows: ch.rows, final: ch.final, wk: coach.wkOf(coach.vW()), title: `Keep these for next ${dn}?` });
@@ -534,6 +544,7 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
         coach.set({ data: store.get() });
         fm.week = weekDoneModel(coach, coach.sW(ended));
       }
+      if (fm && !routine && p0.kinbar) fm.why = whyChanged(coach, ended.ex);
       setFinish(fm);
     }
     setFlash(ended ? `Workout saved · ${ended.dur} min` : 'Workout ended. No sets were logged, so nothing was saved.');
@@ -765,7 +776,7 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
     const kp = keep;
     setKeep(null);
     if (!kp || !yes) return;
-    const patch = keepPatch(coach, data, k, kp.wk, kp.final, kp.rows);
+    const patch = onPlan() ? addEdits(coach, keepEdits(kp.final, weekNow(data.profile.plan, todayIso), k)) : keepPatch(coach, data, k, kp.wk, kp.final, kp.rows);
     if (patch) await store.putProfile(patch);
     const sid = endedKey.current || id; // a routine run moved to its own key at End
     const cur = store.get().sessions[sid];
@@ -792,6 +803,7 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
   const glow = () => null;
 
   const swapSheet = (
+    <>
     <SwapSheet
       coach={coach}
       x={swapI != null ? plan[swapI] : null}
@@ -801,6 +813,8 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
       onClose={() => setSwapI(null)}
       onSwap={(name) => doSwap(swapI, name)}
     />
+    <CuesSheet coach={coach} name={cuesFor} note={((data.profile || {}).liftNotes || {})[cuesFor] || ''} onClose={() => setCuesFor(null)} onNote={(text) => store.putProfile({ liftNotes: { ...((data.profile || {}).liftNotes || {}), [cuesFor]: text } })} />
+    </>
   );
 
   // ---------- one-tap logging (launch look, 2026-12-09) ----------
@@ -1131,6 +1145,12 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
       valOf={valOf}
       unit={u}
       lastFor={lastOf}
+      onCues={(cd) => {
+        tap();
+        flush();
+        setEdit(null);
+        setCuesFor(cd.x.n);
+      }}
       edit={edit}
       onEdit={(e) => {
         flush();
@@ -1278,7 +1298,7 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
                 >
                   <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
                     <ListChip n={n + 1} of={cards.length} color={color} glow={tipShown} onPress={plan.length > 1 ? openList : undefined} testID={`page-${n}`} />
-                    {!c.skipped && c.canSwap ? (
+                    {!c.skipped && c.canSwap && (live || !onPlan() || !isComp(c.x.n)) ? (
                       <CircleButton
                         icon="swap-horizontal"
                         size={46}
@@ -1928,7 +1948,7 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
             routine
               ? { title: `Next ${dn}`, sub: 'Kinbar set your weights from today’s sets' }
               : upNextName
-              ? { title: `${upNextName} is up next`, sub: 'Kinbar set your weights from today’s sets' }
+              ? { title: `${afterToday(coach, k, upNextName)} is up next`, sub: 'Kinbar set your weights from today’s sets' }
               : null
           }
           onDone={() => setFinish(null)}

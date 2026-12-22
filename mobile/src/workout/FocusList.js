@@ -17,7 +17,7 @@ const COLS = { set: 24, last: 64, tick: 40 };
 // The weight gets the most room: a phone cut "102.5" down to "102.." in equal columns.
 const GROW = { w: 1.6, r: 0.9, e: 0.9 };
 
-export function FocusList({ cards, selOf, valOf, unit, lastFor, edit, onEdit, onLog, onDelete, onAddSet, onSwap, summary, bottomPad, renderNotes }) {
+export function FocusList({ cards, selOf, valOf, unit, lastFor, edit, onEdit, onLog, onDelete, onAddSet, onSwap, onCues, summary, bottomPad, renderNotes }) {
   const t = useTheme();
   const c = t.colors;
   return (
@@ -50,7 +50,10 @@ export function FocusList({ cards, selOf, valOf, unit, lastFor, edit, onEdit, on
         return (
           <Card key={card.i + '|' + card.x.n} testID={`lcard-${card.i}`} style={{ paddingBottom: t.space.sm }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-              <Text variant="heading" numberOfLines={1} style={{ flexShrink: 1 }} accessibilityRole="header">{card.x.n}</Text>
+              <Pressable onPress={() => onCues && onCues(card)} accessibilityRole="button" accessibilityLabel={`${card.x.n}, how to`} testID={`lname-${card.i}`} style={{ flexShrink: 1, minHeight: t.tap, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <Text variant="heading" numberOfLines={1} style={{ flexShrink: 1 }}>{card.x.n}</Text>
+                <Ionicons name="information-circle-outline" size={16} color={c.textMuted} />
+              </Pressable>
               {card.canSwap ? (
                 <Pressable onPress={() => onSwap(card)} accessibilityRole="button" accessibilityLabel={`Swap ${card.x.n}`} testID={`lswap-${card.i}`} hitSlop={8} style={{ width: t.tap, height: t.tap, alignItems: 'flex-end', justifyContent: 'center' }}>
                   <Ionicons name="swap-horizontal" size={18} color={c.textMuted} />

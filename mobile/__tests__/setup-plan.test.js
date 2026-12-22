@@ -150,6 +150,7 @@ test('More → Delete all data asks once, wipes everything and starts setup agai
   await render(<App store={store} />);
   await screen.findByTestId('screen-Home');
   await fireEvent.press(screen.getByTestId('tab-More'));
+  await fireEvent.press(screen.getByTestId('more-settings'));
   await fireEvent.press(screen.getByTestId('wipe'));
   await fireEvent.press(screen.getByTestId('wipe-cancel'));
   expect(store.get().profile.plan).toBeTruthy();

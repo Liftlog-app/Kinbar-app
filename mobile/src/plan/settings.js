@@ -7,7 +7,7 @@ import { addDays, mondayOf, weeksOut } from './rules';
 import { buildSpec } from './view';
 import { pausedPlans, plansModel } from '../program/plans';
 
-const RECIPE = ['kind', 'start', 'meet', 'daysPerWeek', 'comp', 'len', 'next'];
+const RECIPE = ['kind', 'start', 'meet', 'daysPerWeek', 'comp', 'len', 'next', 'edits'];
 const recipe = (s) => Object.fromEntries(RECIPE.filter((k) => s[k] != null).map((k) => [k, s[k]]));
 
 // The plan week index changes take effect from (this week), or -1 once the plan has run out
@@ -26,6 +26,8 @@ export function changedSpec(spec, change, today) {
   if (base.kind !== 'meet') delete base.meet;
   if (change.next) base.next = { k: change.next, at: Math.max(0, from) };
   else if (base.kind === 'meet' || from < 0) delete base.next;
+  // Day edits belong to a week and a day: a new week pattern or a fresh start clears them.
+  if (from < 0 || (change.daysPerWeek && change.daysPerWeek !== spec.daysPerWeek)) delete base.edits;
   if (from < 0) return { ...base, start: today };
   if (from === 0) return base;
   return { ...base, prev: spec, from };
@@ -43,6 +45,23 @@ export function changePatch(coach, change, today) {
   const patch = { plan: spec, program };
   if (change.comp) patch.comp = { ...change.comp };
   return patch;
+}
+
+// Your own day edits (Edit a day 23): the whole list in, the rebuilt program out, same week.
+export function editsPatch(coach, edits) {
+  const pr = coach.__data().profile || {};
+  const plan = { ...pr.plan, edits };
+  const program = toProgram(buildSpec(plan));
+  for (const f of ['pid', 't0', 'w0']) if (pr.program && pr.program[f] != null) program[f] = pr.program[f];
+  return { plan, program };
+}
+export const addEdits = (coach, more) => editsPatch(coach, [...((coach.__data().profile.plan || {}).edits || []), ...more]);
+
+// The plan week running today (1-based), as the plan screen counts it.
+export function weekNow(spec, today) {
+  const N = buildSpec(spec).weeks.length;
+  const raw = Math.max(1, weeksOut(spec.start, today));
+  return spec.kind === 'off' ? ((raw - 1) % N) + 1 : Math.min(N, raw);
 }
 
 // Move date preview: both plans' bars (top squat %) and what changes, in words.

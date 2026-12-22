@@ -87,6 +87,21 @@ export function FinishView({ model, week, dayName, next, onDone }) {
             </Card>
           ) : null}
 
+          {model.why && model.why.length ? (
+            <Card testID="finish-why">
+              <Cap>Why it changed</Cap>
+              {model.why.map((x) => (
+                <View key={x.label} style={{ flexDirection: 'row', gap: 12, marginTop: 12 }} accessible accessibilityLabel={`${x.text} ${x.why}`}>
+                  <Text variant="caption" style={{ width: 16, color: x.tone === 'gain' ? c.gain : x.tone === 'drop' ? c.drop : c.textMuted }}>{x.tone === 'gain' ? '▲' : x.tone === 'drop' ? '▼' : '='}</Text>
+                  <View style={{ flex: 1 }}>
+                    <Text variant="caption" style={{ color: c.text }} testID={`why-${x.label}`}>{x.text}</Text>
+                    <Text variant="caption" tone="muted" style={{ marginTop: 4 }}>{x.why}</Text>
+                  </View>
+                </View>
+              ))}
+            </Card>
+          ) : null}
+
           {next && !week ? (
             <Card testID="finish-next">
               <Cap>Coach set up next</Cap>

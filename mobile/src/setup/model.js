@@ -82,6 +82,7 @@ export function setupPatch(coach, a, today) {
     unit: a.unit,
     maxes: { Squat: num(a.maxes.Squat), Bench: num(a.maxes.Bench), Deadlift: num(a.maxes.Deadlift) },
     maxSrc: a.maxSrc,
+    maxAt: today,
     comp: { ...a.comp },
     sex: a.sex,
     plan: { kind: plan.kind, start: today, ...(plan.meet ? { meet: plan.meet } : {}), daysPerWeek: a.days, comp: { ...a.comp }, len: a.len },
