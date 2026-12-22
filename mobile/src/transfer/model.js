@@ -1,5 +1,6 @@
 import { allExercises } from '../program/exercises';
-import { counts, sessionBest } from '../coach/maxes';
+import { counts } from '../coach/maxes';
+import { e1 } from '../coach/rpeChart';
 import { matchName } from './names';
 import { parseCsv, toCsv } from './csv';
 
@@ -99,6 +100,7 @@ export function planImport(coach, file, { unit, fix = {} } = {}) {
   const names = {};
   const check = new Map();
   const sessions = {};
+  const all = {}; // every workout in the file, also the ones already in Kinbar (for the maxes)
   let skipped = 0;
   for (const w of file.workouts) {
     const id = `${w.date}_imp${hash(`${file.app}|${w.ms}|${w.title}`)}`;
@@ -109,6 +111,7 @@ export function planImport(coach, file, { unit, fix = {} } = {}) {
       if (!m.ok) check.set(s.raw, (check.get(s.raw) || 0) + 1);
       (ex[m.n] = ex[m.n] || []).push({ w: conv(s.w, from, to), r: s.r, ...(s.e ? { e: s.e } : {}) });
     }
+    all[id] = { date: w.date, ex };
     if (dup) {
       skipped++;
       continue;
@@ -119,6 +122,7 @@ export function planImport(coach, file, { unit, fix = {} } = {}) {
   return {
     app: file.app,
     sessions,
+    all,
     count: Object.keys(sessions).length,
     skipped,
     matched: Object.values(names).filter((m) => m.ok).length,
@@ -128,16 +132,34 @@ export function planImport(coach, file, { unit, fix = {} } = {}) {
   };
 }
 
-// Best estimated squat, bench and deadlift from the last 12 weeks of workouts (sets of 1-6
-// reps; without an RPE a set counts as all-out, so this errs low). In the app's unit.
-export function importedMaxes(sessions, today) {
+// Best estimated squat, bench and deadlift in a set of workouts, and the set each came from:
+// { Squat: { v, w, r, e, date, rough } }. A lift with no usable set is left out. Heavy sets
+// (1-6 reps) from the last 12 weeks come first. Without one it takes sets of up to 10 reps,
+// then older workouts, and marks the answer rough. A set without an RPE counts as all-out,
+// so this errs low. In the app's unit.
+export const MAX_LIFTS = [['Squat', 'Squat'], ['Bench', 'Bench press'], ['Deadlift', 'Deadlift']];
+export function maxDetails(sessions, today) {
   const since = new Date(new Date(today + 'T00:00:00Z') - 84 * 864e5).toISOString().slice(0, 10);
   const out = {};
-  for (const [label, n] of [['Squat', 'Squat'], ['Bench', 'Bench press'], ['Deadlift', 'Deadlift']]) {
-    const v = Math.max(0, ...Object.values(sessions).filter((d) => d.date >= since && d.ex && d.ex[n]).map((d) => sessionBest(d.ex[n].filter((x) => counts(x)))));
-    if (v > 0) out[label] = Math.round(v * 2) / 2;
+  for (const [label, n] of MAX_LIFTS) {
+    const sets = [];
+    for (const d of Object.values(sessions || {})) for (const x of (d && d.ex && d.ex[n]) || []) if (+x.w > 0 && +x.r > 0 && +x.r <= 10) sets.push({ x, date: d.date, now: d.date >= since });
+    const tiers = [(q) => q.now && counts(q.x), (q) => q.now, (q) => counts(q.x), () => true];
+    const at = tiers.findIndex((f) => sets.some(f));
+    if (at < 0) continue;
+    const best = sets.filter(tiers[at]).map((q) => ({ q, v: e1(+q.x.w, +q.x.r, +q.x.e || 10) })).reduce((a, b) => (b.v > a.v ? b : a));
+    out[label] = { v: Math.round(best.v * 2) / 2, w: +best.q.x.w, r: +best.q.x.r, e: +best.q.x.e || 0, date: best.q.date, rough: at > 0 };
   }
   return out;
+}
+export const importedMaxes = (sessions, today) => Object.fromEntries(Object.entries(maxDetails(sessions, today)).map(([k, m]) => [k, m.v]));
+
+// "5 × 180 kg on 3 Dec" (with the year when it isn't this one), shown in unit `to`.
+const MONTH = Object.keys(MON).map((m) => m[0].toUpperCase() + m.slice(1));
+export const toUnit = (v, from, to) => (from === to ? v : Math.round(conv(v, from, to) * 2) / 2);
+export function setLine(m, from, to, today) {
+  const [y, mo, d] = m.date.split('-').map(Number);
+  return `${m.r} × ${toUnit(m.w, from, to)} ${to} on ${d} ${MONTH[mo - 1]}${y === +today.slice(0, 4) ? '' : ` ${y}`}`;
 }
 
 // The stored data with the import added, and a note of it on the profile.

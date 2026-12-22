@@ -5,7 +5,7 @@ import { useTheme } from '../theme';
 import { Cap, Card, GoButton, Num, Segmented, Text } from '../components';
 import { tap } from '../device/haptics';
 import { ExercisePicker } from '../program/ExercisePicker';
-import { imported, importedMaxes, meetsCsv, planImport, readFile, withImport, withoutImport, workoutsCsv } from './model';
+import { imported, MAX_LIFTS, maxDetails, meetsCsv, planImport, readFile, setLine, toUnit, withImport, withoutImport, workoutsCsv } from './model';
 import { pickText, shareText } from './files';
 
 const n1 = (n) => n.toLocaleString('en-US');
@@ -29,9 +29,12 @@ export function ImportExport({ coach, store, data, back = 'Settings', guess, onC
   const today = coach.iso(coach.today());
   const u = coach.unit();
   const plan = file ? planImport(coach, file, { unit, fix }) : null;
-  const best = imported(data).length ? importedMaxes(data.sessions, today) : {};
+  const best = imported(data).length ? maxDetails(data.sessions, today) : {};
+  const inFile = plan ? maxDetails(plan.all, today) : {};
+  const show = guess || u; // setup may be in the other unit
+  const useOnly = !!(plan && !plan.count && onMaxes && Object.keys(inFile).length);
   const labels = Object.keys(best);
-  const better = pr.maxes && !onMaxes && labels.some((k) => Math.abs(best[k] - (+pr.maxes[k] || 0)) >= 1);
+  const better = pr.maxes && !onMaxes && labels.some((k) => Math.abs(best[k].v - (+pr.maxes[k] || 0)) >= 1);
   const count = Object.values(data.sessions || {}).filter((d) => d && d.ex && !d.live).length;
 
   const run = async (fn) => {
@@ -57,13 +60,16 @@ export function ImportExport({ coach, store, data, back = 'Settings', guess, onC
     }
   });
   const add = () => run(async () => {
+    // Setup, and every workout is already here: just hand the maxes over.
+    if (!plan.count) return onMaxes(inFile, u, plan.app);
     const next = withImport(store.get(), plan, today);
     const del = { ...(next.del || {}) };
     for (const id of Object.keys(plan.sessions)) delete del[id];
     await store.replaceAll({ ...next, del }, { quiet: false });
     setFile(null);
     setMsg(`${n1(plan.count)} ${plan.count === 1 ? 'workout' : 'workouts'} added to History.`);
-    if (onMaxes) onMaxes(importedMaxes(next.sessions, today), u);
+    if (onMaxes) onMaxes(inFile, u, plan.app);
+    return undefined;
   });
   const share = (name, text) => run(async () => {
     const r = await shareText(name, text);
@@ -107,6 +113,24 @@ export function ImportExport({ coach, store, data, back = 'Settings', guess, onC
                   <Segmented items={[['kg', 'kg'], ['lb', 'lb']]} value={unit} onPick={setUnit} testIDPrefix="impx-unit-" style={{ marginTop: 12 }} />
                 </Card>
               ) : null}
+              <Card testID="impx-found">
+                <Cap>Estimated maxes</Cap>
+                {MAX_LIFTS.map(([k]) => {
+                  const m = inFile[k];
+                  return (
+                    <View key={k} testID={`impx-found-${k}`} style={{ marginTop: 12 }}>
+                      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+                        <Text variant="body">{k}</Text>
+                        <Text variant="bodyStrong" tone={m ? undefined : 'muted'}>{m ? `${toUnit(m.v, u, show)} ${show}` : 'Not found'}</Text>
+                      </View>
+                      <Text variant="caption" tone="muted">
+                        {m ? `From ${setLine(m, u, show, today)}${m.rough ? '. Rough guess' : ''}` : plan.check.length ? `No ${k.toLowerCase()} sets in this file. If yours has another name, match it below.` : `No ${k.toLowerCase()} sets in this file.`}
+                      </Text>
+                    </View>
+                  );
+                })}
+                <Text variant="caption" tone="muted" style={{ marginTop: 12 }}>{onMaxes ? 'These fill the empty boxes in setup. You can change them there.' : 'Your plan keeps its own maxes unless you choose these after importing.'}</Text>
+              </Card>
               {plan.check.length || Object.keys(fix).length ? (
                 <Card>
                   <Cap>To check</Cap>
@@ -153,11 +177,11 @@ export function ImportExport({ coach, store, data, back = 'Settings', guess, onC
               ) : null}
               {better ? (
                 <Card testID="impx-maxes">
-                  <Text variant="bodyStrong">Maxes from your last 12 weeks</Text>
+                  <Text variant="bodyStrong">Maxes from your workouts</Text>
                   {labels.map((k) => (
-                    <Text key={k} variant="caption" style={{ marginTop: 8, color: c.textSoft }}>{`${k} ${best[k]} ${u} (plan uses ${pr.maxes[k] || '—'})`}</Text>
+                    <Text key={k} variant="caption" style={{ marginTop: 8, color: c.textSoft }}>{`${k} ${best[k].v} ${u} (plan uses ${pr.maxes[k] || '—'}), from ${setLine(best[k], u, u, today)}`}</Text>
                   ))}
-                  <Pressable onPress={() => run(async () => { await store.putProfile({ maxes: { ...pr.maxes, ...best }, maxSrc: 'est', maxAt: today }); setMsg('Your plan now uses these maxes.'); })} accessibilityRole="button" testID="impx-use" style={{ minHeight: 44, marginTop: 12, borderRadius: 999, borderWidth: 1, borderColor: c.border, alignItems: 'center', justifyContent: 'center' }}>
+                  <Pressable onPress={() => run(async () => { await store.putProfile({ maxes: { ...pr.maxes, ...Object.fromEntries(labels.map((k) => [k, best[k].v])) }, maxSrc: 'est', maxAt: today }); setMsg('Your plan now uses these maxes.'); })} accessibilityRole="button" testID="impx-use" style={{ minHeight: 44, marginTop: 12, borderRadius: 999, borderWidth: 1, borderColor: c.border, alignItems: 'center', justifyContent: 'center' }}>
                     <Text variant="bodyStrong">Use these maxes</Text>
                   </Pressable>
                 </Card>
@@ -174,7 +198,7 @@ export function ImportExport({ coach, store, data, back = 'Settings', guess, onC
         </ScrollView>
         {plan ? (
           <View style={{ paddingHorizontal: t.layout.edge, paddingTop: 12, paddingBottom: insets.bottom + 16 }}>
-            <GoButton label={plan.count ? `Import ${n1(plan.count)} ${plan.count === 1 ? 'workout' : 'workouts'}` : 'Nothing new to import'} icon={null} size="lg" disabled={!plan.count || busy} onPress={add} testID="impx-go" />
+            <GoButton label={plan.count ? `Import ${n1(plan.count)} ${plan.count === 1 ? 'workout' : 'workouts'}` : useOnly ? 'Use these maxes' : 'Nothing new to import'} icon={null} size="lg" disabled={(!plan.count && !useOnly) || busy} onPress={add} testID="impx-go" />
           </View>
         ) : null}
         {match ? (
