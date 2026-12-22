@@ -7,6 +7,7 @@ import { Card, Cap, Feather, GoButton, Segmented, Text } from '../components';
 import { tap } from '../device/haptics';
 import { ImportExport } from '../transfer/ImportExport';
 import { blockRuns, dayTemplates } from '../plan/meet';
+import { setLine, toUnit } from '../transfer/model';
 import { COMP_CHOICES, DOW, LENGTHS, compLine, defaults, fmtDay, maxesOk, meetWeeks, planFrom, setMeetDay, shiftMeet, weightClass } from './model';
 
 // Setup 1-4 in the bento look (wireframes 01-04, render bento-home/setup-flow.png):
@@ -20,6 +21,7 @@ export function PlanSetup({ coach, store, visible, today, onDone, onOwn, onClose
   const [step, setStep] = useState(0);
   const [a, setA] = useState(() => defaults(coach, today));
   const [impx, setImpx] = useState(false); // Strong / Hevy import
+  const [from, setFrom] = useState(null); // what the last import found: { app, u, m }
   const set = (p) => setA((x) => ({ ...x, ...p }));
   const plan = useMemo(() => (step === 3 ? planFrom(a, today) : null), [step, a, today]);
   const back = () => (step ? setStep(step - 1) : onClose ? onClose() : null);
@@ -83,6 +85,19 @@ export function PlanSetup({ coach, store, visible, today, onDone, onOwn, onClose
   );
 
   const LIFTS = [['Squat', 'squat'], ['Bench', 'bench'], ['Deadlift', 'dl']];
+  // Under each lift after an import: the set its max came from, or that the file had none.
+  const importNote = (label) => {
+    const m = from.m[label];
+    if (!m) return <Text variant="caption" tone="muted" testID={`setup-from-${label}`}>{`No ${label.toLowerCase()} in your ${from.app} file. Type your best guess, and go low if unsure.`}</Text>;
+    const v = String(toUnit(m.v, from.u, a.unit));
+    const line = `${from.app}: ${setLine(m, from.u, a.unit, today)}${m.rough ? ', rough guess' : ''}`;
+    if (a.maxes[label] === v) return <Text variant="caption" tone="muted" testID={`setup-from-${label}`}>{line}</Text>;
+    return (
+      <Pressable onPress={() => { tap(); set({ maxes: { ...a.maxes, [label]: v } }); }} accessibilityRole="button" testID={`setup-from-${label}`} style={{ minHeight: 44, justifyContent: 'center' }}>
+        <Text variant="caption" tone="muted">{`${line}. Use ${v} ›`}</Text>
+      </Pressable>
+    );
+  };
   const step2 = (
     <>
       <Text variant="caption" tone="muted">2 of 4</Text>
@@ -98,6 +113,7 @@ export function PlanSetup({ coach, store, visible, today, onDone, onOwn, onClose
               <Text variant="heading">{label}</Text>
               <NumBox value={a.maxes[label]} onChange={(v) => set({ maxes: { ...a.maxes, [label]: v } })} testID={`setup-max-${label}`} label={`${label} max in ${a.unit}`} />
             </View>
+            {from ? importNote(label) : null}
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
               {COMP_CHOICES[k].map(([v, lab]) => (
                 <Pick key={v} label={lab} on={a.comp[k] === v} onPress={() => set({ comp: { ...a.comp, [k]: v } })} testID={`setup-comp-${k}-${v}`} />
@@ -234,9 +250,12 @@ export function PlanSetup({ coach, store, visible, today, onDone, onOwn, onClose
             guess={a.unit}
             back="Setup"
             onClose={() => setImpx(false)}
-            onMaxes={(m, u) => {
-              const to = (v) => String(u === a.unit ? v : Math.round((u === 'lb' ? v / 2.20462 : v * 2.20462) * 2) / 2);
-              set({ maxSrc: 'est', maxes: { ...a.maxes, ...Object.fromEntries(Object.entries(m).map(([k, v]) => [k, to(v)])) } });
+            onMaxes={(m, u, app) => {
+              // A number you typed stays. The import fills the empty boxes.
+              const maxes = { ...a.maxes };
+              for (const [k, x] of Object.entries(m)) if (!maxes[k]) maxes[k] = String(toUnit(x.v, u, a.unit));
+              set({ maxSrc: 'est', maxes });
+              setFrom({ app, u, m });
               setImpx(false);
             }}
           />

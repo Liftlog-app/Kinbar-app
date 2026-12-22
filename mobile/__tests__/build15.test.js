@@ -10,7 +10,7 @@ import { SPOTS, changeLines, loads, lvlOf, painLift, ratingOf, spare } from '../
 import { isRough, roughLines, trimLift } from '../src/coach/today';
 import { ANCHORS, SHEET, frameAt, project, spotAt } from '../src/body/anchors';
 import { parseCsv, toCsv } from '../src/transfer/csv';
-import { importedMaxes, meetsCsv, planImport, readDate, readFile, readMins, withImport, withoutImport, workoutsCsv } from '../src/transfer/model';
+import { importedMaxes, maxDetails, meetsCsv, planImport, readDate, readFile, readMins, setLine, withImport, withoutImport, workoutsCsv } from '../src/transfer/model';
 import { buildSpec } from '../src/plan/view';
 import { defaults, setupPatch } from '../src/setup/model';
 import * as files from '../src/transfer/files';
@@ -284,5 +284,42 @@ describe('import and export', () => {
     expect(store.get().profile.unit).toBe('kg');
     const w = Object.values(store.get().sessions).find((d) => d.ex.Squat).ex.Squat[0].w;
     expect(Math.abs(w - 180)).toBeLessThan(0.1);
+  });
+  const HV = (rows) => 'title,start_time,end_time,exercise_title,set_index,set_type,weight_kg,reps,rpe\n' + rows.map(([d, n, w, r, e = '']) => `Day,"${d}, 17:29","${d}, 18:29",${n},0,normal,${w},${r},${e}`).join('\n');
+  test('maxes: heavy recent sets first, then higher reps, then older workouts; missing lifts are left out', () => {
+    const c = coachAt({ unit: 'kg' });
+    const get = (rows) => maxDetails(planImport(c, readFile(HV(rows))).all, TODAY);
+    const m = get([['28 Nov 2026', 'Squat (Barbell)', 140, 8], ['28 Nov 2026', 'Bench Press (Barbell)', 100, 5], ['27 Nov 2026', 'Bench Press (Barbell)', 90, 10], ['3 Mar 2025', 'Deadlift (Barbell)', 200, 3]]);
+    expect(m.Squat).toMatchObject({ r: 8, w: 140, rough: true });
+    expect(m.Bench).toMatchObject({ r: 5, w: 100, rough: false });
+    expect(m.Deadlift).toMatchObject({ date: '2025-03-03', rough: true });
+    expect(setLine(m.Deadlift, 'kg', 'kg', TODAY)).toBe('3 × 200 kg on 3 Mar 2025');
+    expect(get([['28 Nov 2026', 'Romanian Deadlift (Barbell)', 140, 5], ['28 Nov 2026', 'Squat (Barbell)', 60, 20]])).toEqual({});
+  });
+  test('setup: typed maxes stay, empty ones fill, a missing deadlift says so; importing again still works', async () => {
+    globalThis.__kinbarNoSetup = false;
+    const store = await open(null);
+    const go = async () => {
+      await fireEvent.press(screen.getByTestId('setup-import'));
+      files.pickText.mockResolvedValue({ name: 'h.csv', text: HV([['28 Nov 2026', 'Squat (Barbell)', 140, 8], ['28 Nov 2026', 'Bench Press (Barbell)', 100, 5]]) });
+      await fireEvent.press(screen.getByTestId('impx-hevy'));
+    };
+    await fireEvent.press(screen.getByTestId('setup-next'));
+    await fireEvent.changeText(screen.getByTestId('setup-max-Bench'), '130');
+    await go();
+    expect(await screen.findByText(/No deadlift sets in this file/)).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('impx-go'));
+    expect(+screen.getByTestId('setup-max-Squat').props.value).toBeGreaterThan(170);
+    expect(screen.getByTestId('setup-max-Bench').props.value).toBe('130');
+    expect(screen.getByTestId('setup-max-Deadlift').props.value).toBe('');
+    expect(screen.getByText(/No deadlift in your Hevy file/)).toBeTruthy();
+    expect(screen.getByTestId('setup-next').props.accessibilityState.disabled).toBe(true);
+    await fireEvent.press(screen.getByTestId('setup-from-Bench'));
+    expect(+screen.getByTestId('setup-max-Bench').props.value).toBeLessThan(120);
+    await fireEvent.changeText(screen.getByTestId('setup-max-Squat'), '');
+    await go();
+    await fireEvent.press(await screen.findByText('Use these maxes'));
+    expect(+screen.getByTestId('setup-max-Squat').props.value).toBeGreaterThan(170);
+    expect(Object.keys(store.get().sessions)).toHaveLength(1);
   });
 });
