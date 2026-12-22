@@ -159,7 +159,7 @@ const MONTH = Object.keys(MON).map((m) => m[0].toUpperCase() + m.slice(1));
 export const toUnit = (v, from, to) => (from === to ? v : Math.round(conv(v, from, to) * 2) / 2);
 export function setLine(m, from, to, today) {
   const [y, mo, d] = m.date.split('-').map(Number);
-  return `${m.r} × ${toUnit(m.w, from, to)} ${to} on ${d} ${MONTH[mo - 1]}${y === +today.slice(0, 4) ? '' : ` ${y}`}`;
+  return `${m.r} × ${Math.round(toUnit(m.w, from, to) * 2) / 2} ${to} on ${d} ${MONTH[mo - 1]}${y === +today.slice(0, 4) ? '' : ` ${y}`}`;
 }
 
 // The stored data with the import added, and a note of it on the profile.

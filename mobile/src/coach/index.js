@@ -55,7 +55,16 @@ export function createCoach(ctx = {}) {
   const own = (p) => !ctx.html && !!(p && p.kinbar);
   const pain = (p, x) => (!own(p) ? null : isRoutineKey(core.__view().k) ? x : painLift(active(core), x));
   const readyAdj = (p) => (own(p) ? 0 : null);
-  core = createCore({ ...ctx, hooks: { ...hooks, planFor, sidFor, e1, w1, est, pain, readyAdj } });
+  // A workout from before week 1 (an import, an earlier plan) belongs to no week of this one.
+  const sW = (p, d) => (!ctx.html && d && !(d.pw > 0) && d.date < core.startISO() ? 0 : null);
+  core = createCore({ ...ctx, hooks: { ...hooks, planFor, sidFor, e1, w1, est, pain, readyAdj, sW } });
+  // Which lifts are deloaded now ("<session id>|<lift>"), to mark them on the saved session.
+  let deloaded = ctx.deloadNow || {};
+  const setCore = core.set;
+  core.set = (next = {}) => {
+    if (next.deloadNow) deloaded = next.deloadNow;
+    setCore(next);
+  };
   const curPlan = core.curPlan;
   // Today's plan before a rough day trims it (the readiness sheet says what changes).
   core.fullPlan = curPlan;
@@ -80,6 +89,15 @@ export function createCoach(ctx = {}) {
       const rough = core.roughToday();
       const lite = core.curPlan().filter((x) => out[1].ex[x.n] && x.base && (rough || x.pain)).map((x) => x.n);
       if (lite.length) out[1].lite = lite;
+    }
+    // Sets logged in a deload (dl) stay marked if you undo it: they never lower a max and
+    // never set the weight of the sets after them.
+    if (!ctx.html) {
+      const dl = Object.keys(out[1].ex).filter((n) => deloaded[`${out[0]}|${n}`] || (old && old.dl && old.dl.includes(n)));
+      if (dl.length) {
+        out[1].dl = dl;
+        out[1].lite = [...new Set([...(out[1].lite || []), ...dl])];
+      }
     }
     return out;
   };

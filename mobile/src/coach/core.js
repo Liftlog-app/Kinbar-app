@@ -171,7 +171,7 @@ function curPlan(){
   if(sv&&sv.ex){for(const n in sv.ex)if(!P.some(x=>x.n===n||x.orig===n||(x.porig===n&&!sv.ex[x.n])))P.push({n,sets:sv.ex[n].length,reps:'',rpe:null,extra:true})}
   return P;
 }
-const sW=d=>d&&d.pw>0?d.pw:wOf(d.date);
+const sW=d=>__hook('sW',d)===0?0:d&&d.pw>0?d.pw:wOf(d.date);
 const isLogged=d=>!!(d&&d.ex&&Object.keys(d.ex).length);
 const doneThisWeek=(k,W)=>Object.values(S.sessions).find(d=>d.s===k&&sW(d)===W&&isLogged(d));
 function planFor(k,wk){const __p=__hook('planFor',k,wk);if(__p)return __p;const p=prog(),day=p.days.find(d=>d.k===k);if(!day)return [];return p.ppl&&B1[k]?pplPlan(wk,k):p.periodize?periodize(day.ex,wk):day.ex.map(e=>({n:e.n,sets:e.sets,reps:e.reps,rpe:null}))}

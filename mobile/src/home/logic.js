@@ -85,7 +85,7 @@ export function weekModel(coach) {
   const need = Math.min(3, p.days.length || 3);
   let streak = 0;
   for (let w = cW - (weekLogs.length >= need ? 0 : 1); w >= 1; w--) {
-    if (all.filter((d) => coach.wOf(d.date) === w).length >= need) streak++;
+    if (all.filter((d) => d.date >= coach.startISO() && coach.wOf(d.date) === w).length >= need) streak++;
     else break;
   }
   const vol = weekLogs.reduce((t, d) => t + Object.values(d.ex).flat().reduce((x, q) => x + (+q.w || 0) * (+q.r || 0), 0), 0);

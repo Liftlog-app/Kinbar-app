@@ -1,6 +1,8 @@
 // Bento Home (Nheil, 2026-12-18/19, render bento-home/overview-jakarta.png): the numbers
 // behind the cards under today's session. Worked out on the phone from saved workouts.
-//   maxes   steady est. max for squat, bench and deadlift, and the change over 30 days
+//   maxes   the max your plan uses for squat, bench and deadlift, and its change over 30 days
+//           (or since you gave it, `since`). Without a setup max: the steady max from every
+//           saved workout
 //   total   their sum (only when all three are known), DOTS and IPF GL when the profile
 //           has a bodyweight (profile.bw, in the app's unit) and sex (profile.sex)
 //   days    the last 30 days, oldest first: trained or not, today marked
@@ -8,6 +10,7 @@
 //   pain    how many body spots have pain logged now
 import { active, spotName } from '../coach/pain';
 import { liftMax } from '../coach/maxes';
+import { maxSince, planMax } from '../program/builder';
 import { dots, ipfGL, toKg } from '../plan/scores';
 
 const LIFTS = [
@@ -15,6 +18,7 @@ const LIFTS = [
   ['Bench', /bench/i, /^bench( press)?$/i],
   ['Deadlift', /deadlift/i, /^(conventional |sumo )?deadlift$/i],
 ];
+const PLAN_NAME = { Squat: 'Squat', Bench: 'Bench press', Deadlift: 'Deadlift' };
 const half = (v) => Math.round(v * 2) / 2;
 
 function isoMinus(coach, days) {
@@ -45,13 +49,20 @@ export function bentoModel(coach) {
 
   const maxes = LIFTS.map(([label, loose, exact]) => {
     const n = liftName(sessions, loose, exact);
+    // The setup max (profile.maxes), moved by what you've logged here since. The same number
+    // the plan's weights come from; workouts from another app don't move it.
+    if (+((pr.maxes || {})[label]) > 0) {
+      const at = planMax(coach, PLAN_NAME[label], null, false, td);
+      const was = planMax(coach, PLAN_NAME[label], null, false, ago);
+      return { label, n, max: half(at), delta: half(at - was), seed: true };
+    }
     const now = n ? liftMax(sessions, n, td) : null;
     const then = n ? liftMax(sessions, n, ago) : null;
-    // Before any logged sets: the max given in setup (profile.maxes), no change yet.
-    const seed = +((pr.maxes || {})[label]) || 0;
-    if (!now && seed) return { label, n, max: half(seed), delta: 0, seed: true };
+
     return { label, n, max: now ? half(now) : null, delta: now && then ? half(now - then) : now ? 0 : null };
   });
+  const from = maxes.some((m) => m.seed) ? maxSince(pr) : '';
+  const since = from > ago ? from : null;
   const known = maxes.every((m) => m.max);
   const total = known ? half(maxes.reduce((a, m) => a + m.max, 0)) : null;
   const totalDelta = known ? half(maxes.reduce((a, m) => a + (m.delta || 0), 0)) : null;
@@ -98,7 +109,7 @@ export function bentoModel(coach) {
   const old = sore.find((p) => p.date && daysSince(coach, p.date) >= 3);
   const painLine = old ? `${spotName(old.key)} still sore?` : pain ? sore.slice(0, 2).map((p) => `${spotName(p.key)} ${p.n}`).join(', ') + (pain > 2 ? ` +${pain - 2}` : '') : 'Nothing logged';
 
-  return { unit, maxes, total, totalDelta, scores, days, sessions30, ready, pain, painLine };
+  return { unit, maxes, total, totalDelta, since, scores, days, sessions30, ready, pain, painLine };
 }
 
 const daysSince = (coach, iso) => Math.round((new Date(coach.iso(coach.today()) + 'T00:00:00Z') - new Date(iso + 'T00:00:00Z')) / 864e5);

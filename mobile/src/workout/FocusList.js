@@ -17,15 +17,17 @@ const COLS = { set: 28, last: 64, tick: 40 };
 // The weight gets the most room: a phone cut "102.5" down to "102.." in equal columns.
 const GROW = { w: 1.6, r: 0.9, e: 0.9 };
 
-export function FocusList({ cards, selOf, valOf, unit, lastFor, edit, onEdit, onLog, onDelete, onAddSet, onSwap, onCues, summary, bottomPad, renderNotes }) {
+export function FocusList({ cards, selOf, valOf, unit, lastFor, edit, onEdit, onAway, onLog, onDelete, onAddSet, onSwap, onCues, summary, bottomPad, renderNotes }) {
   const t = useTheme();
   const c = t.colors;
   return (
     <ScrollView
       testID="focus-list-view"
-      contentContainerStyle={{ paddingHorizontal: t.layout.edge, paddingTop: t.space.lg, paddingBottom: bottomPad, gap: t.layout.between }}
+      contentContainerStyle={{ flexGrow: 1 }}
       keyboardShouldPersistTaps="handled"
     >
+      {/* A tap anywhere that isn't a button or a box closes the number pad. */}
+      <Pressable accessible={false} onPress={onAway || undefined} testID="focus-away" style={{ flexGrow: 1, paddingHorizontal: t.layout.edge, paddingTop: t.space.lg, paddingBottom: bottomPad, gap: t.layout.between }}>
       <View style={{ flexDirection: 'row', gap: t.layout.between }}>
         {summary.map(([label, value, id]) => (
           <Card key={label} style={{ flex: 1 }}>
@@ -144,6 +146,7 @@ export function FocusList({ cards, selOf, valOf, unit, lastFor, edit, onEdit, on
           </Card>
         );
       })}
+      </Pressable>
     </ScrollView>
   );
 }
@@ -158,7 +161,7 @@ export function keyInto(val, key, fresh) {
 
 // Docked keypad (render bento-focus-keypad.png): what is being typed, 3×4 keys, and a side
 // column of −/+ step, Next field and the lime ✓ that logs the set.
-export function KeyPad({ label, value, plates, step, onKey, onStep, onNext, onDone, bottomInset }) {
+export function KeyPad({ label, value, plates, step, onKey, onStep, onNext, onDone, onClose, bottomInset }) {
   const t = useTheme();
   const c = t.colors;
   const key = (k, content, id) => (
@@ -195,7 +198,12 @@ export function KeyPad({ label, value, plates, step, onKey, onStep, onNext, onDo
     <View testID="keypad" style={{ backgroundColor: c.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 16, paddingTop: 16, paddingBottom: bottomInset + 16 }}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
         <Cap testID="keypad-label">{label}</Cap>
-        {plates ? <Text variant="label" tone="muted" style={{ letterSpacing: 0 }} numberOfLines={1}>{plates}</Text> : null}
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flexShrink: 1 }}>
+          {plates ? <Text variant="label" tone="muted" style={{ letterSpacing: 0, flexShrink: 1 }} numberOfLines={1}>{plates}</Text> : null}
+          <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close number pad" testID="key-close" hitSlop={16}>
+            <Ionicons name="chevron-down" size={20} color={c.textMuted} />
+          </Pressable>
+        </View>
       </View>
       {/* What you're typing, big, so the keypad never hides it (Nheil 2026-12-21). */}
       <Text variant="title" testID="keypad-value" style={{ marginBottom: 12, color: value ? c.text : c.textMuted }} numberOfLines={1}>{value || '—'}</Text>

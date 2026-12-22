@@ -440,7 +440,20 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
     const key = id + '|' + c.x.n;
     const a = c.plat && c.plat.action;
     if (a === 'backoff') setBackoff((m) => ({ ...m, [key]: true }));
-    else if (a === 'deload') setDeloadNow((m) => ({ ...m, [key]: !dlMap[key] }));
+    else if (a === 'deload') {
+      // Weights typed or unlogged at the other weight would hide the change: sets not
+      // logged yet go back to the coach's number.
+      flush();
+      const n = c.x.n;
+      setPend((m) => Object.fromEntries(Object.entries(m).filter(([p]) => !p.startsWith(`${key}|`))));
+      setDrafts((all) => {
+        const rows = ((all[id] || {})[n] || []).map((d, j) => (c.rows[j] && c.rows[j].done ? d : undefined));
+        while (rows.length && !rows[rows.length - 1]) rows.pop();
+        return { ...all, [id]: { ...(all[id] || {}), [n]: rows } };
+      });
+      setEdit(null);
+      setDeloadNow((m) => ({ ...m, [key]: !dlMap[key] }));
+    }
     else if (a === 'swap') {
       flush();
       setSwapI(c.i);
@@ -1128,6 +1141,8 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
     setVal(editCard, edit.k, { ...v, [edit.f]: got });
     setEdit((e) => (e ? { ...e, fresh: false } : e));
   }
+  // Close the number pad without logging. What you typed stays in the box.
+  const closePad = () => setEdit(null);
   function editNext() {
     if (!editRow) return;
     const fi = ['w', 'r', 'e'].indexOf(edit.f);
@@ -1154,6 +1169,7 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
         setCuesFor(cd.x.n);
       }}
       edit={edit}
+      onAway={edit ? closePad : null}
       onEdit={(e) => {
         flush();
         setEdit(e);
@@ -1200,7 +1216,7 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
   };
 
   const focusView = focusShown ? (
-    <Modal visible transparent={false} animationType="fade" onRequestClose={listOpen ? () => closeList() : closeFocus} statusBarTranslucent supportedOrientations={['portrait']}>
+    <Modal visible transparent={false} animationType="fade" onRequestClose={edit ? closePad : listOpen ? () => closeList() : closeFocus} statusBarTranslucent supportedOrientations={['portrait']}>
       <View testID="focus" style={{ flex: 1, backgroundColor: t.colors.bg }}>
         {glow(0.55, 'glow-focus')}
         {/* Top bar: get out (the workout keeps going), the day and its clock, End. Rare and
@@ -1351,6 +1367,7 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
               onStep={(dir) => editPatch((val) => stepField(edit.f, val || (edit.f === 'w' ? editRow.phW : ''), weightStep(coach, editCard.x.n), dir))}
               onNext={editNext}
               onDone={editDone}
+              onClose={closePad}
               bottomInset={insets.bottom}
             />
           </View>

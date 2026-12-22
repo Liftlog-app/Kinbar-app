@@ -20,7 +20,8 @@ import { ratingOf } from '../coach/pain';
 export function cardModel(coach, x0, i, id, saved, draft = [], extra = 0, opts = {}) {
   const dl = !!opts.dl;
   const bo = !!opts.bo;
-  const x = dl ? Object.assign({}, x0, { sets: Math.ceil(x0.sets / 2), note: opts.ease ? 'Easing back in: ~60% weight' : 'Plateau deload: ~60% weight' }) : x0;
+  // A deload is easy on purpose: RPE 6, so its sets never count toward a max.
+  const x = dl ? Object.assign({}, x0, { sets: Math.ceil(x0.sets / 2), pct: undefined, rpe: 6, note: opts.ease ? 'Easing back in: ~60% weight' : 'Plateau deload: ~60% weight' }) : x0;
   const sv = (saved && saved.ex && (saved.ex[x.n] || (x.orig && saved.ex[x.orig]))) || [];
   const dr = draft || [];
   const n = Math.max((x.sets || 0) + (bo ? 1 : 0), sv.length, dr.length) + extra;
@@ -33,11 +34,21 @@ export function cardModel(coach, x0, i, id, saved, draft = [], extra = 0, opts =
     const r = val(k, 'r');
     if (w !== '' && +r > 0) todaySets.push({ w, r, e: val(k, 'e'), t: coach.rpeFor(x) });
   }
-  const sg = coach.suggest(x, todaySets, last);
+  // Sets logged in a deload say nothing about the full weight, so they are left out of it.
+  const light = !!(saved && saved.dl && saved.dl.includes(x.n));
+  const sg = coach.suggest(x0, dl || light ? [] : todaySets, last);
   // Builder 2.0 progression rules (% of max, weekly add, rep range) set the weight for every
   // set; Kinbar's RPE coaching (the default) stays the HTML app's phWeights.
-  const rule = dl ? null : ruleWeight(coach, x, last);
-  const ph = rule ? Array.from({ length: n }, () => rule.w) : coach.phWeights(x, sg, n, id + '|' + x.n, pw);
+  const full = ruleWeight(coach, x0, last);
+  const cut = (w) => (+w > 0 ? coach.roundW(w * 0.6, x.n) : w);
+  // A deload is 60 % of the day's full weight, whichever rule set it (Nheil 2026-12-22: it
+  // did nothing on some lifts, and turning it off and on again cut the weight twice).
+  const rule = full && dl ? { w: cut(full.w), why: `60% of today's ${full.w} ${coach.unit()}` } : full;
+  const ph = rule
+    ? Array.from({ length: n }, (_, k) => (bo && k === n - 1 ? coach.roundW(full.w * 0.82, x.n) : rule.w))
+    : dl
+    ? Array.from({ length: n }, (_, k) => cut(sg ? sg.w(k) : pw))
+    : coach.phWeights(x, sg, n, id + '|' + x.n, pw);
   const reps0 = coach.repsFor(x, 0);
   // Ghost: the same lift last time (or last cycle), set by set.
   const g = coach.ghostFor(x.n, id);
@@ -67,7 +78,7 @@ export function cardModel(coach, x0, i, id, saved, draft = [], extra = 0, opts =
     suggestion: reps0 && rule
       ? { w: rule.w, reps: reps0, multi: String(x.reps).includes(','), plates: coach.isBarbell(x.n) ? coach.plateText(rule.w) : '', why: rule.why }
       : reps0 && sg
-      ? { w: sg.w(0), reps: reps0, multi: String(x.reps).includes(','), plates: coach.isBarbell(x.n) ? coach.plateText(sg.w(0)) : '' }
+      ? { w: dl ? ph[0] : sg.w(0), reps: reps0, multi: String(x.reps).includes(','), plates: coach.isBarbell(x.n) ? coach.plateText(dl ? ph[0] : sg.w(0)) : '' }
       : null,
     // A plan's set weight (a % of max): a logged set is checked against it, not last time.
     planned: !!rule,
