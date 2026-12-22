@@ -28,7 +28,7 @@ import { planOf } from '../plan/view';
 import { restView, useRestState } from './rest';
 import { RestBar } from './RestBar';
 import { LiftDone, LoggedCard, SetChips, SetLogger } from './FocusPage';
-import { FocusList, KeyPad, keyInto, stepField } from './FocusList';
+import { FocusList, KeyPad, fitField, keyInto, stepField } from './FocusList';
 import { finishModel, lastSameDay, liftSummary, nextSet, prefill, setBest, vsLast, vsTarget, weightStep } from './focusLog';
 import { FinishView } from './FinishView';
 import { endWeekPatch, reopenWeekPatch } from '../home/logic';
@@ -889,6 +889,18 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
       timer.current = setTimeout(autosave, AUTOSAVE_MS);
     });
   }
+  // Unlog: the set goes back to not done, its numbers kept ready to log again.
+  function unlogSet(c, k) {
+    const row = c.rows[k];
+    if (!row || !row.done) return;
+    tap();
+    setPend((m) => ({ ...m, [pendKey(c, k)]: { w: String(row.w !== '' ? row.w : row.phW), r: String(row.r), e: String(row.e || '') } }));
+    onType(c.x.n, k, 'r', '');
+    onType(c.x.n, k, 'e', '');
+    setLogged(null);
+    if (restT.i === c.i && restT.k === k) rest.stop(); // the rest this set started
+    toast.show(`Set ${row.label} unlogged`);
+  }
   function logSet(c, k) {
     const row = c.rows[k];
     if (!row) return;
@@ -1090,7 +1102,7 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
   function editPatch(fn) {
     if (!editRow) return;
     const v = valOf(editCard, editRow);
-    setVal(editCard, edit.k, { ...v, [edit.f]: fn(v[edit.f], v) });
+    setVal(editCard, edit.k, { ...v, [edit.f]: fitField(edit.f, fn(v[edit.f], v), v[edit.f]) });
     setEdit((e) => (e ? { ...e, fresh: false } : e));
   }
   function editNext() {
@@ -1119,7 +1131,9 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
       }}
       onLog={(cd, k) => {
         setEdit(null);
-        logSet(cd, k);
+        // A logged set's green ✓ unlogs it, unless you've just edited it (then it saves the edit).
+        if (cd.rows[k] && cd.rows[k].done && !pend[pendKey(cd, k)]) unlogSet(cd, k);
+        else logSet(cd, k);
       }}
       onDelete={(cd, k) => deleteSet(cd, k)}
       onAddSet={(cd) =>
@@ -1301,6 +1315,7 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
           <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0 }}>
             <KeyPad
               label={`${editCard.x.n} · set ${editRow.label} · ${edit.f === 'w' ? u : edit.f === 'r' ? 'reps' : 'RPE'}`}
+              value={String(valOf(editCard, editRow)[edit.f] || '')}
               plates={edit.f === 'w' && editCard.suggestion && editCard.suggestion.plates ? editCard.suggestion.plates : ''}
               step={edit.f === 'w' ? weightStep(coach, editCard.x.n) : edit.f === 'r' ? 1 : 0.5}
               onKey={(k) => editPatch((val) => keyInto(val, k, edit.fresh))}
