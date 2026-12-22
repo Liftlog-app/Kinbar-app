@@ -67,7 +67,8 @@ export function FocusList({ cards, selOf, valOf, unit, lastFor, edit, onEdit, on
             </View>
             {card.rows.map((row) => {
               const now = current === card && row.k === up && !row.done;
-              const v = row.done ? { w: row.w !== '' ? row.w : row.phW, r: row.r, e: row.e } : valOf(card, row);
+              // What's shown is what's typed: a logged set being edited shows the edit until ✓.
+              const v = valOf(card, row);
               const ls = last && last.sets ? last.sets[row.k] : null;
               const editing = edit && edit.i === card.i && edit.k === row.k ? edit.f : null;
               return (
@@ -102,7 +103,7 @@ export function FocusList({ cards, selOf, valOf, unit, lastFor, edit, onEdit, on
                         style={{ flex: 1, minHeight: 36, alignItems: 'flex-end', justifyContent: 'center' }}
                       >
                         <View style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, borderWidth: on ? 1.5 : 0, borderColor: c.accent, marginRight: -8 }}>
-                          <Text variant="bodyStrong" style={{ color: val ? (row.done || now || on ? c.text : c.textSoft) : c.textMuted }}>{val || hint || '—'}</Text>
+                          <Text variant="bodyStrong" numberOfLines={1} style={{ color: val ? (row.done || now || on ? c.text : c.textSoft) : c.textMuted }}>{val || hint || '—'}</Text>
                         </View>
                       </Pressable>
                     );
@@ -110,7 +111,7 @@ export function FocusList({ cards, selOf, valOf, unit, lastFor, edit, onEdit, on
                   <Pressable
                     onPress={() => onLog(card, row.k)}
                     accessibilityRole="button"
-                    accessibilityLabel={row.done ? `Update set ${row.label}` : `Log set ${row.label}`}
+                    accessibilityLabel={row.done ? `Set ${row.label} logged. Tap to unlog, or save an edit` : `Log set ${row.label}`}
                     testID={`tick-${card.i}-${row.k}`}
                     style={{ width: COLS.tick, height: t.tap, alignItems: 'flex-end', justifyContent: 'center' }}
                   >
@@ -150,7 +151,7 @@ export function keyInto(val, key, fresh) {
 
 // Docked keypad (render bento-focus-keypad.png): what is being typed, 3×4 keys, and a side
 // column of −/+ step, Next field and the lime ✓ that logs the set.
-export function KeyPad({ label, plates, step, onKey, onStep, onNext, onDone, bottomInset }) {
+export function KeyPad({ label, value, plates, step, onKey, onStep, onNext, onDone, bottomInset }) {
   const t = useTheme();
   const c = t.colors;
   const key = (k, content, id) => (
@@ -189,6 +190,8 @@ export function KeyPad({ label, plates, step, onKey, onStep, onNext, onDone, bot
         <Cap testID="keypad-label">{label}</Cap>
         {plates ? <Text variant="label" tone="muted" style={{ letterSpacing: 0 }} numberOfLines={1}>{plates}</Text> : null}
       </View>
+      {/* What you're typing, big, so the keypad never hides it (Nheil 2026-12-21). */}
+      <Text variant="title" testID="keypad-value" style={{ marginBottom: 12, color: value ? c.text : c.textMuted }} numberOfLines={1}>{value || '—'}</Text>
       <View style={{ flexDirection: 'row', gap: 8 }}>
         <View style={{ flex: 3, gap: 8 }}>
           {[['1', '2', '3'], ['4', '5', '6'], ['7', '8', '9'], ['.', '0', 'del']].map((r) => (
@@ -214,4 +217,15 @@ export function stepField(f, val, step, dir) {
   if (f === 'r') return String(Math.max(0, (+val || 0) + dir));
   const e = (+val || 8) + dir * 0.5;
   return String(Math.min(10, Math.max(6, e)));
+}
+
+// What a field can hold, so a long number never breaks the table: weight up to 4 digits and
+// 2 decimals (6 characters in all), reps up to 2 digits, RPE 1–10 in half points. A key that breaks it is ignored.
+export function fitField(f, next, prev) {
+  const s = String(next);
+  if (s === '') return s;
+  if (f === 'w') return s.length <= 6 && /^\d{1,4}(\.\d{0,2})?$/.test(s) ? s : prev;
+  if (f === 'r') return /^\d{1,2}$/.test(s) ? String(+s) : prev;
+  if (!/^\d{1,2}(\.[05]?)?$/.test(s) || +s > 10 || (s.includes('.') && +s >= 10 && /\.5$/.test(s))) return prev;
+  return s;
 }
