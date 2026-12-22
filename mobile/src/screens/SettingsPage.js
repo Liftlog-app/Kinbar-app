@@ -5,6 +5,7 @@ import { useTheme } from '../theme';
 import { Cap, Card, Segmented, Text } from '../components';
 import { tap } from '../device/haptics';
 import { resetRestTimer } from '../workout/appRest';
+import { ImportExport } from '../transfer/ImportExport';
 
 const BARS = { kg: [15, 20, 25], lb: [35, 45, 55] };
 const PLATES = { kg: [0.25, 0.5, 1.25, 2.5], lb: [0.5, 1.25, 2.5, 5] };
@@ -30,6 +31,7 @@ export function SettingsPage({ coach, store, data, error, onClose, onWiped }) {
   const gear = coach.gear();
   const [bw, setBw] = useState(null); // text while typing, else the saved one
   const [wipe, setWipe] = useState(false);
+  const [impx, setImpx] = useState(false);
   const count = Object.keys(data.sessions).length;
   const saveBw = () => {
     const v = parseFloat(String(bw).replace(',', '.'));
@@ -133,6 +135,10 @@ export function SettingsPage({ coach, store, data, error, onClose, onWiped }) {
             <Text variant="caption" testID="data-status" tone={error ? 'danger' : 'muted'} style={{ marginTop: 8 }}>
               {error ? 'Could not save on this device.' : `Saved on this device · ${count} ${count === 1 ? 'workout' : 'workouts'}`}
             </Text>
+            <Pressable onPress={() => { tap(); setImpx(true); }} accessibilityRole="button" testID="settings-impx" style={{ minHeight: 48, marginTop: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+              <Text variant="body">Import · export</Text>
+              <Text variant="caption" tone="muted">Strong, Hevy, CSV ›</Text>
+            </Pressable>
             {wipe ? (
               <View style={{ marginTop: 12, gap: 12 }}>
                 <Text variant="body" testID="wipe-ask">Delete everything and start setup again? This can't be undone.</Text>
@@ -153,6 +159,7 @@ export function SettingsPage({ coach, store, data, error, onClose, onWiped }) {
             )}
           </Card>
         </ScrollView>
+        {impx ? <ImportExport coach={coach} store={store} data={data} onClose={() => setImpx(false)} /> : null}
       </View>
     </Modal>
   );

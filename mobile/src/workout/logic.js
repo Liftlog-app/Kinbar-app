@@ -8,6 +8,8 @@ import { planWeek } from '../program/plans';
 
 import { ruleWeight } from '../program/builder';
 import { rpeAt, weightFor } from '../coach/rpeChart';
+import { isRough } from '../coach/today';
+import { ratingOf } from '../coach/pain';
 
 // One exercise card. draft: what the lifter typed for this exercise ([{w, r, e}] strings),
 // extra: sets added with "+ Add set". Mirrors renderToday: S5 sets and suggestions, S7
@@ -330,6 +332,11 @@ export function readyChip(coach) {
   if (!rt) return null;
   const v = coach.readyScore(rt);
   const adj = coach.readyAdj();
+  // Kinbar's plan: a rough day trims the session instead of lowering RPE targets.
+  if ((coach.prog() || {}).kinbar) {
+    const rough = isRough(rt);
+    return { score: v, adj: 0, tone: rough ? 'warn' : 'normal', text: `Readiness ${v.toFixed(1)}/5 · ${rough ? 'lighter day' : 'as planned'}` };
+  }
   return {
     score: v,
     adj,
@@ -360,7 +367,7 @@ export function painStatus(coach) {
   return act
     .map(([k, v]) => {
       const l = coach.painLabel(k);
-      return l[0].toUpperCase() + l.slice(1) + ' ' + v.lvl + '/10';
+      return l[0].toUpperCase() + l.slice(1) + ((coach.prog() || {}).kinbar ? ` ${ratingOf(v)} of 5` : ' ' + v.lvl + '/10');
     })
     .join(', ');
 }

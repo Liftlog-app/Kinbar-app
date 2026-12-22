@@ -22,12 +22,18 @@ export function sessionBest(sets) {
   return (strong.length ? strong : ok).reduce((b, x) => Math.max(b, e1(+x.w, +x.r, rpeOf(x)) || 0), 0);
 }
 
+export const liteBest = (d, name, v) => (d.lite && d.lite.includes(name) ? { v, lite: true } : v);
+
 // Session bests, oldest first, to one steady max (null when there are none).
+// { v, lite: true } is a session made lighter on purpose (pain check, rough day): it can
+// raise the max but never lower it.
 export function steadyMax(bests) {
   let m = 0;
-  for (const b of bests) {
+  for (const x of bests) {
+    const b = x && x.lite ? x.v : x;
     if (!(b > 0)) continue;
     if (!m) m = b;
+    else if (x.lite && b < m) continue;
     else m = Math.min(m * (1 + STEP), Math.max(m * (1 - STEP), m + BLEND * (b - m)));
   }
   return m || null;
@@ -38,5 +44,5 @@ export function liftMax(sessions, name, upTo) {
   const ss = Object.values(sessions || {})
     .filter((d) => d && d.ex && d.ex[name] && d.ex[name].length && (!upTo || d.date <= upTo))
     .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : (a.updated || 0) - (b.updated || 0)));
-  return steadyMax(ss.slice(-KEEP).map((d) => sessionBest(d.ex[name])));
+  return steadyMax(ss.slice(-KEEP).map((d) => liteBest(d, name, sessionBest(d.ex[name]))));
 }

@@ -151,7 +151,7 @@ const painCol=l=>!l?'none':l<=3?'#e0a800':l<=6?'#e06a1a':'#d8342c';
 let painOver={};
 function painHits(name){const out=[];for(const [k,v] of Object.entries(pains())){if(!v||!v.lvl)continue;const A=AREAS[k.split('-')[0]];if(A&&(A.sw[name]||A.re.test(name)))out.push({k,lvl:v.lvl,A})}return out.sort((a,b)=>b.lvl-a.lvl)}
 function painAdjust(x,key){
-  if(x.extra||painOver[key])return x;
+  if(x.extra||painOver[key])return x;const __q=__hook('pain',x);if(__q)return __q;
   let h=painHits(x.n);if(!h.length)return x;
   const top=h[0],lab=painLabel(top.k);
   if(top.lvl>=7)return Object.assign({},x,{skip:true,pain:`Skipped: your ${lab} is at ${top.lvl}/10.`});
@@ -205,7 +205,7 @@ const defRpe=()=>(S.profile&&S.profile.rpeDef)||8;
 let deloadNow={},backoff={};
 const readyToday=()=>{const r=S.profile&&S.profile.ready;return r&&r.date===view.date?r:null};
 const readyScore=r=>r?(r.sl+r.so+r.en)/3:null;
-function readyAdj(){const v=readyScore(readyToday());if(v==null)return 0;return v<=2?-1:v<=3?-0.5:0}
+function readyAdj(){const __r=__hook('readyAdj');if(__r!=null)return __r;const v=readyScore(readyToday());if(v==null)return 0;return v<=2?-1:v<=3?-0.5:0}
 const rpeFor=x=>Math.max(5,Math.min(10,(x.rpe||defRpe())+(x.test?0:readyAdj())));
 const rpeFactor=e=>e>=9.5?1.5:e>=9?1.25:e<=7?0.75:1;
 function plateau(name,beforeDate){

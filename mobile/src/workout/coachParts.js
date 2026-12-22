@@ -105,7 +105,7 @@ export function StatusChip({ text, tone = 'normal', icon, onPress, hint, testID 
 // kind: 'plat' (stalled lift), 'up' (add weight), 'pain', 'pr'.
 export function CardNote({ kind, title, text, action, onAction, testID }) {
   const t = useTheme();
-  const bar = kind === 'pain' ? t.colors.warn : kind === 'up' || kind === 'pr' ? t.colors.ok : t.colors.text;
+  const bar = kind === 'pain' ? t.colors.danger : kind === 'up' || kind === 'pr' ? t.colors.ok : t.colors.text;
   const icon = { plat: 'trending-up-outline', up: 'arrow-up-circle-outline', pain: 'bandage-outline', pr: 'trophy-outline' }[kind];
   return (
     <View

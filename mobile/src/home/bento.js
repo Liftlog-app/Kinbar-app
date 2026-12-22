@@ -6,6 +6,7 @@
 //   days    the last 30 days, oldest first: trained or not, today marked
 //   ready   today's readiness answers as 0..1 bars, or null
 //   pain    how many body spots have pain logged now
+import { active, spotName } from '../coach/pain';
 import { liftMax } from '../coach/maxes';
 import { dots, ipfGL, toKg } from '../plan/scores';
 
@@ -91,7 +92,13 @@ export function bentoModel(coach) {
         })(),
       }
     : null;
-  const pain = Object.values(pr.pain || {}).filter((p) => p && p.lvl > 0).length;
+  const sore = active(coach);
+  const pain = sore.length;
+  // Kinbar asks again after 3 days (wireframe 10e).
+  const old = sore.find((p) => p.date && daysSince(coach, p.date) >= 3);
+  const painLine = old ? `${spotName(old.key)} still sore?` : pain ? sore.slice(0, 2).map((p) => `${spotName(p.key)} ${p.n}`).join(', ') + (pain > 2 ? ` +${pain - 2}` : '') : 'Nothing logged';
 
-  return { unit, maxes, total, totalDelta, scores, days, sessions30, ready, pain };
+  return { unit, maxes, total, totalDelta, scores, days, sessions30, ready, pain, painLine };
 }
+
+const daysSince = (coach, iso) => Math.round((new Date(coach.iso(coach.today()) + 'T00:00:00Z') - new Date(iso + 'T00:00:00Z')) / 864e5);

@@ -181,7 +181,7 @@ export function workoutModel(coach, data, id, prs = prEvents(coach, data)) {
   return {
     id,
     date: d.date,
-    eyebrow: [longDate(d.date), routine ? 'Routine' : W ? coach.wkLabel(W) : null].filter(Boolean).join(' · '),
+    eyebrow: [longDate(d.date), d.src ? `From ${d.src === 'hevy' ? 'Hevy' : 'Strong'}` : routine ? 'Routine' : W ? coach.wkLabel(W) : null].filter(Boolean).join(' · '),
     name: nameOf(coach, d),
     live: !!d.live,
     k: d.s,

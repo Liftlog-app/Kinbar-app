@@ -1,30 +1,20 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { useTheme } from '../theme';
 import { Cap, Card, GoButton, Num, Text, Track, deltaColor, fmtDelta } from '../components';
 import { useData, useStore } from '../data';
 import { createCoach } from '../coach';
-import { readyPatch } from '../workout/logic';
 import { openFocus, openWorkoutDay } from '../workout/nav';
 import { heroModel, weekModel } from './logic';
-import { READY_STEPS, SORE_LEVELS, SORE_SPOTS, sorePatch } from './orb';
+import { PainCheck } from '../body/PainCheck';
 import { bentoModel } from './bento';
 import { recentMeet } from '../meet/model';
 import { MeetCard } from '../meet/MeetCards';
 import { useTabSpace } from '../navigation/GlassTabBar';
 import { PlanSetup } from '../setup/PlanSetup';
 import { needsSetup, setupPatch } from '../setup/model';
-
-// Skipping readiness lasts for the rest of the day while the app is open.
-let readySkipDay = null;
-let goalLaterDay = null;
-export function resetHomeAsks() {
-  readySkipDay = null;
-  goalLaterDay = null;
-}
 
 // Home, bento look matching wireframe 5 (Nheil, 2026-12-20: strip what the wireframe
 // doesn't have). Today's session card with the one lime Start, Est. total with DOTS /
@@ -58,15 +48,14 @@ export function HomeScreen({ now = () => Date.now() }) {
   const week = safe(() => weekModel(coach), { W: 1, label: 'This week', count: 0, planned: 0, days: [], streak: 0, vol: 0, mins: 0 });
   const goal = (data.profile && data.profile.weekGoal) || week.planned;
   const b = safe(() => bentoModel(coach), null);
-  const [soreOpen, setSoreOpen] = useState(false);
+  const [painOpen, setPainOpen] = useState(false);
   // Setup 1-4 (wireframes 01-04): on its own until a plan is made; again from Build your plan.
   const [setupOpen, setSetupOpen] = useState(false);
   const firstRun = needsSetup(data);
   // Home after a meet (wireframe 30): the meet's result on top for 4 weeks.
   const meetDone = safe(() => recentMeet(data.profile || {}, coach.iso(coach.today())), null);
-  // Wireframe 5: Home asks nothing. Readiness is asked at Start (10a); the pain check opens
-  // from the Body row.
-  const ask = soreOpen ? { kind: 'sore', id: `pain-${td}`, dn: 'today', manual: true } : null;
+  // Wireframe 5: Home asks nothing. Readiness is asked at Start (10a); the pain check (10e)
+  // opens from the Body row.
 
   const [, bump] = useState(0);
 
@@ -126,34 +115,6 @@ export function HomeScreen({ now = () => Date.now() }) {
             </>
           )}
         </Card>
-
-        {ask ? (
-          <Card testID="ask-card">
-            <AskPanel
-              key={ask.kind + (ask.manual ? '-m' : '')}
-              ask={ask}
-              onReady={async (r) => {
-                const patch = readyPatch(td, r);
-                if (patch) await store.putProfile(patch);
-              }}
-              onReadySkip={() => {
-                readySkipDay = td;
-                bump((n) => n + 1);
-              }}
-              onSore={async (keys, lvl) => {
-                setSoreOpen(false);
-                const patch = sorePatch(coach, ask.id, keys, lvl);
-                if (ask.manual) delete patch.soreAsk;
-                await store.putProfile(patch);
-              }}
-              onGoal={async (n) => (n ? store.putProfile({ weekGoal: n }) : store.putProfile({ goalAsked: true }))}
-              onGoalLater={() => {
-                goalLaterDay = td;
-                bump((n) => n + 1);
-              }}
-            />
-          </Card>
-        ) : null}
 
         {meetDone ? <MeetCard m={meetDone} home testID="home-meet" /> : null}
         {b ? (
@@ -251,17 +212,19 @@ export function HomeScreen({ now = () => Date.now() }) {
               </Card>
             </View>
 
-            <Card onPress={() => setSoreOpen(!soreOpen)} accessibilityLabel={`Body, pain check. ${b.pain ? b.pain + ' spots logged' : 'Nothing logged'}`} testID="pain-row" style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+            <Card onPress={() => setPainOpen(true)} accessibilityLabel={`Body, pain check. ${b.painLine}`} testID="pain-row" style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
               <Text variant="body">Body · pain check</Text>
-              <Text variant="caption" tone="muted">{b.pain ? `${b.pain} spot${b.pain > 1 ? 's' : ''} logged` : 'Nothing logged'} ›</Text>
+              <Text variant="caption" tone="muted" numberOfLines={1} style={{ flexShrink: 1 }} testID="pain-row-text">{b.painLine} ›</Text>
             </Card>
           </>
         ) : null}
 
       </ScrollView>
+      {painOpen ? <PainCheck coach={coach} store={store} onClose={() => setPainOpen(false)} /> : null}
       {firstRun || setupOpen ? (
         <PlanSetup
           coach={coach}
+          store={store}
           visible
           today={td}
           onClose={firstRun ? null : () => setSetupOpen(false)}
@@ -271,161 +234,13 @@ export function HomeScreen({ now = () => Date.now() }) {
             nav.navigate('Program');
           }}
           onDone={async (a) => {
+            // Workouts saved in the other unit (earlier ones, or an import in setup) convert first.
+            if (a.unit !== coach.unit()) await store.setUnit(a.unit);
             await store.putProfile(setupPatch(coach, a, td));
             setSetupOpen(false);
           }}
         />
       ) : null}
     </View>
-  );
-}
-
-
-// Pill button: solid white (the main choice) or a hairline outline.
-function Pill({ label, onPress, solid, icon, testID, style, small }) {
-  const t = useTheme();
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      testID={testID}
-      style={({ pressed }) => [
-        {
-          minHeight: small ? t.tap : 52,
-          borderRadius: 999,
-          paddingHorizontal: t.space.lg,
-          flexDirection: 'row',
-          gap: t.space.sm,
-          alignItems: 'center',
-          justifyContent: 'center',
-          backgroundColor: solid ? t.colors.primary : 'transparent',
-          borderWidth: solid ? 0 : 1,
-          borderColor: t.mode === 'dark' ? 'rgba(255,255,255,0.24)' : 'rgba(0,0,0,0.18)',
-          opacity: pressed ? 0.7 : 1,
-        },
-        style,
-      ]}
-    >
-      {icon ? <Ionicons name={icon} size={16} color={solid ? t.colors.onPrimary : t.colors.text} /> : null}
-      <Text variant="bodyStrong" style={{ color: solid ? t.colors.onPrimary : t.colors.text }}>{label}</Text>
-    </Pressable>
-  );
-}
-
-// What the orb asks: readiness (3 steps), anything sore (spot → side → how bad), weekly goal.
-function AskPanel({ ask, onReady, onReadySkip, onSore, onGoal, onGoalLater }) {
-  const t = useTheme();
-  const [step, setStep] = useState(0);
-  const [vals, setVals] = useState({});
-  const [spot, setSpot] = useState(null);
-  const [keys, setKeys] = useState(null);
-  const row = { flexDirection: 'row', gap: t.space.sm, marginTop: t.space.lg };
-  if (ask.kind === 'ready') {
-    const s = READY_STEPS[step];
-    return (
-      <View testID="ask-ready">
-        <Text variant="eyebrow" tone="muted" testID="ask-step">Before you train · {step + 1} of 3</Text>
-        <Text variant="heading" style={{ marginTop: t.space.sm }} testID="ask-q">{s.q}</Text>
-        <View style={row}>
-          {s.a.map(([label, v], i) => (
-            <Pill
-              key={label}
-              label={label}
-              solid={i === 1}
-              style={{ flex: 1, paddingHorizontal: t.space.sm }}
-              testID={`ready-${s.f}-${v}`}
-              onPress={() => {
-                const next = { ...vals, [s.f]: v };
-                setVals(next);
-                if (step < READY_STEPS.length - 1) setStep(step + 1);
-                else onReady(next);
-              }}
-            />
-          ))}
-        </View>
-        <Pressable onPress={onReadySkip} accessibilityRole="button" accessibilityLabel="Skip" testID="ready-skip" style={{ minHeight: t.tap, justifyContent: 'center', marginTop: t.space.sm }}>
-          <Text tone="muted">Kinbar sets today's targets from this. <Text style={{ textDecorationLine: 'underline' }} tone="muted">Skip</Text></Text>
-        </Pressable>
-      </View>
-    );
-  }
-  if (ask.kind === 'goal') {
-    return (
-      <View testID="ask-goal">
-        <Text variant="eyebrow" tone="muted">Your goal</Text>
-        <Text variant="heading" style={{ marginTop: t.space.sm }}>How many days a week do you want to train?</Text>
-        <View style={row}>
-          {[2, 3, 4, 5, 6].map((n) => (
-            <Pill key={n} label={String(n)} solid={n === ask.dflt} small style={{ flex: 1, paddingHorizontal: 0 }} testID={`goal-${n}`} onPress={() => onGoal(n)} />
-          ))}
-        </View>
-        <View style={{ flexDirection: 'row', gap: t.space.xl, marginTop: t.space.sm }}>
-          <LinkText label="Later" onPress={onGoalLater} testID="goal-later" />
-          <LinkText label="Don't ask" onPress={() => onGoal(0)} testID="goal-skip" />
-        </View>
-      </View>
-    );
-  }
-  // sore
-  const area = spot && SORE_SPOTS.find((x) => x[0] === spot);
-  return (
-    <View testID="ask-sore">
-      <Text variant="eyebrow" tone="muted">After {ask.dn}</Text>
-      {!spot ? (
-        <>
-          <Text variant="heading" style={{ marginTop: t.space.sm }}>Anything sore?</Text>
-          {step === 0 ? (
-            <View style={row}>
-              <Pill label="All good" solid style={{ flex: 1 }} testID="sore-no" onPress={() => onSore([], 0)} />
-              <Pill label="Yes" style={{ flex: 1 }} testID="sore-yes" onPress={() => setStep(1)} />
-            </View>
-          ) : (
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: t.space.sm, marginTop: t.space.lg }}>
-              {SORE_SPOTS.map(([k, label]) => (
-                <Pill key={k} label={label} small testID={`sore-${k}`} onPress={() => setSpot(k)} />
-              ))}
-            </View>
-          )}
-        </>
-      ) : area[2] && !keys ? (
-        <>
-          <Text variant="heading" style={{ marginTop: t.space.sm }}>Which {area[1].toLowerCase()}?</Text>
-          <View style={row}>
-            <Pill label="Left" style={{ flex: 1 }} testID="sore-L" onPress={() => setKeys([spot + '-L'])} />
-            <Pill label="Right" style={{ flex: 1 }} testID="sore-R" onPress={() => setKeys([spot + '-R'])} />
-            <Pill label="Both" style={{ flex: 1 }} testID="sore-B" onPress={() => setKeys([spot + '-L', spot + '-R'])} />
-          </View>
-        </>
-      ) : (
-        <>
-          <Text variant="heading" style={{ marginTop: t.space.sm }}>How bad?</Text>
-          <View style={row}>
-            {SORE_LEVELS.map(([label, lvl]) => (
-              <Pill key={lvl} label={label} style={{ flex: 1, paddingHorizontal: t.space.sm }} testID={`sore-lvl-${lvl}`} onPress={() => onSore(keys || [spot], lvl)} />
-            ))}
-          </View>
-          <Text variant="caption" tone="muted" style={{ marginTop: t.space.md }}>
-            Kinbar swaps lifts that load it. This is a training aid, not medical advice. Sharp pain, swelling, numbness, or pain that lasts more than about 2 weeks: see a doctor or physical therapist.
-          </Text>
-        </>
-      )}
-    </View>
-  );
-}
-
-function LinkText({ label, onPress, danger, testID }) {
-  const t = useTheme();
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      testID={testID}
-      hitSlop={4}
-      style={({ pressed }) => ({ minHeight: t.tap, justifyContent: 'center', alignSelf: 'flex-start', opacity: pressed ? 0.6 : 1 })}
-    >
-      <Text variant="eyebrow" style={{ color: danger ? t.colors.danger : t.colors.text }}>{label}</Text>
-    </Pressable>
   );
 }

@@ -13,7 +13,7 @@ import { stepWeight } from './focusLog';
 // ✓ (or the row's tick) logs the set. Hold a logged set's number to delete it.
 
 const FIELDS = ['w', 'r', 'e'];
-const COLS = { set: 24, last: 64, tick: 40 };
+const COLS = { set: 28, last: 64, tick: 40 };
 // The weight gets the most room: a phone cut "102.5" down to "102.." in equal columns.
 const GROW = { w: 1.6, r: 0.9, e: 0.9 };
 

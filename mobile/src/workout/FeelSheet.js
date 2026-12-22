@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme';
 import { Cap, Card, GoButton, Text } from '../components';
 import { tap } from '../device/haptics';
+import { isRough } from '../coach/today';
 
 // Readiness check (wireframe 10a, bento render bento-ready.png; Nheil 2026-12-13: wellness
 // only, asked at Start). Sleep, soreness and energy, three answers each, then Start. The
@@ -33,11 +34,14 @@ export function feelPatch(date, v) {
 }
 
 // Ask at Start? Not when today's readiness is in, or it was skipped today.
-export function shouldAskFeel(coach, profile, todayIso) {
+// Nor before a Free session on Kinbar's plan (PRD 2026-12-13).
+export function shouldAskFeel(coach, profile, todayIso, free = false) {
+  if (free && (coach.prog() || {}).kinbar) return false;
   return !coach.readyToday() && !(profile && profile.feelSkip === todayIso);
 }
 
-export function FeelSheet({ visible, dayName, onAnswer, onSkip }) {
+// lines(): what a rough day changes in this workout (Kinbar's plan), else null.
+export function FeelSheet({ visible, dayName, onAnswer, onSkip, lines }) {
   const t = useTheme();
   const c = t.colors;
   const insets = useSafeAreaInsets();
@@ -46,7 +50,8 @@ export function FeelSheet({ visible, dayName, onAnswer, onSkip }) {
     if (visible) setV({});
   }, [visible]);
   const all = READY_ROWS.every(([f]) => v[f]);
-  const light = all && (v.sl + v.so + v.en) / 3 <= 3;
+  const light = all && isRough(v);
+  const what = light && lines ? lines() : null;
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onSkip} statusBarTranslucent>
       <View style={{ flex: 1, justifyContent: 'flex-end' }}>
@@ -85,7 +90,15 @@ export function FeelSheet({ visible, dayName, onAnswer, onSkip }) {
               </View>
             </Card>
           ))}
-          {all ? <Text variant="caption" style={{ color: c.textSoft }} testID="feel-line" accessibilityLiveRegion="polite">{readyLine(v)}</Text> : null}
+          {what ? (
+            <Card testID="feel-lighter">
+              <Text variant="heading">Today: lighter day</Text>
+              {what.map((l) => (
+                <Text key={l} variant="caption" style={{ marginTop: 8, color: c.textSoft }}>{l}</Text>
+              ))}
+              <Text variant="caption" tone="muted" style={{ marginTop: 8 }}>Your maxes don't drop for this. Next session goes back to plan.</Text>
+            </Card>
+          ) : all ? <Text variant="caption" style={{ color: c.textSoft }} testID="feel-line" accessibilityLiveRegion="polite">{lines ? 'Normal day: today\'s weights as planned.' : readyLine(v)}</Text> : null}
           <GoButton label={light ? 'Start lighter day' : 'Start session'} disabled={!all} onPress={() => onAnswer(v)} testID="feel-start" style={{ marginTop: 4 }} />
           <Pressable onPress={onSkip} accessibilityRole="button" testID="feel-skip" style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center' }}>
             <Text variant="caption" tone="muted">Do the full session anyway</Text>

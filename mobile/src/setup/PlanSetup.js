@@ -5,19 +5,21 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme';
 import { Card, Cap, Feather, GoButton, Segmented, Text } from '../components';
 import { tap } from '../device/haptics';
+import { ImportExport } from '../transfer/ImportExport';
 import { blockRuns, dayTemplates } from '../plan/meet';
 import { COMP_CHOICES, DOW, LENGTHS, compLine, defaults, fmtDay, maxesOk, meetWeeks, planFrom, setMeetDay, shiftMeet, weightClass } from './model';
 
 // Setup 1-4 in the bento look (wireframes 01-04, render bento-home/setup-flow.png):
 // 1 meet or off-season, 2 maxes + comp style, 3 days, session length, bodyweight, 4 the plan.
 // One lime button per screen (Next / Start week 1); choices are white when picked.
-export function PlanSetup({ coach, visible, today, onDone, onOwn, onClose }) {
+export function PlanSetup({ coach, store, visible, today, onDone, onOwn, onClose }) {
   const t = useTheme();
   const c = t.colors;
   const L = t.layout;
   const insets = useSafeAreaInsets();
   const [step, setStep] = useState(0);
   const [a, setA] = useState(() => defaults(coach, today));
+  const [impx, setImpx] = useState(false); // Strong / Hevy import
   const set = (p) => setA((x) => ({ ...x, ...p }));
   const plan = useMemo(() => (step === 3 ? planFrom(a, today) : null), [step, a, today]);
   const back = () => (step ? setStep(step - 1) : onClose ? onClose() : null);
@@ -107,6 +109,11 @@ export function PlanSetup({ coach, visible, today, onDone, onOwn, onClose }) {
           <Pick label="Tested" on={a.maxSrc === 'tested'} onPress={() => set({ maxSrc: 'tested' })} testID="setup-src-tested" />
           <Pick label="Gym estimate" on={a.maxSrc === 'est'} onPress={() => set({ maxSrc: 'est' })} testID="setup-src-est" />
         </View>
+        {store ? (
+          <Pressable onPress={() => { tap(); setImpx(true); }} accessibilityRole="button" testID="setup-import" style={{ minHeight: 44, justifyContent: 'center' }}>
+            <Text variant="caption" tone="muted">Coming from Strong or Hevy? Import ›</Text>
+          </Pressable>
+        ) : null}
       </View>
     </>
   );
@@ -219,6 +226,21 @@ export function PlanSetup({ coach, visible, today, onDone, onOwn, onClose }) {
             <GoButton label="Start week 1" icon={null} size="lg" onPress={() => onDone(a)} testID="setup-start" />
           )}
         </View>
+        {impx ? (
+          <ImportExport
+            coach={coach}
+            store={store}
+            data={store.get()}
+            guess={a.unit}
+            back="Setup"
+            onClose={() => setImpx(false)}
+            onMaxes={(m, u) => {
+              const to = (v) => String(u === a.unit ? v : Math.round((u === 'lb' ? v / 2.20462 : v * 2.20462) * 2) / 2);
+              set({ maxSrc: 'est', maxes: { ...a.maxes, ...Object.fromEntries(Object.entries(m).map(([k, v]) => [k, to(v)])) } });
+              setImpx(false);
+            }}
+          />
+        ) : null}
       </View>
     </Modal>
   );
