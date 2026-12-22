@@ -57,7 +57,8 @@ export function createCoach(ctx = {}) {
   const readyAdj = (p) => (own(p) ? 0 : null);
   // A workout from before week 1 (an import, an earlier plan) belongs to no week of this one.
   const sW = (p, d) => (!ctx.html && d && !(d.pw > 0) && d.date < core.startISO() ? 0 : null);
-  core = createCore({ ...ctx, hooks: { ...hooks, planFor, sidFor, e1, w1, est, pain, readyAdj, sW } });
+  const imported = (p, d) => !ctx.html && !!(d && d.src);
+  core = createCore({ ...ctx, hooks: { ...hooks, planFor, sidFor, e1, w1, est, pain, readyAdj, sW, imported } });
   // Which lifts are deloaded now ("<session id>|<lift>"), to mark them on the saved session.
   let deloaded = ctx.deloadNow || {};
   const setCore = core.set;

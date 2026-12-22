@@ -60,6 +60,9 @@ const imp = (n, sets, from = 1) =>
     return [`${date}_imp${i}`, { date, W: 1, s: 'import', dn: 'Day', ex: sets, live: false, updated: 1, src: 'hevy' }];
   }));
 
+// The same workouts, logged in Kinbar.
+const here = (ss) => Object.fromEntries(Object.entries(ss).map(([k, { src, ...d }]) => [k, d]));
+
 describe('deload', () => {
   const id = `${TODAY}_A`;
   const card = (c, n, dl, saved, draft) => {
@@ -111,6 +114,12 @@ describe('imported workouts', () => {
     const c2 = coachAt({ ...p, maxAt: '2026-11-01' }, imp(10, heavy));
     expect(planMax(c2, 'Squat')).toBe(200);
   });
+  test('a stall counts only workouts logged in Kinbar', () => {
+    const old = imp(60, { Squat: [{ w: 150, r: 5, e: 8 }] }, 20);
+    expect(coachAt(started(), old).plateau('Squat', TODAY)).toBe(0);
+    const mine = here(imp(6, { Squat: [{ w: 100, r: 5, e: 8 }] }));
+    expect(coachAt(started(), { ...old, ...mine }).plateau('Squat', TODAY)).toBe(5);
+  });
   test('sets logged here do move the Home max and its change', () => {
     const c = coachAt({ ...started(), maxAt: '2026-11-20' }, { s: { date: TODAY, s: 'A', ex: { Squat: [{ w: 200, r: 3, e: 8 }] } } });
     const b = bentoModel(c);
@@ -139,7 +148,7 @@ test('setup: imported maxes follow the kg / lb switch, typed ones stay', async (
 });
 
 test('deload button on a % lift: a typed weight doesn’t hide it, and off / on gives the same numbers', async () => {
-  await open(started(), imp(6, { Squat: [{ w: 150, r: 5, e: 8 }] }));
+  await open(started(), here(imp(6, { Squat: [{ w: 150, r: 5, e: 8 }] })));
   await fireEvent.press(screen.getByTestId('hero-start'));
   await fireEvent.press(screen.getByTestId('feel-skip'));
   await act(async () => { jest.advanceTimersByTime(4000); });
