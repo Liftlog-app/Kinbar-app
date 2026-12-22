@@ -2,7 +2,7 @@ import { render, screen, fireEvent, act } from '@testing-library/react-native';
 import App from '../App';
 import { createStore, STORAGE_KEY } from '../src/data';
 import { getRestTimer, resetRestTimer } from '../src/workout/appRest';
-import { fitField, keyInto, stepField } from '../src/workout/FocusList';
+import { fitField, keyInto, rpeOk, stepField } from '../src/workout/FocusList';
 
 // Focus as one list of set tables (bento, Nheil 2026-12-19: whole workout visible).
 const T0 = new Date(2026, 11, 2, 18, 0).getTime();
@@ -96,7 +96,7 @@ const txt = (id) => {
   return f(screen.getByTestId(id).props.children);
 };
 
-test('fields cap their digits: weight 4 + 2 decimals, reps 2, RPE up to 10 in halves', () => {
+test('fields cap their digits: weight 4 + 2 decimals, reps 2, RPE 6 to 10 in halves', () => {
   expect(fitField('w', '12345', '1234')).toBe('1234');
   expect(fitField('w', '102.55', '102.5')).toBe('102.55');
   expect(fitField('w', '102.555', '102.55')).toBe('102.55');
@@ -104,6 +104,10 @@ test('fields cap their digits: weight 4 + 2 decimals, reps 2, RPE up to 10 in ha
   expect(fitField('r', '123', '12')).toBe('12');
   expect(fitField('r', '1.', '1')).toBe('1');
   expect(fitField('e', '11', '1')).toBe('1');
+  for (const x of ['0', '2', '3', '4', '5']) expect(fitField('e', x, '')).toBe('');
+  expect(fitField('e', '89', '8')).toBe('9'); // a new digit starts over
+  expect(fitField('e', '10.', '10')).toBe('10');
+  expect(['1', '5.5', '', '8.', '10', '10.5'].map(rpeOk)).toEqual(['', '', '', '8', '10', '']);
   expect(fitField('e', '85', '8')).toBe('8');
   expect(fitField('e', '8.5', '8.')).toBe('8.5');
   expect(fitField('e', '8.3', '8.')).toBe('8.');
@@ -153,4 +157,30 @@ test('the keypad shows what you type; RPE stays after logging; the green ✓ unl
     jest.advanceTimersByTime(5000);
   });
   expect(store.get().sessions[ID].ex['Bench press'][0]).toMatchObject({ w: 1000, e: 8 });
+});
+
+test('a blank RPE logs the recommended one; logged and unlogged messages replace each other', async () => {
+  const store = await startPushA();
+  await fireEvent.press(screen.getByTestId('cell-w-0-0'));
+  for (const k of ['1', '0', '0']) await fireEvent.press(screen.getByTestId(`key-${k}`));
+  await fireEvent.press(screen.getByTestId('cell-e-0-0'));
+  await fireEvent.press(screen.getByTestId('key-1')); // not an RPE on its own
+  await fireEvent.press(screen.getByTestId('tick-0-0'));
+  const hint = txt('cell-e-0-0');
+  expect(+hint).toBeGreaterThanOrEqual(6);
+  expect(screen.getByText(/^Set 1 logged/)).toBeTruthy();
+  await fireEvent.press(screen.getByTestId('tick-0-0'));
+  expect(screen.queryByText(/^Set 1 logged/)).toBeNull();
+  expect(screen.getByText('Set 1 unlogged')).toBeTruthy();
+  await fireEvent.press(screen.getByTestId('tick-0-0'));
+  expect(screen.queryByText('Set 1 unlogged')).toBeNull();
+  expect(screen.getByText(/^Set 1 logged/)).toBeTruthy();
+  await act(async () => {
+    jest.advanceTimersByTime(1000);
+  });
+  expect(screen.queryByText(/^Set 1 logged/)).toBeNull();
+  await act(async () => {
+    jest.advanceTimersByTime(5000);
+  });
+  expect(store.get().sessions[ID].ex['Bench press'][0]).toMatchObject({ w: 100, e: +hint });
 });

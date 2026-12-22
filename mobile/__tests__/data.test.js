@@ -217,6 +217,7 @@ describe('S3 in the app', () => {
     const store = createStore({ storage: memStorage({ [STORAGE_KEY]: JSON.stringify(HTML_SAVE) }), now: clock() });
     await render(<App store={store} />);
     await fireEvent.press(await screen.findByTestId('tab-More'));
+    await fireEvent.press(screen.getByTestId('more-settings'));
     expect(screen.getByTestId('data-status').props.children).toBe('Saved on this device · 1 workout');
     await act(() => store.putSession('2026-12-02_pull', { date: '2026-12-02', updated: 1 }));
     expect(screen.getByTestId('data-status').props.children).toBe('Saved on this device · 2 workouts');

@@ -89,10 +89,11 @@ test('More shows where you are next to History, with no lines', async () => {
 test('the Units switch saves lb or kg to the profile', async () => {
   const store = await openApp();
   await fireEvent.press(screen.getByTestId('tab-More'));
-  expect(screen.getByTestId('units-lb').props.accessibilityState.checked).toBe(true);
+  await fireEvent.press(screen.getByTestId('more-settings'));
+  expect(screen.getByTestId('units-lb').props.accessibilityState.selected).toBe(true);
   await fireEvent.press(screen.getByTestId('units-kg'));
   expect(store.get().profile.unit).toBe('kg');
-  expect(screen.getByTestId('units-kg').props.accessibilityState.checked).toBe(true);
+  expect(screen.getByTestId('units-kg').props.accessibilityState.selected).toBe(true);
   await fireEvent.press(screen.getByTestId('units-lb'));
   expect(store.get().profile.unit).toBe('lb');
 });
@@ -123,6 +124,7 @@ test('the More units switch converts what is saved on the phone', async () => {
   const store = await openApp();
   await act(() => store.putSession('2026-12-01_push', { date: '2026-12-01', ex: { 'Bench press': [{ w: 100, r: 5 }] }, updated: 1 }));
   await fireEvent.press(screen.getByTestId('tab-More'));
+  await fireEvent.press(screen.getByTestId('more-settings'));
   await fireEvent.press(screen.getByTestId('units-kg'));
   expect(store.get().profile.unit).toBe('kg');
   expect(store.get().sessions['2026-12-01_push'].ex['Bench press'][0].w).toBe(45.36);

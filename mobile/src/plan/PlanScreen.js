@@ -132,14 +132,14 @@ export function PlanScreen({ coach, today, onBack, onDay, onSettings, onSwitch, 
           </View>
           {wk.days.length ? null : <Text variant="caption" tone="muted" style={{ marginTop: 8 }}>Meet week: no training days before the meet.</Text>}
           {wk.days.map((d, i) => {
-            const canOpen = sel === v.cur && d.status !== 'done' && onDay;
+            const canOpen = sel >= v.cur && d.status !== 'done' && onDay;
             return (
               <Pressable
                 key={d.k}
                 disabled={!canOpen}
                 onPress={() => {
                   tap();
-                  onDay(d.k);
+                  onDay({ week: wk.n, k: d.k, now: sel === v.cur });
                 }}
                 accessibilityRole={canOpen ? 'button' : undefined}
                 testID={`plan-day-${d.k}`}

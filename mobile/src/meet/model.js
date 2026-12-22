@@ -121,7 +121,7 @@ export function resultPatch(pr, unit, meet, lifts) {
   const maxes = { ...(pr.maxes || {}) };
   for (const [label] of LIFTS) if (m.best[label] > (+maxes[label] || 0)) maxes[label] = m.best[label];
   const meets = [entry, ...(pr.meets || []).filter((x) => x.date !== meet.date)];
-  return { meets, maxes, maxSrc: 'tested' };
+  return { meets, maxes, maxSrc: 'tested', maxAt: meet.date };
 }
 
 // ---------- after the meet ----------

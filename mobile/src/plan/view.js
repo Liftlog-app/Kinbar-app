@@ -2,6 +2,7 @@
 // set % per week for each comp lift (the bar chart), and a week's days with done / today / next.
 import { buildBlockPlan, buildMeetPlan, blockRuns } from './meet';
 import { weeksOut } from './rules';
+import { applyEdits } from './edits';
 
 export const CHART_LIFTS = [['Squat', 'Squat'], ['Bench', 'Bench press'], ['Deadlift', 'Deadlift']];
 const DOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -13,7 +14,8 @@ const dowOf = (iso) => DOW[(new Date(iso + 'T00:00:00Z').getUTCDay() + 6) % 7];
 export function buildSpec(s) {
   const o = { start: s.start, daysPerWeek: s.daysPerWeek, comp: s.comp, len: s.len, next: s.next };
   const keep = s.prev && s.from > 0 ? { from: s.from, keep: buildSpec(s.prev).weeks } : {};
-  return s.kind === 'meet' ? buildMeetPlan({ ...o, meet: s.meet }, keep) : buildBlockPlan(o, keep);
+  const plan = s.kind === 'meet' ? buildMeetPlan({ ...o, meet: s.meet }, keep) : buildBlockPlan(o, keep);
+  return applyEdits(plan, s.edits, keep.from || 0);
 }
 
 // Kinbar's plan, while it is the program running (not after "Use your own").

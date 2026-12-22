@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Image, Pressable, ScrollView, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useTheme } from '../theme';
-import { Button, Input, Sheet, Text } from '../components';
+import { Button, Input, Segmented, Sheet, Text } from '../components';
 import { PHOTO_FILES } from './photoFiles';
 import { swapOptions } from './logic';
 
@@ -99,9 +99,9 @@ export function GhostLine({ ghost, testID }) {
 
 // Swap sheet: now vs new photo, the alternatives with their equipment, or your own name.
 // "Use it" swaps it in every workout of this day; past logs stay as they are.
-export function SwapSheet({ coach, x, dayName, visible, onClose, onSwap, today = false }) {
+export function SwapSheet({ coach, x, dayName, visible, onClose, onSwap, today = false, options, scope, onScope }) {
   const t = useTheme();
-  const opts = x ? swapOptions(coach, x) : [];
+  const opts = options || (x ? swapOptions(coach, x) : []);
   const [pick, setPick] = useState(null);
   const [custom, setCustom] = useState('');
   useEffect(() => {
@@ -121,10 +121,11 @@ export function SwapSheet({ coach, x, dayName, visible, onClose, onSwap, today =
       testID="swap-sheet"
       footer={
         <View style={{ gap: t.space.sm }}>
-          <Button label="Use it" block disabled={!name} onPress={() => onSwap(name)} testID="swap-go" />
+          {onScope ? <Segmented items={[['today', 'Just today'], ['on', 'From now on']]} value={scope} onPick={onScope} testIDPrefix="swap-scope-" /> : null}
+          <Button label={onScope ? 'Swap' : 'Use it'} block disabled={!name} onPress={() => onSwap(name)} testID="swap-go" />
           {x.orig ? <Button label={`Back to ${x.orig}`} variant="secondary" block onPress={() => onSwap(x.orig)} testID="swap-reset" /> : null}
           <Text variant="caption" tone="muted" testID="swap-note">
-            {today ? `Just for today. When you end the workout you can keep it for every ${dayName} workout.` : `Changes this exercise in every ${dayName} workout. Past logs stay as they are.`}
+            {onScope ? (scope === 'today' ? 'Changes this one workout.' : `Changes ${dayName} from this week on. Past logs stay as they are.`) : today ? `Just for today. When you end the workout you can keep it for every ${dayName} workout.` : `Changes this exercise in every ${dayName} workout. Past logs stay as they are.`}
           </Text>
         </View>
       }
@@ -175,7 +176,7 @@ export function SwapSheet({ coach, x, dayName, visible, onClose, onSwap, today =
           );
         })}
       </View>
-      <Input label="Or type your own exercise" value={custom} onChangeText={setCustom} maxLength={60} testID="swap-custom" style={{ marginTop: t.space.md }} />
+      {options ? null : <Input label="Or type your own exercise" value={custom} onChangeText={setCustom} maxLength={60} testID="swap-custom" style={{ marginTop: t.space.md }} />}
     </Sheet>
   );
 }
