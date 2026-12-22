@@ -4,7 +4,6 @@ import { createStore, STORAGE_KEY } from '../src/data';
 import { createCoach } from '../src/coach';
 import { blockModel, endWeekPatch, heroModel, recentRecords, reopenWeekPatch, reportModel, weekModel } from '../src/home/logic';
 import { resetRestTimer } from '../src/workout/appRest';
-import { resetHomeAsks } from '../src/home/HomeScreen';
 import { liftsModel, orbAnswer, orbAsk, orbChips, orbModel, sorePatch } from '../src/home/orb';
 
 // "How do you feel today?" opens at Start once a day (launch look): skip it.
@@ -47,7 +46,6 @@ const coachWith = (data) => createCoach({ now: () => T0, data, view: { date: '20
 beforeEach(() => {
   jest.useFakeTimers({ now: T0 });
   resetRestTimer(null);
-  resetHomeAsks();
 });
 afterEach(() => {
   jest.useRealTimers();
@@ -186,12 +184,13 @@ describe('Bento Home screen', () => {
   test('the pain check row opens the body spots any time', async () => {
     const store = await openHome(withProfile({ ...READY, goalAsked: true }));
     await fireEvent.press(screen.getByTestId('pain-row'));
-    await fireEvent.press(screen.getByTestId('sore-yes'));
-    await fireEvent.press(screen.getByTestId('sore-lowback'));
-    await fireEvent.press(screen.getByTestId('sore-lvl-3'));
+    await fireEvent.press(screen.getByTestId('pain-list'));
+    await fireEvent.press(screen.getByTestId('pain-add-lowback'));
+    await fireEvent.press(screen.getByTestId('pain-lowback-3'));
+    await fireEvent.press(screen.getByTestId('pain-save'));
     await act(async () => {});
-    expect(store.get().profile.pain.lowback.lvl).toBe(3);
-    expect(screen.getByTestId('pain-row').props.accessibilityLabel).toMatch(/1 spots logged/);
+    expect(store.get().profile.pain.lowback).toMatchObject({ n: 3, lvl: 5 });
+    expect(screen.getByTestId('pain-row').props.accessibilityLabel).toBe('Body, pain check. Low back 3');
   });
 
   test('a workout in progress shows the clock and Continue', async () => {

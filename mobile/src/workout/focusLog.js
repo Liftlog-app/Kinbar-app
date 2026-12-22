@@ -121,7 +121,7 @@ export function afterToday(coach, k, name) {
 }
 
 // "Why it changed" on Finish: each comp lift's max on Kinbar's plan before and after today.
-export function whyChanged(coach, ex) {
+export function whyChanged(coach, ex, lite = []) {
   const u = coach.unit();
   const half = (v) => Math.round(v * 2) / 2;
   const out = [];
@@ -129,12 +129,13 @@ export function whyChanged(coach, ex) {
     const sets = ((ex || {})[n] || []).filter((x) => +x.r > 0);
     if (!sets.length) continue;
     const a = planMax(coach, n);
-    const b = planMax(coach, n, sets);
+    const easy = lite.includes(n);
+    const b = planMax(coach, n, sets, easy);
     if (!a || !b) continue;
     const hard = sets.filter((x) => +x.e > 0 && counts(x));
     if (!hard.length) {
       const blank = sets.every((x) => !(+x.e > 0));
-      out.push({ label, tone: 'same', text: `${label} max stays at ${half(a)} ${u}.`, why: blank ? 'No RPE logged today.' : 'Today was light, so it doesn’t count toward your max.' });
+      out.push({ label, tone: 'same', text: `${label} max stays at ${half(a)} ${u}.`, why: easy ? 'Today was made lighter, so your max doesn’t drop.' : blank ? 'No RPE logged today.' : 'Today was light, so it doesn’t count toward your max.' });
       continue;
     }
     const top = bestSet(coach, hard);
@@ -143,7 +144,7 @@ export function whyChanged(coach, ex) {
       label,
       tone: d > 0 ? 'gain' : d < 0 ? 'drop' : 'same',
       text: d ? `${label} max ${half(a)} → ${half(b)} ${u}.` : `${label} max stays at ${half(a)} ${u}.`,
-      why: `${top.w} × ${top.r} at RPE ${top.e} ${d > 0 ? 'was stronger than planned.' : d < 0 ? 'was harder than planned.' : 'was right on plan.'}`,
+      why: easy && d === 0 ? 'Today was made lighter, so your max doesn’t drop.' : `${top.w} × ${top.r} at RPE ${top.e} ${d > 0 ? 'was stronger than planned.' : d < 0 ? 'was harder than planned.' : 'was right on plan.'}`,
     });
   }
   return out;

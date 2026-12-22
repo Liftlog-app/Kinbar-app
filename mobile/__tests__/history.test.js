@@ -4,7 +4,6 @@ import { createStore, STORAGE_KEY } from '../src/data';
 import { createCoach } from '../src/coach';
 import { histRows, monthModel, prEvents, recordsModel, searchModel, startMonth, workoutModel } from '../src/history/logic';
 import { resetRestTimer } from '../src/workout/appRest';
-import { resetHomeAsks } from '../src/home/HomeScreen';
 
 const T0 = new Date(2026, 11, 7, 18, 0).getTime(); // Mon 7 Dec 2026, 6 pm local
 const set = (w, r, e = 8) => ({ w, r, e });
@@ -40,7 +39,6 @@ const coachWith = (data) => createCoach({ now: () => T0, data, view: { date: '20
 beforeEach(() => {
   jest.useFakeTimers({ now: T0 });
   resetRestTimer(null);
-  resetHomeAsks();
 });
 afterEach(() => {
   jest.useRealTimers();

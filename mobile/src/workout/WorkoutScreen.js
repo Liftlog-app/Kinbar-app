@@ -31,6 +31,8 @@ import { LiftDone, LoggedCard, SetChips, SetLogger } from './FocusPage';
 import { FocusList, KeyPad, fitField, keyInto, rpeOk, stepField } from './FocusList';
 import { afterToday, finishModel, whyChanged, lastSameDay, liftSummary, nextSet, prefill, setBest, vsLast, vsTarget, weightStep } from './focusLog';
 import { FinishView } from './FinishView';
+import { roughLines } from '../coach/today';
+import { ruleWeight } from '../program/builder';
 import { CuesSheet } from './CuesSheet';
 import { addEdits, weekNow } from '../plan/settings';
 import { isComp, keepEdits, planKeep } from '../plan/edits';
@@ -544,7 +546,7 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
         coach.set({ data: store.get() });
         fm.week = weekDoneModel(coach, coach.sW(ended));
       }
-      if (fm && !routine && p0.kinbar) fm.why = whyChanged(coach, ended.ex);
+      if (fm && !routine && p0.kinbar) fm.why = whyChanged(coach, ended.ex, ended.lite);
       setFinish(fm);
     }
     setFlash(ended ? `Workout saved · ${ended.dur} min` : 'Workout ended. No sets were logged, so nothing was saved.');
@@ -743,7 +745,7 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
   const [feelOpen, setFeelOpen] = useState(false);
   function beginStart() {
     flush();
-    if (!focusNow().open && shouldAskFeel(coach, data.profile, todayIso)) setFeelOpen(true);
+    if (!focusNow().open && shouldAskFeel(coach, data.profile, todayIso, !!routine)) setFeelOpen(true);
     else startFocus();
   }
   async function feelAnswer(v) {
@@ -1954,7 +1956,7 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
           onDone={() => setFinish(null)}
         />
       ) : null}
-      <FeelSheet visible={feelOpen && !focusShown} dayName={dn} onAnswer={feelAnswer} onSkip={() => feelAnswer(null)} />
+      <FeelSheet visible={feelOpen && !focusShown} dayName={dn} onAnswer={feelAnswer} onSkip={() => feelAnswer(null)} lines={onPlan() ? () => roughLines(coach.fullPlan().filter((x) => !x.skip && !x.extra), (x) => (ruleWeight(coach, x) || {}).w, u) : null} />
       {focusView}
     </View>
   );
@@ -2079,10 +2081,12 @@ function ExerciseCard({ card, part, unit, color, wuDone, onToggleWu, onType, onS
   const t = useTheme();
   const { x, rows, suggestion, needsFirstSet, warm, ghostLabel, plat, up, pr } = card;
   if (part === 'notes') {
-    if (!x.pain && !plat && !up && !pr && !x.note) return null;
+    // The target line already says the plain percentage.
+    const note = x.note && x.note !== `${x.pct}% of max` ? x.note : null;
+    if (!x.pain && !plat && !up && !pr && !note) return null;
     return (
       <View style={{ gap: t.space.sm, marginTop: t.space.md }}>
-        {x.note ? <Text variant="caption" tone="muted">{x.note}</Text> : null}
+        {note ? <Text variant="caption" tone="muted">{note}</Text> : null}
         {x.pain ? (
           <CardNote
             kind="pain"

@@ -18,7 +18,7 @@
 // (the HTML app's code, older builds) still sees a valid program. Nothing is renamed or removed.
 
 import { editProgram } from './logic';
-import { counts, sessionBest, steadyMax } from '../coach/maxes';
+import { liteBest, counts, sessionBest, steadyMax } from '../coach/maxes';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const copy = (o) => JSON.parse(JSON.stringify(o));
@@ -161,7 +161,7 @@ export function seedMax(coach, name) {
 // it alone, and only sessions before today, so weights never shift during a workout.
 // Every session since that max was given counts: reading just the last few would lose the
 // progress made before them.
-export function planMax(coach, name, todaySets) {
+export function planMax(coach, name, todaySets, lite) {
   const seed = seedMax(coach, name);
   if (!seed) return bestMax(coach, name);
   const today = coach.iso(coach.today());
@@ -170,7 +170,7 @@ export function planMax(coach, name, todaySets) {
     .filter((d) => d && !d.live && d.date < today && d.date >= since && d.ex && (d.ex[name] || []).length)
     .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : (a.updated || 0) - (b.updated || 0)));
   const best = (sets) => sessionBest((sets || []).filter((x) => +x.e > 0 && counts(x)));
-  return steadyMax([seed, ...ss.map((d) => best(d.ex[name])), best(todaySets)]);
+  return steadyMax([seed, ...ss.map((d) => liteBest(d, name, best(d.ex[name]))), lite ? { v: best(todaySets), lite: true } : best(todaySets)]);
 }
 
 // The day the setup max was given: profile.maxAt, else the first start of this plan.

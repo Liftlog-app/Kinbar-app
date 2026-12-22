@@ -82,6 +82,10 @@ const HOOKS = [
   // Kinbar (2026-12-19): with no sets yet today, the weights come from a steady max over the
   // last few sessions (src/coach/maxes.js), not from the last session alone. null = HTML app.
   ["if(!est&&last){est=bestEst(last.sets);src='last'}", "if(!est&&last){est=__hook('est',x.n,last)||bestEst(last.sets);src='last'}"],
+  // Kinbar (2026-12-21): on Kinbar's own plans the pain check (1-5, src/coach/pain.js) and a
+  // rough day (src/coach/today.js) change today's lifts by their own rules. null = HTML app.
+  ['  if(x.extra||painOver[key])return x;', "  if(x.extra||painOver[key])return x;const __q=__hook('pain',x);if(__q)return __q;"],
+  ['function readyAdj(){', "function readyAdj(){const __r=__hook('readyAdj');if(__r!=null)return __r;"],
 ];
 function hook(code) {
   for (const [from, to] of HOOKS) {

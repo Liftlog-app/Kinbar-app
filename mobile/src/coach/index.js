@@ -5,6 +5,8 @@ import { isRoutineKey, routineFor, routinePlan } from '../routines/logic';
 import { e1 as chartE1, weightFor } from './rpeChart';
 import { liftMax } from './maxes';
 import { fixNote } from './notes';
+import { active, painLift } from './pain';
+import { isRough, trimLift } from './today';
 
 // Kinbar coaching logic (rebuild step S4). core.js is the HTML app's own code, copied
 // unchanged by scripts/sync-coach.js, so suggestions, plateaus, ghosts, warm-ups, plates,
@@ -48,7 +50,21 @@ export function createCoach(ctx = {}) {
     const ss = core.__data().sessions || {};
     return Object.keys(ss).find((id) => ss[id] && ss[id].date === date && ss[id].s === k && ss[id].live === true) || `${date}_${k}`;
   };
-  core = createCore({ ...ctx, hooks: { ...hooks, planFor, sidFor, e1, w1, est } });
+  // Kinbar's plans: the pain check and rough days change today's lifts by their own rules
+  // (pain.js, today.js). A Free session is left as you made it.
+  const own = (p) => !ctx.html && !!(p && p.kinbar);
+  const pain = (p, x) => (!own(p) ? null : isRoutineKey(core.__view().k) ? x : painLift(active(core), x));
+  const readyAdj = (p) => (own(p) ? 0 : null);
+  core = createCore({ ...ctx, hooks: { ...hooks, planFor, sidFor, e1, w1, est, pain, readyAdj } });
+  const curPlan = core.curPlan;
+  // Today's plan before a rough day trims it (the readiness sheet says what changes).
+  core.fullPlan = curPlan;
+  core.roughToday = () => own(core.prog()) && !isRoutineKey(core.__view().k) && isRough(core.readyToday()) && core.vW() === todayW();
+  const todayW = () => {
+    const s = core.__data().sessions[core.vid()];
+    return s ? core.sW(s) : core.curW();
+  };
+  core.curPlan = () => (core.roughToday() ? curPlan().map(trimLift) : curPlan());
   // Kinbar gives program days no colour of their own (launch look, 2026-12-09).
   if (!ctx.html) core.dayColor = () => DAY_INK;
   const sessionDoc = core.sessionDoc;
@@ -59,6 +75,12 @@ export function createCoach(ctx = {}) {
     // Today's workout edits (src/workout/edits.js) stay on the session as you log.
     const old = core.__data().sessions[out[0]];
     if (old && old.ed) out[1].ed = old.ed;
+    // Lifts made lighter today (pain check or a rough day): they can't lower your max.
+    if (own(core.prog())) {
+      const rough = core.roughToday();
+      const lite = core.curPlan().filter((x) => out[1].ex[x.n] && x.base && (rough || x.pain)).map((x) => x.n);
+      if (lite.length) out[1].lite = lite;
+    }
     return out;
   };
   return core;
