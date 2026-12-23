@@ -83,7 +83,7 @@ export function weekModel(coach) {
   });
   const weekLogs = all.filter((d) => coach.sW(d) === W && !d.live);
   // Streak: weeks in a row (ending this week or last) with at least min(3, days) workouts.
-  const planned = p.kinbar ? liftDays(coach, W).length : p.days.length;
+  const planned = p.kinbar || p.own ? liftDays(coach, W).length : p.days.length;
   const need = Math.min(3, p.days.length || 3);
   let streak = 0;
   for (let w = cW - (weekLogs.length >= need ? 0 : 1); w >= 1; w--) {

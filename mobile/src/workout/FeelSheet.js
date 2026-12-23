@@ -34,9 +34,11 @@ export function feelPatch(date, v) {
 }
 
 // Ask at Start? Not when today's readiness is in, or it was skipped today.
-// Nor before a Free session on Kinbar's plan (PRD 2026-12-13).
+// Nor before a Free session on Kinbar's plan (PRD 2026-12-13), nor on your own program, which
+// the answers don't change.
 export function shouldAskFeel(coach, profile, todayIso, free = false) {
-  if (free && (coach.prog() || {}).kinbar) return false;
+  const p = coach.prog() || {};
+  if (p.own || (free && p.kinbar)) return false;
   return !coach.readyToday() && !(profile && profile.feelSkip === todayIso);
 }
 

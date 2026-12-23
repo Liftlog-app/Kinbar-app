@@ -7,8 +7,9 @@ import { Cap, Card, Segmented, Text } from '../components';
 import { tap } from '../device/haptics';
 import { useTabSpace } from '../navigation/GlassTabBar';
 import { fmtDay } from '../setup/model';
-import { RULES } from './rules';
+import { RULES, weeksOut } from './rules';
 import { planView } from './view';
+import { isOwn, ownView } from '../program/own';
 
 // Meet plan (wireframe 08) / Block plan (32) in bento (render bento-home/bento-meetplan.png):
 // bar chart of each week's top set % for squat, bench or deadlift (done = white, this week =
@@ -24,8 +25,11 @@ export function PlanScreen({ coach, today, onBack, onDay, onSettings, onSwitch, 
   const L = t.layout;
   const insets = useSafeAreaInsets();
   const tabSpace = useTabSpace();
-  const v = planView(coach, today);
-  const [lift, setLift] = useState('Squat');
+  const own = isOwn(coach.prog());
+  const v = own ? ownView(coach) : planView(coach, today);
+  // Your own program: only lifts with a % target can be charted.
+  const lifts = ['Squat', 'Bench', 'Deadlift'].filter((k) => !own || v.bars.some((b) => b.top[k]));
+  const [lift, setLift] = useState(lifts[0] || 'Squat');
   const [sel, setSel] = useState(v ? v.cur : 0);
   if (!v) return null;
   const N = v.bars.length;
@@ -46,13 +50,13 @@ export function PlanScreen({ coach, today, onBack, onDay, onSettings, onSwitch, 
         </Pressable>
         <View>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-            <Pressable onPress={onSwitch} disabled={!onSwitch} accessibilityRole="button" accessibilityLabel="Switch program" testID="plan-switch" hitSlop={8} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 }}>
-              <Text variant="title" accessibilityRole="header" testID="plan-title">{v.kind === 'meet' ? 'Meet plan' : 'Block plan'}</Text>
+            <Pressable onPress={onSwitch} disabled={!onSwitch} accessibilityRole="button" accessibilityLabel="Switch program" testID="plan-switch" hitSlop={8} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, flexShrink: 1 }}>
+              <Text variant="title" numberOfLines={1} accessibilityRole="header" testID="plan-title" style={{ flexShrink: 1 }}>{own ? v.name : v.kind === 'meet' ? 'Meet plan' : 'Block plan'}</Text>
               {onSwitch ? <Ionicons name="chevron-down" size={20} color={c.textMuted} /> : null}
             </Pressable>
             {onSettings ? (
-              <Pressable onPress={onSettings} accessibilityRole="button" accessibilityLabel="Plan settings" testID="plan-settings" hitSlop={8} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center' }}>
-                <Ionicons name="settings-outline" size={20} color={c.text} />
+              <Pressable onPress={onSettings} accessibilityRole="button" accessibilityLabel={own ? 'Edit program' : 'Plan settings'} testID="plan-settings" hitSlop={8} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center' }}>
+                <Ionicons name={own ? 'create-outline' : 'settings-outline'} size={20} color={c.text} />
               </Pressable>
             ) : null}
           </View>
@@ -61,16 +65,17 @@ export function PlanScreen({ coach, today, onBack, onDay, onSettings, onSwitch, 
           </Text>
         </View>
 
-        {far ? <BlockList v={v} sel={sel} onPick={setSel} /> : (
+        {far || !lifts.length ? <BlockList v={v} sel={sel} onPick={setSel} /> : (
           <Card testID="plan-chart">
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-              <Segmented items={[['Squat', 'Squat'], ['Bench', 'Bench'], ['Deadlift', 'Deadlift']]} value={lift} onPick={setLift} testIDPrefix="plan-lift-" style={{ flex: 1 }} />
+              <Segmented items={lifts.map((k) => [k, k])} value={lift} onPick={setLift} testIDPrefix="plan-lift-" style={{ flex: 1 }} />
             </View>
             <Text variant="label" tone="muted" style={{ marginTop: 12, textTransform: 'none', letterSpacing: 0 }}>Top set, % of your max</Text>
             {/* block strip */}
             <View style={{ flexDirection: 'row', gap: 4, marginTop: 12, marginLeft: 36 }}>
               {v.runs.slice(offRuns(v, lo)).map((r, i, runs) => {
-                const on = v.bars[v.cur].block === r.name && runs.findIndex((x) => x.name === r.name) === i;
+                const from = lo + runs.slice(0, i).reduce((a, x) => a + x.weeks, 0);
+                const on = v.cur >= from && v.cur < from + r.weeks;
                 return (
                   <View key={i} style={{ flex: r.weeks, height: 24, borderRadius: 8, backgroundColor: on ? c.text : c.surfaceAlt, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2 }}>
                     <Text variant="label" numberOfLines={1} style={{ fontSize: 12, letterSpacing: 0, textTransform: 'none', color: on ? c.bg : c.textMuted }}>{r.weeks / bars.length > 0.1 ? r.name : ''}</Text>
@@ -127,10 +132,10 @@ export function PlanScreen({ coach, today, onBack, onDay, onSettings, onSwitch, 
           </Card>
         )}
 
-        {v.kind === 'meet' && onAttempts ? (
+        {v.meet && onAttempts ? (
           <Card style={{ paddingVertical: 0 }} testID="plan-meet-rows">
             <Row label="Attempts" sub={far ? `Opens week ${N - RULES.attemptWeeks}` : 'Opener, 2nd and 3rd from your top sets'} onPress={far ? null : onAttempts} testID="plan-attempts" />
-            {v.cur >= N - 2 && onResults ? <Row label="Meet day · results" sub="Log how each attempt went" onPress={onResults} testID="plan-results" border /> : null}
+            {(own ? weeksOut(today, v.meet) <= 2 : v.cur >= N - 2) && onResults ? <Row label="Meet day · results" sub="Log how each attempt went" onPress={onResults} testID="plan-results" border /> : null}
           </Card>
         ) : null}
 
@@ -148,14 +153,14 @@ export function PlanScreen({ coach, today, onBack, onDay, onSettings, onSwitch, 
                 disabled={!canOpen}
                 onPress={() => {
                   tap();
-                  onDay({ week: wk.n, k: d.k, now: sel === v.cur });
+                  onDay({ week: wk.n, k: d.k, now: sel === v.cur, bi: wk.bi, di: d.di });
                 }}
                 accessibilityRole={canOpen ? 'button' : undefined}
                 testID={`plan-day-${d.k}`}
                 style={({ pressed }) => ({ paddingVertical: 12, borderTopWidth: 1, borderTopColor: c.border, marginTop: i ? 0 : 12, opacity: pressed ? 0.6 : 1 })}
               >
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
-                  <Text variant="bodyStrong" style={{ flex: 1 }} numberOfLines={1}>{`${d.dow} · ${d.name}`}</Text>
+                  <Text variant="bodyStrong" style={{ flex: 1 }} numberOfLines={1}>{d.dow ? `${d.dow} · ${d.name}` : d.name}</Text>
                   {d.status === 'today' ? (
                     <View style={{ backgroundColor: c.accent, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 4 }}>
                       <Text variant="label" style={{ color: c.onAccent || '#000' }} testID={`plan-day-${d.k}-status`}>Today</Text>
@@ -224,6 +229,7 @@ function BlockList({ v, sel, onPick }) {
       </View>
     );
   };
+  if (v.kind === 'own') return <Card testID="plan-blocks-own"><Cap style={{ marginBottom: 8 }}>Blocks</Cap>{rows.map(line)}</Card>;
   return (
     <>
       <Card testID="plan-blocks-off">

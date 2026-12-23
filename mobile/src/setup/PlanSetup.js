@@ -9,6 +9,8 @@ import { ImportExport } from '../transfer/ImportExport';
 import { blockRuns, dayTemplates } from '../plan/meet';
 import { RULES } from '../plan/rules';
 import { setLine, toUnit } from '../transfer/model';
+import { BuildOwn } from '../program/BuildOwn';
+import { emptyDraft } from '../program/own';
 import { COMP_CHOICES, DOW, LENGTHS, compLine, defaults, fmtDay, maxesOk, meetWeeks, planFrom, setMeetDay, shiftMeet, weightClass } from './model';
 
 // Setup 1-4 in the bento look (wireframes 01-04, render bento-home/setup-flow.png):
@@ -25,11 +27,15 @@ export function PlanSetup({ coach, store, visible, today, onDone, onClose }) {
   const [from, setFrom] = useState(null); // what the last import found: { app, u, m }
   const set = (p) => setA((x) => ({ ...x, ...p }));
   const plan = useMemo(() => (step === 3 ? planFrom(a, today) : null), [step, a, today]);
+  const own = a.kind === 'own'; // "Use your own": your lifts and bodyweight, then Build my own (28)
+  const [build, setBuild] = useState(false);
+  const [draft] = useState(() => emptyDraft('My program'));
   const [short, setShort] = useState(null); // the Short prep sheet (17)
   const back = () => (short ? setShort(null) : step ? setStep(step - 1) : onClose ? onClose() : null);
   const next = () => {
     tap();
     if (step === 0 && a.kind === 'meet' && meetWeeks(today, a.meet) < RULES.shortMeet) return setShort(blockRuns(planFrom(a, today)));
+    if (step === 2 && own) return setBuild(true);
     return setStep(step + 1);
   };
   const canNext = step !== 1 || maxesOk(a);
@@ -75,6 +81,12 @@ export function PlanSetup({ coach, store, visible, today, onDone, onClose }) {
           <Text variant="caption" tone="muted" style={{ marginTop: 4 }}>No meet yet. Run training blocks and build your total.</Text>
         </Card>
         <Text variant="caption" tone="muted" style={{ textAlign: 'center' }}>You can add or move a meet any time.</Text>
+        <Card onPress={() => { tap(); set({ kind: 'own' }); setStep(1); }} testID="setup-own" accessibilityLabel="Already have a program? Use your own" style={{ borderWidth: 2, borderColor: own ? c.text : 'transparent' }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+            <Text variant="body" style={{ flexShrink: 1 }}>Already have a program?</Text>
+            <Text variant="caption" tone="muted">Use your own ›</Text>
+          </View>
+        </Card>
       </View>
     </>
   );
@@ -140,24 +152,24 @@ export function PlanSetup({ coach, store, visible, today, onDone, onClose }) {
   const step3 = (
     <>
       <Text variant="caption" tone="muted">3 of 4</Text>
-      <Text variant="title" style={{ marginTop: 4 }} testID="setup-question">Days and bodyweight</Text>
+      <Text variant="title" style={{ marginTop: 4 }} testID="setup-question">{own ? 'Your bodyweight' : 'Days and bodyweight'}</Text>
       <View style={{ gap: L.between, marginTop: L.edge }}>
-        <Card>
+        {own ? null : <Card>
           <Text variant="caption" tone="muted">Training days a week</Text>
           <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
             {[3, 4, 5, 6].map((d) => (
               <Pick key={d} big label={String(d)} on={a.days === d} onPress={() => set({ days: d })} testID={`setup-days-${d}`} flex />
             ))}
           </View>
-        </Card>
-        <Card>
+        </Card>}
+        {own ? null : <Card>
           <Text variant="caption" tone="muted">Session length</Text>
           <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
             {LENGTHS.map(([v, lab]) => (
               <Pick key={v} label={lab} on={a.len === v} onPress={() => set({ len: v })} testID={`setup-len-${v}`} flex />
             ))}
           </View>
-        </Card>
+        </Card>}
         <Card>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
             <Text variant="caption" tone="muted">Bodyweight</Text>
@@ -284,6 +296,7 @@ export function PlanSetup({ coach, store, visible, today, onDone, onClose }) {
             </View>
           </View>
         ) : null}
+        {build ? <BuildOwn coach={coach} draft={draft} today={today} onClose={() => setBuild(false)} onSave={(d) => { setBuild(false); return onDone({ ...a, own: d }); }} /> : null}
         {impx ? (
           <ImportExport
             coach={coach}

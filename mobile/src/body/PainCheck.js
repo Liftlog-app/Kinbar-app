@@ -25,6 +25,7 @@ export function PainCheck({ coach, store, onClose }) {
   const [list, setList] = useState(false);
   const spots = Object.entries(picks).filter(([, n]) => n > 0).map(([key, n]) => ({ key, n })).sort((a, b) => b.n - a.n);
   const planned = !!(coach.prog() || {}).kinbar;
+  const own = !!(coach.prog() || {}).own;
   const lines = planned ? changeLines(spots, weekLifts(coach)) : [];
   const bad = spots.some((s) => s.n >= 4);
   const had = active(coach).length > 0;
@@ -107,6 +108,10 @@ export function PainCheck({ coach, store, onClose }) {
               ))}
               <Text variant="caption" tone="muted" style={{ marginTop: 12 }}>Stays on until you mark it better.</Text>
             </Card>
+          ) : null}
+
+          {own && spots.length ? (
+            <Text variant="caption" tone="muted" style={{ paddingHorizontal: 8 }} testID="pain-own">You're on your own program, so Kinbar leaves your lifts as you set them.</Text>
           ) : null}
 
           <Text variant="caption" style={{ paddingHorizontal: 8, color: bad ? c.drop : c.textMuted }} testID="pain-note">

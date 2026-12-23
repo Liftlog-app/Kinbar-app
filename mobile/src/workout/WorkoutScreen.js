@@ -27,7 +27,7 @@ import { FocusList, KeyPad, fitField, keyInto, rpeOk, stepField } from './FocusL
 import { afterToday, finishModel, whyChanged, lastSameDay, liftSummary, nextSet, prefill, setBest, vsLast, vsTarget, weightStep } from './focusLog';
 import { FinishView } from './FinishView';
 import { roughLines } from '../coach/today';
-import { ruleWeight } from '../program/builder';
+import { isBuilder, ruleWeight } from '../program/builder';
 import { CuesSheet } from './CuesSheet';
 import { addEdits, weekNow } from '../plan/settings';
 import { isComp, keepEdits, planKeep } from '../plan/edits';
@@ -254,6 +254,7 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
     const patch = live ? null
       : routine ? renameLift(data, routine.id, x.orig || x.n, name)
       : onPlan() ? addEdits(coach, [{ week: weekNow(data.profile.plan, todayIso), k, scope: 'on', op: 'swap', lift: x.n, n: name }])
+      : isBuilder(coach.prog()) ? keepPatch(coach, data, k, coach.wkOf(coach.vW()), opSwap(listOf(plan), i, name))
       : swapPatch(coach, k, x, name);
     if (!live && !patch) return;
     setDrafts((all) => {
@@ -690,7 +691,7 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
   // Last time: on Kinbar's plan, the last time you did this same day (its days differ on purpose).
   const lastOf = (n) => {
     const p = coach.prog() || {};
-    return p.kinbar ? lastSameDay(coach.__data().sessions, coach.__view().k, n, id, todayIso) : coach.lastFor(n, id, todayIso);
+    return p.kinbar || p.own ? lastSameDay(coach.__data().sessions, coach.__view().k, n, id, todayIso) : coach.lastFor(n, id, todayIso);
   };
   const [tableOpen, setTableOpen] = useState({}); // lift name -> set details unfolded
   const [dialHold, setDialHold] = useState(false);

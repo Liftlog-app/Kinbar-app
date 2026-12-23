@@ -12,7 +12,7 @@ import { DEFAULT_REPS, DEFAULT_SETS } from '../routines/logic';
 // that isn't listed. Tapping an exercise picks it straight away.
 // multi (routines, 2026-12-04): taps tick exercises, then "Add N lifts" hands them all to onPick
 // as an array, so a routine fills up in one go.
-export function ExercisePicker({ coach, visible, current, title, onClose, onPick, extra, multi = false }) {
+export function ExercisePicker({ coach, visible, current, title, onClose, onPick, extra, multi = false, addHint = ` · ${DEFAULT_SETS} × ${DEFAULT_REPS} each` }) {
   const t = useTheme();
   const [cat, setCat] = useState(null);
   const [q, setQ] = useState('');
@@ -80,7 +80,7 @@ export function ExercisePicker({ coach, visible, current, title, onClose, onPick
       footer={
         <View style={{ gap: t.space.sm }}>
           {multi ? (
-            <Button label={sel.length ? `Add ${sel.length} lift${sel.length === 1 ? '' : 's'} · ${DEFAULT_SETS} × ${DEFAULT_REPS} each` : 'Tap lifts to pick them'} disabled={!sel.length} onPress={() => onPick(sel)} block testID="pick-add" style={{ borderRadius: t.radius.pill }} />
+            <Button label={sel.length ? `Add ${sel.length} lift${sel.length === 1 ? '' : 's'}${addHint}` : 'Tap lifts to pick them'} disabled={!sel.length} onPress={() => onPick(sel)} block testID="pick-add" style={{ borderRadius: t.radius.pill }} />
           ) : null}
           <Text variant="caption" tone="muted">Not listed? Type its name.</Text>
           <View style={{ flexDirection: 'row', gap: t.space.sm }}>

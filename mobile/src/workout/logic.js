@@ -1,5 +1,6 @@
 import { routineFor } from '../routines/logic';
 import { planWeek } from '../program/plans';
+import { isDone } from '../program/own';
 // Workout tab logic (rebuild step S5). The rules are the HTML app's (src/index.html):
 // renderToday builds each exercise card, collect() turns the inputs into sets,
 // startWorkout / endSession start and finish a timed workout. Those three live in event
@@ -381,7 +382,7 @@ export function painStatus(coach) {
   return act
     .map(([k, v]) => {
       const l = coach.painLabel(k);
-      return l[0].toUpperCase() + l.slice(1) + ((coach.prog() || {}).kinbar ? ` ${ratingOf(v)} of 5` : ' ' + v.lvl + '/10');
+      return l[0].toUpperCase() + l.slice(1) + ((coach.prog() || {}).kinbar || (coach.prog() || {}).own ? ` ${ratingOf(v)} of 5` : ' ' + v.lvl + '/10');
     })
     .join(', ');
 }
@@ -433,9 +434,9 @@ export function weekDoneModel(coach, W) {
   const up = Object.keys(now).filter((n) => before[n] > 0 && now[n] > before[n] * 1.005).length;
   return {
     W,
-    label: `${coach.wkLabel(W)} done`,
+    label: p.own ? `Week ${planWeek(coach, W)} done` : `${coach.wkLabel(W)} done`,
     days: days.map((d) => d.n),
     line: `${days.length} of ${days.length} workouts${up ? ` · ${up} lift${up === 1 ? '' : 's'} went up` : ''}`,
-    next: first ? `${coach.wkLabel(W + 1)} starts with ${first.n}` : `${coach.wkLabel(W + 1)} is next`,
+    next: p.own && isDone(coach) ? `That was the last week of ${p.name}.` : p.own ? `Week ${planWeek(coach, W + 1)}${first ? ` starts with ${first.n}` : ' is next'}` : first ? `${coach.wkLabel(W + 1)} starts with ${first.n}` : `${coach.wkLabel(W + 1)} is next`,
   };
 }
