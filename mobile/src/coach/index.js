@@ -6,7 +6,8 @@ import { e1 as chartE1, weightFor } from './rpeChart';
 import { liftMax } from './maxes';
 import { fixNote } from './notes';
 import { active, painLift } from './pain';
-import { isRough, trimLift } from './today';
+import { BACK, isRough, trimLift } from './today';
+import { easeToday } from '../plan/life';
 
 // Kinbar coaching logic (rebuild step S4). core.js is the HTML app's own code, copied
 // unchanged by scripts/sync-coach.js, so suggestions, plateaus, ghosts, warm-ups, plates,
@@ -58,7 +59,22 @@ export function createCoach(ctx = {}) {
   // A workout from before week 1 (an import, an earlier plan) belongs to no week of this one.
   const sW = (p, d) => (!ctx.html && d && !(d.pw > 0) && d.date < core.startISO() ? 0 : null);
   const imported = (p, d) => !ctx.html && !!(d && d.src);
-  core = createCore({ ...ctx, hooks: { ...hooks, planFor, sidFor, e1, w1, est, pain, readyAdj, sW, imported } });
+  // Kinbar's plan skips days with nothing planned this week (after a midweek meet, or the
+  // recovery days outside recovery week); otherwise the same order as the HTML app.
+  const nextDay = (p, todayIso) => {
+    if (!own(p)) return hooks.nextDay(p, todayIso);
+    const W = core.curW();
+    const days = p.days;
+    const all = Object.values(core.__data().sessions || {}).filter((d) => d && days.some((x) => x.k === d.s));
+    const tds = all.filter((d) => d.date === todayIso);
+    const td = tds.find((d) => d.live === true) || tds[0];
+    if (td && (td.live || core.sW(td) >= W)) return td.s;
+    const last = all.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : (b.updated || 0) - (a.updated || 0)))[0];
+    const i0 = last ? days.findIndex((x) => x.k === last.s) + 1 : 0;
+    const order = days.map((_, j) => days[(i0 + j) % days.length].k).filter((k) => core.planFor(k, core.wkOf(W)).length);
+    return order.find((k) => !core.doneThisWeek(k, W)) || order[0] || null;
+  };
+  core = createCore({ ...ctx, hooks: { ...hooks, nextDay, planFor, sidFor, e1, w1, est, pain, readyAdj, sW, imported } });
   // Which lifts are deloaded now ("<session id>|<lift>"), to mark them on the saved session.
   let deloaded = ctx.deloadNow || {};
   const setCore = core.set;
@@ -74,7 +90,12 @@ export function createCoach(ctx = {}) {
     const s = core.__data().sessions[core.vid()];
     return s ? core.sW(s) : core.curW();
   };
-  core.curPlan = () => (core.roughToday() ? curPlan().map(trimLift) : curPlan());
+  // Back after a break: lighter once. On a rough day too, only the bigger drop counts.
+  core.backToday = () => own(core.prog()) && !isRoutineKey(core.__view().k) && core.vW() === todayW() && easeToday(core, core.iso(core.today()), core.vid());
+  core.curPlan = () => {
+    const back = core.backToday();
+    return back || core.roughToday() ? curPlan().map((x) => trimLift(x, back ? BACK : undefined)) : curPlan();
+  };
   // Kinbar gives program days no colour of their own (launch look, 2026-12-09).
   if (!ctx.html) core.dayColor = () => DAY_INK;
   const sessionDoc = core.sessionDoc;
@@ -87,7 +108,7 @@ export function createCoach(ctx = {}) {
     if (old && old.ed) out[1].ed = old.ed;
     // Lifts made lighter today (pain check or a rough day): they can't lower your max.
     if (own(core.prog())) {
-      const rough = core.roughToday();
+      const rough = core.roughToday() || core.backToday();
       const lite = core.curPlan().filter((x) => out[1].ex[x.n] && x.base && (rough || x.pain)).map((x) => x.n);
       if (lite.length) out[1].lite = lite;
     }

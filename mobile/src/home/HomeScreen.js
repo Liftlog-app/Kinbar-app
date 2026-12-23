@@ -1,12 +1,15 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import { useTheme } from '../theme';
 import { Cap, Card, GoButton, Num, Text, Track, deltaColor, fmtDelta } from '../components';
 import { useData, useStore } from '../data';
 import { createCoach } from '../coach';
-import { openFocus, openWorkoutDay } from '../workout/nav';
+import { useNewDay } from '../device/newDay';
+import { openFocus, openPlanPage, openWorkoutDay } from '../workout/nav';
+import { lifeModel, whereLine } from '../plan/life';
+import { LifeCard, MeetAskSheet } from '../plan/LifeCards';
 import { heroModel, weekModel } from './logic';
 import { PainCheck } from '../body/PainCheck';
 import { bentoModel } from './bento';
@@ -31,6 +34,7 @@ export function HomeScreen({ now = () => Date.now() }) {
   const nav = useNavigation();
   const store = useStore();
   const { data } = useData();
+  useNewDay(now);
   const coach = useMemo(() => createCoach({ now }), [now]);
   const td = coach.iso(coach.today());
   coach.set({ data, view: { tab: 'home', date: td, k: null, W: null } });
@@ -48,6 +52,10 @@ export function HomeScreen({ now = () => Date.now() }) {
   };
   const hero = safe(() => heroModel(coach, now()), { kind: 'empty' });
   const live = hero.kind === 'live';
+  // The plan needs something first, or this week is different (wireframes 14, 19, 20, 29).
+  const life = live ? null : safe(() => lifeModel(coach, td), null);
+  const where = safe(() => whereLine(coach, td), '');
+  const [askOff, setAskOff] = useState(false); // the meet question was closed for now
   const week = safe(() => weekModel(coach), { W: 1, label: 'This week', count: 0, planned: 0, days: [], streak: 0, vol: 0, mins: 0 });
   const goal = (data.profile && data.profile.weekGoal) || week.planned;
   const b = safe(() => bentoModel(coach), null);
@@ -74,6 +82,10 @@ export function HomeScreen({ now = () => Date.now() }) {
     if (focus) openFocus();
     nav.navigate('Workout');
   }
+  const openPage = (page) => {
+    openPlanPage(page);
+    nav.navigate('Workout');
+  };
   const u = b ? b.unit : coach.unit();
 
   return (
@@ -86,38 +98,45 @@ export function HomeScreen({ now = () => Date.now() }) {
         <Text variant="hero" accessibilityRole="header" style={{ position: 'absolute', opacity: 0, height: 1 }}>Home</Text>
         {broken ? (
           <Text tone="danger" testID="home-broken">
-            Part of your saved program couldn't be read, so some of Home is hidden. Your workouts are safe. Open Program to check it.
+            Part of your saved program couldn't be read, so some of Home is hidden. Your workouts are safe.
           </Text>
         ) : null}
 
         {/* Today: the one lime button on Home. */}
-        <Card testID="hero-card">
-          {live ? (
-            <>
-              <Cap>In progress</Cap>
-              <Text variant="title" style={{ marginTop: t.space.sm }} testID="orb-title">{hero.name}</Text>
-              <Text variant="caption" tone="muted" style={{ marginTop: t.space.xs }} testID="hero-live">
-                {coach.mmss(hero.age / 1000)} · {hero.sets} sets logged
-              </Text>
-              <GoButton label="Continue workout" onPress={() => openDay(hero.k, true)} testID="hero-continue" style={{ marginTop: t.space.lg }} />
-            </>
-          ) : hero.kind === 'today' ? (
-            <>
-              <Cap testID="hero-eyebrow">{hero.eyebrow}</Cap>
-              <Text variant="title" style={{ marginTop: t.space.sm }} testID="orb-title">{hero.name}</Text>
-              <Text variant="caption" tone="muted" style={{ marginTop: t.space.xs }} testID="hero-meta">{hero.meta}</Text>
-              {hero.doneLine ? <Text variant="caption" tone="muted" style={{ marginTop: t.space.xs }}>{hero.doneLine}</Text> : null}
-              <GoButton label="Start session" onPress={() => openDay(hero.k, false, true)} testID="hero-start" accessibilityHint="Starts today's workout" style={{ marginTop: t.space.lg }} />
-            </>
-          ) : (
-            <>
-              <Cap>Get started</Cap>
-              <Text variant="title" style={{ marginTop: t.space.sm }} testID="orb-title">Set up your plan</Text>
-              <Text variant="caption" tone="muted" style={{ marginTop: t.space.xs }}>Pick a program and Kinbar plans every session.</Text>
-              <GoButton label="Build your plan" icon={null} onPress={() => setSetupOpen(true)} testID="hero-build" style={{ marginTop: t.space.lg }} />
-            </>
-          )}
-        </Card>
+        {life ? (
+          <LifeCard life={life} coach={coach} store={store} today={td} hero={hero} onStart={() => openDay(hero.k, false, true)} onPage={openPage} onAsk={() => setAskOff(false)} testID="hero-card" />
+        ) : (
+          <Card testID="hero-card">
+            {live ? (
+              <>
+                <Cap>In progress</Cap>
+                <Text variant="title" style={{ marginTop: t.space.sm }} testID="orb-title">{hero.name}</Text>
+                <Text variant="caption" tone="muted" style={{ marginTop: t.space.xs }} testID="hero-live">
+                  {coach.mmss(hero.age / 1000)} · {hero.sets} sets logged
+                </Text>
+                <GoButton label="Continue workout" onPress={() => openDay(hero.k, true)} testID="hero-continue" style={{ marginTop: t.space.lg }} />
+              </>
+            ) : hero.kind === 'today' ? (
+              <>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
+                  <Cap testID="hero-eyebrow">{hero.eyebrow}</Cap>
+                  {where ? <Text variant="caption" style={{ color: c.textSoft }} testID="hero-where">{where}</Text> : null}
+                </View>
+                <Text variant="title" style={{ marginTop: t.space.sm }} testID="orb-title">{hero.name}</Text>
+                <Text variant="caption" tone="muted" style={{ marginTop: t.space.xs }} testID="hero-meta">{hero.meta}</Text>
+                {hero.doneLine ? <Text variant="caption" tone="muted" style={{ marginTop: t.space.xs }}>{hero.doneLine}</Text> : null}
+                <GoButton label="Start session" onPress={() => openDay(hero.k, false, true)} testID="hero-start" accessibilityHint="Starts today's workout" style={{ marginTop: t.space.lg }} />
+              </>
+            ) : (
+              <>
+                <Cap>Get started</Cap>
+                <Text variant="title" style={{ marginTop: t.space.sm }} testID="orb-title">Set up your plan</Text>
+                <Text variant="caption" tone="muted" style={{ marginTop: t.space.xs }}>Pick a program and Kinbar plans every session.</Text>
+                <GoButton label="Build your plan" icon={null} onPress={() => setSetupOpen(true)} testID="hero-build" style={{ marginTop: t.space.lg }} />
+              </>
+            )}
+          </Card>
+        )}
 
         {meetDone ? <MeetCard m={meetDone} home testID="home-meet" /> : null}
         {b ? (
@@ -224,6 +243,7 @@ export function HomeScreen({ now = () => Date.now() }) {
 
       </ScrollView>
       {painOpen ? <PainCheck coach={coach} store={store} onClose={() => setPainOpen(false)} /> : null}
+      {life && life.kind === 'ask' && !askOff && !firstRun ? <MeetAskSheet coach={coach} store={store} today={td} meet={life.meet} onPage={openPage} onClose={() => setAskOff(true)} /> : null}
       {firstRun || setupOpen ? (
         <PlanSetup
           coach={coach}
@@ -231,11 +251,6 @@ export function HomeScreen({ now = () => Date.now() }) {
           visible
           today={td}
           onClose={firstRun ? null : () => setSetupOpen(false)}
-          onOwn={() => {
-            store.putProfile({ plan: { kind: 'own', start: td } });
-            setSetupOpen(false);
-            nav.navigate('Program');
-          }}
           onDone={async (a) => {
             // Workouts saved in the other unit (earlier ones, or an import in setup) convert first.
             if (a.unit !== coach.unit()) await store.setUnit(a.unit);

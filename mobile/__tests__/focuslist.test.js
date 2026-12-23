@@ -3,6 +3,7 @@ import App from '../App';
 import { createStore, STORAGE_KEY } from '../src/data';
 import { getRestTimer, resetRestTimer } from '../src/workout/appRest';
 import { fitField, keyInto, rpeOk, stepField } from '../src/workout/FocusList';
+import { startDay } from '../test-utils/day';
 
 // Focus as one list of set tables (bento, Nheil 2026-12-19: whole workout visible).
 const T0 = new Date(2026, 11, 2, 18, 0).getTime();
@@ -20,10 +21,7 @@ async function startPushA() {
   await render(<App store={store} />);
   await screen.findByTestId('screen-Home');
   await fireEvent.press(screen.getByTestId('tab-Workout'));
-  if (screen.queryByTestId('wk-p-open')) await fireEvent.press(screen.getByTestId('wk-p-open'));
-  await fireEvent.press(screen.getByTestId('day-pick'));
-  await fireEvent.press(screen.getByTestId('day-pushA'));
-  await fireEvent.press(screen.getByTestId('start'));
+  await startDay('pushA');
   await skipFeel();
   await act(async () => {
     jest.advanceTimersByTime(4000);

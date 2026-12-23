@@ -3,6 +3,7 @@ import App from '../App';
 import { createStore, STORAGE_KEY } from '../src/data';
 import { createCoach } from '../src/coach';
 import { cardModel, painStatus, platHint, prChance, readyChip, readyPatch, upHint } from '../src/workout/logic';
+import { openDay, startDay } from '../test-utils/day';
 
 // Rebuild step S8: readiness check, plateau fixer, pain-aware swaps.
 
@@ -19,14 +20,7 @@ async function openWorkout(initial) {
   const store = createStore({ storage, now: () => Date.now() });
   await render(<App store={store} />);
   await fireEvent.press(await screen.findByTestId('tab-Workout'));
-  await fireEvent.press(await screen.findByTestId('wk-p-open'));
-  await screen.findByTestId('screen-Workout');
-  // The exercises live in focus mode: open it on the first one (like tapping it).
-  if (screen.queryByTestId('ex-0')) {
-    // Tap a lift: the lift island; "Log sets" opens it in focus mode.
-    await fireEvent.press(screen.getByTestId('ex-0'));
-    if (screen.queryByTestId('lift-open')) await fireEvent.press(screen.getByTestId('lift-open'));
-  }
+  await openDay();
   return store;
 }
 
@@ -141,49 +135,11 @@ describe('S8 logic (same rules as the HTML app)', () => {
 });
 
 describe('S8 Workout screen', () => {
-  test('readiness: answer, targets drop, chip shows, tap the chip to answer again', async () => {
-    const store = await openWorkout();
-    await fireEvent.press(screen.getByTestId('ready-open')); // the readiness row is folded until tapped
-    expect(screen.getByTestId('ready-card')).toBeTruthy();
-    expect(screen.getByTestId('e-0-0').props.placeholder).toBe('7');
-    expect(screen.getByTestId('rd-save').props.accessibilityState).toMatchObject({ disabled: true });
-    await fireEvent.press(screen.getByTestId('rd-sl-1'));
-    await fireEvent.press(screen.getByTestId('rd-so-2'));
-    await fireEvent.press(screen.getByTestId('rd-en-1'));
-    expect(screen.getByTestId('rd-sl-1').props.accessibilityState).toEqual({ checked: true });
-    await fireEvent.press(screen.getByTestId('rd-save'));
-    expect(store.get().profile.ready).toEqual({ date: TODAY, sl: 1, so: 2, en: 1 });
-    expect(screen.queryByTestId('ready-card')).toBeNull();
-    expect(screen.getByTestId('ready-chip').props.accessibilityLabel).toBe('Readiness 1.3/5 · targets −1 RPE');
-    expect(screen.getByTestId('e-0-0').props.placeholder).toBe('6');
 
-    await fireEvent.press(screen.getByTestId('ready-chip'));
-    expect(store.get().profile.ready).toBeNull();
-    expect(screen.getByTestId('ready-card')).toBeTruthy();
-    expect(screen.getByTestId('rd-so-2').props.accessibilityState).toEqual({ checked: true }); // old answers kept
-  });
-
-  test('readiness: Skip hides the card; a great day shows the PR chance', async () => {
-    await openWorkout();
-    await fireEvent.press(screen.getByTestId('ready-open')); // the readiness row is folded until tapped
-    await fireEvent.press(screen.getByTestId('rd-skip'));
-    expect(screen.queryByTestId('ready-card')).toBeNull();
-    expect(screen.queryByTestId('ready-chip')).toBeNull();
-
-    await openWorkout({ ...stalled(1, ready(5, 5, 5)) });
-    await fireEvent.press(screen.getByTestId('day-pick')); // the day picker opens from the title
-    await fireEvent.press(screen.getByTestId('day-pushA'));
-    await fireEvent.press(screen.getByTestId('ready-open')); // readiness lives behind the pulse icon
-    expect(screen.queryByTestId('ready-card')).toBeNull();
-    expect(screen.getByTestId('ready-chip').props.accessibilityLabel).toBe('Readiness 5.0/5 · PR day');
-    expect(text(screen.getByTestId('pr-0'))).toMatch(/^PR chance: after your work sets, try one top set of \d+ lb × 8 at RPE 9\.5\.$/);
-    expect(screen.queryByTestId('pr-1')).toBeNull();
-  });
 
   test('plateau: deload halves the sets for today, undo brings them back', async () => {
     await openWorkout(stalled(6, ready(4, 4, 4)));
-    await fireEvent.press(screen.getByTestId('day-pick')); // the day picker opens from the title
-    await fireEvent.press(screen.getByTestId('day-pushA'));
+    await openDay('pushA');
     const sets = () => screen.getAllByLabelText(/^Bench press, set \d+ reps$/).length;
     expect(text(screen.getByTestId('plat-0'))).toMatch(/^Stalled for 5 workouts\. Deload this lift today/);
     expect(sets()).toBe(4);
@@ -197,8 +153,7 @@ describe('S8 Workout screen', () => {
 
   test('plateau: back-off set adds a "B" row; swap opens the swap sheet', async () => {
     await openWorkout(stalled(4, ready(4, 4, 4)));
-    await fireEvent.press(screen.getByTestId('day-pick')); // the day picker opens from the title
-    await fireEvent.press(screen.getByTestId('day-pushA'));
+    await openDay('pushA');
     expect(text(screen.getByTestId('plat-0'))).toMatch(/^Stalled for 3 workouts\. Add a back-off set/);
     await fireEvent.press(screen.getByTestId('plat-0-btn'));
     expect(screen.getAllByLabelText(/^Bench press, set \d+ reps$/)).toHaveLength(5);
@@ -207,16 +162,13 @@ describe('S8 Workout screen', () => {
     expect(screen.queryByTestId('plat-0-btn')).toBeNull(); // added once
 
     await openWorkout(stalled(5, ready(4, 4, 4)));
-    await fireEvent.press(screen.getByTestId('day-pick')); // the day picker opens from the title
-    await fireEvent.press(screen.getByTestId('day-pushA'));
+    await openDay('pushA');
     await fireEvent.press(screen.getByTestId('plat-0-btn'));
     expect(screen.getByTestId('swap-sheet')).toBeTruthy();
   });
 
   test('pain: a sore shoulder swaps bench to floor press; "Use Bench press anyway" undoes it for today', async () => {
     const store = await openWorkout({ profile: { start: '2026-11-30', unit: 'lb', pain: { 'shoulder-R': { lvl: 5 } }, ...ready(4, 4, 4) }, sessions: {} });
-    await fireEvent.press(screen.getByTestId('ready-open')); // pain status sits in the readiness sheet
-    expect(screen.getByTestId('pain-chip').props.accessibilityLabel).toBe('Right shoulder 5/10 · adjusted');
     expect(screen.getAllByText('Floor press').length).toBeGreaterThan(0);
     expect(text(screen.getByTestId('pain-0'))).toMatch(/^Swapped from Bench press to go easier on your right shoulder \(5\/10\)\./);
     expect(screen.queryByTestId('swap-0')).toBeNull(); // no manual swap on a pain swap
@@ -235,12 +187,4 @@ describe('S8 Workout screen', () => {
     expect(screen.getAllByText('Bench press').length).toBeGreaterThan(0);
   });
 
-  test('readiness buttons and note buttons are at least 44 px', async () => {
-    await openWorkout({ profile: { start: '2026-11-30', unit: 'lb', pain: { 'shoulder-R': { lvl: 5 } } }, sessions: {} });
-    await fireEvent.press(screen.getByTestId('ready-open')); // the readiness row is folded until tapped
-    const flat = (s) => (Array.isArray(s) ? Object.assign({}, ...s.map(flat)) : typeof s === 'function' ? flat(s({ pressed: false })) : s || {});
-    for (const id of ['rd-sl-1', 'rd-en-5', 'rd-save', 'rd-skip', 'pain-0-btn']) {
-      expect(flat(screen.getByTestId(id).props.style).minHeight || flat(screen.getByTestId(id).props.style).height).toBeGreaterThanOrEqual(44);
-    }
-  });
 });

@@ -4,10 +4,10 @@
 // week count (program.w0) is kept, so you stay in the same plan week.
 import { BLOCK_NAMES, OFF_BLOCKS, blockRuns, toProgram } from './meet';
 import { addDays, mondayOf, weeksOut } from './rules';
-import { buildSpec } from './view';
+import { buildSpec, planOf } from './view';
 import { pausedPlans, plansModel } from '../program/plans';
 
-const RECIPE = ['kind', 'start', 'meet', 'daysPerWeek', 'comp', 'len', 'next', 'edits'];
+const RECIPE = ['kind', 'start', 'meet', 'daysPerWeek', 'comp', 'len', 'next', 'edits', 'rec', 'after', 'split', 'gaps'];
 const recipe = (s) => Object.fromEntries(RECIPE.filter((k) => s[k] != null).map((k) => [k, s[k]]));
 
 // The plan week index changes take effect from (this week), or -1 once the plan has run out
@@ -26,6 +26,8 @@ export function changedSpec(spec, change, today) {
   if (base.kind !== 'meet') delete base.meet;
   if (change.next) base.next = { k: change.next, at: Math.max(0, from) };
   else if (base.kind === 'meet' || from < 0) delete base.next;
+  if (change.meet) base.split = true;
+  if (from < 0) for (const f of ['rec', 'gaps']) delete base[f];
   // Day edits belong to a week and a day: a new week pattern or a fresh start clears them.
   if (from < 0 || (change.daysPerWeek && change.daysPerWeek !== spec.daysPerWeek)) delete base.edits;
   if (from < 0) return { ...base, start: today };
@@ -116,21 +118,24 @@ export function blockNow(spec, today) {
   const plan = buildSpec(spec);
   const N = plan.weeks.length;
   const cur = (Math.max(1, weeksOut(spec.start, today)) - 1) % N;
+  // A block you picked starts where you picked it, also when it repeats the one before.
+  const lo = spec.next && spec.next.at <= cur ? spec.next.at : 0;
   let i = cur;
-  while (i > 0 && plan.weeks[i - 1].block === plan.weeks[cur].block) i--;
+  while (i > lo && plan.weeks[i - 1].block === plan.weeks[cur].block) i--;
   let j = cur;
-  while (j < N - 1 && plan.weeks[j + 1].block === plan.weeks[cur].block) j++;
+  while (j < N - 1 && !(spec.next && spec.next.at === j + 1) && plan.weeks[j + 1].block === plan.weeks[cur].block) j++;
   const name = plan.weeks[cur].block;
   const k = (Object.entries(BLOCK_NAMES).find(([key, v]) => v === name && OFF_BLOCKS.some(([b]) => b === key)) || [])[0] || null;
   return { name, k, week: cur - i + 1, of: j - i + 1 };
 }
-export function nextBlockModel(spec, today, totalUp) {
+// ended: the name of the block that just ended on its own (this week is the next one).
+export function nextBlockModel(spec, today, totalUp, ended) {
   const now = blockNow(spec, today);
   const at = OFF_BLOCKS.findIndex(([k]) => k === now.k);
-  const suggested = OFF_BLOCKS[(at + 1) % OFF_BLOCKS.length][0];
+  const suggested = ended ? now.k || 'hyp' : OFF_BLOCKS[(at + 1) % OFF_BLOCKS.length][0];
   return {
     now,
-    line: `Ends at week ${now.week} of ${now.of}.${totalUp ? ` Total up ${totalUp > 0 ? '+' : ''}${totalUp} so far.` : ''}`,
+    line: `${ended ? `${ended} is done.` : `Ends at week ${now.week} of ${now.of}.`}${totalUp ? ` Total up ${totalUp > 0 ? '+' : ''}${totalUp} so far.` : ''}`,
     suggested,
     options: OFF_BLOCKS.map(([k, n]) => ({ k, name: BLOCK_NAMES[k], weeks: n, line: BLOCK_LINES[k] })),
   };
@@ -139,17 +144,21 @@ export function nextBlockModel(spec, today, totalUp) {
 // Add a meet to an off-season plan: a Saturday about 11 weeks out.
 export const defaultMeet = (today) => addDays(mondayOf(today), 7 * 10 + 5);
 
-// The ⌄ switcher (34): Kinbar's plan (running), then your paused programs. Kinbar's own older
-// plans aren't listed (blocks never are), nor the old built-in 15-week PPL a new lifter never ran.
+// The ⌄ switcher (34): what's running, then what you can switch to. Kinbar's own older plans
+// aren't listed (blocks never are); while your own program runs, Kinbar's plan is.
 export function switchModel(coach, today) {
   const pr = coach.__data().profile || {};
+  const all = plansModel(coach);
+  const saved = pausedPlans(coach);
+  const mine = new Set(saved.filter((x) => !x.program.kinbar).map((x) => x.pid));
+  const paused = all.paused.filter((x) => mine.has(x.pid));
+  if (!planOf(pr)) {
+    const k = pr.plan && pr.plan.kind !== 'own' && saved.find((x) => x.program.kinbar);
+    return { now: all.now, paused: [...(k ? [{ ...all.paused.find((x) => x.pid === k.pid), name: "Kinbar's plan" }] : []), ...paused] };
+  }
   const plan = buildSpec(pr.plan);
   const N = plan.weeks.length;
   const raw = weeksOut(pr.plan.start, today);
   const cur = plan.kind === 'off' ? ((raw - 1) % N) + 1 : Math.min(N, raw);
-  const own = new Set(pausedPlans(coach).filter((x) => !x.program.kinbar && !x.program.ppl).map((x) => x.pid));
-  return {
-    now: { name: "Kinbar's plan", meta: `${plan.kind === 'meet' ? 'Meet plan' : 'Off-season'} · week ${cur} of ${N}` },
-    paused: plansModel(coach).paused.filter((x) => own.has(x.pid)),
-  };
+  return { now: { name: "Kinbar's plan", meta: `${plan.kind === 'meet' ? 'Meet plan' : 'Off-season'} · week ${cur} of ${N}` }, paused };
 }

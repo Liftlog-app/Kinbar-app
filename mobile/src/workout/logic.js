@@ -436,17 +436,3 @@ export function weekDoneModel(coach, W) {
     next: first ? `${coach.wkLabel(W + 1)} starts with ${first.n}` : `${coach.wkLabel(W + 1)} is next`,
   };
 }
-
-// "End week N" in the day screen's ··· menu: only while the current week has days left.
-export function endWeekMenu(coach) {
-  const W = coach.curW();
-  const wk = coach.wkOf(W);
-  const left = coach.prog().days.filter((d) => coach.planFor(d.k, wk).length && !coach.doneThisWeek(d.k, W));
-  if (!left.length) return null;
-  const names = left.map((d) => d.n).join(', ');
-  return {
-    W,
-    title: `End ${coach.wkLabel(W)}`,
-    sub: `${left.length} day${left.length === 1 ? '' : 's'} left: ${names}. ${left.length === 1 ? 'It’s' : 'They’re'} skipped and ${coach.wkLabel(W + 1)} starts.`,
-  };
-}

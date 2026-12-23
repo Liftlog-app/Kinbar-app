@@ -10,7 +10,12 @@ export function openWorkoutDay(k, start = false) {
   req = { k, start, seq: req.seq + 1 };
   subs.forEach((fn) => fn());
 }
-export function useWorkoutDayRequest(onRequest) {
+// A page of the plan (Meet results, Move date, Next block) opened from Home.
+export function openPlanPage(page) {
+  req = { page, seq: req.seq + 1 };
+  subs.forEach((fn) => fn());
+}
+export function useWorkoutDayRequest(onRequest, onPage) {
   const cur = useSyncExternalStore(
     (fn) => {
       subs.add(fn);
@@ -26,6 +31,7 @@ export function useWorkoutDayRequest(onRequest) {
       seen.current = cur.seq;
       handled = cur.seq;
       if (cur.k) onRequest(cur.k, !!cur.start);
+      else if (cur.page && onPage) onPage(cur.page);
     }
   });
 }
@@ -78,47 +84,4 @@ export function resetFocus() {
   focus = { open: false, cd: 0, page: 0, prog: null };
   cdPlayed = 0;
   handled = req.seq;
-}
-
-// Which page the Program screen should show when it opens: 'plans' (Your plans) or
-// 'advanced' (the full builder). Set by the day screen's ··· menu (2026-12-06).
-let progView = { v: 'plans', seq: 0 };
-const progSubs = new Set();
-export function openProgramView(v) {
-  progView = { v, seq: progView.seq + 1 };
-  progSubs.forEach((fn) => fn());
-}
-export function useProgramView() {
-  return useSyncExternalStore(
-    (fn) => {
-      progSubs.add(fn);
-      return () => progSubs.delete(fn);
-    },
-    () => progView,
-    () => progView,
-  );
-}
-
-// The tab pager's swipe is switched off while a program day screen is open, because there a
-// sideways swipe flips between the program's days (2026-12-06). A count, so overlapping
-// screens can't unlock each other.
-let pagerLocks = 0;
-const pagerSubs = new Set();
-export function lockPager() {
-  pagerLocks++;
-  pagerSubs.forEach((fn) => fn());
-  return () => {
-    pagerLocks = Math.max(0, pagerLocks - 1);
-    pagerSubs.forEach((fn) => fn());
-  };
-}
-export function usePagerLocked() {
-  return useSyncExternalStore(
-    (fn) => {
-      pagerSubs.add(fn);
-      return () => pagerSubs.delete(fn);
-    },
-    () => pagerLocks > 0,
-    () => pagerLocks > 0,
-  );
 }

@@ -91,7 +91,7 @@ describe('results', () => {
   });
 });
 
-test('meet week: Attempts and Meet day · results from the Meet plan; saving opens setup', async () => {
+test('meet week: Attempts and Meet day · results from the Meet plan; saved early, the plan goes on to meet day', async () => {
   globalThis.__kinbarTest = false;
   const store = createStore({ storage: memStorage(), now: () => Date.now() });
   await store.load();
@@ -120,7 +120,8 @@ test('meet week: Attempts and Meet day · results from the Meet plan; saving ope
   expect(screen.getByTestId('res-meta').props.children).toMatch(/8 of 9 good/);
   await fireEvent.press(screen.getByTestId('res-save'));
   expect(store.get().profile.meets[0].date).toBe('2026-12-12');
-  expect(screen.getByTestId('plan-setup')).toBeTruthy();
+  expect(screen.queryByTestId('plan-setup')).toBeNull();
+  expect(screen.getByTestId('plan-attempts')).toBeTruthy();
 });
 
 describe('after the meet', () => {

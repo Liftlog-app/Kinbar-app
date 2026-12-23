@@ -7,6 +7,7 @@ import { Cap, Card, Segmented, Text } from '../components';
 import { tap } from '../device/haptics';
 import { useTabSpace } from '../navigation/GlassTabBar';
 import { fmtDay } from '../setup/model';
+import { RULES } from './rules';
 import { planView } from './view';
 
 // Meet plan (wireframe 08) / Block plan (32) in bento (render bento-home/bento-meetplan.png):
@@ -28,7 +29,12 @@ export function PlanScreen({ coach, today, onBack, onDay, onSettings, onSwitch, 
   const [sel, setSel] = useState(v ? v.cur : 0);
   if (!v) return null;
   const N = v.bars.length;
-  const many = N > 12;
+  // A meet over 16 weeks out (33): the blocks as a list until meet prep starts, then the
+  // chart of the prep weeks only.
+  const far = v.prep > 0 && v.cur < v.prep;
+  const lo = far ? 0 : v.prep;
+  const bars = v.bars.slice(lo);
+  const many = bars.length > 12;
   const wk = v.weekDays(sel);
   const y = (p) => Math.max(6, ((Math.min(HI, p) - LO) / (HI - LO)) * H);
 
@@ -55,72 +61,75 @@ export function PlanScreen({ coach, today, onBack, onDay, onSettings, onSwitch, 
           </Text>
         </View>
 
-        <Card testID="plan-chart">
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-            <Segmented items={[['Squat', 'Squat'], ['Bench', 'Bench'], ['Deadlift', 'Deadlift']]} value={lift} onPick={setLift} testIDPrefix="plan-lift-" style={{ flex: 1 }} />
-          </View>
-          <Text variant="label" tone="muted" style={{ marginTop: 12, textTransform: 'none', letterSpacing: 0 }}>Top set, % of your max</Text>
-          {/* block strip */}
-          <View style={{ flexDirection: 'row', gap: 4, marginTop: 12, marginLeft: 36 }}>
-            {v.runs.map((r, i) => {
-              const on = v.bars[v.cur].block === r.name && v.runs.findIndex((x) => x.name === r.name) === i;
-              return (
-                <View key={i} style={{ flex: r.weeks, height: 24, borderRadius: 8, backgroundColor: on ? c.text : c.surfaceAlt, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2 }}>
-                  <Text variant="label" numberOfLines={1} style={{ fontSize: 12, letterSpacing: 0, textTransform: 'none', color: on ? c.bg : c.textMuted }}>{r.weeks / N > 0.1 ? r.name : ''}</Text>
-                </View>
-              );
-            })}
-          </View>
-          {/* chart */}
-          <View style={{ flexDirection: 'row', marginTop: 24 }}>
-            <View style={{ width: 36, height: H }}>
-              {[100, 90, 80, 70, 60].map((p) => (
-                <Text key={p} variant="label" tone="muted" style={{ position: 'absolute', top: H - y(p) - 8, fontSize: 12, letterSpacing: 0 }}>{`${p}%`}</Text>
-              ))}
+        {far ? <BlockList v={v} sel={sel} onPick={setSel} /> : (
+          <Card testID="plan-chart">
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+              <Segmented items={[['Squat', 'Squat'], ['Bench', 'Bench'], ['Deadlift', 'Deadlift']]} value={lift} onPick={setLift} testIDPrefix="plan-lift-" style={{ flex: 1 }} />
             </View>
-            <View style={{ flex: 1, height: H }}>
-              {[100, 90, 80, 70].map((p) => (
-                <View key={p} style={{ position: 'absolute', left: 0, right: 0, top: H - y(p), borderTopWidth: 1, borderStyle: 'dashed', borderColor: c.border }} />
-              ))}
-              <View style={{ flex: 1, flexDirection: 'row', alignItems: 'flex-end', gap: many ? 2 : 4 }}>
-                {v.bars.map((b, i) => {
-                  const p = b.top[lift];
-                  const color = i === v.cur ? c.accent : i < v.cur ? c.text : '#3A3A38';
-                  const picked = i === sel;
-                  return (
-                    <Pressable
-                      key={b.n}
-                      onPress={() => {
-                        tap();
-                        setSel(i);
-                      }}
-                      accessibilityRole="button"
-                      accessibilityLabel={`Week ${b.n}, ${b.block}${p ? `, top set ${p}%` : ''}`}
-                      accessibilityState={{ selected: picked }}
-                      testID={`plan-bar-${b.n}`}
-                      style={{ flex: 1, height: H, justifyContent: 'flex-end', alignItems: 'center' }}
-                    >
-                      {p && (!many || picked) ? (
-                        <Text variant="label" style={{ fontSize: 12, letterSpacing: 0, color: picked ? c.text : c.textMuted, marginBottom: 4 }}>{Math.round(p)}</Text>
-                      ) : null}
-                      <View style={{ width: '100%', height: p ? y(p) : 4, borderRadius: many ? 4 : 8, backgroundColor: p ? color : c.surfaceAlt, borderWidth: picked && i !== v.cur ? 2 : 0, borderColor: c.textSoft }} />
-                    </Pressable>
-                  );
-                })}
+            <Text variant="label" tone="muted" style={{ marginTop: 12, textTransform: 'none', letterSpacing: 0 }}>Top set, % of your max</Text>
+            {/* block strip */}
+            <View style={{ flexDirection: 'row', gap: 4, marginTop: 12, marginLeft: 36 }}>
+              {v.runs.slice(offRuns(v, lo)).map((r, i, runs) => {
+                const on = v.bars[v.cur].block === r.name && runs.findIndex((x) => x.name === r.name) === i;
+                return (
+                  <View key={i} style={{ flex: r.weeks, height: 24, borderRadius: 8, backgroundColor: on ? c.text : c.surfaceAlt, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2 }}>
+                    <Text variant="label" numberOfLines={1} style={{ fontSize: 12, letterSpacing: 0, textTransform: 'none', color: on ? c.bg : c.textMuted }}>{r.weeks / bars.length > 0.1 ? r.name : ''}</Text>
+                  </View>
+                );
+              })}
+            </View>
+            {/* chart */}
+            <View style={{ flexDirection: 'row', marginTop: 24 }}>
+              <View style={{ width: 36, height: H }}>
+                {[100, 90, 80, 70, 60].map((p) => (
+                  <Text key={p} variant="label" tone="muted" style={{ position: 'absolute', top: H - y(p) - 8, fontSize: 12, letterSpacing: 0 }}>{`${p}%`}</Text>
+                ))}
+              </View>
+              <View style={{ flex: 1, height: H }}>
+                {[100, 90, 80, 70].map((p) => (
+                  <View key={p} style={{ position: 'absolute', left: 0, right: 0, top: H - y(p), borderTopWidth: 1, borderStyle: 'dashed', borderColor: c.border }} />
+                ))}
+                <View style={{ flex: 1, flexDirection: 'row', alignItems: 'flex-end', gap: many ? 2 : 4 }}>
+                  {bars.map((b, i0) => {
+                    const i = i0 + lo;
+                    const p = b.top[lift];
+                    const color = i === v.cur ? c.accent : i < v.cur ? c.text : '#3A3A38';
+                    const picked = i === sel;
+                    return (
+                      <Pressable
+                        key={b.n}
+                        onPress={() => {
+                          tap();
+                          setSel(i);
+                        }}
+                        accessibilityRole="button"
+                        accessibilityLabel={`Week ${b.n}, ${b.block}${p ? `, top set ${p}%` : ''}`}
+                        accessibilityState={{ selected: picked }}
+                        testID={`plan-bar-${b.n}`}
+                        style={{ flex: 1, height: H, justifyContent: 'flex-end', alignItems: 'center' }}
+                      >
+                        {p && (!many || picked) ? (
+                          <Text variant="label" style={{ fontSize: 12, letterSpacing: 0, color: picked ? c.text : c.textMuted, marginBottom: 4 }}>{Math.round(p)}</Text>
+                        ) : null}
+                        <View style={{ width: '100%', height: p ? y(p) : 4, borderRadius: many ? 4 : 8, backgroundColor: p ? color : c.surfaceAlt, borderWidth: picked && i !== v.cur ? 2 : 0, borderColor: c.textSoft }} />
+                      </Pressable>
+                    );
+                  })}
+                </View>
               </View>
             </View>
-          </View>
-          <View style={{ flexDirection: 'row', marginLeft: 36, marginTop: 8, gap: many ? 2 : 4 }}>
-            {v.bars.map((b, i) => (
-              <Text key={b.n} variant="label" style={{ flex: 1, textAlign: 'center', fontSize: 12, letterSpacing: 0, color: i === sel ? c.text : c.textMuted }}>{!many || i % 2 === 0 || i === sel ? b.n : ''}</Text>
-            ))}
-          </View>
-          <Cap style={{ textAlign: 'center', marginTop: 4, marginLeft: 36 }}>Week</Cap>
-        </Card>
+            <View style={{ flexDirection: 'row', marginLeft: 36, marginTop: 8, gap: many ? 2 : 4 }}>
+              {bars.map((b, i) => (
+                <Text key={b.n} variant="label" style={{ flex: 1, textAlign: 'center', fontSize: 12, letterSpacing: 0, color: i + lo === sel ? c.text : c.textMuted }}>{!many || i % 2 === 0 || i + lo === sel ? b.n : ''}</Text>
+              ))}
+            </View>
+            <Cap style={{ textAlign: 'center', marginTop: 4, marginLeft: 36 }}>Week</Cap>
+          </Card>
+        )}
 
         {v.kind === 'meet' && onAttempts ? (
           <Card style={{ paddingVertical: 0 }} testID="plan-meet-rows">
-            <Row label="Attempts" sub="Opener, 2nd and 3rd from your top sets" onPress={onAttempts} testID="plan-attempts" />
+            <Row label="Attempts" sub={far ? `Opens week ${N - RULES.attemptWeeks}` : 'Opener, 2nd and 3rd from your top sets'} onPress={far ? null : onAttempts} testID="plan-attempts" />
             {v.cur >= N - 2 && onResults ? <Row label="Meet day · results" sub="Log how each attempt went" onPress={onResults} testID="plan-results" border /> : null}
           </Card>
         ) : null}
@@ -130,7 +139,7 @@ export function PlanScreen({ coach, today, onBack, onDay, onSettings, onSwitch, 
             <Text variant="heading" style={{ flex: 1 }} testID="plan-week-title">{`Week ${wk.n} · ${wk.block}${wk.deload ? ' · deload' : ''}`}</Text>
             <Text variant="caption" tone="muted" testID="plan-week-done">{`${wk.done} of ${wk.total} done`}</Text>
           </View>
-          {wk.days.length ? null : <Text variant="caption" tone="muted" style={{ marginTop: 8 }}>Meet week: no training days before the meet.</Text>}
+          {wk.days.length ? null : <Text variant="caption" tone="muted" style={{ marginTop: 8 }}>{wk.block === 'Recovery' ? 'Rest days after the meet.' : 'Meet week: no training days before the meet.'}</Text>}
           {wk.days.map((d, i) => {
             const canOpen = sel >= v.cur && d.status !== 'done' && onDay;
             return (
@@ -165,11 +174,77 @@ export function PlanScreen({ coach, today, onBack, onDay, onSettings, onSwitch, 
   );
 }
 
+// How many block runs come before week index lo.
+function offRuns(v, lo) {
+  let n = 0;
+  let i = 0;
+  while (n < lo) n += v.runs[i++].weeks;
+  return i;
+}
+
+// The blocks of a far-away meet's plan (33): off-season first, then meet prep. Tap a block to
+// see its weeks; the picked week's days show in the card below.
+function BlockList({ v, sel, onPick }) {
+  const t = useTheme();
+  const c = t.colors;
+  let at = 0;
+  const rows = v.runs.map((r) => {
+    const from = at;
+    at += r.weeks;
+    return { ...r, from, to: at, now: v.cur >= from && v.cur < at, done: v.cur >= at };
+  });
+  const max = Math.max(...rows.map((r) => r.weeks));
+  const line = (r) => {
+    const open = sel >= r.from && sel < r.to;
+    return (
+      <View key={r.from}>
+        <Pressable
+          onPress={() => { tap(); onPick(r.now ? v.cur : r.from); }}
+          accessibilityRole="button"
+          accessibilityState={{ expanded: open }}
+          accessibilityLabel={`${r.name}, ${r.weeks} weeks${r.now ? ', now' : r.done ? ', done' : ''}`}
+          testID={`plan-block-${r.from + 1}`}
+          style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 12 }}
+        >
+          <View style={{ width: 88 }}>
+            <View style={{ height: 12, borderRadius: 6, width: `${Math.round((r.weeks / max) * 100)}%`, backgroundColor: r.now ? c.accent : r.done ? c.text : '#3A3A38' }} />
+          </View>
+          <Text variant={r.now ? 'bodyStrong' : 'body'} style={{ flex: 1 }}>{r.name}</Text>
+          <Text variant="caption" tone="muted">{`${r.weeks} wk${r.done ? ' · done ✓' : r.now ? ' · now' : ''}`}</Text>
+        </Pressable>
+        {open && r.weeks > 1 ? (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingBottom: 8 }}>
+            {Array.from({ length: r.weeks }, (_, j) => r.from + j).map((i) => (
+              <Pressable key={i} onPress={() => { tap(); onPick(i); }} accessibilityRole="button" accessibilityLabel={`Week ${i + 1}`} accessibilityState={{ selected: i === sel }} testID={`plan-bar-${i + 1}`} hitSlop={4} style={{ minWidth: 44, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: i === sel ? c.text : c.surfaceAlt }}>
+                <Text variant="caption" style={{ color: i === sel ? c.bg : c.textSoft }}>{i + 1}</Text>
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
+      </View>
+    );
+  };
+  return (
+    <>
+      <Card testID="plan-blocks-off">
+        <Cap style={{ marginBottom: 8 }}>{`Off-season blocks · until ${fmtDay(v.prepStart)}`}</Cap>
+        {rows.filter((r) => r.from < v.prep).map(line)}
+      </Card>
+      <Card testID="plan-blocks-prep">
+        <Cap style={{ marginBottom: 8 }}>{`Meet prep · starts ${fmtDay(v.prepStart)}`}</Cap>
+        {rows.filter((r) => r.from >= v.prep).map(line)}
+        <Text variant="caption" tone="muted" style={{ marginTop: 8 }}>Your meet is over 16 weeks out, so you build first.</Text>
+      </Card>
+    </>
+  );
+}
+
 function Row({ label, sub, onPress, testID, border }) {
   const t = useTheme();
   const c = t.colors;
   return (
     <Pressable
+      disabled={!onPress}
       onPress={() => {
         tap();
         onPress();
@@ -183,7 +258,7 @@ function Row({ label, sub, onPress, testID, border }) {
         <Text variant="bodyStrong">{label}</Text>
         <Text variant="caption" tone="muted" style={{ marginTop: 4 }}>{sub}</Text>
       </View>
-      <Ionicons name="chevron-forward" size={20} color={c.textMuted} />
+      {onPress ? <Ionicons name="chevron-forward" size={20} color={c.textMuted} /> : null}
     </Pressable>
   );
 }

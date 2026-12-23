@@ -51,11 +51,11 @@ test('Free session opens a one-day workout; Back returns to the Workout tab', as
   expect(screen.queryByTestId('wk-up-next')).toBeNull();
 });
 
-test('More (16): History, Your programs, Settings; no glow', async () => {
+test('More (16): History and Settings; no glow', async () => {
   await openApp();
   await fireEvent.press(screen.getByTestId('tab-More'));
   expect(screen.getByTestId('more-History')).toBeTruthy();
-  expect(screen.getByTestId('more-programs')).toBeTruthy();
+  expect(screen.queryByTestId('more-programs')).toBeNull();
   await fireEvent.press(screen.getByTestId('more-settings'));
   expect(screen.getByTestId('units-kg')).toBeTruthy();
   expect(screen.getByTestId('wipe')).toBeTruthy();

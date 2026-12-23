@@ -52,19 +52,12 @@ test('swiping left and right moves between Home, Workout and More', async () => 
   expect(selected('Home')).toBe(true);
 });
 
-test('tapping a tab still works, and Workout opens Program over the pager', async () => {
+test('tapping a tab still works, and there is no Program page', async () => {
   await openApp();
   await fireEvent.press(screen.getByTestId('tab-More'));
   expect(selected('More')).toBe(true);
   expect(screen.queryByTestId('more-Program')).toBeNull(); // Program moved to Workout
   await fireEvent.press(screen.getByTestId('tab-Workout'));
-  await fireEvent.press(screen.getByTestId('wk-seg-programs'));
-  await fireEvent.press(screen.getByTestId('wk-p-edit'));
-  await screen.findByTestId('day-title'); // the program's up-next day
-  await fireEvent.press(screen.getByTestId('program-menu'));
-  await fireEvent.press(screen.getByTestId('program-plans'));
-  expect(await screen.findByTestId('back-Workout')).toBeTruthy();
-  await fireEvent.press(screen.getByTestId('back-Workout'));
   expect(selected('Workout')).toBe(true);
 });
 
@@ -80,7 +73,7 @@ test('More shows where you are next to History, with no lines', async () => {
   await openApp();
   await fireEvent.press(screen.getByTestId('tab-More'));
   expect(screen.queryByTestId('more-mist')).toBeNull(); // no glow in the bento look
-  expect(screen.getByTestId('more-programs')).toBeTruthy(); // Your programs (wireframe 39)
+  expect(screen.queryByTestId('more-programs')).toBeNull();
   expect(screen.getByTestId('more-History-detail').props.children).toBe('0 workouts');
   const st = StyleSheet.flatten(screen.getByTestId('more-History').props.style);
   expect(st.borderBottomWidth || 0).toBe(0);

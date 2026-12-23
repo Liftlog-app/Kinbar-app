@@ -5,7 +5,6 @@ import { createCoach, restFor } from '../src/coach';
 import { createCoach as createCore } from '../src/coach/core';
 import { build, builderModel, convertPatch, hooks, ruleWeight, toV2, totalWeeks } from '../src/program/builder';
 import { cardModel } from '../src/workout/logic';
-import { headModel, weekViewModel } from '../src/program/logic';
 import { resetRestTimer } from '../src/workout/appRest';
 
 const T0 = new Date(2026, 11, 2, 18, 0).getTime(); // Wed 2 Dec 2026
@@ -29,34 +28,6 @@ function twoBlocks() {
   p.blocks.push({ name: 'Peak', weeks: 1, days: { a: [{ n: 'Bench press', sets: 2, reps: '3', tgt: 'pct', pct: 90 }], b: [] } });
   return p;
 }
-
-function memStorage(initial = {}) {
-  const mem = new Map(Object.entries(initial));
-  return { mem, getItem: async (k) => (mem.has(k) ? mem.get(k) : null), setItem: async (k, v) => void mem.set(k, v) };
-}
-async function openProgram(initial) {
-  const storage = memStorage({ [STORAGE_KEY]: JSON.stringify(initial) });
-  const store = createStore({ storage, now: () => Date.now() });
-  await render(<App store={store} />);
-  await fireEvent.press(await screen.findByTestId('tab-Workout'));
-  await fireEvent.press(await screen.findByTestId('wk-seg-programs'));
-  await fireEvent.press(await screen.findByTestId('wk-p-edit'));
-  await screen.findByTestId('day-title'); // the program opens on its up-next day
-  // The page opens simple (2026-12-04); these tests cover the full view under Advanced.
-  await fireEvent.press(screen.getByTestId('program-menu'));
-  await fireEvent.press(screen.getByTestId('program-advanced'));
-  await screen.findByTestId('program-head');
-  return store;
-}
-const leave = async (id, text) => {
-  await fireEvent.changeText(screen.getByTestId(id), text);
-  await fireEvent(screen.getByTestId(id), 'endEditing', { nativeEvent: { text } });
-  await act(async () => {});
-};
-const press = async (id) => {
-  await fireEvent.press(screen.getByTestId(id));
-  await act(async () => {});
-};
 
 beforeEach(() => {
   jest.useFakeTimers({ now: T0 });
@@ -169,67 +140,5 @@ describe('S11 Builder 2.0: model, migration, hooks', () => {
     expect(restFor(c, 0, '').sec).toBe(180); // timer setting without one
   });
 
-  test('Program tab header and week view for a Builder program', () => {
-    const c = coachWith(data(twoBlocks(), {}, { start: '2026-11-23' })); // week 2 of 4
-    expect(headModel(c)).toMatchObject({ b2: true, meta: '2 days · rotation · 4-week cycle', week: 'Week 2 of 4 · Block 1, week 2 of 3' });
-    const wv = weekViewModel(c, 1);
-    expect(wv.title).toBe('Week 2 of 4');
-    expect(wv.days[0].rows[0].text).toBe('3 × 5 · 75% of max');
-    expect(wv.days[0].rows[0].chips).toEqual([{ dir: 'up', text: '75% → 80%' }]);
-  });
 });
 
-describe('S11 Builder 2.0: screen', () => {
-  test('schedule, weekdays, blocks and an exercise\'s details save as you go', async () => {
-    const store = await openProgram(data(LEGACY));
-    const p = () => store.get().profile.program;
-    await press('sched-weekdays');
-    expect(p()).toMatchObject({ v: 2, sched: 'weekdays' });
-    await press('wd-0-1');
-    await press('wd-1-4');
-    expect(p().days.map((d) => d.wd)).toEqual([[1], [4]]);
-    expect(screen.getByTestId('wd-text-0').props.children).toBe('Monday');
-
-    await press('block-add');
-    expect(p().blocks).toHaveLength(2);
-    await press('block-weeks-up');
-    expect(p().blocks[1].weeks).toBe(2); // the new block is the one shown
-    await leave('block-name', 'Strength');
-    expect(p().blocks[1].name).toBe('Strength');
-
-    await press('bex-more-0-0');
-    await press('bex-tgt-pct-0-0');
-    expect(p().blocks[1].days.a[0]).toMatchObject({ tgt: 'pct', pct: 75 });
-    await leave('bex-pct-0-0', '82');
-    await leave('bex-rest-0-0', '200');
-    await leave('bex-note-0-0', 'Pause on chest');
-    await press('bex-prog-range-0-0');
-    await leave('bex-inc-0-0', '2.5');
-    expect(p().blocks[1].days.a[0]).toEqual({ n: 'Bench press', sets: 3, reps: '8', tgt: 'pct', pct: 82, rest: 200, note: 'Pause on chest', prog: 'range', inc: 2.5 });
-    expect(p().blocks[0].days.a[0]).toEqual({ n: 'Bench press', sets: 3, reps: '8' }); // block 1 untouched
-    expect(p().days[0].ex[0]).toEqual({ n: 'Bench press', sets: 3, reps: '8' }); // old shape = block 1
-
-    await press('block-0');
-    await press('block-remove');
-    await press('block-remove'); // tap twice
-    expect(p().blocks.map((b) => b.name)).toEqual(['Strength']);
-    expect(screen.getByTestId('program-b2-week').props.children).toBe('Week 1 of 2 · Strength, week 1 of 2');
-  });
-
-  test('the 15-week plan opens in the Builder (tap twice), with swaps written in', async () => {
-    const store = await openProgram({ profile: { start: '2026-11-30', unit: 'lb', swaps: { 'pushA|Bench press': 'DB bench press' } }, sessions: {} });
-    expect(screen.queryByTestId('builder')).toBeNull();
-    await press('builder-convert-btn');
-    expect(store.get().profile.program).toBeUndefined();
-    await press('builder-convert-btn');
-    const p = store.get().profile.program;
-    expect(p).toMatchObject({ v: 2, periodize: false });
-    expect(p.ppl).toBeUndefined();
-    expect(store.get().profile.swaps).toEqual({});
-    expect(p.blocks[0].days.pushA[0].n).toBe('DB bench press');
-    expect(screen.getByTestId('builder')).toBeTruthy();
-    const c = createCoach({ now: () => T0, data: store.get(), view: { date: '2026-12-02', k: null } });
-    expect(builderModel(c).days).toHaveLength(6);
-    expect(convertPatch(c).program.blocks).toEqual(p.blocks); // already converted: same
-  });
-});

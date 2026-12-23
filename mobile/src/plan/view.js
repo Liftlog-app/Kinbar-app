@@ -12,7 +12,7 @@ const dowOf = (iso) => DOW[(new Date(iso + 'T00:00:00Z').getUTCDay() + 6) % 7];
 // recipe before it in prev and the week the change took effect in from: weeks before that are
 // rebuilt from prev, so the weeks you've done stay as they were.
 export function buildSpec(s) {
-  const o = { start: s.start, daysPerWeek: s.daysPerWeek, comp: s.comp, len: s.len, next: s.next };
+  const o = { start: s.start, daysPerWeek: s.daysPerWeek, comp: s.comp, len: s.len, next: s.next, rec: s.rec, split: !!s.split };
   const keep = s.prev && s.from > 0 ? { from: s.from, keep: buildSpec(s.prev).weeks } : {};
   const plan = s.kind === 'meet' ? buildMeetPlan({ ...o, meet: s.meet }, keep) : buildBlockPlan(o, keep);
   return applyEdits(plan, s.edits, keep.from || 0);
@@ -43,14 +43,18 @@ export function planView(coach, today) {
   // Off-season repeats its 12 weeks; a meet plan stays on its last week after the meet.
   const raw = weeksOut(plan.start, today);
   const cur = plan.kind === 'off' ? (raw - 1) % N : Math.min(N, raw) - 1;
-  const W = coach.curW();
+  // By the calendar, like cur. Days done early for next week are next week's.
+  const W = coach.wOf(today);
   const prog = coach.prog();
   const names = Object.fromEntries((prog.days || []).map((d) => [d.k, d.n]));
   const next = coach.nextDay();
+  const nextAt = cur + (coach.curW() - W); // the week that day belongs to
+  const gaps = (data.profile.plan || {}).gaps || [];
+  const prep = plan.kind === 'meet' && plan.weeks[0].phase === 'off' ? plan.weeks.findIndex((w) => w.phase !== 'off') : 0;
 
   const weekDays = (i) => {
     const w = plan.weeks[i];
-    const Wi = W - (cur - i);
+    const Wi = W - (cur - i) - gaps.reduce((a, g) => a + (g.at > i ? g.n : 0), 0);
     const done = new Set(
       Object.values(data.sessions || {})
         .filter((d) => d && !d.live && d.ex && Object.keys(d.ex).length && coach.sW(d) === Wi)
@@ -66,7 +70,7 @@ export function planView(coach, today) {
       days: w.days.map((d) => {
         let status = null;
         if (done.has(d.k)) status = 'done';
-        else if (i === cur && d.k === next) status = d.date === today ? 'today' : 'next';
+        else if (i === nextAt && d.k === next) status = d.date === today ? 'today' : 'next';
         return { k: d.k, dow: dowOf(d.date), name: names[d.k] || d.k, status, line: d.lifts.map(setLine).join(' · ') };
       }),
     };
@@ -77,6 +81,9 @@ export function planView(coach, today) {
     meet: plan.meet || null,
     weeksLeft: plan.kind === 'meet' ? Math.max(0, N - cur) : null,
     cur,
+    // Over 16 weeks out: off-season blocks first, meet prep from this week index (0 = none).
+    prep,
+    prepStart: prep ? plan.weeks[prep].start : null,
     runs: blockRuns(plan),
     bars: plan.weeks.map((w) => ({ n: w.n, block: w.block, top: Object.fromEntries(CHART_LIFTS.map(([lab, n]) => [lab, topPct(w, n)])) })),
     weekDays,

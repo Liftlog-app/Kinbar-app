@@ -3,6 +3,7 @@ import App from '../App';
 import { createStore, STORAGE_KEY } from '../src/data';
 import { resetRestTimer } from '../src/workout/appRest';
 import { colors } from '../src/theme/tokens';
+import { openDay, startDay } from '../test-utils/day';
 
 // "How do you feel today?" opens at Start once a day (launch look): skip it.
 const skipFeel = async () => {
@@ -32,8 +33,7 @@ async function openApp(initial) {
 }
 async function openWorkoutTab() {
   await fireEvent.press(screen.getByTestId('tab-Workout'));
-  if (screen.queryByTestId('wk-p-open')) await fireEvent.press(screen.getByTestId('wk-p-open'));
-  await screen.findByTestId('screen-Workout');
+  await screen.findByTestId('wk-home');
 }
 const advance = (ms) => act(async () => {
   jest.advanceTimersByTime(ms);
@@ -48,43 +48,12 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
-describe('Workout overview', () => {
-  test('before start: day strip, title, exercise count, folded readiness, Start, a plain list; no set fields', async () => {
-    await openApp();
-    await openWorkoutTab();
-    await fireEvent.press(screen.getByTestId('day-pick'));
-    expect(screen.getByTestId('day-pushA').props.accessibilityState).toMatchObject({ checked: true });
-    expect(screen.getByTestId('meta-line').props.children).toMatch(/^\d+ lifts · \d+ sets( · up next)?$/);
-    expect(screen.getByTestId('ready-open')).toBeTruthy(); // readiness has its own button
-    expect(screen.queryByTestId('ready-card')).toBeNull();
-    expect(screen.getByTestId('start')).toBeTruthy();
-    expect(screen.getByTestId('ex-0')).toBeTruthy();
-    expect(screen.queryByTestId('w-0-0')).toBeNull(); // set fields live in focus mode only
-    expect(screen.queryByTestId('focus')).toBeNull();
-  });
-
-  test('tapping an exercise opens its island; Log sets opens focus mode (not timed) and ✕ closes it', async () => {
-    await openApp();
-    await openWorkoutTab();
-    await fireEvent.press(screen.getByTestId('ex-1'));
-    expect(screen.getByTestId('lift-island')).toBeTruthy();
-    expect(screen.getByTestId('lift-name').props.children).toBe('Seated DB shoulder press');
-    await fireEvent.press(screen.getByTestId('lift-open'));
-    expect(screen.getByTestId('focus')).toBeTruthy();
-    expect(screen.queryByTestId('countdown')).toBeNull(); // no countdown without Start
-    expect(screen.queryByTestId('live-clock')).toBeNull();
-    expect(screen.getByTestId('save')).toBeTruthy();
-    expect(screen.queryByTestId('up-next-0')).toBeNull(); // Next is the button / swipe only
-    await fireEvent.press(screen.getByTestId('focus-exit'));
-    expect(screen.queryByTestId('focus')).toBeNull();
-  });
-});
 
 describe('Start → countdown → focus mode', () => {
   test('a 2-second countdown, then the exercises; the workout is live from the tap', async () => {
     const store = await openApp();
     await openWorkoutTab();
-    await fireEvent.press(screen.getByTestId('start'));
+    await startDay();
     await skipFeel();
     expect(store.get().sessions[ID].live).toBe(true);
     expect(screen.getByTestId('focus')).toBeTruthy();
@@ -106,7 +75,7 @@ describe('Start → countdown → focus mode', () => {
   test('✕ leaves focus but not the workout: the clock keeps going and the overview offers Back to workout', async () => {
     const store = await openApp();
     await openWorkoutTab();
-    await fireEvent.press(screen.getByTestId('start'));
+    await startDay();
     await skipFeel();
     await advance(2600);
     await fireEvent.press(screen.getByTestId('focus-exit'));
@@ -123,7 +92,7 @@ describe('Start → countdown → focus mode', () => {
   test('End in focus (two taps) ends the workout and returns to the overview', async () => {
     const store = await openApp();
     await openWorkoutTab();
-    await fireEvent.press(screen.getByTestId('start'));
+    await startDay();
     await skipFeel();
     await advance(2600);
     await fireEvent.press(screen.getByTestId('end-top'));
@@ -140,7 +109,7 @@ describe('Mini bar', () => {
     await openApp();
     await openWorkoutTab();
     expect(screen.queryByTestId('mini-bar')).toBeNull();
-    await fireEvent.press(screen.getByTestId('start'));
+    await startDay();
     await skipFeel();
     await advance(2600);
     await leave('r-0-0', '5'); // reps for a set start the rest timer
@@ -163,12 +132,12 @@ describe('Mini bar', () => {
   test('tapping the timer goes straight back into the workout: no second countdown (Nheil, 2026-12-06)', async () => {
     await openApp();
     await openWorkoutTab();
-    await fireEvent.press(screen.getByTestId('start'));
+    await startDay();
     await skipFeel();
     await advance(2600);
     await fireEvent.press(screen.getByTestId('focus-exit'));
     // From another tab and from the Workout list (both reopen the day afresh).
-    for (const go of [() => fireEvent.press(screen.getByTestId('tab-More')), () => fireEvent.press(screen.getByTestId('wk-back'))]) {
+    for (const go of [() => fireEvent.press(screen.getByTestId('tab-More')), () => fireEvent.press(screen.getByTestId('tab-Workout'))]) {
       await go();
       await fireEvent.press(screen.getByTestId('mini-bar'));
       expect(await screen.findByTestId('focus')).toBeTruthy();
@@ -186,18 +155,15 @@ describe('Mini bar', () => {
 });
 
 describe('Done day', () => {
-  test('a finished workout offers Start workout again, which keeps the logged sets', async () => {
+  test('starting a finished workout again keeps the logged sets', async () => {
     const done = {
       profile: { start: '2026-11-30', unit: 'lb' },
       sessions: { [ID]: { date: '2026-12-02', W: 1, wk: 1, s: 'pushA', dn: 'Push A', ex: { 'Bench press': [{ w: 185, r: 8, e: 8 }] }, start: T0 - 36e5, end: T0 - 6e5, dur: 50, live: false, updated: 1 } },
     };
     const store = await openApp(done);
     await openWorkoutTab();
-    await fireEvent.press(screen.getByTestId('day-pick')); // the day picker opens from the title
-    await fireEvent.press(screen.getByTestId('day-pushA'));
-    expect(screen.queryByTestId('start')).toBeNull();
-    expect(screen.getByTestId('meta-line').props.children).toMatch(/^1 of \d+ sets · 50 min$/);
-    await fireEvent.press(screen.getByTestId('start-again'));
+    await openDay('pushA');
+    await startDay();
     await skipFeel();
     const s = store.get().sessions[ID];
     expect(s.live).toBe(true);
@@ -233,7 +199,7 @@ describe('Workout v3 (Nheil, 2026-12-03)', () => {
   test('back during the countdown never leaves it frozen: coming back shows the exercises', async () => {
     const store = await openApp();
     await openWorkoutTab();
-    await fireEvent.press(screen.getByTestId('start'));
+    await startDay();
     await skipFeel();
     await advance(600);
     expect(screen.getByTestId('countdown-n').props.children).toBe('2');
@@ -248,23 +214,5 @@ describe('Workout v3 (Nheil, 2026-12-03)', () => {
     expect(store.get().sessions[ID].live).toBe(true);
   });
 
-  test('the day picker opens from the title and switches the day', async () => {
-    await openApp();
-    await openWorkoutTab();
-    expect(screen.getByTestId('day-title').props.children).toBe('Push A');
-    await fireEvent.press(screen.getByTestId('day-pick'));
-    expect(screen.getByTestId('day-pushA').props.accessibilityLabel).toBe('Push A, Up next');
-    await fireEvent.press(screen.getByTestId('day-pullA'));
-    expect(screen.getByTestId('day-title').props.children).toBe('Pull A');
-  });
 
-  test('readiness sits behind the pulse icon; no exercise photos in the workout', async () => {
-    await openApp();
-    await openWorkoutTab();
-    expect(screen.queryByTestId('ready-card')).toBeNull();
-    await fireEvent.press(screen.getByTestId('ready-open'));
-    expect(screen.getByTestId('ready-card')).toBeTruthy();
-    await fireEvent.press(screen.getByTestId('ex-0'));
-    expect(screen.queryByTestId('photo-0')).toBeNull();
-  });
 });

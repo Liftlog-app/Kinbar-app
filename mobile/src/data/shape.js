@@ -24,11 +24,35 @@ export function normalize(raw) {
   if (!isObj(raw)) return emptyData();
   return {
     ...raw,
-    profile: isObj(raw.profile) ? raw.profile : null,
+    profile: isObj(raw.profile) ? dropOldPlan(raw.profile) : null,
     sessions: isObj(raw.sessions) ? raw.sessions : {},
     pAt: typeof raw.pAt === 'number' ? raw.pAt : 0,
     del: isObj(raw.del) ? raw.del : {},
   };
+}
+
+// The old built-in Push Pull Legs plan was removed with its screens (Nheil, 2026-12-22). A
+// profile that still has it, running or paused, loses it here; workouts are never touched.
+// Kinbar's own plan takes over again if it was paused, else setup shows to make one.
+const isOldPlan = (p) => isObj(p) && (p.ppl === true || /^Push Pull Legs\b/.test(p.name || ''));
+export function dropOldPlan(profile) {
+  const plans = Array.isArray(profile.plans) ? profile.plans : null;
+  const running = isOldPlan(profile.program);
+  const own = isObj(profile.plan) && profile.plan.kind === 'own';
+  const none = own && !profile.program; // "Use your own" without ever making one ran it too
+  if (!running && !none && !(plans && plans.some((x) => x && isOldPlan(x.program)))) return profile;
+  const out = { ...profile };
+  if (plans) out.plans = plans.filter((x) => !(x && isOldPlan(x.program)));
+  if (running || none) {
+    delete out.program;
+    out.swaps = {};
+    const back = !own && (out.plans || []).find((x) => x && x.program && x.program.kinbar);
+    if (isObj(out.plan) && back) {
+      out.program = back.program;
+      out.plans = out.plans.filter((x) => x !== back);
+    } else delete out.plan;
+  }
+  return out;
 }
 
 // Parse the stored string. Returns null if it is missing or not valid JSON.

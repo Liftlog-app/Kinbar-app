@@ -119,3 +119,16 @@ export const keepRoutine = (data, id, name) =>
     if (name && name.trim()) r.name = name.trim().slice(0, 40);
     return r;
   });
+
+// Reps go up or down by one, keeping a range a range: "6–8" → "7–9".
+export function stepReps(reps, dir) {
+  const s = String(reps);
+  const nums = s.match(/\d+/g);
+  if (!nums) return null;
+  if (nums.some((n) => +n + dir < 1)) return null;
+  let i = 0;
+  return s.replace(/\d+/g, (m) => {
+    i++;
+    return String(Math.min(50, +m + dir));
+  });
+}

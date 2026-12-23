@@ -1,30 +1,25 @@
-import { useNavigation } from '@react-navigation/native';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { easeWeek } from '../program/plans';
-import { Animated, AppState, Easing, Modal, PanResponder, Pressable, ScrollView, TextInput, View, useWindowDimensions } from 'react-native';
+import { Animated, AppState, Easing, Modal, Pressable, ScrollView, TextInput, View, useWindowDimensions } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import Svg, { Circle, Line } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme';
 import { Button, CircleButton, GoButton, KeepIsland, OutlinePill, Sheet, Text, TipIsland, ToastIsland } from '../components';
 import { ExercisePicker } from '../program/ExercisePicker';
-import { applyEdits, changesFor, keepPatch, listOf, opAdd, opMove, opRemove, opSwap, opTarget, ordinal, reorderPatch, undoOf } from './edits';
-import { addToDay, blockText, breakSince, dayStatus, easeBackPatch, hasWeeks, liftDays, liftFieldPatch, liftRef, liftRemovePatch, pad2, previewRows, stillToDo, weekGrid, weekPill } from './day';
-import { BackIsland, DayCards, LiftIsland, WeekGrid } from './DayParts';
-import { stepReps } from '../program/simple';
+import { applyEdits, changesFor, keepPatch, listOf, opAdd, opMove, opSwap, opTarget, ordinal, reorderPatch, undoOf } from './edits';
 import { LiftOrder, useToast } from './LiftOrder';
 import { tap, logged as hapticLogged } from '../device/haptics';
 import { useData, useStore } from '../data';
 import { createCoach } from '../coach';
-import { cardModel, collectEx, endDoc, liveText, painKey, painStatus, raceTotals, readyChip, readyPatch, startWorkout, swapPatch, todayWeek, weekDoneModel, endWeekMenu } from './logic';
-import { CardNote, ReadinessCard, StatusChip } from './coachParts';
+import { cardModel, collectEx, endDoc, liveText, painKey, raceTotals, startWorkout, swapPatch, todayWeek, weekDoneModel } from './logic';
+import { CardNote } from './coachParts';
 import { GhostLine, SwapSheet, WarmUp } from './parts';
 import { getRestTimer } from './appRest';
-import { closeFocus, countdownPlayed, focusNow, lockPager, openFocus, openProgramView, setFocusProgress, useFocus, useWorkoutDayRequest } from './nav';
-import { isRoutineKey, keepRoutine, lastDone, listRoutines, removeRoutine, renameLift, routineFor, routineKey, whenText } from '../routines/logic';
+import { closeFocus, countdownPlayed, focusNow, openFocus, setFocusProgress, useFocus, useWorkoutDayRequest } from './nav';
+import { isRoutineKey, keepRoutine, removeRoutine, renameLift, routineFor, routineKey } from '../routines/logic';
 import { RoutinePage, WorkoutHome } from '../routines/WorkoutHome';
 import { PlanFlow } from '../plan/PlanFlow';
-import { planOf } from '../plan/view';
 import { restView, useRestState } from './rest';
 import { RestBar } from './RestBar';
 import { LiftDone, LoggedCard, SetChips, SetLogger } from './FocusPage';
@@ -36,22 +31,13 @@ import { ruleWeight } from '../program/builder';
 import { CuesSheet } from './CuesSheet';
 import { addEdits, weekNow } from '../plan/settings';
 import { isComp, keepEdits, planKeep } from '../plan/edits';
-import { endWeekPatch, reopenWeekPatch } from '../home/logic';
-
-const safeCall = (f) => {
-  try {
-    return f();
-  } catch (e) {
-    return null;
-  }
-};
 import { FeelSheet, feelPatch, shouldAskFeel } from './FeelSheet';
+import { useNewDay } from '../device/newDay';
 import { useKeepAwakeWhile } from '../device/keepAwake';
-import { useTabSpace } from '../navigation/GlassTabBar';
 
 const AUTOSAVE_MS = 1200; // same delay as the HTML app
 
-// Workout tab (rebuild step S5): pick the day, start the workout, log weight × reps @ RPE,
+// Workout tab (rebuild step S5): start the workout, log weight × reps @ RPE,
 // see the next-weight suggestion and the workout clock, end the workout. Typed sets save
 // automatically, like the HTML app. S6 adds the rest timer (starts when you enter reps),
 // keeps the screen on during a workout or rest, and buzzes on presses. Warm-ups, plates,
@@ -59,12 +45,13 @@ const AUTOSAVE_MS = 1200; // same delay as the HTML app
 // PR set on a great one), plateau fixes (small jumps, back-off set, swap, deload) and
 // pain-aware swaps with "Do it anyway". Deload, back-off and pain overrides last for this
 // workout only and are not saved, as in the HTML app.
-// Workout tab (Nheil, 2026-12-04): a home with Routines | Programs first. Opening a program
-// day or a routine shows the workout screen below (WorkoutSession) with a back button.
-// Home's Start / Continue and the mini bar still open a day directly (openWorkoutDay).
+// The tab opens on Up next, your plan and Free session (WorkoutHome). Start opens the day's
+// workout (WorkoutSession), which is the focus view only: there is no day page behind it
+// (removed 2026-12-22). Home's Start / Continue and the tab bar timer open a day directly.
 export function WorkoutScreen({ now = () => Date.now(), restTimer }) {
   const store = useStore();
   const { data } = useData();
+  useNewDay(now);
   const coach = useMemo(() => createCoach({ now }), [now]);
   coach.set({ data });
   const todayIso = coach.iso(coach.today());
@@ -73,17 +60,37 @@ export function WorkoutScreen({ now = () => Date.now(), restTimer }) {
   const [mode, setMode] = useState(null);
   const [seg, setSeg] = useState(null);
   const n = useRef(0);
-  const open = (k, auto = false) => setMode({ k, auto, n: ++n.current });
-  useWorkoutDayRequest((k, start) => open(k, start));
+  const open = (k, auto = false) => {
+    setFlash('');
+    setMode({ k, auto, n: ++n.current });
+  };
+  // Back into the workout that's running.
+  const openLive = (k) => {
+    open(k);
+    openFocus();
+  };
+  const openPage = (page) => {
+    setFlash('');
+    setMode({ plan: true, page, n: ++n.current });
+  };
+  useWorkoutDayRequest((k, start) => open(k, start), openPage);
   const live = coach.liveSess();
-  const hasRoutines = listRoutines(data).length > 0;
+  const [flash, setFlash] = useState(''); // the last workout's result, on the tab's home
+  useEffect(() => {
+    if (!flash) return undefined;
+    const h = setTimeout(() => setFlash(''), 8000);
+    return () => clearTimeout(h);
+  }, [flash]);
   // Wireframe 7 (Nheil 2026-12-20): the tab opens on Up next + your plan + Free session.
-  // Older screen tests still start on the old lists (jest.setup.js sets __kinbarTest).
-  const segNow = seg || (globalThis.__kinbarTest ? (hasRoutines ? 'routines' : 'programs') : 'plan');
-  const back = () => setMode(null);
+  const segNow = seg || 'plan';
+  const back = (msg) => {
+    setMode(null);
+    setFlash(typeof msg === 'string' ? msg : '');
+  };
 
-  // Meet plan (08) / Block plan (32): from "Your plan" when Kinbar made the plan in setup.
-  if (mode && mode.plan && planOf(data.profile)) return <PlanFlow coach={coach} store={store} today={todayIso} onBack={back} onDay={(k) => open(k)} />;
+  // Meet plan (08) / Block plan (32) from "Your plan"; with your own program running, Your
+  // programs (34).
+  if (mode && mode.plan) return <PlanFlow key={mode.n || 'plan'} start={mode.page} coach={coach} store={store} today={todayIso} onBack={back} onDay={(k) => (live && live[1].s === k ? openLive(k) : open(k, true))} />;
   if (mode && mode.routine) {
     return (
       <RoutinePage
@@ -114,50 +121,35 @@ export function WorkoutScreen({ now = () => Date.now(), restTimer }) {
       onSeg={setSeg}
       onSession={open}
       onRoutine={(id, add) => setMode({ routine: id, add: !!add })}
-      onEditProgram={() => (planOf(data.profile) ? setMode({ plan: true }) : open(live && !isRoutineKey(live[1].s) ? live[1].s : coach.nextDay()))}
-      onLive={() => {
-        open(live[1].s);
-        openFocus();
-      }}
+      flash={flash}
+      onEditProgram={() => openPage()}
+      onPlan={openPage}
+      onLive={() => openLive(live[1].s)}
     />
   );
 }
 
 function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, autoStart = false, onBack }) {
-  const nav = useNavigation();
   const rest = restTimer || getRestTimer();
   const t = useTheme();
   const insets = useSafeAreaInsets();
-  const tabSpace = useTabSpace();
   const store = useStore();
   const { data } = useData();
   const coach = useMemo(() => createCoach({ now }), [now]);
   const todayIso = coach.iso(coach.today());
 
-  // HTML app view state: today, and the day the lifter picked (default: the next day due).
-  const [pickedK, setPickedK] = useState(startK);
+  // The day this workout is for (default: the next day due).
+  const [pickedK] = useState(startK);
   // The HTML app's in-memory deloadNow / backoff / painOver maps ("<session id>|<exercise>").
   const [deloadNow, setDeloadNow] = useState({});
   const [backoff, setBackoff] = useState({});
   const [painOver, setPainOver] = useState({});
-  const [rd, setRd] = useState(null); // readiness answers before "Set my targets"
-  const [rdSkip, setRdSkip] = useState(false);
-  const [rdOpen, setRdOpen] = useState(false); // readiness sheet (pulse icon)
-  const [dayOpen, setDayOpen] = useState(false); // day cards under the title (tap the title)
-  const [peekW, setPeekW] = useState(null); // a week looked ahead to (view only)
-  const [weeksOpen, setWeeksOpen] = useState(false); // the week grid (tap the week pill)
-  const [menuOpen, setMenuOpen] = useState(false); // ··· : Your plans, Advanced
-  const [liftI, setLiftI] = useState(null); // lift island (tap a lift)
-  const [addDay, setAddDay] = useState(false); // + Add exercise under the list
-  const [backDone, setBackDone] = useState(false);
   coach.set({ data, deloadNow, backoff, painOver, view: { tab: 'today', date: todayIso, k: null, W: null } });
   const days = coach.prog().days;
   // A routine ("r-<id>") has no weeks: its sessions are just dated.
   const routine = isRoutineKey(pickedK) ? routineFor(data, pickedK) : null;
   const k = routine ? pickedK : pickedK && days.some((d) => d.k === pickedK) ? pickedK : coach.nextDay();
-  const liveAny = coach.liveSess();
-  const peek = !routine && !liveAny && peekW && peekW !== coach.curW() ? peekW : null;
-  coach.set({ view: { k, W: routine ? null : peek || todayWeek(coach, todayIso, k) } });
+  coach.set({ view: { k, W: routine ? null : todayWeek(coach, todayIso, k) } });
   // Ease back in (plan switching, 2026-12-04): in the chosen week every lift starts deloaded
   // (about 60% weight, half the sets); each lift's Undo deload still works.
   const ease = !routine && easeWeek(coach, coach.vW());
@@ -316,125 +308,6 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
     if (first) toast.show(`${first} is up next`);
   }
 
-  // ---------- one day screen (2026-12-06) ----------
-  // The lift island: in a workout the change is for today (End asks to keep it); outside a
-  // workout it changes the plan or routine for good.
-  const isLiveEdit = live;
-  const islandX = liftI != null ? plan[liftI] : null;
-  const ref = islandX && !isLiveEdit ? liftRef(coach, data, k, islandX) : null;
-  const islandLift = islandX ? (isLiveEdit ? { n: islandX.n, sets: islandX.sets || 1, reps: islandX.reps } : ref ? ref.lift : null) : null;
-  async function liftStep(f, dir) {
-    if (!islandX || !islandLift) return;
-    const cur = islandLift[f];
-    const v = f === 'sets' ? +cur + dir : stepReps(cur, dir);
-    if (!v || (f === 'sets' && (v < 1 || v > 10))) return;
-    tap();
-    if (isLiveEdit) {
-      await writeEd(opTarget(listOf(plan, saved && saved.ed), liftI, f, v));
-      return;
-    }
-    if (!ref) return;
-    const patch = liftFieldPatch(coach, data, k, ref, f, v);
-    if (patch) await store.putProfile(patch);
-  }
-  async function liftRemove() {
-    if (!islandX) return;
-    const i = liftI;
-    const x = islandX;
-    setLiftI(null);
-    tap();
-    if (isLiveEdit) {
-      const before = listOf(plan, saved && saved.ed);
-      await writeEd(opRemove(before, i));
-      toast.show(`${x.n} is out for today`, 'Undo', async () => {
-        toast.hide();
-        await writeEd(before);
-      });
-      return;
-    }
-    if (!ref) return;
-    const patch = liftRemovePatch(coach, data, k, ref);
-    if (!patch) return;
-    const undo = undoOf(data.profile, patch);
-    await store.putProfile(patch);
-    toast.show(`Removed ${x.n}`, 'Undo', async () => {
-      toast.hide();
-      await store.putProfile(undo);
-    });
-  }
-  // + Add exercise under the list: at the end of today's workout, or of the day for good.
-  async function addToList(names) {
-    setAddDay(false);
-    const list = (Array.isArray(names) ? names : [names]).filter(Boolean);
-    if (!list.length) return;
-    flush();
-    if (live) {
-      await writeEd(opAdd(listOf(plan, saved && saved.ed), plan.length - 1, list));
-      return;
-    }
-    await addToDay(store, () => {
-      const c = createCoach({ now });
-      c.set({ data: store.get(), view: { tab: 'today', date: todayIso, k, W: null } });
-      return c;
-    }, k, list);
-    toast.show(list.length === 1 ? `${list[0]} added to ${dn}` : `${list.length} lifts added to ${dn}`);
-  }
-
-  // Swipe left or right on the day screen for the next or previous day (programs only).
-  const swipeDays = routine ? [] : liftDays(coach, peek || coach.curW());
-  const dayIdx = Math.max(0, swipeDays.findIndex((d) => d.k === k));
-  const flipRef = useRef(null);
-  const dayAnim = useRef(new Animated.Value(0)).current;
-  flipRef.current = (dir) => {
-    if (swipeDays.length < 2 || dragging) return;
-    const nk = swipeDays[(dayIdx + dir + swipeDays.length) % swipeDays.length].k;
-    tap();
-    pickDay(nk);
-    // The new day slides in from the side you swiped toward.
-    dayAnim.setValue(dir);
-    Animated.timing(dayAnim, { toValue: 0, duration: 240, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
-  };
-  const dayAnimStyle = {
-    opacity: dayAnim.interpolate({ inputRange: [-1, 0, 1], outputRange: [0.2, 1, 0.2] }),
-    transform: [{ translateX: dayAnim.interpolate({ inputRange: [-1, 1], outputRange: [-48, 48] }) }],
-  };
-  // Sideways swipes flip the days here, so the tab pager holds still.
-  const swipeable = swipeDays.length > 1;
-  useEffect(() => (swipeable ? lockPager() : undefined), [swipeable]);
-  const swipe = useRef(
-    PanResponder.create({
-      onMoveShouldSetPanResponder: (_, g) => Math.abs(g.dx) > 24 && Math.abs(g.dx) > Math.abs(g.dy) * 1.8,
-      onPanResponderRelease: (_, g) => {
-        if (Math.abs(g.dx) > 60 && flipRef.current) flipRef.current(g.dx < 0 ? 1 : -1);
-      },
-      onPanResponderTerminationRequest: () => true,
-    }),
-  ).current;
-
-  // Back after a break: about 10 days off asks once whether to ease back in.
-  const brk = !routine && !live && !peek && !backDone ? breakSince(coach) : null;
-  async function backAnswer(ease) {
-    setBackDone(true);
-    if (!brk) return;
-    await store.putProfile(ease ? easeBackPatch(coach, brk.last) : { backAt: brk.last });
-    if (ease) setFlash('This week runs lighter to ease you back in.');
-  }
-
-  // Readiness: "Set my targets" saves today's answers to the profile; tapping the chip
-  // clears them and shows the questions again with the old answers picked.
-  async function saveReady() {
-    const patch = readyPatch(todayIso, rd);
-    if (!patch) return;
-    setRd(null);
-    await store.putProfile(patch);
-  }
-  async function changeReady() {
-    const r = coach.readyToday();
-    setRd(r ? { sl: r.sl, so: r.so, en: r.en } : {});
-    setRdSkip(false);
-    await store.putProfile({ ready: null });
-  }
-
   // Plateau fixes and pain overrides, for this workout only (not saved).
   function plateauAction(c) {
     const key = id + '|' + c.x.n;
@@ -464,15 +337,6 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
     setPainOver((m) => ({ ...m, [painKey(id, x)]: true }));
   }
 
-  function pickDay(k2) {
-    flush();
-    setSwapI(null);
-    setLiftI(null);
-    setPickedK(k2);
-    setArmed(null);
-    setFlash('');
-  }
-
   async function start() {
     flush();
     setFlash('');
@@ -489,27 +353,6 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
       coach.set({ data: store.get() });
     }
     await startWorkout(store, coach, now());
-  }
-
-  // End week N from the ··· menu (Nheil, 2026-12-10): tap twice; Undo on the toast.
-  async function endWeekNow() {
-    const m = endWeekMenu(coach);
-    if (!m) return;
-    if (armed !== 'endw') {
-      setArmed('endw');
-      return;
-    }
-    setArmed(null);
-    setMenuOpen(false);
-    flush();
-    const r = endWeekPatch(coach, m.W);
-    await store.putProfile(r.patch);
-    coach.set({ data: store.get() });
-    setPickedK(coach.nextDay());
-    toast.show(r.msg, 'Undo', async () => {
-      await store.putProfile(reopenWeekPatch(coach, m.W).patch);
-      coach.set({ data: store.get() });
-    });
   }
 
   const endedKey = useRef(null); // where End saved the workout
@@ -607,13 +450,8 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
   // Screen stays on while a workout is live or rest is counting down.
   useKeepAwakeWhile(live || restT.end > 0);
 
-  const canStart = !live && !(saved && saved.end) && plan.some((z) => !z.skip);
-  const canAgain = !live && !!(saved && saved.end) && plan.some((z) => !z.skip);
   const race = raceTotals(cards);
   const u = coach.unit();
-  const rchip = readyChip(coach);
-  const pains = painStatus(coach);
-  const askReady = !coach.readyToday() && !rdSkip && plan.length > 0;
 
   // Header numbers: exercises, sets and sets logged today.
   const shown = cards.filter((c) => !c.skipped);
@@ -770,8 +608,19 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
   }
   // Play on a routine or Start on the Workout home: begin right away.
   useEffect(() => {
-    if (autoStart && !live && plan.some((z) => !z.skip)) beginStart();
+    if (focusNow().open) return;
+    if (live) openFocus();
+    else if (autoStart && plan.some((z) => !z.skip)) beginStart();
+    else if (onBack) onBack('No lifts on this day.');
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // There is no day page behind the workout: closing it (or ending it, once its questions are
+  // answered) goes back to the Workout tab. The workout keeps running until you finish it.
+  const wasShown = useRef(false);
+  useEffect(() => {
+    if (focusShown) wasShown.current = true;
+    else if (wasShown.current && !finish && !keep && !keepOpen && onBack) onBack(flash);
+  }, [focusShown, finish, keep, keepOpen]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function keepAsRoutine(yes) {
     setKeepOpen(false);
@@ -781,7 +630,6 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
       setFlash(`Saved as a routine. Find it under Routines.`);
     } else {
       await store.putProfile(removeRoutine(data, routine.id));
-      onBack && onBack();
     }
   }
 
@@ -1511,411 +1359,12 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
     </Modal>
   ) : null;
 
-  // Day screen header (2026-12-06).
-  const allDays = coach.prog().days;
-  const dayNo = Math.max(0, allDays.findIndex((d) => d.k === k));
-  const canPeek = !routine && !live && hasWeeks(coach);
-  const pillText = routine ? '' : weekPill(coach, peek || coach.curW());
-  const bText = routine ? '' : blockText(coach, peek || coach.curW());
   const upNext = routine ? null : coach.nextDay();
-  // Today's workout finished the week: say so, and what starts the next one.
-  const dayWeekDone = !routine && saved && saved.end && !saved.live ? safeCall(() => weekDoneModel(coach, coach.sW(saved))) : null;
-  const ewm = routine || live ? null : safeCall(() => endWeekMenu(coach));
-  // The week strip shows the week of the day on screen (a finished week stays in view).
-  const stripW = routine ? null : peek || safeCall(() => coach.vW()) || coach.curW();
-  const stripDays = routine || !stripW ? [] : safeCall(() => liftDays(coach, stripW)) || [];
-  const stripDone = stripDays.filter((d) => coach.doneThisWeek(d.k, stripW)).length;
-  const upNextName = upNext ? (allDays.find((d) => d.k === upNext) || {}).n : '';
-  const autoPlan = !routine && hasWeeks(coach);
-  const st = routine || peek ? null : dayStatus(coach, k);
-  const metaText = setsDone
-    ? `${setsDone} of ${setsTotal} sets${saved && saved.dur ? ` · ${saved.dur} min` : ''}`
-    : peek
-    ? `Week ${coach.wkOf(peek)}${bText ? ` · ${bText}` : ''} · ${setsTotal} sets`
-    : `${shown.length} lift${shown.length === 1 ? '' : 's'} · ${setsTotal} sets${st && st.long && !live ? ` · ${st.long}` : ''}`;
-  const still = routine || peek || live ? '' : stillToDo(coach, k);
+  const upNextName = upNext ? (days.find((d) => d.k === upNext) || {}).n : '';
 
   return (
-    <View style={{ flex: 1, backgroundColor: t.colors.bg }}>
-      {/* The day's plate colour glows behind the header, like Open's soft colour fields. */}
-      {/* Corner bloom only during a live workout (Nheil, 2026-12-06). */}
-      {live ? glow(1, 'glow-day') : null}
-      <ScrollView
-        testID="screen-Workout"
-        style={{ flex: 1 }}
-        scrollEnabled={!dragging}
-        contentContainerStyle={{ paddingHorizontal: t.space.xl, paddingTop: insets.top + t.space.lg, paddingBottom: t.space.xxl + tabSpace + 80 + (resting && !focusShown ? 96 : 0), gap: t.space.xl }}
-        keyboardShouldPersistTaps="handled"
-      >
-        {/* Top row: back, the week pill (tap to look ahead), readiness, ··· */}
-        <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: t.tap, gap: t.space.sm }}>
-          {onBack ? (
-            <Pressable
-              onPress={() => {
-                tap();
-                flush();
-                onBack();
-              }}
-              accessibilityRole="button"
-              accessibilityLabel={live ? 'Back to the Workout list. The workout keeps running.' : 'Back to the Workout list'}
-              testID="wk-back"
-              hitSlop={4}
-              style={({ pressed }) => ({ height: t.tap, marginLeft: -6, paddingRight: 8, flexDirection: 'row', alignItems: 'center', gap: 2, opacity: pressed ? 0.6 : 1 })}
-            >
-              <Ionicons name="chevron-back" size={20} color={t.colors.textMuted} />
-              <Text tone="muted" style={{ fontSize: 14 }}>Workout</Text>
-            </Pressable>
-          ) : null}
-          <View style={{ flex: 1, flexDirection: 'row' }}>
-            {routine ? (
-              <Text variant="eyebrow" tone="muted" testID="week-line" numberOfLines={1}>{routineLine(data, k, todayIso)}</Text>
-            ) : (
-              <Pressable
-                onPress={() => {
-                  if (!canPeek) return;
-                  tap();
-                  setWeeksOpen((o) => !o);
-                }}
-                disabled={!canPeek}
-                accessibilityRole={canPeek ? 'button' : 'text'}
-                accessibilityLabel={canPeek ? `${pillText}. Look ahead at other weeks` : pillText}
-                accessibilityState={canPeek ? { expanded: weeksOpen } : undefined}
-                testID="week-pill"
-                hitSlop={6}
-                style={({ pressed }) => ({ minHeight: 34, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 12, borderRadius: 999, borderWidth: 1, borderColor: weeksOpen || peek ? t.colors.text : t.colors.lineSoft, opacity: pressed ? 0.6 : 1 })}
-              >
-                <Text variant="eyebrow" tone="muted" testID="week-line" numberOfLines={1}>{pillText}</Text>
-                {canPeek ? <Ionicons name={weeksOpen ? 'chevron-up' : 'chevron-down'} size={14} color={t.colors.textMuted} /> : null}
-              </Pressable>
-            )}
-          </View>
-          {plan.length && !peek ? (
-            <Pressable
-              onPress={() => {
-                tap();
-                setRdOpen(true);
-              }}
-              accessibilityRole="button"
-              accessibilityLabel={askReady ? 'How ready are you today?' : rchip ? rchip.text : 'Readiness'}
-              testID="ready-open"
-              hitSlop={4}
-              style={({ pressed }) => ({ width: t.tap, height: t.tap, borderRadius: t.tap / 2, borderWidth: 1, borderColor: t.colors.line, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}
-            >
-              {/* Readiness keeps its own button (Nheil, 2026-12-10). */}
-              <Ionicons name="flash-outline" size={20} color={rchip || pains ? t.colors.text : t.colors.hint} />
-              {pains ? <View style={{ position: 'absolute', top: 9, right: 9, width: 7, height: 7, borderRadius: 4, backgroundColor: t.colors.warn }} /> : null}
-            </Pressable>
-          ) : null}
-          {peek || routine ? null : (
-            <Pressable
-              onPress={() => {
-                tap();
-                setMenuOpen(true);
-              }}
-              accessibilityRole="button"
-              accessibilityLabel="Plan options"
-              testID="program-menu"
-              hitSlop={4}
-              style={({ pressed }) => ({ width: t.tap, height: t.tap, borderRadius: t.tap / 2, borderWidth: 1, borderColor: t.colors.line, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}
-            >
-              <Ionicons name="ellipsis-horizontal" size={18} color={t.colors.text} />
-            </Pressable>
-          )}
-        </View>
-
-        {weeksOpen && canPeek ? (
-          <WeekGrid
-            groups={weekGrid(coach)}
-            selectedW={peek || coach.curW()}
-            onPick={(W) => {
-              flush();
-              setWeeksOpen(false);
-              setLiftI(null);
-              setPeekW(W === coach.curW() ? null : W);
-            }}
-          />
-        ) : null}
-
-        {/* The week at a glance (Nheil, 2026-12-10: progress and End week must be obvious):
-            "Week 2 of 15 · 2 of 6 done", a bar per day (done lime, this day white; tap one to
-            open it) and End week right there while days are left. */}
-        {stripDays.length && !weeksOpen ? (
-          <View testID="week-strip" style={{ marginTop: 28 }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, minHeight: 44 }}>
-              <Text style={{ flexShrink: 1 }} numberOfLines={1} testID="week-strip-text">
-                <Text variant="figure" style={{ fontSize: 28, lineHeight: 32 }}>{coach.wkLabel(stripW)}</Text>
-                <Text tone="muted" style={{ fontSize: 14 }}>{`  ${stripDone} of ${stripDays.length} done`}</Text>
-              </Text>
-              {ewm && ewm.W === stripW && !peek ? (
-                <OutlinePill
-                  label={armed === 'endw' ? 'Tap again to end' : 'End week'}
-                  accessibilityLabel={`${ewm.title}. ${ewm.sub}`}
-                  onPress={endWeekNow}
-                  testID="strip-end-week"
-                  height={44}
-                  style={armed === 'endw' ? { borderColor: t.colors.danger, paddingHorizontal: 14 } : { paddingHorizontal: 14 }}
-                />
-              ) : null}
-            </View>
-            <View style={{ flexDirection: 'row', gap: 5, marginTop: 10 }}>
-              {stripDays.map((d) => {
-                const done = !!coach.doneThisWeek(d.k, stripW);
-                const on = d.k === k;
-                return (
-                  <Pressable
-                    key={d.k}
-                    onPress={() => {
-                      if (on || live) return;
-                      tap();
-                      pickDay(d.k);
-                    }}
-                    accessibilityRole="button"
-                    accessibilityLabel={`${d.n}${done ? ', done' : ''}${on ? ', open' : ''}`}
-                    testID={`strip-${d.k}`}
-                    hitSlop={{ top: 8, bottom: 8 }}
-                    style={{ flex: 1, alignItems: 'center', minHeight: 44 }}
-                  >
-                    <View style={{ alignSelf: 'stretch', height: 6, borderRadius: 3, backgroundColor: done ? t.colors.accent : on ? t.colors.text : t.colors.fillOn }} />
-                    <Text numberOfLines={1} style={{ fontSize: 12, marginTop: 6, color: on ? t.colors.text : done ? t.colors.accentText : t.colors.hint, fontWeight: on ? '600' : '400' }}>
-                      {`${done ? '✓ ' : ''}${d.n}`}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-          </View>
-        ) : null}
-
-        {/* The day, big. Swipe for the other days, or tap the name for the day cards. */}
-        <Animated.View {...(swipeable ? swipe.panHandlers : null)} testID="day-body" style={[{ gap: t.space.xl }, dayAnimStyle]}>
-        <View testID="day-head" style={{ gap: t.space.sm, marginTop: weeksOpen ? 0 : stripDays.length ? 24 : 40 }}>
-          {!routine && swipeDays.length ? (
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-              <Text variant="eyebrow" tone="muted" testID="day-line" numberOfLines={1} style={{ flexShrink: 1 }}>
-                {`Day ${pad2(dayNo + 1)} of ${pad2(allDays.length)}${bText ? ` · ${bText}` : ''}`}
-              </Text>
-            </View>
-          ) : null}
-          <Pressable
-            onPress={() => {
-              if (routine) return;
-              tap();
-              setDayOpen((o) => !o);
-            }}
-            disabled={!!routine}
-            accessibilityRole={routine ? 'header' : 'button'}
-            accessibilityLabel={routine ? dn : `${dn}. Change day`}
-            accessibilityState={routine ? undefined : { expanded: dayOpen }}
-            testID="day-pick"
-            style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: t.space.sm, alignSelf: 'flex-start', minHeight: t.tap, opacity: pressed ? 0.7 : 1 })}
-          >
-            <Text variant="hero" testID="day-title" style={{ fontSize: 28, lineHeight: 32 }}>{dn}</Text>
-            {routine ? null : <Ionicons name={dayOpen ? 'chevron-up' : 'chevron-down'} size={22} color={t.colors.textMuted} style={{ marginTop: 8 }} />}
-          </Pressable>
-          {dayOpen && !routine ? (
-            <DayCards
-              days={swipeDays.map((d) => ({ k: d.k, n: d.n, i: allDays.findIndex((z) => z.k === d.k), status: peek ? '' : dayStatus(coach, d.k).text }))}
-              selected={k}
-              onPick={(k2) => {
-                setDayOpen(false);
-                pickDay(k2);
-              }}
-            />
-          ) : null}
-          {plan.length ? (
-            <Text tone="muted" style={{ fontSize: 14 }} testID="meta-line">{metaText}</Text>
-          ) : null}
-          {still ? <Text variant="caption" tone="muted" testID="still-line">{still}</Text> : null}
-        </View>
-
-        {flash && !focusShown ? (
-          <Text variant="caption" tone="muted" testID="save-note" accessibilityLiveRegion="polite">{flash}</Text>
-        ) : null}
-
-        {!plan.length ? (
-          <Text tone="muted">
-            {coach.prog().periodize && coach.wkOf(coach.vW()) === 15
-              ? 'Test week: no lifting on this day. Do light cardio or technique work.'
-              : 'No exercises on this day yet.'}
-          </Text>
-        ) : null}
-
-        {/* Looking ahead: that week's plan, view only, with what each lift was this week. */}
-        {plan.length && peek ? (
-          <View style={{ marginTop: t.space.sm }} testID="peek-list">
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4 }}>
-              <Text variant="eyebrow" style={{ color: t.colors.text }}>{`Week ${coach.wkOf(peek)} plan`}</Text>
-              <Text variant="eyebrow" tone="muted">vs this week</Text>
-            </View>
-            {previewRows(coach, k, peek).map((r, i) => (
-              <View key={r.n + i} testID={`peek-${i}`} accessible accessibilityLabel={`${i + 1}. ${r.n}, ${r.target}${r.was ? `, was ${r.was}` : ''}`} style={{ minHeight: 58, flexDirection: 'row', alignItems: 'center', gap: 14, borderBottomWidth: 1, borderBottomColor: t.colors.border }}>
-                <Text variant="heading" style={{ width: 26, color: t.colors.hint, fontVariant: ['tabular-nums'] }}>{pad2(i + 1)}</Text>
-                <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text numberOfLines={1} style={{ fontSize: 16, lineHeight: 22, color: t.colors.text }}>{r.n}</Text>
-                  <Text numberOfLines={1} style={{ fontSize: 12, lineHeight: 16, color: t.colors.textMuted }}>{r.was ? `${r.target} · was ${r.was}` : r.target}</Text>
-                </View>
-              </View>
-            ))}
-          </View>
-        ) : null}
-
-        {/* Your order: number, name with sets × reps, and a grip. Tap one to edit it in an
-            island; hold one to move it. */}
-        {plan.length && !peek ? (
-          <View style={{ marginTop: t.space.sm }}>
-            <LiftOrder
-              color={color}
-              canMove={canMove}
-              header={false}
-              testID="order"
-              rowTestID={(i) => `ex-${i}`}
-              items={cards.map((c) => {
-                const done = c.skipped ? 0 : c.rows.filter((r) => r.done).length;
-                const sets = c.skipped ? 0 : c.rows.length;
-                return {
-                  key: c.x.n + '|' + c.i,
-                  n: c.x.n,
-                  dim: c.skipped,
-                  done: sets > 0 && done === sets,
-                  sub: c.skipped ? 'Skipped for pain' : done ? `${done} of ${sets} sets` : shortTarget(c.x),
-                };
-              })}
-              onMove={moveLift}
-              onDragging={setDragging}
-              onPress={(i) => {
-                tap();
-                flush();
-                if (plan[i] && plan[i].skip) {
-                  openFocus({ page: i });
-                  return;
-                }
-                setLiftI(i);
-              }}
-            />
-          </View>
-        ) : null}
-        {!peek ? (
-          <Pressable
-            onPress={() => {
-              tap();
-              flush();
-              setAddDay(true);
-            }}
-            accessibilityRole="button"
-            accessibilityLabel={live ? 'Add an exercise to today' : `Add an exercise to ${dn}`}
-            testID="day-add"
-            style={({ pressed }) => ({ minHeight: t.tap, justifyContent: 'center', alignSelf: 'flex-start', marginTop: -t.space.md, opacity: pressed ? 0.6 : 1 })}
-          >
-            <Text variant="eyebrow" tone="muted">+ Add exercise</Text>
-          </Pressable>
-        ) : null}
-        {plan.length && !peek && canMove ? (
-          <Text variant="caption" style={{ color: t.colors.hint, textAlign: 'center', marginTop: -t.space.sm }}>Hold a lift to move it · tap to edit</Text>
-        ) : null}
-        {peek ? (
-          <Button
-            label={`Preview of week ${coach.wkOf(peek)} · Back to this week`}
-            variant="outline"
-            block
-            onPress={() => {
-              tap();
-              setPeekW(null);
-            }}
-            testID="peek-back"
-            style={{ ...pill, borderColor: t.colors.text }}
-          />
-        ) : null}
-
-        </Animated.View>
-      </ScrollView>
-      {/* The main button stays in the thumb zone above the tab pill (launch look). */}
-      {/* While live, the timer in the tab pill is the way back (no "Back to workout" button here). */}
-      {!peek && !live && (canStart || canAgain) ? (
-        <View testID="day-go" style={{ position: 'absolute', left: 16, right: 16, bottom: tabSpace + 4 + (resting ? 100 : 0) }}>
-          {dayWeekDone ? (
-            <Text tone="muted" style={{ fontSize: 14, textAlign: 'center', marginBottom: 12 }} testID="day-week-done">
-              {`${dayWeekDone.label} · `}
-              <Text style={{ fontSize: 14, color: t.colors.accentText }}>{dayWeekDone.next}</Text>
-            </Text>
-          ) : null}
-          {canStart ? (
-            <GoButton
-              label={saved ? 'Start timing this workout' : !routine && upNext && upNext !== k && !liveAny ? `Start ${dn} instead` : 'Start workout'}
-              onPress={beginStart}
-              testID="start"
-            />
-          ) : canAgain ? (
-            <OutlinePill label="Start workout again" onPress={beginStart} testID="start-again" height={52} style={{ backgroundColor: t.colors.bg }} />
-          ) : null}
-        </View>
-      ) : null}
-      {focusShown ? null : swapSheet}
-      {focusShown ? null : (
-        <ToastIsland text={toast.toast && toast.toast.text} action={toast.toast && toast.toast.action} onAction={toast.toast && toast.toast.onAction} color={color} bottom={tabSpace + 76} />
-      )}
+    <View style={{ flex: 1, backgroundColor: t.colors.bg }} testID="workout-session">
       <KeepIsland visible={!!keep && !focusShown} title={keep ? keep.title : ''} rows={keep ? keep.rows : []} color={color} onKeep={() => keepChanges(true)} onToday={() => keepChanges(false)} />
-      <Sheet visible={menuOpen} onClose={() => { setMenuOpen(false); if (armed === 'endw') setArmed(null); }} title={routine ? dn : coach.prog().name ? String(coach.prog().name).replace(/ · 15-week blocks/, '') : 'Your plan'} testID="program-menu-sheet">
-        <View>
-          {(routine ? [] : [
-            ['program-plans', 'Your plans', 'Switch or start a plan', 'plans'],
-            ['program-advanced', 'Advanced', 'Blocks, RPE, rest', 'advanced'],
-          ]).map(([id2, label, value, v]) => (
-            <Pressable
-              key={id2}
-              onPress={() => {
-                setMenuOpen(false);
-                flush();
-                openProgramView(v);
-                nav.navigate('Program');
-              }}
-              accessibilityRole="button"
-              accessibilityLabel={label}
-              testID={id2}
-              style={({ pressed }) => ({ minHeight: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', opacity: pressed ? 0.6 : 1 })}
-            >
-              <Text>{label}</Text>
-              <Text tone="muted">{value} ›</Text>
-            </Pressable>
-          ))}
-        </View>
-      </Sheet>
-      <LiftIsland
-        lift={focusShown ? null : islandLift}
-        eyebrow={islandX ? `Lift ${pad2(liftI + 1)} · ${isLiveEdit ? 'today only' : routine ? `every ${dn}` : `every ${dn}`}` : ''}
-        note={isLiveEdit ? 'Changes are for today. End workout asks if you want to keep them.' : autoPlan ? 'Your plan still shifts sets and reps by block on its own.' : ''}
-        onSets={(d) => liftStep('sets', d)}
-        onReps={(d) => liftStep('reps', d)}
-        onSwap={islandX && !islandX.extra && !islandX.added ? () => {
-          const i = liftI;
-          setLiftI(null);
-          setSwapI(i);
-        } : null}
-        onRemove={liftRemove}
-        onOpen={() => {
-          const i = liftI;
-          setLiftI(null);
-          openFocus({ page: i });
-        }}
-        openLabel={live ? 'Go to this lift ›' : 'Log sets ›'}
-        onClose={() => setLiftI(null)}
-        bottom={tabSpace + 8}
-      />
-      <ExercisePicker
-        coach={coach}
-        visible={addDay && !focusShown}
-        multi
-        title={live ? 'Add to today' : `Add to ${dn}`}
-        extra={plan.map((x) => x.n)}
-        onClose={() => setAddDay(false)}
-        onPick={addToList}
-      />
-      <BackIsland
-        visible={!!brk && !keep && !focusShown}
-        title="Pick up where you left off?"
-        text={brk ? `It's been ${brk.days} days. You're on ${pillText.toLowerCase()}${upNextName ? `, ${upNextName} up next` : ''}. Ease back in makes this week lighter: about 60% weight and half the sets.` : ''}
-        onEase={() => backAnswer(true)}
-        onFull={() => backAnswer(false)}
-      />
       <Sheet visible={keepOpen && !focusShown && !finish} onClose={() => keepAsRoutine(false)} title="Save as a routine?" testID="wk-save-sheet">
         <Text tone="muted">Do this workout again any time from Routines. Kinbar remembers your weights.</Text>
         <TextInput
@@ -1930,33 +1379,6 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
         />
         <Button label="Save routine" block onPress={() => keepAsRoutine(true)} testID="wk-save-routine" style={pill} />
         <Button label="Not now" variant="outline" block onPress={() => keepAsRoutine(false)} testID="wk-discard-routine" style={pill} />
-      </Sheet>
-      <Sheet visible={rdOpen} onClose={() => setRdOpen(false)} title="Readiness" testID="ready-sheet">
-        {rchip ? (
-          <StatusChip
-            text={rchip.text}
-            tone={rchip.tone}
-            icon={rchip.tone === 'good' ? 'flash-outline' : 'pulse-outline'}
-            onPress={changeReady}
-            hint="Answer the readiness questions again"
-            testID="ready-chip"
-          />
-        ) : null}
-        {pains ? <StatusChip text={`${pains} · adjusted`} tone="warn" icon="bandage-outline" testID="pain-chip" /> : null}
-        {askReady ? (
-          <ReadinessCard
-            value={rd || {}}
-            color={color}
-            onPick={(k2, v) => setRd((r) => ({ ...(r || {}), [k2]: v }))}
-            onSave={saveReady}
-            onSkip={() => {
-              setRdSkip(true);
-              setRdOpen(false);
-            }}
-          />
-        ) : !rchip && !pains ? (
-          <Text tone="muted">Skipped for today.</Text>
-        ) : null}
       </Sheet>
       {finish && !focusShown ? (
         <FinishView
@@ -2053,17 +1475,6 @@ const TickRing = React.memo(function TickRing({ size }) {
 });
 
 // "Routine · last done Tuesday" under a routine's name.
-function routineLine(data, k, todayIso) {
-  const last = lastDone(data, k);
-  return last ? `Routine · last done ${whenText(last, todayIso)}` : 'Routine';
-}
-
-// "4 × 8–10" from the plan (no RPE), for the overview list.
-function shortTarget(x) {
-  return x.reps ? `${x.sets} × ${x.reps}` : `${x.sets || 1} sets`;
-}
-
-// The workout clock on its own: only this re-renders each second, not the workout.
 function LiveClock({ coach, start, now, children }) {
   const [, setTick] = useState(0);
   useEffect(() => {
