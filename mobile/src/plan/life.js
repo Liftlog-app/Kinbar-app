@@ -1,6 +1,8 @@
 // When life gets in the way of the plan (wireframes 17-20, 29, 33): what today is on Kinbar's
 // plan, and the plan changes that follow. Plain functions; the cards are in LifeCards.js.
 //   ask      the meet's date has passed and nothing is logged for it
+//   meetday  the meet is today
+//   ready    meet week, every session done: rest until the meet
 //   rest     nothing planned this week (the days right after a meet)
 //   recovery the easy week after a meet
 //   missed   7+ days without a session
@@ -25,7 +27,10 @@ export function liftDays(coach, W = coach.curW()) {
 function firstStart(spec) {
   let s = spec;
   while (s && s.prev) s = s.prev;
-  return (s && s.start) || '';
+  if (!s || !s.start) return '';
+  // "Pick up where you left off" moved the start later: count from the real one.
+  const moved = (spec.gaps || []).reduce((a, g) => a + g.n, 0);
+  return addDays(s.start, -7 * moved);
 }
 
 // The break before today on Kinbar's plan: { last, missed } when 7 or more full days passed
@@ -67,11 +72,16 @@ export function lifeModel(coach, today) {
   if (plan.kind === 'meet' && today > plan.meet) return { kind: 'ask', meet: plan.meet };
   const i = plan.kind === 'off' ? r % N : Math.min(r, N - 1);
   const w = plan.weeks[i];
+  const allDone = w.days.every((d) => logged(coach.doneThisWeek(d.k, coach.wOf(today))));
+  if (plan.kind === 'meet' && i === N - 1) {
+    if (today === plan.meet) return { kind: 'meetday', meet: plan.meet };
+    return allDone ? { kind: 'ready', meet: plan.meet } : null; // nothing to catch up on now
+  }
   if (w.block === 'Recovery') {
     const recs = plan.weeks.filter((x) => x.block === 'Recovery');
     const end = addDays(recs[recs.length - 1].start, 7);
     if (!w.days.length) return { kind: 'rest', from: addDays(w.start, 7), then: end };
-    return { kind: 'recovery', then: end };
+    return { kind: 'recovery', then: end, done: allDone };
   }
   if (plan.kind === 'off' && r > 0) {
     const b = blockNow(spec, today);

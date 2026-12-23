@@ -35,21 +35,32 @@ export function LifeCard({ life, coach, store, today, hero, onStart, onPage, onA
       </Card>
     );
   }
+  if (life.kind === 'meetday' || life.kind === 'ready') {
+    const on = life.kind === 'meetday';
+    return (
+      <Card testID={testID}>
+        <Cap>{on ? fmtDay(life.meet) : 'Meet week'}</Cap>
+        <Text variant="title" style={{ marginTop: t.space.sm }} testID="life-meet-title">{on ? 'Meet day' : 'Training done'}</Text>
+        <Text variant="caption" tone="muted" style={{ marginTop: t.space.xs }}>{on ? 'No session today. Your attempts are ready.' : `Rest up until your meet on ${fmtDay(life.meet)}.`}</Text>
+        <GoButton label="See my attempts" icon={null} onPress={() => onPage('attempts')} testID="life-attempts" style={{ marginTop: t.space.lg }} />
+      </Card>
+    );
+  }
   if (life.kind === 'rest' || life.kind === 'recovery') {
     const rest = life.kind === 'rest';
     return (
       <>
         <Card testID={testID}>
           <Cap>After the meet</Cap>
-          <Text variant="title" style={{ marginTop: t.space.sm }} testID="life-recovery-title">{rest ? 'Rest up' : 'Recovery week'}</Text>
+          <Text variant="title" style={{ marginTop: t.space.sm }} testID="life-recovery-title">{rest ? 'Rest up' : life.done ? 'Recovery done' : 'Recovery week'}</Text>
           <Text variant="caption" tone="muted" style={{ marginTop: t.space.xs }}>
-            {rest ? `No sessions for now. Your recovery week starts ${fmtDay(life.from)}.` : '3 easy sessions. Comp lifts around 60%, nothing above RPE 7. Let your joints and back recover.'}
+            {rest ? `No sessions for now. Your recovery week starts ${fmtDay(life.from)}.` : life.done ? 'All 3 easy sessions are in. Rest until your next block.' : '3 easy sessions. Comp lifts around 60%, nothing above RPE 7. Let your joints and back recover.'}
           </Text>
-          {!rest && hero && hero.kind === 'today' ? (
+          {!rest && !life.done && hero && hero.kind === 'today' ? (
             <>
               <Cap style={{ marginTop: t.space.lg }}>{hero.doneLine ? 'Done today' : 'Up next'}</Cap>
               <Text variant="bodyStrong" style={{ marginTop: t.space.xs }}>{hero.name}</Text>
-              <GoButton label="Start" onPress={onStart} testID="life-start" style={{ marginTop: t.space.lg }} />
+              {hero.doneLine ? null : <GoButton label="Start" onPress={onStart} testID="life-start" style={{ marginTop: t.space.lg }} />}
             </>
           ) : null}
         </Card>
@@ -59,7 +70,7 @@ export function LifeCard({ life, coach, store, today, hero, onStart, onPage, onA
             <Text variant="caption" tone="muted" testID="life-then">{fmtDay(life.then)}</Text>
           </View>
           <Pressable onPress={() => { tap(); onPage('next'); }} accessibilityRole="button" testID="life-skip" style={{ minHeight: 44, marginTop: t.space.sm, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-            <Text variant="body" tone="muted">Skip recovery</Text>
+            <Text variant="body" tone="muted">{life.done ? 'Pick it now' : 'Skip recovery'}</Text>
             <Ionicons name="chevron-forward" size={16} color={c.textMuted} />
           </Pressable>
         </Card>

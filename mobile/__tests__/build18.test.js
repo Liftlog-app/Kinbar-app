@@ -344,11 +344,67 @@ describe('where you are, and a block that ends (14)', () => {
 
 test('the app left open overnight notices the new day when you come back to it', async () => {
   const { AppState } = require('react-native');
-  const spy = jest.spyOn(AppState, 'addEventListener');
+  AppState.addEventListener.mockClear();
   await openApp('2027-02-12', setUp({ meet: '2027-02-13' }));
   expect(has('ask-sheet')).toBe(false);
   jest.setSystemTime(at('2027-02-14'));
-  await act(async () => spy.mock.calls.forEach(([, fn]) => fn('active')));
+  await act(async () => AppState.addEventListener.mock.calls.forEach(([, fn]) => fn('active')));
   expect(has('ask-sheet')).toBe(true);
-  spy.mockRestore();
+});
+
+// Found by clicking through every date in a preview (2026-12-23).
+describe('dates checked end to end', () => {
+  const p = setUp({ meet: '2026-12-26' }, '2026-10-12');
+  test('saving meet results leaves the page before the plan changes', async () => {
+    const store = await openApp('2026-12-27', p);
+    await press('ask-go');
+    // A slow save draws the screen in between: it used to crash there.
+    const put = store.putProfile;
+    let free;
+    store.putProfile = async (x) => {
+      const r = await put(x);
+      await new Promise((ok) => (free = ok));
+      return r;
+    };
+    await press('res-save');
+    for (let i = 0; i < 4 && free; i++) await act(async () => free());
+    expect(has('life-recovery-title')).toBe(true);
+    expect(has('res-save')).toBe(false);
+  });
+
+  test('meet day and a finished meet week show the attempts, not a workout or Welcome back', async () => {
+    const last = done('2026-12-11', 'A');
+    expect(lifeModel(coachAt('2026-12-26', { profile: p, sessions: last }), '2026-12-26').kind).toBe('meetday');
+    const wk = buildSpec(p.plan).weeks.at(-1);
+    expect(wk.days.length).toBeGreaterThan(0);
+    const early = wk.days[0].date;
+    expect(lifeModel(coachAt(early, { profile: p, sessions: last }), early)).toBeNull();
+    const all = Object.assign({}, ...wk.days.map((d) => done(d.date, d.k)));
+    expect(lifeModel(coachAt('2026-12-25', { profile: p, sessions: all }), '2026-12-25').kind).toBe('ready');
+    await openApp('2026-12-26', p, last);
+    expect(screen.getByTestId('life-meet-title').props.children).toBe('Meet day');
+    expect(has('hero-start')).toBe(false);
+    await press('life-attempts');
+    expect(has('att-mode-bold')).toBe(true);
+  });
+
+  test('recovery: no Start once the 3 sessions are in', () => {
+    const pr = { ...p, ...afterMeetPatch(coachAt('2026-12-28', { profile: p, sessions: {} }), '2026-12-28') };
+    const two = { ...done('2026-12-28', 'R1'), ...done('2026-12-30', 'R2') };
+    expect(lifeModel(coachAt('2026-12-31', { profile: pr, sessions: two }), '2026-12-31')).toMatchObject({ kind: 'recovery', done: false });
+    const three = { ...two, ...done('2027-01-01', 'R3') };
+    expect(lifeModel(coachAt('2027-01-01', { profile: pr, sessions: three }), '2027-01-01')).toMatchObject({ kind: 'recovery', done: true });
+  });
+
+  test('after picking up where you left off, the first session is lighter and a later break still counts', () => {
+    const off = setUp({ kind: 'off' });
+    const sessions = done('2026-12-04', 'A');
+    const patch = pickUpPatch(coachAt('2026-12-21', { profile: off, sessions }), '2026-12-21', '2026-12-04');
+    const profile = { ...off, ...patch };
+    const c = coachAt('2026-12-21', { profile, sessions });
+    c.set({ view: { ...c.__view(), k: c.nextDay() } });
+    expect(c.backToday()).toBe(true);
+    const later = { ...sessions, ...done('2026-12-21', 'B') };
+    expect(lifeModel(coachAt('2027-01-12', { profile, sessions: later }), '2027-01-12')).toMatchObject({ kind: 'missed', missed: 21 });
+  });
 });
