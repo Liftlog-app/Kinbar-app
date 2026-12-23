@@ -195,7 +195,7 @@ export function workoutModel(coach, data, id, prs = prEvents(coach, data)) {
     stats: [
       { k: 'Time', v: mins ? String(mins) : '–', u: mins ? 'min' : '' },
       { k: 'Sets', v: String(sets.length), u: '' },
-      { k: 'Volume', v: fmtNum(volOf(d)), u: coach.unit() },
+      { k: 'Volume', label: `Vol · ${coach.unit()}`, v: short(volOf(d)), u: '' },
     ],
     lifts,
   };

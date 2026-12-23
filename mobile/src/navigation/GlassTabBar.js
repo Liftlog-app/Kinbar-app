@@ -36,7 +36,7 @@ function useLive() {
   return !!coach.liveSess() && !focus.open;
 }
 
-export function GlassTabBar({ state, navigation, descriptors, bar, scrollX, pageW, tabs }) {
+export function GlassTabBar({ state, navigation, descriptors, bar, scrollX, pageW, page, tabs }) {
   const t = useTheme();
   const c = t.colors;
   const insets = useSafeAreaInsets();
@@ -72,11 +72,13 @@ export function GlassTabBar({ state, navigation, descriptors, bar, scrollX, page
             testID="tab-bubble"
             style={{ position: 'absolute', left: 0, top: 0, width: slot, height: 48, borderRadius: 24, backgroundColor: c.text, transform: [{ translateX }] }}
           />
-          {bar.map((r) => {
+          {bar.map((r, i) => {
             const tab = tabs.find((x) => x.name === r.name) || {};
             const active = r.key === focused.key;
+            // While History covers the pager the bubble stays on More, so its label stays dark.
+            const lit = active || (!bar.some((x) => x.key === focused.key) && i === page);
             const label = (descriptors[r.key] && descriptors[r.key].options.title) || r.name;
-            const ink = active ? c.bg : c.textMuted;
+            const ink = lit ? c.bg : c.textMuted;
             const home = r.name === 'Home';
             return (
               <Pressable

@@ -93,7 +93,7 @@ export function AttemptsScreen({ coach, store, today, meet, Page, onBack }) {
           ))}
           {l.locked && l.heavy ? (
             <Text variant="caption" tone="muted" style={{ marginTop: 8 }} testID={`att-${l.label}-locked`}>{`Opener stays at or under a weight you’ve done in the last 3 weeks (${fmtW(l.heavy.w)}×${l.heavy.r}${l.heavy.rpe ? ` @ ${fmtW(l.heavy.rpe)}` : ''}).`}</Text>
-          ) : l.rough ? (
+          ) : l.rough && !l.edited ? (
             <Text variant="caption" tone="muted" style={{ marginTop: 8 }} testID={`att-${l.label}-rough`}>Your max is a guess, so the 3rd stops at it until 2 heavy sets confirm it.</Text>
           ) : null}
         </Card>

@@ -208,7 +208,7 @@ function MonthView({ mm, unit, onMonth, onOpen }) {
       </View>
       <View style={{ flexDirection: 'row', gap: t.layout.between }}>
         <StatCard v={String(mm.count)} k="Sessions" testID="hist-count" />
-        <StatCard v={mm.volShort} u={unit} k="Volume" testID="hist-vol" />
+        <StatCard v={mm.volShort} k={`Vol · ${unit}`} testID="hist-vol" />
         <StatCard
           v={mm.change != null ? `${mm.change > 0 ? '+' : mm.change < 0 ? '−' : ''}${Math.abs(mm.change)}%` : '—'}
           k={mm.changeLabel.slice(0, 6)}
@@ -262,7 +262,7 @@ function WorkoutView({ w }) {
       </View>
       <View style={{ flexDirection: 'row', gap: t.layout.between }}>
         {w.stats.map((s) => (
-          <StatCard key={s.k} v={s.v} u={s.u} k={s.k} testID={`hwd-${s.k}`} />
+          <StatCard key={s.k} v={s.v} u={s.u} k={s.label || s.k} testID={`hwd-${s.k}`} />
         ))}
       </View>
       {w.lifts.length ? (
