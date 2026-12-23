@@ -18,7 +18,8 @@
 // (the HTML app's code, older builds) still sees a valid program. Nothing is renamed or removed.
 
 import { editProgram } from './logic';
-import { liteBest, counts, sessionBest, steadyMax } from '../coach/maxes';
+import { weightFor } from '../coach/rpeChart';
+import { CONFIRM_SETS, confirms, jumpOn, liteBest, counts, sessionBest, steadyMax } from '../coach/maxes';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const copy = (o) => JSON.parse(JSON.stringify(o));
@@ -98,6 +99,7 @@ export function planEntry(e, wi) {
   if (e.prog && e.prog !== 'coach') x.prog = e.prog;
   if (e.inc > 0) x.inc = e.inc;
   if (e.base) x.base = e.base;
+  if (e.top) x.top = e.top;
   return x;
 }
 
@@ -167,13 +169,36 @@ export function seedMax(coach, name) {
 export function planMax(coach, name, todaySets, lite, upTo) {
   const seed = seedMax(coach, name);
   if (!seed) return bestMax(coach, name);
+  const pr = coach.__data().profile || {};
+  const today = coach.iso(coach.today());
+  const ss = maxSessions(coach, name, upTo);
+  const best = (sets) => sessionBest((sets || []).filter((x) => +x.e > 0 && counts(x)));
+  const m = steadyMax(
+    [seed, ...ss.map((d) => liteBest(d, name, best(d.ex[name]))), lite ? { v: best(todaySets), lite: true } : best(todaySets)],
+    [0, ...ss.map((d) => jumpOn(pr, d.date)), jumpOn(pr, today)],
+  );
+  // A guessed max can drop from one heavy set, but only goes up once it is confirmed.
+  const c = maxCheck(coach, name, todaySets, upTo);
+  return c && !c.ok ? Math.min(seed, m) : m;
+}
+
+// The sessions logged here with a lift since its max was given, oldest first.
+function maxSessions(coach, name, upTo) {
   const today = coach.iso(coach.today());
   const since = maxSince(coach.__data().profile || {});
-  const ss = Object.values(coach.__data().sessions || {})
+  return Object.values(coach.__data().sessions || {})
     .filter((d) => d && !d.live && !d.src && (upTo ? d.date <= upTo : d.date < today) && d.date >= since && d.ex && (d.ex[name] || []).length)
     .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : (a.updated || 0) - (b.updated || 0)));
-  const best = (sets) => sessionBest((sets || []).filter((x) => +x.e > 0 && counts(x)));
-  return steadyMax([seed, ...ss.map((d) => liteBest(d, name, best(d.ex[name]))), lite ? { v: best(todaySets), lite: true } : best(todaySets)]);
+}
+
+// A guessed setup max (wireframe 21): { n: heavy sets so far, of, ok: confirmed }. null when
+// the max was tested or there is none. Sets left out of maxes (a deload, a rough day) don't count.
+export function maxCheck(coach, name, todaySets, upTo) {
+  const pr = coach.__data().profile || {};
+  if (pr.maxSrc !== 'est' || !seedMax(coach, name)) return null;
+  const sets = maxSessions(coach, name, upTo).filter((d) => !(d.lite && d.lite.includes(name))).flatMap((d) => d.ex[name]);
+  const n = Math.min(CONFIRM_SETS, [...sets, ...(todaySets || [])].filter(confirms).length);
+  return { n, of: CONFIRM_SETS, ok: n >= CONFIRM_SETS };
 }
 
 // The day the setup max was given: profile.maxAt, else the first start of this plan.
@@ -192,7 +217,7 @@ export function ruleWeight(coach, x, last) {
     // before any logged sets the max is the one given in setup (profile.maxes).
     const m = planMax(coach, x.base || x.n);
     if (!m) return null;
-    return { w: coach.roundW((m * x.pct) / 100, x.n), why: `${x.pct}% of your ${seedMax(coach, x.base || x.n) ? '' : 'best '}estimated max (${Math.round(m)} ${u})` };
+    return { w: coach.roundW((m * x.pct) / 100, x.n), why: `${x.pct}% of your ${seedMax(coach, x.base || x.n) ? '' : 'best '}estimated max (${Math.round(m)} ${u})`, ...(x.top ? { top: coach.roundW(weightFor(m, 1, x.top), x.n) } : {}) };
   }
   const top = last && last.sets && last.sets.length ? Math.max(...last.sets.map((s) => +s.w || 0)) : 0;
   if (!top) return null;

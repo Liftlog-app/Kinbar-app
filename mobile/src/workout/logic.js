@@ -9,6 +9,7 @@ import { planWeek } from '../program/plans';
 import { ruleWeight } from '../program/builder';
 import { rpeAt, weightFor } from '../coach/rpeChart';
 import { isRough } from '../coach/today';
+import { targetText, targetsOf } from '../plan/targets';
 import { ratingOf } from '../coach/pain';
 
 // One exercise card. draft: what the lifter typed for this exercise ([{w, r, e}] strings),
@@ -24,7 +25,9 @@ export function cardModel(coach, x0, i, id, saved, draft = [], extra = 0, opts =
   const x = dl ? Object.assign({}, x0, { sets: Math.ceil(x0.sets / 2), pct: undefined, rpe: 6, note: opts.ease ? 'Easing back in: ~60% weight' : 'Plateau deload: ~60% weight' }) : x0;
   const sv = (saved && saved.ex && (saved.ex[x.n] || (x.orig && saved.ex[x.orig]))) || [];
   const dr = draft || [];
-  const n = Math.max((x.sets || 0) + (bo ? 1 : 0), sv.length, dr.length) + extra;
+  // Top single (Advanced): one set of 1 at RPE 8 before the day's sets, on a comp lift only.
+  const top = !dl && x.top && x.pct && x.base === x.n ? x.top : 0;
+  const n = Math.max((x.sets || 0) + (top ? 1 : 0) + (bo ? 1 : 0), sv.length, dr.length) + extra;
   const last = coach.lastFor(x.n, id, coach.__view().date);
   const pw = last && last.sets[0] ? last.sets[0].w : '';
   const val = (k, f) => (dr[k] && dr[k][f] != null ? dr[k][f] : sv[k] && sv[k][f] != null ? sv[k][f] : '');
@@ -45,7 +48,7 @@ export function cardModel(coach, x0, i, id, saved, draft = [], extra = 0, opts =
   // did nothing on some lifts, and turning it off and on again cut the weight twice).
   const rule = full && dl ? { w: cut(full.w), why: `60% of today's ${full.w} ${coach.unit()}` } : full;
   const ph = rule
-    ? Array.from({ length: n }, (_, k) => (bo && k === n - 1 ? coach.roundW(full.w * 0.82, x.n) : rule.w))
+    ? Array.from({ length: n }, (_, k) => (bo && k === n - 1 ? coach.roundW(full.w * 0.82, x.n) : top && !k && rule.top ? rule.top : rule.w))
     : dl
     ? Array.from({ length: n }, (_, k) => cut(sg ? sg.w(k) : pw))
     : coach.phWeights(x, sg, n, id + '|' + x.n, pw);
@@ -59,13 +62,13 @@ export function cardModel(coach, x0, i, id, saved, draft = [], extra = 0, opts =
     rows.push({
       ghost: g ? coach.ghostCell(g, k, gw, val(k, 'r')) : null,
       k,
-      label: isB ? 'B' : String(k + 1),
+      label: isB ? 'B' : top ? (k ? String(k) : 'Top') : String(k + 1),
       w: String(val(k, 'w')),
       r: String(val(k, 'r')),
       e: String(val(k, 'e')),
       phW: ph[k] === '' || ph[k] == null ? '' : String(ph[k]),
-      phR: isB ? 'max' : coach.repsFor(x, k) ? String(coach.repsFor(x, k)) : '',
-      phE: reps0 ? String((x.pct && rpeAt(x.pct, coach.repsFor(x, k) || reps0)) || coach.rpeFor(x)) : '',
+      phR: isB ? 'max' : top && !k ? '1' : coach.repsFor(x, k) ? String(coach.repsFor(x, k)) : '',
+      phE: top && !k ? String(top) : reps0 ? String((x.pct && rpeAt(x.pct, coach.repsFor(x, k) || reps0)) || coach.rpeFor(x)) : '',
       done: val(k, 'r') !== '' && +val(k, 'r') > 0,
     });
   }
@@ -74,9 +77,9 @@ export function cardModel(coach, x0, i, id, saved, draft = [], extra = 0, opts =
     x,
     rows,
     sg,
-    target: x.reps ? `${x.sets} × ${x.reps} @ ${x.pct ? x.pct + '% of max' : 'RPE ' + coach.rpeFor(x)}` : 'Extra exercise',
+    target: x.reps ? `${top ? `Top single @ RPE ${top}, then ` : ''}${x.sets} × ${x.reps} @ ${x.pct ? targetText(x.pct, x.reps, targetsOf(coach.__data().profile), '% of max') : 'RPE ' + coach.rpeFor(x)}` : 'Extra exercise',
     suggestion: reps0 && rule
-      ? { w: rule.w, reps: reps0, multi: String(x.reps).includes(','), plates: coach.isBarbell(x.n) ? coach.plateText(rule.w) : '', why: rule.why }
+      ? { w: rule.w, reps: reps0, multi: String(x.reps).includes(','), plates: coach.isBarbell(x.n) ? coach.plateText(top && rule.top && !todaySets.length ? rule.top : rule.w) : '', why: rule.why }
       : reps0 && sg
       ? { w: dl ? ph[0] : sg.w(0), reps: reps0, multi: String(x.reps).includes(','), plates: coach.isBarbell(x.n) ? coach.plateText(dl ? ph[0] : sg.w(0)) : '' }
       : null,
@@ -85,7 +88,7 @@ export function cardModel(coach, x0, i, id, saved, draft = [], extra = 0, opts =
     needsFirstSet: !!reps0 && !sg && !rule,
     ghostLabel: g ? g.lab : '',
     // Warm-ups only before the first work set is logged (and not on a deload), as in the HTML app.
-    warm: !dl && !x.test && !x.extra && !todaySets.length ? warmList(coach, x, rule ? rule.w : sg ? sg.w(0) : pw, id) : null,
+    warm: !dl && !x.test && !x.extra && !todaySets.length ? warmList(coach, x, rule ? (top && rule.top) || rule.w : sg ? sg.w(0) : pw, id) : null,
     // Plateau fix, or else "you hit the top of the rep range: add weight" (renderToday's hint).
     plat: platHint(coach, coach.plateau(x.n, coach.__view().date), x, { dl, bo }),
     up: rule ? '' : upHint(coach, x, last),

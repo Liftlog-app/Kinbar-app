@@ -192,6 +192,9 @@ export function checkEdit(before, after, edit, doneStarts = []) {
 
 // ---------- 5. attempts ----------
 
+// The heaviest 3rd that isn't more than 2.5 % over the best, on a plate step.
+export const thirdCap = (best, step) => Math.floor((best * (1 + RULES.thirdOver)) / step + 1e-9) * step;
+
 // recentBest: heaviest weight actually lifted in the last 3 weeks; best: best ever (or best
 // estimated max). errors block nothing in the app (Nheil: warn, never block) but the attempt
 // picker must never SUGGEST attempts with errors.
@@ -201,6 +204,6 @@ export function checkAttempts({ opener, second, third }, { recentBest, best }) {
   if (!(opener > 0 && second > 0 && third > 0)) errors.push('every attempt needs a weight');
   if (!(opener <= second && second <= third)) errors.push('attempts must go opener ≤ 2nd ≤ 3rd');
   if (recentBest > 0 && opener > recentBest) errors.push(`opener ${opener} is more than you lifted in the last ${RULES.attemptWeeks} weeks (${recentBest})`);
-  if (best > 0 && third > best * (1 + RULES.thirdOver)) warnings.push(`3rd ${third} is more than ${RULES.thirdOver * 100}% over your best (${best})`);
+  if (best > 0 && third > best * (1 + RULES.thirdOver) + 1e-6) warnings.push(`3rd ${third} is more than ${RULES.thirdOver * 100}% over your best (${best})`);
   return { errors, warnings };
 }

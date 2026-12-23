@@ -144,22 +144,22 @@ export function HomeScreen({ now = () => Date.now() }) {
             {/* One big card, then a stacked half card (alignment rules, 2026-12-19). */}
             <View style={{ flexDirection: 'row', gap: t.layout.between }}>
               <Card style={{ flex: 1.6, justifyContent: 'space-between' }} testID="total-card">
-                <Cap>Est. total</Cap>
+                <Cap testID="total-cap">{b.rough ? 'Est. total · rough' : 'Est. total'}</Cap>
                 <View style={{ marginTop: t.space.md }}>
-                  <Num value={b.total != null ? String(b.total) : '—'} unit={b.total != null ? u : null} testID="total" />
+                  <Num value={b.total != null ? `${b.rough ? '~' : ''}${b.total}` : '—'} tone={b.rough ? c.textMuted : null} unit={b.total != null ? u : null} testID="total" />
                   <Text variant="label" style={{ marginTop: t.space.sm, textTransform: 'none', letterSpacing: 0, color: b.total != null ? deltaColor(t, b.totalDelta) : c.textMuted }} testID="total-delta">
-                    {b.total != null ? b.since && !b.totalDelta ? 'From your setup maxes' : `${fmtDelta(b.totalDelta, u)} ${b.since ? `since ${dayMonth(b.since)}` : 'in 30 days'}` : 'Log squat, bench and deadlift'}
+                    {b.total != null ? b.rough && !b.totalDelta ? 'From your gym guesses. Firms up as you log heavy sets.' : b.since && !b.totalDelta ? 'From your setup maxes' : `${fmtDelta(b.totalDelta, u)} ${b.since ? `since ${dayMonth(b.since)}` : 'in 30 days'}` : 'Log squat, bench and deadlift'}
                   </Text>
                 </View>
               </Card>
               <Card style={{ flex: 1, gap: t.space.md }} testID="scores-card">
                 <View>
                   <Cap>DOTS</Cap>
-                  <Num size="stat" value={b.scores ? String(b.scores.dots) : '—'} delta={b.scores && b.scores.dotsDelta ? b.scores.dotsDelta : null} style={{ marginTop: t.space.xs }} testID="dots" />
+                  <Num size="stat" value={b.scores ? `${b.rough ? '~' : ''}${b.scores.dots}` : '—'} tone={b.rough ? c.textMuted : null} delta={b.scores && b.scores.dotsDelta ? b.scores.dotsDelta : null} style={{ marginTop: t.space.xs }} testID="dots" />
                 </View>
                 <View style={{ borderTopWidth: 1, borderColor: c.border, paddingTop: t.space.md }}>
                   <Cap>IPF GL</Cap>
-                  <Num size="stat" value={b.scores ? String(b.scores.gl) : '—'} delta={b.scores && b.scores.glDelta ? b.scores.glDelta : null} style={{ marginTop: t.space.xs }} testID="gl" />
+                  <Num size="stat" value={b.scores ? `${b.rough ? '~' : ''}${b.scores.gl}` : '—'} tone={b.rough ? c.textMuted : null} delta={b.scores && b.scores.glDelta ? b.scores.glDelta : null} style={{ marginTop: t.space.xs }} testID="gl" />
                 </View>
                 {!b.scores ? <Text variant="label" tone="muted" style={{ textTransform: 'none', letterSpacing: 0 }}>Needs your bodyweight</Text> : null}
               </Card>
@@ -195,8 +195,9 @@ export function HomeScreen({ now = () => Date.now() }) {
               </View>
             </Card>
 
-            <View style={{ flexDirection: 'row', gap: t.layout.between }}>
-              <Card style={{ flex: 1 }} testID="lifts-card">
+            {/* Rough maxes need the full width: "~152.5 · 1 of 2 sets" (wireframe 21). */}
+            <View style={{ flexDirection: b.rough ? 'column' : 'row', gap: t.layout.between }}>
+              <Card style={b.rough ? null : { flex: 1 }} testID="lifts-card">
                 <Cap>Est. maxes · {u}</Cap>
                 <View style={{ marginTop: t.space.xs }}>
                   {b.maxes.map((m) => (
@@ -204,19 +205,21 @@ export function HomeScreen({ now = () => Date.now() }) {
                       key={m.label}
                       testID={`max-${m.label}`}
                       accessible
-                      accessibilityLabel={m.max ? `${m.label}, ${m.max} ${u}, ${m.delta > 0 ? 'up' : m.delta < 0 ? 'down' : 'no change'} ${Math.abs(m.delta || 0)} in 30 days` : `${m.label}, not logged yet`}
+                      accessibilityLabel={m.max ? `${m.label}, ${m.check && !m.check.ok ? 'about ' : ''}${m.max} ${u}${b.rough && m.check ? (m.check.ok ? ', confirmed' : `, ${m.check.n} of ${m.check.of} heavy sets`) : ''}, ${m.delta > 0 ? 'up' : m.delta < 0 ? 'down' : 'no change'} ${Math.abs(m.delta || 0)} in 30 days` : `${m.label}, not logged yet`}
                       style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginTop: t.space.sm }}
                     >
                       <Text variant="caption">{m.label}</Text>
                       <View style={{ flexDirection: 'row', alignItems: 'baseline' }}>
-                        <Text variant="stat">{m.max ? String(m.max) : '—'}</Text>
+                        <Text variant="stat" style={b.rough && m.check && !m.check.ok ? { color: c.textMuted } : null} testID={`max-${m.label}-v`}>{m.max ? `${b.rough && m.check && !m.check.ok ? '~' : ''}${m.max}` : '—'}</Text>
                         {m.max && m.delta ? <Text variant="unit" style={{ color: deltaColor(t, m.delta), marginLeft: 4 }}>{fmtDelta(m.delta)}</Text> : null}
+                        {b.rough && m.check ? <Text variant="caption" tone="muted" style={{ marginLeft: 8, ...(m.check.ok ? { color: c.text } : null) }} testID={`max-${m.label}-check`}>{m.check.ok ? 'Confirmed ✓' : `${m.check.n} of ${m.check.of} sets`}</Text> : null}
                       </View>
                     </View>
                   ))}
                 </View>
+                {b.rough ? <Text variant="caption" tone="muted" style={{ marginTop: t.space.md }} testID="rough-note">A lift is confirmed after 2 heavy sets (RPE 7+, 5 reps or fewer). Until then its max won’t go up and attempts stay cautious.</Text> : null}
               </Card>
-              <Card style={{ flex: 1 }} testID="ready-card">
+              <Card style={b.rough ? null : { flex: 1 }} testID="ready-card">
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                   <Cap>Readiness</Cap>
                   {b.ready ? <Text variant="caption" style={{ color: b.ready.word === 'Low' ? c.drop : c.text }}>{b.ready.word}</Text> : null}

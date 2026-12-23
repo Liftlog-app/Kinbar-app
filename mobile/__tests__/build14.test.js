@@ -138,7 +138,7 @@ describe('plan max and why it changed', () => {
     expect(planMax(coachAt({ ...p, maxAt: '2026-12-29' }, sess(10), at), 'Squat')).toBe(200);
   });
   test('stronger, on plan, light', () => {
-    const c = coachAt(started());
+    const c = coachAt({ ...started(), maxSrc: 'tested' });
     expect(whyChanged(c, { Squat: [{ w: 185, r: 3, e: 7 }] })[0]).toMatchObject({ label: 'Squat', tone: 'gain', text: 'Squat max 200 → 205 kg.' });
     expect(whyChanged(c, { Squat: [{ w: 200, r: 1, e: 10 }] })[0]).toMatchObject({ tone: 'same', text: 'Squat max stays at 200 kg.' });
     expect(whyChanged(c, { Squat: [{ w: 130, r: 6, e: 6 }] })[0].why).toMatch(/light/);

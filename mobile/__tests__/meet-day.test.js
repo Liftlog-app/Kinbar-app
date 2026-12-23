@@ -97,7 +97,7 @@ test('meet week: Attempts and Meet day · results from the Meet plan; saved earl
   await store.load();
   const c = coachWith();
   const start = '2026-09-30'; // meet Sat 12 Dec, this is week 10 of 11
-  const a = { ...defaults(c, start), maxes: { Squat: '200', Bench: '140', Deadlift: '240' }, bw: '92' };
+  const a = { ...defaults(c, start), maxes: { Squat: '200', Bench: '140', Deadlift: '240' }, maxSrc: 'tested', bw: '92' };
   await store.putProfile(setupPatch(c, a, start));
   await render(<App store={store} />);
   await screen.findByTestId('screen-Home');

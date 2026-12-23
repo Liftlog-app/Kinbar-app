@@ -59,6 +59,8 @@ function SwipeTabNavigator({ id, initialRouteName, backBehavior, children, scree
     at.current = i;
     const r = bar[i];
     const cur = navigation.getState();
+    // History was opened while the pages were still sliding: it covers the pager, so stay on it.
+    if (!barNames.includes(cur.routes[cur.index].name)) return;
     if (r && cur.routes[cur.index].key !== r.key) navigation.navigate(r.name);
   };
   // The web has no momentum-end event; settle shortly after scrolling stops instead.

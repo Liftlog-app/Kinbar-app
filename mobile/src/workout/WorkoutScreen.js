@@ -751,7 +751,7 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
       if (sets.length) ex[n] = sets;
       else delete ex[n];
       setRows(n, after, 0);
-      await store.putSession(id, { ...cur, ex, ed: { list: opTarget(listOf(plan, cur.ed), c.i, 'sets', after.length) } });
+      await store.putSession(id, { ...cur, ex, ed: { list: opTarget(listOf(plan, cur.ed), c.i, 'sets', Math.max(1, after.length - (c.rows[0] && c.rows[0].label === 'Top' ? 1 : 0))) } });
       toast.show(`Set ${row.label} deleted`, 'Undo', async () => {
         setRows(n, before, ex0);
         await store.putSession(id, { ...store.get().sessions[id], ex: cur.ex, ed: cur.ed });
@@ -1350,7 +1350,7 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
             <Text variant="eyebrow" tone="muted" style={{ marginTop: 48 }}>Starting</Text>
             <Text variant="hero" style={{ marginTop: 6 }}>{dn}</Text>
             {cards[0] && !cards[0].skipped ? (
-              <Text tone="muted" style={{ fontSize: 14, marginTop: 8 }}>{`First up · ${cards[0].x.n}${cards[0].x.reps ? ` · ${cards[0].x.sets} × ${cards[0].x.reps}` : ''}`}</Text>
+              <Text tone="muted" style={{ fontSize: 14, marginTop: 8 }}>{`First up · ${cards[0].x.n}${cards[0].x.reps ? ` · ${cards[0].x.top ? 'top single, then ' : ''}${cards[0].x.sets} × ${cards[0].x.reps}` : ''}`}</Text>
             ) : null}
           </Animated.View>
         ) : null}

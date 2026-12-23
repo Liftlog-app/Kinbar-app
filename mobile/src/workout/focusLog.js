@@ -4,7 +4,7 @@
 
 // The set to log next: the first one without reps. -1 when every set is done.
 import { counts } from '../coach/maxes';
-import { planMax } from '../program/builder';
+import { maxCheck, planMax } from '../program/builder';
 
 export function nextSet(card) {
   if (!card || card.skipped) return -1;
@@ -140,11 +140,15 @@ export function whyChanged(coach, ex, lite = []) {
     }
     const top = bestSet(coach, hard);
     const d = half(b) - half(a);
+    const was = maxCheck(coach, n);
+    const now = maxCheck(coach, n, easy ? null : sets);
+    // A guessed max (21): say how close it is to confirmed.
+    const proof = was && !was.ok ? (now.ok ? ' Your guess is now confirmed.' : d <= 0 ? ` ${now.n} of ${now.of} heavy sets logged to confirm your guess.` : '') : '';
     out.push({
       label,
       tone: d > 0 ? 'gain' : d < 0 ? 'drop' : 'same',
       text: d ? `${label} max ${half(a)} → ${half(b)} ${u}.` : `${label} max stays at ${half(a)} ${u}.`,
-      why: easy && d === 0 ? 'Today was made lighter, so your max doesn’t drop.' : `${top.w} × ${top.r} at RPE ${top.e} ${d > 0 ? 'was stronger than planned.' : d < 0 ? 'was harder than planned.' : 'was right on plan.'}`,
+      why: easy && d === 0 ? 'Today was made lighter, so your max doesn’t drop.' : `${top.w} × ${top.r} at RPE ${top.e} ${d > 0 ? 'was stronger than planned.' : d < 0 ? 'was harder than planned.' : proof && !now.ok ? 'looks good.' : 'was right on plan.'}${proof}`,
     });
   }
   return out;

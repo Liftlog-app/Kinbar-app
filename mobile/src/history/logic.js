@@ -47,7 +47,7 @@ export function nameOf(coach, d) {
 
 const minsOf = (d) => d.dur || (d.start && d.end && d.end > d.start ? Math.round((d.end - d.start) / 6e4) : 0);
 const fmtNum = (n) => Math.round(n).toLocaleString('en-US');
-export const short = (n) => (n >= 10000 ? (n / 1000).toFixed(1).replace(/\.0$/, '') + 'k' : fmtNum(n));
+export const short = (n) => (n >= 1e5 ? Math.round(n / 1000) + 'k' : n >= 10000 ? (n / 1000).toFixed(1).replace(/\.0$/, '') + 'k' : fmtNum(n));
 const longDate = (iso) => dateOf(iso).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '');
 
 // Month to open on: this month if it has workouts (or nothing is in the past), else the
@@ -109,6 +109,11 @@ export function monthModel(coach, data, m, todayISO, prs = prEvents(coach, data)
   };
 }
 
+function prText(coach, d, names) {
+  const b = topSet(coach, (d.ex[names[0]] || []).filter((x) => +x.r > 0));
+  return `PR ${names[0]}${b ? ` ${+b.w ? b.w : 'BW'}×${b.r}` : ''}${names.length > 1 ? ` · ${names.length - 1} more` : ''}`;
+}
+
 export function rowModel(coach, id, d, pr) {
   const sets = setsOf(d);
   const mins = minsOf(d);
@@ -123,6 +128,8 @@ export function rowModel(coach, id, d, pr) {
     k: d.s,
     meta: [d.live ? 'In progress' : null, mins ? `${mins} min` : null, `${sets.length} set${sets.length === 1 ? '' : 's'}`, `${fmtNum(volOf(d))} ${coach.unit()}`].filter(Boolean).join(' · '),
     prs: pn ? `${pn} PR${pn > 1 ? 's' : ''}` : '',
+    // "PR Bench press 140×2", the first PR lift's best set, and how many more.
+    pr: pn ? prText(coach, d, Object.keys(pr)) : '',
   };
 }
 
@@ -188,7 +195,7 @@ export function workoutModel(coach, data, id, prs = prEvents(coach, data)) {
     stats: [
       { k: 'Time', v: mins ? String(mins) : '–', u: mins ? 'min' : '' },
       { k: 'Sets', v: String(sets.length), u: '' },
-      { k: 'Volume', v: fmtNum(volOf(d)), u: coach.unit() },
+      { k: 'Volume', label: `Vol · ${coach.unit()}`, v: short(volOf(d)), u: '' },
     ],
     lifts,
   };
