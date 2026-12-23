@@ -146,7 +146,7 @@ describe('S13 History screen', () => {
     expect(screen.getByRole('header', { name: 'Records' })).toBeTruthy();
     expect(screen.getByTestId('rec-hero')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('rec-mode-reps'));
-    expect(screen.getByTestId('rec-mode-reps').props.accessibilityState.checked).toBe(true);
+    expect(screen.getByTestId('rec-mode-reps').props.accessibilityState.selected).toBe(true);
     await fireEvent.press(screen.getByTestId('hist-search'));
     await fireEvent.changeText(screen.getByTestId('hist-q'), 'squat');
     expect(screen.getByTestId('hq-lift-Back squat')).toBeTruthy();

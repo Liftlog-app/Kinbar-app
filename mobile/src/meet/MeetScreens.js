@@ -5,11 +5,11 @@ import { Cap, Card, GoButton, Segmented, Text } from '../components';
 import { tap } from '../device/haptics';
 import { Pick } from '../setup/PlanSetup';
 import { fmtDay, weightClass } from '../setup/model';
-import { LIFTS, MODE_NAMES, attemptsModel, blankResult, bump, other, resultModel, resultPatch, stepOf } from './model';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { LIFTS, MODE_NAMES, attemptsModel, blankResult, bump, other, resultModel, resultPatch, stepOf, useWeight } from './model';
 
 const ORD = ['Opener', '2nd', '3rd'];
 const fmtW = (v) => (Number.isInteger(v) ? String(v) : String(+v.toFixed(1)));
-const shortDay = (iso) => fmtDay(iso).replace(/^\w+ /, '');
 
 // Attempts (13): Safe / Normal / Bold from your recent top sets; tap an attempt to change it
 // by a plate step. Changes save as you go (profile.attempts, for this meet date).
@@ -24,7 +24,15 @@ export function AttemptsScreen({ coach, store, today, meet, Page, onBack }) {
   const save = (patch) => store.putProfile({ attempts: { ...saved, ...patch, meet } });
   const setMode = (mode) => {
     setSel(null);
-    save({ mode, edits: {} });
+    save({ mode, edits: {}, kept: {} });
+  };
+  const use = (l, x) => {
+    setSel(null);
+    save({ edits: { ...(saved.edits || {}), [l.label]: useWeight(l.att, x.i, x.use) } });
+  };
+  const keep = (l, x) => {
+    setSel(null);
+    save({ kept: { ...(saved.kept || {}), [l.label]: { ...((saved.kept || {})[l.label] || {}), [x.i]: x.w } } });
   };
   const change = (l, i, dir) => save({ edits: { ...(saved.edits || {}), [l.label]: bump(l.att, i, dir, m.unit) } });
 
@@ -37,7 +45,7 @@ export function AttemptsScreen({ coach, store, today, meet, Page, onBack }) {
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 12 }}>
             <Text variant="heading">{l.label}</Text>
             <Text variant="caption" tone="muted" numberOfLines={1} style={{ flexShrink: 1 }} testID={`att-${l.label}-from`}>
-              {l.top ? `from ${fmtW(l.top.w)}×${l.top.r} @ ${fmtW(l.top.rpe)} · ${shortDay(l.top.date)}` : l.max ? `from your max ${fmtW(l.max)}` : 'Log a heavy set first'}
+              {l.max ? [`best ${l.rough ? '~' : ''}${fmtW(l.best)}`, l.top ? `${fmtW(l.top.w)}×${l.top.r} @ ${fmtW(l.top.rpe)}` : null].filter(Boolean).join(' · ') : 'Log a heavy set first'}
             </Text>
           </View>
           <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
@@ -55,7 +63,10 @@ export function AttemptsScreen({ coach, store, today, meet, Page, onBack }) {
                   testID={`att-${l.label}-${i}`}
                   style={{ flex: 1, borderRadius: 16, padding: 12, backgroundColor: c.surfaceAlt, borderWidth: 2, borderColor: on ? c.text : 'transparent' }}
                 >
-                  <Cap>{ORD[i]}</Cap>
+                  <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <Cap>{ORD[i]}</Cap>
+                    {l.flags.some((x) => x.i === i) ? <Ionicons name="warning" size={14} color={c.drop} testID={`att-${l.label}-${i}-warn`} /> : i === 0 && l.locked ? <Ionicons name="lock-closed" size={12} color={c.textMuted} testID={`att-${l.label}-lock`} /> : null}
+                  </View>
                   <Text variant="heading" style={{ marginTop: 4 }} testID={`att-${l.label}-${i}-w`}>{fmtW(w)}</Text>
                   <Text variant="caption" tone="muted">{other(w, m.unit)}</Text>
                 </Pressable>
@@ -68,9 +79,23 @@ export function AttemptsScreen({ coach, store, today, meet, Page, onBack }) {
               <Pick label={`+ ${s}`} on={false} onPress={() => change(l, sel[1], 1)} testID={`att-${l.label}-plus`} flex />
             </View>
           ) : null}
-          {l.warnings.map((w) => (
-            <Text key={w} variant="caption" style={{ color: c.drop, marginTop: 8 }} testID={`att-${l.label}-warn`}>{`⚠ ${w[0].toUpperCase()}${w.slice(1)}`}</Text>
+          {l.flags.filter((x) => !x.kept).map((x) => (
+            <View key={x.i} style={{ marginTop: 8, borderRadius: 16, padding: 12, backgroundColor: c.bg }} testID={`att-${l.label}-flag-${x.i}`}>
+              <Text variant="caption">
+                <Text variant="caption" style={{ color: c.text }}>{x.text}</Text>
+                <Text variant="caption" tone="muted">{` Kinbar suggests ${fmtW(x.use)} at most.`}</Text>
+              </Text>
+              <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
+                <Pick label={`Use ${fmtW(x.use)}`} on onPress={() => use(l, x)} testID={`att-${l.label}-use-${x.i}`} flex />
+                <Pick label={`Keep ${fmtW(x.w)}`} on={false} onPress={() => keep(l, x)} testID={`att-${l.label}-keep-${x.i}`} flex />
+              </View>
+            </View>
           ))}
+          {l.locked && l.heavy ? (
+            <Text variant="caption" tone="muted" style={{ marginTop: 8 }} testID={`att-${l.label}-locked`}>{`Opener stays at or under a weight you’ve done in the last 3 weeks (${fmtW(l.heavy.w)}×${l.heavy.r}${l.heavy.rpe ? ` @ ${fmtW(l.heavy.rpe)}` : ''}).`}</Text>
+          ) : l.rough ? (
+            <Text variant="caption" tone="muted" style={{ marginTop: 8 }} testID={`att-${l.label}-rough`}>Your max is a guess, so the 3rd stops at it until 2 heavy sets confirm it.</Text>
+          ) : null}
         </Card>
       ))}
       <Card testID="att-total">

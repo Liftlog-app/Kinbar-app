@@ -10,7 +10,7 @@
 //   pain    how many body spots have pain logged now
 import { active, spotName } from '../coach/pain';
 import { liftMax } from '../coach/maxes';
-import { maxSince, planMax } from '../program/builder';
+import { maxCheck, maxSince, planMax } from '../program/builder';
 import { dots, ipfGL, toKg } from '../plan/scores';
 
 const LIFTS = [
@@ -54,7 +54,7 @@ export function bentoModel(coach) {
     if (+((pr.maxes || {})[label]) > 0) {
       const at = planMax(coach, PLAN_NAME[label], null, false, td);
       const was = planMax(coach, PLAN_NAME[label], null, false, ago);
-      return { label, n, max: half(at), delta: half(at - was), seed: true };
+      return { label, n, max: half(at), delta: half(at - was), seed: true, check: maxCheck(coach, PLAN_NAME[label], null, td) };
     }
     const now = n ? liftMax(sessions, n, td) : null;
     const then = n ? liftMax(sessions, n, ago) : null;
@@ -66,6 +66,8 @@ export function bentoModel(coach) {
   const known = maxes.every((m) => m.max);
   const total = known ? half(maxes.reduce((a, m) => a + m.max, 0)) : null;
   const totalDelta = known ? half(maxes.reduce((a, m) => a + (m.delta || 0), 0)) : null;
+  // Guessed setup maxes show as rough (~) until 2 heavy sets confirm them (wireframe 21).
+  const rough = known && maxes.some((m) => m.check && !m.check.ok);
   let scores = null;
   const bw = +pr.bw;
   if (total && bw > 0) {
@@ -109,7 +111,7 @@ export function bentoModel(coach) {
   const old = sore.find((p) => p.date && daysSince(coach, p.date) >= 3);
   const painLine = old ? `${spotName(old.key)} still sore?` : pain ? sore.slice(0, 2).map((p) => `${spotName(p.key)} ${p.n}`).join(', ') + (pain > 2 ? ` +${pain - 2}` : '') : 'Nothing logged';
 
-  return { unit, maxes, total, totalDelta, since, scores, days, sessions30, ready, pain, painLine };
+  return { unit, maxes, rough, total, totalDelta, since, scores, days, sessions30, ready, pain, painLine };
 }
 
 const daysSince = (coach, iso) => Math.round((new Date(coach.iso(coach.today()) + 'T00:00:00Z') - new Date(iso + 'T00:00:00Z')) / 864e5);

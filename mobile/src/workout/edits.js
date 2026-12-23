@@ -57,6 +57,7 @@ export function applyEdits(plan, ed) {
       takeExtra(e.n);
       const y = { ...x, n: e.n, tfrom: e.from, orig: x.orig || e.from };
       delete y.porig;
+      delete y.top;
       delete y.pain;
       delete y.mild;
       out.push(y);
@@ -167,7 +168,8 @@ export function changesFor(raw, plan, logged, skipSets = () => false, ed = null)
   for (const x of plan) {
     if (x.extra && !x.added) continue;
     const e = x.tfrom ? { n: x.n, from: x.tfrom, orig: x.orig || x.tfrom } : x.added ? { n: x.n, add: true } : { n: keyOf(x) };
-    const got = x.skip ? 0 : logged(x.n);
+    // The top single comes on top of the planned sets.
+    const got = x.skip ? 0 : Math.max(0, logged(x.n) - (x.top ? 1 : 0));
     if (x.added) {
       e.sets = Math.max(+x.sets || DEFAULT_SETS, got);
       if (x.reps && x.reps !== DEFAULT_REPS) e.reps = x.reps;

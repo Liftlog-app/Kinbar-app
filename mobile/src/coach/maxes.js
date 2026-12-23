@@ -15,6 +15,24 @@ const rpeOf = (x) => +x.e || +x.t || 10;
 const real = (x) => x && +x.w > 0 && +x.r > 0;
 export const counts = (x) => real(x) && +x.r <= 6 && rpeOf(x) >= 7;
 
+// ---------- rough maxes (wireframe 21) ----------
+// A max you guessed in setup (maxSrc 'est') is rough until 2 heavy sets logged here confirm
+// it: 5 reps or fewer at RPE 7 or more.
+export const CONFIRM_SETS = 2;
+export const confirms = (x) => real(x) && +x.r <= 5 && +x.e >= 7;
+
+// ---------- weight jumps (Advanced, wireframe 27) ----------
+// How far one session can raise a max. The choice is saved with its day (profile.jumps:
+// [{ at, v }]), so changing it never rewrites sessions already done.
+export const JUMPS = { small: 0.0125, normal: STEP, big: 0.04 };
+export const jumpNow = (pr) => (((pr && pr.jumps) || []).slice(-1)[0] || {}).v || 'normal';
+export function jumpOn(pr, date) {
+  let v = 'normal';
+  for (const j of (pr && pr.jumps) || []) if (j.at <= date) v = j.v;
+  return JUMPS[v] || STEP;
+}
+export const setJump = (pr, v, today) => ({ jumps: [...((pr && pr.jumps) || []).filter((j) => j.at < today), { at: today, v }] });
+
 // One session's best estimated max, from the sets that count.
 export function sessionBest(sets) {
   const ok = (sets || []).filter(real);
@@ -27,14 +45,18 @@ export const liteBest = (d, name, v) => (d.lite && d.lite.includes(name) ? { v, 
 // Session bests, oldest first, to one steady max (null when there are none).
 // { v, lite: true } is a session made lighter on purpose (pain check, rough day): it can
 // raise the max but never lower it.
-export function steadyMax(bests) {
+// ups (optional, one per best): how far that session may raise the max (Advanced → Weight
+// jumps); drops always use STEP.
+export function steadyMax(bests, ups) {
   let m = 0;
-  for (const x of bests) {
+  for (let i = 0; i < bests.length; i++) {
+    const x = bests[i];
+    const up = (ups && ups[i]) || STEP;
     const b = x && x.lite ? x.v : x;
     if (!(b > 0)) continue;
     if (!m) m = b;
     else if (x.lite && b < m) continue;
-    else m = Math.min(m * (1 + STEP), Math.max(m * (1 - STEP), m + BLEND * (b - m)));
+    else m = Math.min(m * (1 + up), Math.max(m * (1 - STEP), m + BLEND * (b - m)));
   }
   return m || null;
 }

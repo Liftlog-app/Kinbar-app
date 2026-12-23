@@ -7,7 +7,8 @@
 // Weights are in the profile's unit (kg or lb); scores use kg.
 import { liftMax } from '../coach/maxes';
 import { e1 } from '../coach/rpeChart';
-import { RULES, addDays, checkAttempts } from '../plan/rules';
+import { RULES, addDays, checkAttempts, thirdCap } from '../plan/rules';
+import { maxCheck, planMax, seedMax } from '../program/builder';
 import { LB, dots, ipfGL, toKg } from '../plan/scores';
 
 export const LIFTS = [['Squat', 'Squat'], ['Bench', 'Bench press'], ['Deadlift', 'Deadlift']];
@@ -32,20 +33,24 @@ export function liftFacts(coach, label, name, today) {
   let recentBest = 0;
   let best = 0;
   let top = null;
+  let heavy = null; // the heaviest set of the last 3 weeks: the opener's limit
   for (const d of sessions) {
     for (const s of d.ex[name].filter(real)) {
       const w = +s.w;
       best = Math.max(best, e1(w, +s.r, rpeOf(s)) || 0);
       if (d.date >= since && d.date <= today) {
         recentBest = Math.max(recentBest, w);
+        if (!heavy || w > heavy.w) heavy = { w, r: +s.r, rpe: +s.e || null };
         const est = e1(w, +s.r, rpeOf(s)) || 0;
         if (!top || est > top.est) top = { w, r: +s.r, rpe: rpeOf(s), date: d.date, est };
       }
     }
   }
   const seed = +((data.profile || {}).maxes || {})[label] || 0;
-  const max = liftMax(Object.fromEntries(sessions.map((d, i) => [i, d])), name, today) || seed;
-  return { label, name, max, recentBest, best: best || seed, top, seed: !best && !!seed };
+  // The max the plan and Home use. Easy plan sets alone would put it far too low.
+  const max = seedMax(coach, name) ? planMax(coach, name, null, false, today) : liftMax(Object.fromEntries(sessions.map((d, i) => [i, d])), name, today) || 0;
+  const check = maxCheck(coach, name, null, today);
+  return { label, name, max, recentBest, heavy, best: Math.round(Math.max(best, seed) * 2) / 2, top, rough: !!(check && !check.ok), seed: !best && !!seed };
 }
 
 // Suggested attempts for one lift and mode. The opener is capped at the heaviest weight of the
@@ -56,7 +61,8 @@ export function suggest(f, mode, unit) {
   let o = down(f.max * a, s);
   if (f.recentBest > 0) o = Math.min(o, down(f.recentBest, s));
   const two = Math.max(o, near(f.max * b, s));
-  const three = Math.max(two, near(f.max * c, s));
+  // A guessed max isn't proven yet, so its 3rd stops at the guess (wireframe 21).
+  const three = Math.max(two, Math.min(near(f.max * c, s), f.rough ? down(f.max, s) : thirdCap(f.best || f.max, s)));
   return [o, two, three];
 }
 
@@ -70,7 +76,21 @@ export function attemptsModel(coach, today, saved = {}) {
     const f = liftFacts(coach, label, name, today);
     const picked = (saved.edits && saved.edits[label]) || suggest(f, mode, unit);
     const check = checkAttempts({ opener: picked[0], second: picked[1], third: picked[2] }, { recentBest: f.recentBest, best: f.best });
-    return { ...f, att: picked, edited: !!(saved.edits && saved.edits[label]), warnings: [...check.errors, ...check.warnings] };
+    const kept = (saved.kept && saved.kept[label]) || {};
+    const s = stepOf(unit);
+    // Warnings with a one-tap fix (22). "Keep" quiets one for that weight.
+    const flags = [];
+    if (f.recentBest > 0 && picked[0] > f.recentBest) {
+      const use = down(f.recentBest, s);
+      flags.push({ i: 0, w: picked[0], use, text: `${picked[0]} is more than you’ve lifted in the last ${RULES.attemptWeeks} weeks (${f.recentBest}).` });
+    }
+    const cap = thirdCap(f.best, s);
+    if (f.best > 0 && picked[2] > cap) {
+      flags.push({ i: 2, w: picked[2], use: cap, text: `${picked[2]} is ${Math.round((picked[2] / f.best - 1) * 100)}% over your best (${f.best}).` });
+    }
+    // The opener was held down by the 3-week rule.
+    const locked = f.recentBest > 0 && !(saved.edits && saved.edits[label]) && picked[0] < down(f.max * (MODES[mode] || MODES.normal)[0], s);
+    return { ...f, att: picked, edited: !!(saved.edits && saved.edits[label]), warnings: [...check.errors, ...check.warnings], flags: flags.map((x) => ({ ...x, kept: kept[x.i] === x.w })), locked };
   });
   const total = lifts.reduce((t, l) => t + (l.att[2] || 0), 0);
   return { unit, mode, lifts, total, ...scoresOf(pr, unit, total) };
@@ -94,6 +114,9 @@ export function bump(att, i, dir, unit) {
   for (let j = i - 1; j >= 0; j--) out[j] = Math.min(out[j], out[i]);
   return out;
 }
+
+// "Use 245": that attempt at the suggested weight; the ones before it never go above it.
+export const useWeight = (att, i, w) => att.map((x, j) => (j === i ? w : j < i ? Math.min(x, w) : Math.max(x, w)));
 
 // ---------- results ----------
 

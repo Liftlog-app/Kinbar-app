@@ -3,6 +3,7 @@
 import { buildBlockPlan, buildMeetPlan, blockRuns } from './meet';
 import { weeksOut } from './rules';
 import { applyEdits } from './edits';
+import { targetText, targetsOf } from './targets';
 
 export const CHART_LIFTS = [['Squat', 'Squat'], ['Bench', 'Bench press'], ['Deadlift', 'Deadlift']];
 const DOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -12,7 +13,7 @@ const dowOf = (iso) => DOW[(new Date(iso + 'T00:00:00Z').getUTCDay() + 6) % 7];
 // recipe before it in prev and the week the change took effect in from: weeks before that are
 // rebuilt from prev, so the weeks you've done stay as they were.
 export function buildSpec(s) {
-  const o = { start: s.start, daysPerWeek: s.daysPerWeek, comp: s.comp, len: s.len, next: s.next, rec: s.rec, split: !!s.split };
+  const o = { start: s.start, daysPerWeek: s.daysPerWeek, comp: s.comp, len: s.len, next: s.next, rec: s.rec, split: !!s.split, top: s.top, seq: s.seq, lens: s.lens };
   const keep = s.prev && s.from > 0 ? { from: s.from, keep: buildSpec(s.prev).weeks } : {};
   const plan = s.kind === 'meet' ? buildMeetPlan({ ...o, meet: s.meet }, keep) : buildBlockPlan(o, keep);
   return applyEdits(plan, s.edits, keep.from || 0);
@@ -33,7 +34,7 @@ export function topPct(week, comp) {
   return m;
 }
 
-const setLine = (l) => `${l.n} ${l.sets}×${l.reps}${l.pct ? ` @ ${Math.round(l.pct)}%` : ''}`;
+const setLine = (l, mode) => `${l.n} ${l.top ? `1 @ RPE ${l.top}, ` : ''}${l.sets}×${l.reps}${l.pct ? ` @ ${targetText(Math.round(l.pct), l.reps, mode)}` : ''}`;
 
 export function planView(coach, today) {
   const data = coach.__data();
@@ -71,7 +72,7 @@ export function planView(coach, today) {
         let status = null;
         if (done.has(d.k)) status = 'done';
         else if (i === nextAt && d.k === next) status = d.date === today ? 'today' : 'next';
-        return { k: d.k, dow: dowOf(d.date), name: names[d.k] || d.k, status, line: d.lifts.map(setLine).join(' · ') };
+        return { k: d.k, dow: dowOf(d.date), name: names[d.k] || d.k, status, line: d.lifts.map((l) => setLine(l, targetsOf(data.profile))).join(' · ') };
       }),
     };
   };

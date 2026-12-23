@@ -6,9 +6,12 @@ import { Cap, Card, GoButton, Segmented, Text } from '../components';
 import { tap } from '../device/haptics';
 import { ExercisePicker } from '../program/ExercisePicker';
 import { SwapSheet } from '../workout/parts';
-import { MAX_SETS, MIN_SETS, secondOptions } from './edits';
+import { MAX_SETS, MIN_SETS, NEW_ACC, secondOptions } from './edits';
 import { addEdits, editsPatch } from './settings';
 import { buildSpec } from './view';
+import { targetText, targetsOf } from './targets';
+import { Modal } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const DOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const dowOf = (iso) => DOW[(new Date(iso + 'T00:00:00Z').getUTCDay() + 6) % 7];
@@ -27,6 +30,8 @@ export function DayEdit({ coach, store, week, dayK, Page, onBack, onStart }) {
   const [scope, setScope] = useState('on');
   const [swap, setSwap] = useState(null);
   const [adding, setAdding] = useState(false);
+  const [warn, setWarn] = useState(null); // { more, lift, was, now }
+  const okd = useRef(false);
   const first = useRef(((coach.__data().profile.plan || {}).edits || []).length);
   const spec = coach.__data().profile.plan;
   const plan = buildSpec(spec);
@@ -35,7 +40,11 @@ export function DayEdit({ coach, store, week, dayK, Page, onBack, onStart }) {
   if (!day) return null;
   const name = (((coach.prog() || {}).days || []).find((d) => d.k === dayK) || {}).n || dayK;
   const edits = spec.edits || [];
-  const put = (more) => store.putProfile(addEdits(coach, [].concat(more).map((e) => ({ week, k: dayK, scope, ...e }))));
+  const save = (more) => store.putProfile(addEdits(coach, [].concat(more).map((e) => ({ week, k: dayK, scope, ...e }))));
+
+  // More work in taper week (wireframe 25): ask once per visit, never block.
+  const taper = plan.kind === 'meet' && w.phase === 'taper';
+  const put = (more, risk) => (taper && risk && !okd.current ? setWarn({ more, ...risk }) : save(more));
 
   const btn = (icon, label, id, onPress, off) => (
     <Pressable
@@ -82,9 +91,9 @@ export function DayEdit({ coach, store, week, dayK, Page, onBack, onStart }) {
               <View key={l.n} testID={`de-${l.n}`} style={{ paddingTop: 12, paddingBottom: slot === 'acc' || i < lifts.length - 1 ? 12 : 0, borderTopWidth: i ? 1 : 0, borderColor: c.border }}>
                 <Text variant="bodyStrong">{l.n}</Text>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 }}>
-                  <Text variant="caption" tone="muted" style={{ flex: 1 }} testID={`de-${l.n}-line`}>{`${l.sets} × ${l.reps}${l.pct ? ` @ ${l.pct}%` : l.rpe ? ` @ RPE ${l.rpe}` : ''}`}</Text>
+                  <Text variant="caption" tone="muted" style={{ flex: 1 }} testID={`de-${l.n}-line`}>{`${l.top ? `1 @ RPE ${l.top}, then ` : ''}${l.sets} × ${l.reps}${l.pct ? ` @ ${targetText(l.pct, l.reps, targetsOf(coach.__data().profile))}` : l.rpe ? ` @ RPE ${l.rpe}` : ''}`}</Text>
                   {btn('remove', `One set less, ${l.n}`, `de-${l.n}-minus`, () => put({ op: 'sets', lift: l.n, sets: l.sets - 1 }), l.sets <= MIN_SETS)}
-                  {btn('add', `One set more, ${l.n}`, `de-${l.n}-plus`, () => put({ op: 'sets', lift: l.n, sets: l.sets + 1 }), l.sets >= MAX_SETS)}
+                  {btn('add', `One set more, ${l.n}`, `de-${l.n}-plus`, () => put({ op: 'sets', lift: l.n, sets: l.sets + 1 }, { lift: l.n, was: `${l.sets}×${l.reps}`, now: `${l.sets + 1}×${l.reps}` }), l.sets >= MAX_SETS)}
                   {slot === 'main' ? null : btn('swap-horizontal', `Swap ${l.n}`, `de-${l.n}-swap`, () => setSwap(l))}
                   {slot === 'acc' ? btn('close', `Remove ${l.n}`, `de-${l.n}-remove`, () => put({ op: 'remove', lift: l.n })) : null}
                 </View>
@@ -124,11 +133,53 @@ export function DayEdit({ coach, store, week, dayK, Page, onBack, onStart }) {
           title="Add accessory"
           onClose={() => setAdding(false)}
           onPick={(n) => {
-            put({ op: 'add', n });
             setAdding(false);
+            put({ op: 'add', n }, { lift: n, was: null, now: `${NEW_ACC.sets}×${NEW_ACC.reps}` });
+          }}
+        />
+      ) : null}
+      {warn ? (
+        <TaperSheet
+          w={warn}
+          onKeep={() => setWarn(null)}
+          onAdd={() => {
+            okd.current = true;
+            save(warn.more);
+            setWarn(null);
           }}
         />
       ) : null}
     </Page>
+  );
+}
+
+// "This is taper week" (25, render bento-home/bento-warn.png).
+function TaperSheet({ w, onKeep, onAdd }) {
+  const t = useTheme();
+  const c = t.colors;
+  const insets = useSafeAreaInsets();
+  return (
+    <Modal visible transparent animationType="slide" onRequestClose={onKeep} statusBarTranslucent>
+      <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.6)' }} onPress={onKeep} accessibilityLabel="Close" testID="taper-dim" />
+      <View testID="taper-sheet" style={{ backgroundColor: c.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: t.layout.edge, paddingTop: 12, paddingBottom: insets.bottom + 24 }}>
+        <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: c.border, alignSelf: 'center' }} />
+        <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: c.surfaceAlt, alignItems: 'center', justifyContent: 'center', marginTop: 24 }}>
+          <Ionicons name="alert" size={24} color={c.text} />
+        </View>
+        <Text variant="title" accessibilityRole="header" style={{ marginTop: 16 }}>This is taper week</Text>
+        <Text variant="body" style={{ color: c.textSoft, marginTop: 8 }}>Adding sets now can leave you tired on meet day. Taper is light on purpose so you show up fresh.</Text>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, borderRadius: 16, padding: 16, backgroundColor: c.surfaceAlt, marginTop: 16 }}>
+          <Cap style={{ flex: 1 }}>{`Your change · ${w.lift}`}</Cap>
+          <Text variant="bodyStrong" testID="taper-change">
+            {w.was ? `${w.was} → ` : 'Adds '}
+            <Text variant="bodyStrong" style={{ color: c.drop }}>{w.now}</Text>
+          </Text>
+        </View>
+        <GoButton label="Keep it light" icon={null} size="lg" onPress={onKeep} testID="taper-keep" style={{ marginTop: 24 }} />
+        <Pressable onPress={onAdd} accessibilityRole="button" testID="taper-add" style={{ minHeight: 56, marginTop: 8, borderRadius: 999, backgroundColor: c.surfaceAlt, alignItems: 'center', justifyContent: 'center' }}>
+          <Text variant="bodyStrong">Add anyway</Text>
+        </Pressable>
+      </View>
+    </Modal>
   );
 }

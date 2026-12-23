@@ -104,6 +104,11 @@ export function painLift(pains, x) {
   if (!hit) return x;
   const lab = spotName(hit.key).toLowerCase();
   const main = !!x.base && x.base === x.n;
+  // A sore lift skips its top single.
+  if (x.top) {
+    const { top, ...rest } = x;
+    x = rest;
+  }
   if (hit.n >= 4) return { ...x, skip: true, pain: `Skipped: it loads your ${lab} (${hit.n} of 5).` };
   if (hit.n === 3) {
     if (main) {

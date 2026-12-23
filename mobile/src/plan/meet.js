@@ -27,6 +27,8 @@ const PRESC = {
   last: { heavy: () => [2, '1', 92.5], light: () => [3, '4', 70], var: () => [3, '4', 65] },
   test: { heavy: () => [1, '1', 100], light: () => [2, '4', 65], var: () => null },
   taper: { heavy: () => [1, '1', 85], light: () => [2, '4', 60], var: () => null },
+  // The first of 2 taper weeks (Advanced, wireframe 27): lighter, a little more work than meet week.
+  taper1: { heavy: () => [2, '2', 80], light: () => [2, '4', 65], var: () => null },
 };
 // The week after a meet (wireframe 29): 3 easy sessions, comp lifts around 60 %, nothing hard.
 // Its days have their own keys, so they never mix with the plan's normal days.
@@ -94,6 +96,7 @@ function forLift(lift, kind, role, p) {
   if (lift === 'dl') {
     if (kind === 'taper') return PRESC.taper.light();
     if (kind === 'last') return [2, '1', 90];
+    if (kind === 'taper1') return [2, '2', 77.5];
     if (kind === 'str' || kind === 'peak') return [sets, reps, pct - 2.5];
   }
   if (lift === 'bench') {
@@ -103,7 +106,11 @@ function forLift(lift, kind, role, p) {
   return p;
 }
 
-function dayLifts(tpl, kind, wi, { comp, len, deload }) {
+// Top single at RPE 8 (Advanced): on the heavy lift of Volume and Strength weeks, before the
+// day's sets. Not in deloads; Peak has its own singles.
+export const TOP_RPE = 8;
+
+function dayLifts(tpl, kind, wi, { comp, len, deload, top }) {
   const out = [];
   for (const [lift, role] of tpl[3]) {
     const p = forLift(lift, kind, role, PRESC[kind][role](wi));
@@ -116,9 +123,10 @@ function dayLifts(tpl, kind, wi, { comp, len, deload }) {
     const base = COMP[lift];
     const e = { n: role === 'var' ? variation(lift, kind, comp) : base, slot: role === 'var' ? 'second' : 'main', sets, reps, pct, base };
     if (role === 'heavy' && NOTE[kind]) e.note = NOTE[kind];
+    if (top && role === 'heavy' && !deload && (kind === 'vol' || kind === 'str')) e.top = TOP_RPE;
     out.push(e);
   }
-  const taper = kind === 'taper' || kind === 'test';
+  const taper = kind === 'taper' || kind === 'taper1' || kind === 'test';
   const n = taper ? 1 : accCount(len);
   for (const a of ACC[tpl[4]].slice(0, n)) out.push({ n: a, slot: 'acc', sets: taper || deload ? 2 : 3, reps: '8–12', rpe: 7 });
   return out;
@@ -129,7 +137,7 @@ function makeWeek(n, ws, kind, wi, opts, { deload = false, until = null, off = f
     .map((t) => ({ k: t[0], date: addDays(ws, t[2]), lifts: dayLifts(t, kind, wi, { ...opts, deload }) }))
     .filter((d) => !until || d.date < until)
     .sort((a, b) => (a.date < b.date ? -1 : 1));
-  const phaseKind = kind === 'last' ? 'peak' : kind;
+  const phaseKind = kind === 'last' ? 'peak' : kind === 'taper1' ? 'taper' : kind;
   return { n, start: ws, phase: off ? 'off' : PHASE[phaseKind], block: BLOCK_NAMES[phaseKind], ...(deload ? { deload: true } : {}), days };
 }
 
@@ -157,14 +165,30 @@ export function meetKinds(R, split = true) {
   return ks;
 }
 
-const optsOf = (o) => ({ daysPerWeek: o.daysPerWeek, comp: o.comp || DEFAULT_COMP, len: o.len || 75 });
+// Your own block lengths (Advanced): seq = { list: [{ k, n, off? }], skip }, the blocks from the
+// week you changed them through the meet. skip = weeks of the first one already done, so it
+// carries on where it was. Counted back from the meet, so later changes keep them.
+export function seqKinds(seq, R) {
+  const ks = [];
+  seq.list.filter((b) => b.n > 0).forEach(({ k, n, off }, j) => {
+    const skip = j ? 0 : seq.skip || 0;
+    for (let i = 0; i < n; i++) {
+      const last = i === n - 1;
+      const kind = k === 'peak' && last ? 'last' : k === 'taper' && !last ? 'taper1' : k;
+      ks.push({ k: kind, wi: skip + i, deload: k !== 'peak' && k !== 'taper' && skip + n >= 4 && last, ...(off ? { off: true } : {}) });
+    }
+  });
+  return ks.length >= R ? ks.slice(ks.length - R) : null;
+}
+
+const optsOf = (o) => ({ daysPerWeek: o.daysPerWeek, comp: o.comp || DEFAULT_COMP, len: o.len || 75, ...(o.top ? { top: true } : {}) });
 
 export function buildMeetPlan(o, { from = 0, keep = [] } = {}) {
   const { start, meet } = o;
   const opts = optsOf(o);
   const N = weeksOut(start, meet);
   const m0 = mondayOf(start);
-  const kinds = meetKinds(N - from, o.split !== false);
+  const kinds = (o.seq && seqKinds(o.seq, N - from)) || meetKinds(N - from, o.split !== false);
   const weeks = [];
   for (let i = 0; i < N; i++) {
     if (i < from && keep[i]) {
@@ -184,6 +208,8 @@ export const OFF_BLOCKS = [
   ['str', 4],
   ['test', 3],
 ];
+// The same blocks with your own lengths (Advanced): lens = { hyp, str, test }.
+export const offBlocks = (lens) => OFF_BLOCKS.map(([k, n]) => [k, (lens && lens[k]) || n]);
 // End block early (wireframes 36 → 14): o.next = { k, at } starts the blocks over from block k
 // at plan week index at; the weeks before it stay as they were.
 export function buildBlockPlan(o, { from = 0, keep = [] } = {}) {
@@ -192,10 +218,11 @@ export function buildBlockPlan(o, { from = 0, keep = [] } = {}) {
   const weeks = [];
   if (o.rec) weeks.push(...recWeeks(m0, o.rec));
   const nx = o.next && OFF_BLOCKS.some(([k]) => k === o.next.k) ? o.next : null;
-  let order = OFF_BLOCKS;
+  const blocks = offBlocks(o.lens);
+  let order = blocks;
   if (nx) {
     const i = OFF_BLOCKS.findIndex(([k]) => k === nx.k);
-    order = [...OFF_BLOCKS.slice(i), ...OFF_BLOCKS.slice(0, i)];
+    order = [...blocks.slice(i), ...blocks.slice(0, i)];
     weeks.length = 0;
     const base = buildBlockPlan({ ...o, next: null }, { from, keep }).weeks;
     for (let i2 = 0; i2 < nx.at; i2++) weeks.push(i2 < from && keep[i2] ? copy(keep[i2]) : base[i2]);
@@ -207,7 +234,7 @@ export function buildBlockPlan(o, { from = 0, keep = [] } = {}) {
         continue;
       }
       const kind = k === 'test' ? (wi === n - 1 ? 'test' : 'peak') : k;
-      const w = makeWeek(weeks.length + 1, addDays(m0, 7 * weeks.length), kind, wi, opts, { deload: k !== 'test' && wi === n - 1 });
+      const w = makeWeek(weeks.length + 1, addDays(m0, 7 * weeks.length), kind, wi, opts, { deload: k !== 'test' && n >= 3 && wi === n - 1 });
       weeks.push({ ...w, phase: 'off', block: BLOCK_NAMES[k] });
     }
   }
@@ -276,6 +303,7 @@ function toEx(l) {
   if (l.pct) Object.assign(e, { tgt: 'pct', pct: l.pct, base: l.base });
   else if (l.rpe) Object.assign(e, { tgt: 'rpe', rpe: l.rpe });
   if (l.note) e.note = l.note;
+  if (l.top) e.top = l.top;
   return e;
 }
 

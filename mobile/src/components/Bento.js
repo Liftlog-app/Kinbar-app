@@ -42,11 +42,11 @@ export function fmtDelta(d, unit = '') {
 
 // A number with a small unit after it and an optional coloured change.
 // size: big (40) | number (28) | stat (20).
-export function Num({ value, unit, delta, deltaText, size = 'big', style, testID }) {
+export function Num({ value, unit, tone, delta, deltaText, size = 'big', style, testID }) {
   const t = useTheme();
   return (
     <View style={[{ flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap' }, style]}>
-      <Text variant={size} testID={testID}>{value}</Text>
+      <Text variant={size} testID={testID} style={tone ? { color: tone } : null}>{value}</Text>
       {unit ? <Text variant="unit" style={{ color: t.colors.textMuted, marginLeft: 4 }}>{unit}</Text> : null}
       {delta != null || deltaText ? (
         <Text variant="unit" style={{ color: deltaColor(t, delta), marginLeft: 8 }}>{deltaText || fmtDelta(delta)}</Text>

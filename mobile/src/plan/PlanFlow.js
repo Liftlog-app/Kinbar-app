@@ -10,6 +10,7 @@ import { COMP_CHOICES, DOW, LENGTHS, fmtDay, nextMeet, setMeetDay, setupPatch, s
 import { DEFAULT_COMP } from './meet';
 import { weeksOut } from './rules';
 import { PlanScreen } from './PlanScreen';
+import { Advanced } from './Advanced';
 import { DayEdit } from './DayEdit';
 import { blockNow, changePatch, defaultMeet, movePreview, nextBlockModel, switchModel } from './settings';
 import { bentoModel } from '../home/bento';
@@ -36,7 +37,8 @@ export function PlanFlow({ coach, store, today, start, onBack, onDay }) {
 
   let body;
   if (own) body = <View style={{ flex: 1 }} />;
-  else if (page === 'settings') body = <PlanSettings coach={coach} today={today} onBack={() => setPage('plan')} onMove={() => setPage('move')} onEnd={() => setPage('next')} onChange={(ch) => put(changePatch(coach, ch, today))} />;
+  else if (page === 'settings') body = <PlanSettings coach={coach} today={today} onBack={() => setPage('plan')} onMove={() => setPage('move')} onEnd={() => setPage('next')} onAdvanced={() => setPage('advanced')} onChange={(ch) => put(changePatch(coach, ch, today))} />;
+  else if (page === 'advanced') body = <Advanced coach={coach} today={today} Page={Page} onBack={() => setPage('settings')} onChange={(ch) => put(changePatch(coach, ch, today))} onProfile={put} />;
   else if (page === 'next') {
     body = (
       <NextBlock
@@ -168,7 +170,7 @@ const LIFT_ROWS = [['Squat', 'squat'], ['Bench', 'bench'], ['Deadlift', 'dl']];
 
 // Plan settings (26 meet / 36 off-season): days, session length, comp style, meet date.
 // Taps apply at once; the weeks left reshape, done weeks stay.
-function PlanSettings({ coach, today, onBack, onMove, onEnd, onChange }) {
+function PlanSettings({ coach, today, onBack, onMove, onEnd, onAdvanced, onChange }) {
   const t = useTheme();
   const c = t.colors;
   const pr = coach.__data().profile || {};
@@ -210,6 +212,12 @@ function PlanSettings({ coach, today, onBack, onMove, onEnd, onChange }) {
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
           <Text variant="body">{meet ? 'Meet date' : 'Add a meet'}</Text>
           <Text variant="caption" tone="muted" testID="ps-meet-value">{meet ? `${fmtDay(s.meet)} · Move ›` : 'Peak for a date ›'}</Text>
+        </View>
+      </Card>
+      <Card onPress={onAdvanced} testID="ps-advanced" accessibilityLabel="Advanced: blocks and targets">
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+          <Text variant="body">Advanced</Text>
+          <Text variant="caption" tone="muted">Blocks, targets ›</Text>
         </View>
       </Card>
       {meet ? null : <EndRow spec={s} today={today} onPress={onEnd} />}

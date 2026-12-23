@@ -12,6 +12,11 @@ export const BACK = 0.95;
 
 export function trimLift(x, drop = DROP) {
   if (x.skip || x.extra) return x;
+  // PRD: a lighter day drops the top single first.
+  if (x.top) {
+    const { top, ...rest } = x;
+    return trimLift(rest, drop);
+  }
   if (!x.pct) return x.sets > 1 ? { ...x, sets: x.sets - 1 } : x;
   const pct = half(x.pct * drop);
   const single = String(x.reps) === '1';
@@ -29,10 +34,10 @@ export function roughLines(plan, weightOf, unit) {
       acc.push(x.n);
       continue;
     }
-    const a = weightOf(x);
+    const a = weightOf({ ...x, top: undefined });
     const b = weightOf(y);
     const w = a && b ? (a === b ? `${a} ${unit}, already light` : `${a} → ${b} ${unit}`) : 'about 4% lighter';
-    out.push(`${x.n}: ${w}${y.sets < x.sets ? ', one heavy single off' : ''}`);
+    out.push(`${x.n}: ${w}${x.top ? ', no top single' : y.sets < x.sets ? ', one heavy single off' : ''}`);
   }
   if (acc.length) out.push(`One set less: ${acc.join(', ')}`);
   return out;

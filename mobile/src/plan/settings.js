@@ -2,12 +2,12 @@
 // (renders bento-home/new-layouts.png: plansettings, rebuild). Every change rebuilds the weeks
 // left from this week on; weeks before it stay as they were (rules.doneWeeksKept). The coach's
 // week count (program.w0) is kept, so you stay in the same plan week.
-import { BLOCK_NAMES, OFF_BLOCKS, blockRuns, toProgram } from './meet';
+import { BLOCK_NAMES, OFF_BLOCKS, blockRuns, offBlocks, toProgram } from './meet';
 import { addDays, mondayOf, weeksOut } from './rules';
 import { buildSpec, planOf } from './view';
 import { pausedPlans, plansModel } from '../program/plans';
 
-const RECIPE = ['kind', 'start', 'meet', 'daysPerWeek', 'comp', 'len', 'next', 'edits', 'rec', 'after', 'split', 'gaps'];
+const RECIPE = ['kind', 'start', 'meet', 'daysPerWeek', 'comp', 'len', 'next', 'edits', 'rec', 'after', 'split', 'gaps', 'top', 'seq', 'lens'];
 const recipe = (s) => Object.fromEntries(RECIPE.filter((k) => s[k] != null).map((k) => [k, s[k]]));
 
 // The plan week index changes take effect from (this week), or -1 once the plan has run out
@@ -26,13 +26,81 @@ export function changedSpec(spec, change, today) {
   if (base.kind !== 'meet') delete base.meet;
   if (change.next) base.next = { k: change.next, at: Math.max(0, from) };
   else if (base.kind === 'meet' || from < 0) delete base.next;
-  if (change.meet) base.split = true;
+  // A new meet date goes back to Kinbar's own block lengths.
+  if (change.meet) {
+    base.split = true;
+    delete base.seq;
+    delete base.lens;
+  }
+  // Turning the top single on or off keeps the blocks as they are.
+  if ('top' in change) {
+    if (!change.top) delete base.top;
+    if (base.kind === 'meet' && from > 0 && !base.seq) base.seq = seqLeft(spec, from);
+  }
+  // Off-season lengths: this block carries on from where it started, then the rest follow.
+  if (change.lens && from >= 0) {
+    const plan = buildSpec(spec);
+    const now = blockNow(spec, today);
+    if (now.k) base.next = { k: now.k, at: Math.min(from, plan.weeks.length - 1) - (now.week - 1) };
+  }
   if (from < 0) for (const f of ['rec', 'gaps']) delete base[f];
   // Day edits belong to a week and a day: a new week pattern or a fresh start clears them.
   if (from < 0 || (change.daysPerWeek && change.daysPerWeek !== spec.daysPerWeek)) delete base.edits;
   if (from < 0) return { ...base, start: today };
   if (from === 0) return base;
   return { ...base, prev: spec, from };
+}
+
+const KIND = { Hypertrophy: 'hyp', Volume: 'vol', Strength: 'str', Peak: 'peak', Taper: 'taper' };
+// The meet plan's blocks from week index `from` on, as seqKinds reads them.
+export function seqLeft(spec, from) {
+  const weeks = buildSpec(spec).weeks;
+  const same = (a, b) => a.block === b.block && (a.phase === 'off') === (b.phase === 'off');
+  const list = [];
+  for (let i = from; i < weeks.length; i++) {
+    const last = list[list.length - 1];
+    if (last && i > from && same(weeks[i], weeks[i - 1])) last.n++;
+    else list.push({ k: KIND[weeks[i].block], n: 1, ...(weeks[i].phase === 'off' ? { off: true } : {}) });
+  }
+  let skip = 0;
+  while (from - skip > 0 && same(weeks[from - skip - 1], weeks[from])) skip++;
+  return { list, skip };
+}
+
+// Advanced → Block lengths (27). Meet: the blocks left through the meet, which must add up to
+// the weeks left. Off-season: the three blocks; the cycle is as long as you make it.
+//   rows [{ k, name, n, min, max }], total (null = any), first: weeks before them (off-season)
+export function lengthsModel(spec, today) {
+  const from = Math.max(0, changeFrom(spec, today));
+  if (spec.kind !== 'meet') {
+    const now = changeFrom(spec, today) < 0 ? {} : blockNow(spec, today);
+    return {
+      total: null,
+      rows: offBlocks(spec.lens).map(([k, n]) => ({ k, name: BLOCK_NAMES[k], n, min: k === now.k ? Math.min(n, now.week) : k === 'test' ? 2 : 1, max: k === 'test' ? 4 : 8 })),
+    };
+  }
+  const left = seqLeft(spec, from);
+  const prep = left.list.filter((b) => !b.off);
+  const total = prep.reduce((a, b) => a + b.n, 0);
+  if (total < 2) return { total, rows: [] };
+  const n = Object.fromEntries(prep.map((b) => [b.k, b.n]));
+  const ORDER = ['vol', 'str', 'peak', 'taper'];
+  // Blocks already behind you can't come back; a short plan stays Peak + Taper only.
+  const fresh = left.list[0].off || (!left.skip && from === 0);
+  const lo = fresh && total >= 6 ? 0 : ORDER.indexOf(prep[0].k);
+  const running = !fresh && prep[0].k;
+  return {
+    total,
+    rows: ORDER.slice(lo).map((k) => ({ k, name: BLOCK_NAMES[k], n: n[k] || 0, min: k === 'peak' || k === 'taper' || k === running ? 1 : 0, max: k === 'taper' ? 2 : k === 'peak' ? 5 : 10 })),
+  };
+}
+
+// The change for new lengths { k: weeks }.
+export function lengthsChange(spec, n, today) {
+  if (spec.kind !== 'meet') return { lens: { ...n } };
+  const left = seqLeft(spec, Math.max(0, changeFrom(spec, today)));
+  const off = left.list.filter((b) => b.off);
+  return { seq: { list: [...off, ...['vol', 'str', 'peak', 'taper'].filter((k) => n[k] > 0).map((k) => ({ k, n: n[k] }))], skip: left.skip } };
 }
 
 // The profile patch for a change: the new recipe and the rebuilt program, same plan week.
@@ -137,7 +205,7 @@ export function nextBlockModel(spec, today, totalUp, ended) {
     now,
     line: `${ended ? `${ended} is done.` : `Ends at week ${now.week} of ${now.of}.`}${totalUp ? ` Total up ${totalUp > 0 ? '+' : ''}${totalUp} so far.` : ''}`,
     suggested,
-    options: OFF_BLOCKS.map(([k, n]) => ({ k, name: BLOCK_NAMES[k], weeks: n, line: BLOCK_LINES[k] })),
+    options: offBlocks(spec.lens).map(([k, n]) => ({ k, name: BLOCK_NAMES[k], weeks: n, line: BLOCK_LINES[k] })),
   };
 }
 

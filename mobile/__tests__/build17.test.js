@@ -121,7 +121,7 @@ describe('imported workouts', () => {
     expect(coachAt(started(), { ...old, ...mine }).plateau('Squat', TODAY)).toBe(5);
   });
   test('sets logged here do move the Home max and its change', () => {
-    const c = coachAt({ ...started(), maxAt: '2026-11-20' }, { s: { date: TODAY, s: 'A', ex: { Squat: [{ w: 200, r: 3, e: 8 }] } } });
+    const c = coachAt({ ...started(), maxSrc: 'tested', maxAt: '2026-11-20' }, { s: { date: TODAY, s: 'A', ex: { Squat: [{ w: 200, r: 3, e: 8 }] } } });
     const b = bentoModel(c);
     expect(b.maxes[0]).toMatchObject({ max: 205, delta: 5 });
     expect(b.totalDelta).toBe(5);

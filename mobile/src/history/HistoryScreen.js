@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import Svg, { Circle, Polyline } from 'react-native-svg';
 import { useTheme } from '../theme';
-import { Text, TopMist, Sheet, ToastIsland } from '../components';
+import { Cap, Card, Segmented, Sheet, Text, ToastIsland } from '../components';
 import { useData, useStore } from '../data';
 import { createCoach } from '../coach';
 import { tap } from '../device/haptics';
@@ -14,11 +14,10 @@ import { useToast } from '../workout/LiftOrder';
 import { openWorkoutDay, openFocus } from '../workout/nav';
 import { monthModel, prEvents, recordsModel, searchModel, shiftMonth, startMonth, workoutModel } from './logic';
 
-// History (rebuild step S13), as the render Nheil OKd on 2026-12-07: chalk mist, a big
-// light title, the month with its three numbers, a calendar where trained days are solid
-// chalk circles (no plate colours) and today a ring, then the month's workouts as a big
-// date + name + one quiet line. Tap a workout for its sets; the trophy opens Records, the
-// glass opens Search. No cards and no lines. Delete has Undo instead of a confirm.
+// History (S13) in the bento look (Nheil 2026-12-23, render bento-home/bento-history.png):
+// month pill, three number cards, the calendar in a card (trained days are solid chalk
+// circles, today a lime ring), then the month's workouts in one card. Records, a workout and
+// Search use the same cards. Delete has Undo instead of a confirm.
 
 // Gains green / drops red (Nheil, 2026-12-04); darker in light mode so they stay legible.
 export function upDown(t) {
@@ -28,7 +27,6 @@ export function upDown(t) {
 
 function IconBtn({ name, label, onPress, testID }) {
   const t = useTheme();
-  const dark = t.mode === 'dark';
   return (
     <Pressable
       onPress={() => {
@@ -39,25 +37,30 @@ function IconBtn({ name, label, onPress, testID }) {
       accessibilityLabel={label}
       testID={testID}
       hitSlop={4}
-      style={({ pressed }) => ({
-        width: 44,
-        height: 44,
-        borderRadius: 22,
-        alignItems: 'center',
-        justifyContent: 'center',
-        borderWidth: 1,
-        borderColor: dark ? 'rgba(255,255,255,0.10)' : 'rgba(0,0,0,0.08)',
-        backgroundColor: dark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.04)',
-        opacity: pressed ? 0.6 : 1,
-      })}
+      style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: t.colors.surfaceAlt, opacity: pressed ? 0.6 : 1 })}
     >
-      <Ionicons name={name} size={19} color={t.colors.text} />
+      <Ionicons name={name} size={18} color={t.colors.text} />
+    </Pressable>
+  );
+}
+
+function LinkBtn({ label, onPress, testID }) {
+  return (
+    <Pressable
+      onPress={() => {
+        tap();
+        onPress();
+      }}
+      accessibilityRole="button"
+      testID={testID}
+      style={({ pressed }) => ({ minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'flex-end', opacity: pressed ? 0.6 : 1 })}
+    >
+      <Text variant="body">{label}</Text>
     </Pressable>
   );
 }
 
 function TopRow({ label, onBack, testID, children }) {
-  const t = useTheme();
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 }}>
       <Pressable
@@ -65,27 +68,26 @@ function TopRow({ label, onBack, testID, children }) {
         accessibilityRole="button"
         accessibilityLabel={`Back to ${label}`}
         testID={testID}
-        hitSlop={6}
-        style={({ pressed }) => ({ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6, paddingRight: 12, opacity: pressed ? 0.6 : 1 })}
+        hitSlop={8}
+        style={({ pressed }) => ({ minHeight: 44, justifyContent: 'center', paddingRight: 12, opacity: pressed ? 0.6 : 1 })}
       >
-        <Ionicons name="chevron-back" size={20} color={t.colors.textMuted} />
-        <Text variant="eyebrow" tone="muted">{label}</Text>
+        <Text variant="body" tone="muted">{`‹ ${label}`}</Text>
       </Pressable>
-      <View style={{ flexDirection: 'row', gap: 10 }}>{children}</View>
+      <View style={{ flexDirection: 'row', gap: 16 }}>{children}</View>
     </View>
   );
 }
 
-function Stat({ v, u, k, color, testID }) {
-  const t = useTheme();
+// One number card: label above, number under it, small unit.
+function StatCard({ v, u, k, color, testID }) {
   return (
-    <View testID={testID}>
-      <Text variant="big" style={color ? { color } : null}>
+    <Card style={{ flex: 1, padding: 12 }} testID={testID}>
+      <Cap>{k}</Cap>
+      <Text variant="number" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} style={{ marginTop: 4, ...(color ? { color } : null) }}>
         {v}
-        {u ? <Text variant="figure" tone="muted">{` ${u}`}</Text> : null}
+        {u ? <Text variant="unit" tone="muted">{` ${u}`}</Text> : null}
       </Text>
-      <Text variant="eyebrow" tone="muted" style={{ fontSize: 12, marginTop: 2 }}>{k}</Text>
-    </View>
+    </Card>
   );
 }
 
@@ -108,7 +110,7 @@ function Spark({ pts, color, w = 140, h = 28 }) {
 function SetText({ w, r, color, testID }) {
   const t = useTheme();
   return (
-    <Text variant="figure" testID={testID} style={color ? { color } : null}>
+    <Text variant="bodyStrong" testID={testID} style={color ? { color } : null}>
       {w}
       <Text variant="caption" style={{ color: color || t.colors.textMuted }}>{' × '}</Text>
       {r}
@@ -119,7 +121,7 @@ function SetText({ w, r, color, testID }) {
 function Calendar({ mm, onDay }) {
   const t = useTheme();
   return (
-    <View style={{ marginTop: 24 }} accessibilityLabel={`${mm.name} ${mm.year} calendar`}>
+    <Card accessibilityLabel={`${mm.name} ${mm.year} calendar`}>
       <View style={{ flexDirection: 'row' }}>
         {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((x, i) => (
           <Text key={i} variant="eyebrow" tone="muted" style={{ width: `${100 / 7}%`, textAlign: 'center', opacity: 0.6, fontSize: 12 }} accessible={false}>
@@ -152,8 +154,8 @@ function Calendar({ mm, onDay }) {
                   alignItems: 'center',
                   justifyContent: 'center',
                   backgroundColor: has ? t.colors.text : 'transparent',
-                  borderWidth: c.today && !has ? 1.3 : 0,
-                  borderColor: t.colors.text,
+                  borderWidth: c.today ? 2 : 0,
+                  borderColor: t.colors.accent,
                   opacity: has && c.live ? 0.55 : 1,
                 }}
               >
@@ -168,54 +170,56 @@ function Calendar({ mm, onDay }) {
           );
         })}
       </View>
-    </View>
+    </Card>
   );
 }
+
+// Rows in a card with a hairline between them.
+const rowLine = (t, i) => ({ borderTopWidth: i ? 1 : 0, borderColor: t.colors.border });
 
 function MonthView({ mm, unit, onMonth, onOpen }) {
   const t = useTheme();
   const c = upDown(t);
+  const arrow = (k, icon, label, on) => (
+    <Pressable
+      disabled={!on}
+      onPress={() => {
+        tap();
+        onMonth(k);
+      }}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: !on }}
+      testID={k < 0 ? 'hist-prev' : 'hist-next'}
+      style={{ width: 40, height: 44, alignItems: 'center', justifyContent: 'center', opacity: on ? 1 : 0.3 }}
+    >
+      <Ionicons name={icon} size={16} color={t.colors.textSoft} />
+    </Pressable>
+  );
   return (
     <>
-      <Text variant="hero" style={{ fontSize: 28, lineHeight: 32, marginTop: 14 }}>History</Text>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 24 }}>
-        <Text variant="name" testID="hist-month">
-          {mm.name} <Text variant="name" tone="muted" style={{ opacity: 0.6 }}>{mm.year}</Text>
-        </Text>
-        <View style={{ flexDirection: 'row' }}>
-          {[
-            [-1, 'chevron-back', 'Previous month', mm.canPrev],
-            [1, 'chevron-forward', 'Next month', mm.canNext],
-          ].map(([k, icon, label, on]) => (
-            <Pressable
-              key={k}
-              disabled={!on}
-              onPress={() => {
-                tap();
-                onMonth(k);
-              }}
-              accessibilityRole="button"
-              accessibilityLabel={label}
-              accessibilityState={{ disabled: !on }}
-              testID={k < 0 ? 'hist-prev' : 'hist-next'}
-              style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center', opacity: on ? 1 : 0.25 }}
-            >
-              <Ionicons name={icon} size={18} color={t.colors.textMuted} />
-            </Pressable>
-          ))}
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <Text variant="title" accessibilityRole="header">History</Text>
+        <View style={{ flexDirection: 'row', alignItems: 'center', borderRadius: 999, backgroundColor: t.colors.surfaceAlt }}>
+          {arrow(-1, 'chevron-back', 'Previous month', mm.canPrev)}
+          <Text variant="caption" testID="hist-month" accessibilityLabel={`${mm.name} ${mm.year}`}>{`${mm.name.slice(0, 3)} ${mm.year}`}</Text>
+          {arrow(1, 'chevron-forward', 'Next month', mm.canNext)}
         </View>
       </View>
-      <View style={{ flexDirection: 'row', gap: 32, marginTop: 14 }}>
-        <Stat v={String(mm.count)} k={mm.count === 1 ? 'Workout' : 'Workouts'} testID="hist-count" />
-        <Stat v={mm.volShort} u={unit} k="Lifted" testID="hist-vol" />
-        {mm.change != null ? (
-          <Stat v={`${mm.change > 0 ? '+' : mm.change < 0 ? '−' : ''}${Math.abs(mm.change)}%`} k={mm.changeLabel} color={mm.change > 0 ? c.up : mm.change < 0 ? c.down : null} testID="hist-change" />
-        ) : null}
+      <View style={{ flexDirection: 'row', gap: t.layout.between }}>
+        <StatCard v={String(mm.count)} k="Sessions" testID="hist-count" />
+        <StatCard v={mm.volShort} u={unit} k="Volume" testID="hist-vol" />
+        <StatCard
+          v={mm.change != null ? `${mm.change > 0 ? '+' : mm.change < 0 ? '−' : ''}${Math.abs(mm.change)}%` : '—'}
+          k={mm.changeLabel.slice(0, 6)}
+          color={mm.change > 0 ? c.up : mm.change < 0 ? c.down : t.colors.textMuted}
+          testID="hist-change"
+        />
       </View>
       <Calendar mm={mm} onDay={(cell) => onOpen(cell.ids[0])} />
-      <View style={{ marginTop: 30, gap: 26 }}>
+      <Card style={{ paddingVertical: 4 }}>
         {mm.rows.length ? (
-          mm.rows.map((r) => (
+          mm.rows.map((r, i) => (
             <Pressable
               key={r.id}
               onPress={() => {
@@ -223,27 +227,26 @@ function MonthView({ mm, unit, onMonth, onOpen }) {
                 onOpen(r.id);
               }}
               accessibilityRole="button"
-              accessibilityLabel={`${r.name}, ${r.wd} ${Number(r.day)}, ${r.meta}${r.prs ? ', ' + r.prs : ''}`}
+              accessibilityLabel={`${r.name}, ${r.wd} ${Number(r.day)}, ${r.meta}${r.pr ? ', ' + r.pr : ''}`}
               testID={`hw-${r.id}`}
-              style={({ pressed }) => ({ flexDirection: 'row', gap: 20, minHeight: 44, opacity: pressed ? 0.6 : 1 })}
+              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 16, paddingVertical: 12, opacity: pressed ? 0.6 : 1, ...rowLine(t, i) })}
             >
-              <View style={{ width: 42 }}>
-                <Text variant="big" style={{ lineHeight: 34 }}>{r.day}</Text>
-                <Text variant="eyebrow" tone="muted" style={{ fontSize: 12 }}>{r.wd}</Text>
+              <View style={{ width: 40 }}>
+                <Text variant="number">{String(Number(r.day))}</Text>
+                <Cap>{r.wd}</Cap>
               </View>
               <View style={{ flex: 1 }}>
-                <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 10 }}>
-                  <Text variant="name" style={{ fontSize: 20, lineHeight: 24 }}>{r.name}</Text>
-                  {r.prs ? <Text variant="eyebrow" style={{ color: c.up, fontSize: 12 }}>{r.prs}</Text> : null}
-                </View>
+                <Text variant="bodyStrong">{r.name}</Text>
                 <Text variant="caption" tone="muted" style={{ marginTop: 4 }}>{r.meta}</Text>
+                {r.pr ? <Text variant="unit" style={{ color: c.up, marginTop: 4 }} testID={`hw-pr-${r.id}`}>{`▲ ${r.pr}`}</Text> : null}
               </View>
+              <Ionicons name="chevron-forward" size={16} color={t.colors.textMuted} />
             </Pressable>
           ))
         ) : (
-          <Text tone="muted" testID="hist-empty">{mm.canPrev || mm.canNext ? 'No workouts this month.' : 'No workouts yet. Finish one and it lands here.'}</Text>
+          <Text tone="muted" style={{ paddingVertical: 12 }} testID="hist-empty">{mm.canPrev || mm.canNext ? 'No workouts this month.' : 'No workouts yet. Finish one and it lands here.'}</Text>
         )}
-      </View>
+      </Card>
     </>
   );
 }
@@ -253,34 +256,38 @@ function WorkoutView({ w }) {
   const c = upDown(t);
   return (
     <>
-      <Text variant="eyebrow" tone="muted" style={{ marginTop: 22 }}>{w.eyebrow}</Text>
-      <Text variant="hero" style={{ fontSize: 28, lineHeight: 32, marginTop: 8 }}>{w.name}</Text>
-      <View style={{ flexDirection: 'row', gap: 32, marginTop: 20 }}>
+      <View style={{ gap: 4 }}>
+        <Cap>{w.eyebrow}</Cap>
+        <Text variant="title" accessibilityRole="header">{w.name}</Text>
+      </View>
+      <View style={{ flexDirection: 'row', gap: t.layout.between }}>
         {w.stats.map((s) => (
-          <Stat key={s.k} v={s.v} u={s.u} k={s.k} testID={`hwd-${s.k}`} />
+          <StatCard key={s.k} v={s.v} u={s.u} k={s.k} testID={`hwd-${s.k}`} />
         ))}
       </View>
-      <View style={{ marginTop: 26, gap: 26 }}>
-        {w.lifts.map((l, i) => (
-          <View key={l.n} testID={`hwl-${l.n}`}>
-            <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 10 }}>
-              <Text variant="eyebrow" tone="muted" style={{ fontSize: 12, opacity: 0.6, width: 22 }}>{String(i + 1).padStart(2, '0')}</Text>
-              <Text variant="name" style={{ flex: 1, fontSize: 20 }}>{l.n}</Text>
-              {l.change.text ? (
-                <Text variant="caption" testID={`hwc-${l.n}`} style={{ color: l.change.dir === 'up' ? c.up : l.change.dir === 'down' ? c.down : t.colors.textMuted }}>
-                  {l.change.text}
-                </Text>
-              ) : null}
+      {w.lifts.length ? (
+        <Card style={{ paddingVertical: 4 }}>
+          {w.lifts.map((l, i) => (
+            <View key={l.n} testID={`hwl-${l.n}`} style={{ paddingVertical: 12, ...rowLine(t, i) }}>
+              <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 12 }}>
+                <Text variant="bodyStrong" style={{ flex: 1 }}>{l.n}</Text>
+                {l.change.text ? (
+                  <Text variant="caption" testID={`hwc-${l.n}`} style={{ color: l.change.dir === 'up' ? c.up : l.change.dir === 'down' ? c.down : t.colors.textMuted }}>
+                    {l.change.text}
+                  </Text>
+                ) : null}
+              </View>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 16, rowGap: 4, marginTop: 8 }}>
+                {l.sets.map((s, j) => (
+                  <SetText key={j} w={s.w} r={s.r} color={s.pr ? c.up : null} testID={s.pr ? `hws-pr-${l.n}-${j}` : undefined} />
+                ))}
+              </View>
             </View>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 20, rowGap: 4, marginTop: 6, paddingLeft: 32 }}>
-              {l.sets.map((s, j) => (
-                <SetText key={j} w={s.w} r={s.r} color={s.pr ? c.up : null} testID={s.pr ? `hws-pr-${l.n}-${j}` : undefined} />
-              ))}
-            </View>
-          </View>
-        ))}
-        {!w.lifts.length ? <Text tone="muted">No sets logged yet.</Text> : null}
-      </View>
+          ))}
+        </Card>
+      ) : (
+        <Text tone="muted">No sets logged yet.</Text>
+      )}
     </>
   );
 }
@@ -294,64 +301,40 @@ const MODES = [
 function RecordsView({ rm, mode, onMode }) {
   const t = useTheme();
   const c = upDown(t);
-  const dark = t.mode === 'dark';
   return (
     <>
-      <Text variant="hero" style={{ fontSize: 28, lineHeight: 32, marginTop: 14 }}>Records</Text>
-      <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', alignSelf: 'flex-start', marginTop: 20, padding: 3, borderRadius: 999, backgroundColor: dark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.05)' }}>
-        {MODES.map(([k, label]) => {
-          const on = k === mode;
-          return (
-            <Pressable
-              key={k}
-              onPress={() => {
-                if (on) return;
-                tap();
-                onMode(k);
-              }}
-              accessibilityRole="radio"
-              accessibilityLabel={label}
-              accessibilityState={{ checked: on }}
-              testID={`rec-mode-${k}`}
-              style={{ minHeight: 38, paddingHorizontal: 14, borderRadius: 999, justifyContent: 'center', backgroundColor: on ? (dark ? 'rgba(255,255,255,0.14)' : '#ffffff') : 'transparent' }}
-            >
-              <Text variant="caption" style={{ color: on ? t.colors.text : t.colors.textMuted }}>{label}</Text>
-            </Pressable>
-          );
-        })}
-      </View>
+      <Text variant="title" accessibilityRole="header">Records</Text>
+      <Segmented items={MODES} value={mode} onPick={onMode} testIDPrefix="rec-mode-" />
       {rm.hero ? (
-        <View style={{ marginTop: 28 }} testID="rec-hero">
-          <Text variant="eyebrow" style={{ color: rm.hero.fresh ? c.up : t.colors.textMuted }}>{rm.hero.when}</Text>
-          <Text variant="name" style={{ marginTop: 8 }}>{rm.hero.n}</Text>
-          <Text variant="big" style={{ fontSize: 40, lineHeight: 44, marginTop: 2 }}>
+        <Card testID="rec-hero">
+          <Cap tone={rm.hero.fresh ? c.up : null}>{rm.hero.when}</Cap>
+          <Text variant="heading" style={{ marginTop: 12 }}>{rm.hero.n}</Text>
+          <Text variant="big" style={{ marginTop: 4 }}>
             {rm.hero.w}
-            {rm.hero.unit ? <Text variant="big" tone="muted">{` ${rm.hero.unit}`}</Text> : null}
-            <Text variant="big" tone="muted" style={{ opacity: 0.5 }}>{'  ×  '}</Text>
+            {rm.hero.unit ? <Text variant="unit" tone="muted">{` ${rm.hero.unit}`}</Text> : null}
+            <Text variant="heading" tone="muted">{'  ×  '}</Text>
             {rm.hero.r}
           </Text>
-        </View>
+        </Card>
       ) : (
-        <Text tone="muted" style={{ marginTop: 28 }} testID="rec-empty">Your best lifts show up here once you log a workout.</Text>
+        <Text tone="muted" testID="rec-empty">Your best lifts show up here once you log a workout.</Text>
       )}
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 24, rowGap: 30, marginTop: 34 }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: t.layout.between }}>
         {rm.lifts.map((l) => {
           const col = l.change.dir === 'up' ? c.up : l.change.dir === 'down' ? c.down : t.colors.textMuted;
           return (
-            <View key={l.n} style={{ width: '46%' }} testID={`rec-${l.n}`}>
+            <Card key={l.n} style={{ width: '48.2%' }} testID={`rec-${l.n}`}>
               <Text variant="caption" tone="muted" numberOfLines={1}>{l.n}</Text>
-              <Text variant="big" style={{ fontSize: 28, lineHeight: 32, marginTop: 4 }} testID={`rec-v-${l.n}`}>
+              <Text variant="stat" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ marginTop: 4 }} testID={`rec-v-${l.n}`}>
                 {l.value}
-                {l.unit ? <Text variant="figure" tone="muted" style={{ fontSize: 16 }}>{` ${l.unit}`}</Text> : null}
-                {l.sub ? <Text variant="figure" tone="muted" style={{ fontSize: 16 }}>{` ${l.sub}`}</Text> : null}
+                {l.unit ? <Text variant="unit" tone="muted">{` ${l.unit}`}</Text> : null}
+                {l.sub ? <Text variant="unit" tone="muted">{` ${l.sub}`}</Text> : null}
               </Text>
               <View style={{ marginTop: 8 }}>
-                <Spark pts={l.pts} color={col} />
+                <Spark pts={l.pts} color={col} w={120} />
               </View>
-              {l.change.text ? (
-                <Text variant="caption" style={{ color: col, fontSize: 12, marginTop: 4 }}>{l.change.text}</Text>
-              ) : null}
-            </View>
+              {l.change.text ? <Text variant="unit" style={{ color: col, marginTop: 4 }}>{l.change.text}</Text> : null}
+            </Card>
           );
         })}
       </View>
@@ -361,7 +344,6 @@ function RecordsView({ rm, mode, onMode }) {
 
 function SearchView({ q, setQ, sm, onOpen, onCancel }) {
   const t = useTheme();
-  const dark = t.mode === 'dark';
   return (
     <>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
@@ -370,13 +352,11 @@ function SearchView({ q, setQ, sm, onOpen, onCancel }) {
             flex: 1,
             flexDirection: 'row',
             alignItems: 'center',
-            gap: 10,
+            gap: 8,
             minHeight: 48,
             borderRadius: 24,
             paddingHorizontal: 16,
-            borderWidth: 1,
-            borderColor: dark ? 'rgba(255,255,255,0.10)' : 'rgba(0,0,0,0.08)',
-            backgroundColor: dark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.04)',
+            backgroundColor: t.colors.surfaceAlt,
           }}
         >
           <Ionicons name="search-outline" size={18} color={t.colors.textMuted} />
@@ -397,49 +377,53 @@ function SearchView({ q, setQ, sm, onOpen, onCancel }) {
           <Text tone="muted">Cancel</Text>
         </Pressable>
       </View>
-      <View style={{ marginTop: 26 }}>
-        {sm.q && !sm.lifts.length ? <Text tone="muted" testID="hist-noresults">No lifts match “{q.trim()}”.</Text> : null}
-        {sm.lifts.map((l) => (
-          <Pressable
-            key={l.n}
-            onPress={() => {
-              tap();
-              setQ(l.n);
-            }}
-            accessibilityRole="button"
-            accessibilityLabel={`${l.n}, ${l.meta}`}
-            testID={`hq-lift-${l.n}`}
-            style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', minHeight: 56, marginBottom: 10, opacity: pressed ? 0.6 : 1 })}
-          >
-            <View style={{ flex: 1 }}>
-              <Text variant="name" style={{ fontSize: 20 }}>{l.n}</Text>
-              <Text variant="caption" tone="muted" style={{ marginTop: 2 }}>{l.meta}</Text>
-            </View>
-            <Ionicons name="chevron-forward" size={16} color={t.colors.textMuted} />
-          </Pressable>
-        ))}
-        {sm.hits.length ? (
-          <Text variant="eyebrow" tone="muted" style={{ marginTop: 14, marginBottom: 16, opacity: 0.6 }}>In your workouts</Text>
-        ) : null}
-        {sm.hits.map((h) => (
-          <Pressable
-            key={h.key}
-            onPress={() => {
-              tap();
-              onOpen(h.id);
-            }}
-            accessibilityRole="button"
-            accessibilityLabel={`${h.n}, ${h.eyebrow}: ${h.sets.join(', ')}`}
-            testID={`hq-hit-${h.id}`}
-            style={({ pressed }) => ({ marginBottom: 22, opacity: pressed ? 0.6 : 1 })}
-          >
-            <Text variant="eyebrow" tone="muted" style={{ fontSize: 12 }}>{h.eyebrow}</Text>
-            <Text variant="name" style={{ fontSize: 20, marginTop: 4 }}>{h.n}</Text>
-            <Text variant="figure" style={{ marginTop: 4 }}>{h.sets.join('    ')}</Text>
-          </Pressable>
-        ))}
-        {sm.more ? <Text tone="muted" testID="hist-more">+{sm.more} more. Type more of the name to narrow it down.</Text> : null}
-      </View>
+      {sm.q && !sm.lifts.length ? <Text tone="muted" testID="hist-noresults">No lifts match “{q.trim()}”.</Text> : null}
+      {sm.lifts.length ? (
+        <Card style={{ paddingVertical: 4 }}>
+          {sm.lifts.map((l, i) => (
+            <Pressable
+              key={l.n}
+              onPress={() => {
+                tap();
+                setQ(l.n);
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={`${l.n}, ${l.meta}`}
+              testID={`hq-lift-${l.n}`}
+              style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', paddingVertical: 12, opacity: pressed ? 0.6 : 1, ...rowLine(t, i) })}
+            >
+              <View style={{ flex: 1 }}>
+                <Text variant="bodyStrong">{l.n}</Text>
+                <Text variant="caption" tone="muted" style={{ marginTop: 4 }}>{l.meta}</Text>
+              </View>
+              <Ionicons name="chevron-forward" size={16} color={t.colors.textMuted} />
+            </Pressable>
+          ))}
+        </Card>
+      ) : null}
+      {sm.hits.length ? (
+        <Card style={{ paddingBottom: 4 }}>
+          <Cap>In your workouts</Cap>
+          {sm.hits.map((h, i) => (
+            <Pressable
+              key={h.key}
+              onPress={() => {
+                tap();
+                onOpen(h.id);
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={`${h.n}, ${h.eyebrow}: ${h.sets.join(', ')}`}
+              testID={`hq-hit-${h.id}`}
+              style={({ pressed }) => ({ paddingVertical: 12, opacity: pressed ? 0.6 : 1, ...rowLine(t, i) })}
+            >
+              <Cap>{h.eyebrow}</Cap>
+              <Text variant="bodyStrong" style={{ marginTop: 4 }}>{h.n}</Text>
+              <Text variant="caption" style={{ color: t.colors.textSoft, marginTop: 4 }}>{h.sets.join('   ')}</Text>
+            </Pressable>
+          ))}
+        </Card>
+      ) : null}
+      {sm.more ? <Text tone="muted" testID="hist-more">+{sm.more} more. Type more of the name to narrow it down.</Text> : null}
     </>
   );
 }
@@ -461,7 +445,6 @@ export function HistoryScreen({ tab, now = () => Date.now() }) {
   const [q, setQ] = useState('');
   const [menu, setMenu] = useState(false);
   const toast = useToast(5000);
-  const dark = t.mode === 'dark';
 
   const prs = useMemo(() => prEvents(coach, data), [coach, data]);
   const mm = useMemo(() => monthModel(coach, data, m, todayISO, prs), [coach, data, m, todayISO, prs]);
@@ -527,7 +510,7 @@ export function HistoryScreen({ tab, now = () => Date.now() }) {
   } else if (view.v === 'records' && rm) {
     top = (
       <TopRow label="History" onBack={back} testID="back-History">
-        <IconBtn name="search-outline" label="Search" onPress={() => setView({ v: 'search' })} testID="hist-search" />
+        <LinkBtn label="Search" onPress={() => setView({ v: 'search' })} testID="hist-search" />
       </TopRow>
     );
     body = <RecordsView rm={rm} mode={mode} onMode={setMode} />;
@@ -536,8 +519,8 @@ export function HistoryScreen({ tab, now = () => Date.now() }) {
   } else {
     top = (
       <TopRow label="More" onBack={leave} testID="back-More">
-        <IconBtn name="trophy-outline" label="Records" onPress={() => setView({ v: 'records' })} testID="hist-records" />
-        <IconBtn name="search-outline" label="Search" onPress={() => setView({ v: 'search' })} testID="hist-search" />
+        <LinkBtn label="Records" onPress={() => setView({ v: 'records' })} testID="hist-records" />
+        <LinkBtn label="Search" onPress={() => setView({ v: 'search' })} testID="hist-search" />
       </TopRow>
     );
     body = <MonthView mm={mm} unit={coach.unit()} onMonth={(k) => setM(shiftMonth(m, k))} onOpen={(id) => open(id)} />;
@@ -545,12 +528,11 @@ export function HistoryScreen({ tab, now = () => Date.now() }) {
 
   return (
     <View testID={`screen-${tab.name}`} style={{ flex: 1, backgroundColor: t.colors.bg }}>
-      <TopMist testID="history-mist" color={dark ? '#ffffff' : '#000000'} inner={dark ? 0.2 : 0.07} mid={dark ? 0.05 : 0.02} />
       <ScrollView
         key={view.v + (view.id || '')}
         style={{ flex: 1 }}
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ paddingHorizontal: t.space.xl, paddingTop: insets.top + 12, paddingBottom: t.space.xxl + tabSpace }}
+        contentContainerStyle={{ paddingHorizontal: t.layout.edge, paddingTop: insets.top + 8, paddingBottom: 32 + tabSpace, gap: t.layout.between }}
       >
         {top}
         {body}
@@ -563,7 +545,7 @@ export function HistoryScreen({ tab, now = () => Date.now() }) {
           testID="hist-delete"
           style={({ pressed }) => ({ minHeight: 52, justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}
         >
-          <Text variant="eyebrow" tone="danger">Delete workout</Text>
+          <Text variant="bodyStrong" tone="danger">Delete workout</Text>
           <Text variant="caption" tone="muted" style={{ marginTop: 4 }}>You can undo it for a few seconds.</Text>
         </Pressable>
       </Sheet>
