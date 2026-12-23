@@ -1,8 +1,9 @@
-import { render, screen, fireEvent, act } from '@testing-library/react-native';
+import { render, screen, fireEvent, act, within } from '@testing-library/react-native';
 import App from '../App';
 import { createStore, STORAGE_KEY } from '../src/data';
 import { createCoach } from '../src/coach';
 import { addLifts, addRoutine, keepRoutine, listRoutines, routineKey, routinesModel, whenText } from '../src/routines/logic';
+import { startDay } from '../test-utils/day';
 
 // "How do you feel today?" opens at Start once a day (launch look): skip it.
 const skipFeel = async () => {
@@ -87,12 +88,11 @@ describe('routines logic', () => {
 });
 
 describe('Workout tab home', () => {
-  test('a new user lands on Programs with the active plan, its week and Up next', async () => {
+  test('a new user lands on the active plan, its week and Up next', async () => {
     await openApp();
-    expect(screen.getByTestId('wk-seg-programs').props.accessibilityState).toMatchObject({ selected: true });
     expect(screen.getByTestId('wk-p-name')).toBeTruthy();
-    expect(screen.getByTestId('wk-p-next').props.children).toBe('Push A');
-    expect(screen.queryByTestId('day-title')).toBeNull(); // the list, not a workout
+    expect(within(screen.getByTestId('wk-up-next')).getByText('Push A')).toBeTruthy();
+    expect(screen.queryByTestId('workout-session')).toBeNull();
   });
 
   test('Start on the program begins that day straight away; back keeps it running', async () => {
@@ -103,29 +103,18 @@ describe('Workout tab home', () => {
     expect(screen.getByTestId('focus')).toBeTruthy();
     await advance(2500);
     await press('focus-exit');
-    expect(screen.getByTestId('day-title').props.children).toBe('Push A');
-    await press('wk-back');
     expect(screen.getByTestId('wk-live')).toBeTruthy(); // "Back to Push A"
     await press('wk-live');
     expect(screen.getByTestId('focus')).toBeTruthy();
     expect(store.get().sessions['2026-12-02_pushA'].live).toBe(true);
   });
 
-  test('Program no longer lives in More; it opens from Programs on its up-next day', async () => {
-    await openApp();
-    await press('wk-p-edit');
-    expect((await screen.findByTestId('day-title')).props.children).toBe('Push A');
-    await press('program-menu');
-    await press('program-plans');
-    expect(await screen.findByTestId('screen-Program')).toBeTruthy();
-    expect(screen.getByTestId('back-Workout')).toBeTruthy();
-  });
 });
 
 describe('Build my own routine', () => {
   test('New routine → pick several lifts at once → name it → start it like any workout', async () => {
-    const store = await openApp();
-    await press('wk-seg-routines');
+    const store = await openApp({ profile: { routines: [ROUTINE('z', 'Legs', ['Leg press'])] }, sessions: {} });
+    await press('wk-free'); // with a routine saved, Free session lists them
     await press('wk-r-new');
     // The picker opens straight away, in multi-select mode.
     expect(screen.getByTestId('pick-add').props.accessibilityState).toMatchObject({ disabled: true });
@@ -134,18 +123,18 @@ describe('Build my own routine', () => {
     await fireEvent.changeText(screen.getByTestId('pick-search'), 'pushdown');
     await press('pick-ex-Triceps pushdown');
     await press('pick-add');
-    const r = store.get().profile.routines[0];
+    const r = store.get().profile.routines[1];
     expect(r.ex.map((e) => e.n)).toEqual(['Barbell curl', 'Triceps pushdown']);
     expect(r.ex[0]).toMatchObject({ sets: 3, reps: '8–12' });
 
     await fireEvent.changeText(screen.getByTestId('wk-r-name'), 'Arms');
     await fireEvent(screen.getByTestId('wk-r-name'), 'blur');
-    expect(store.get().profile.routines[0].name).toBe('Arms');
+    expect(store.get().profile.routines[1].name).toBe('Arms');
 
     // Sets for one lift, from its sheet.
     await press('wk-r-lift-0');
     await press('wk-r-sets-up');
-    expect(store.get().profile.routines[0].ex[0].sets).toBe(4);
+    expect(store.get().profile.routines[1].ex[0].sets).toBe(4);
 
     await press('wk-r-start');
 
@@ -158,14 +147,10 @@ describe('Build my own routine', () => {
     await press('end-top');
     await press('end-top');
     expect(store.get().sessions[id + '_2']).toMatchObject({ live: false, ex: { 'Barbell curl': [expect.objectContaining({ w: 60, r: 10 })] } });
-    // A routine has no weeks and no day picker.
-    expect(screen.getByTestId('week-line').props.children).toBe('Routine · last done today');
     expect(screen.queryByTestId('wk-save-sheet')).toBeNull(); // a saved routine isn't asked again
     // Repeat it any time (Nheil, 2026-12-09): ready again at once, nothing logged.
     await press('finish-done');
-    expect(screen.getByTestId('start')).toBeTruthy();
-    expect(screen.queryByTestId('start-again')).toBeNull();
-    await press('start');
+    await startDay(`r-${r.id}`);
     await skipFeel();
     await advance(2500);
     expect(screen.getByTestId('w-0-0').props.value).toBe('');
@@ -174,14 +159,12 @@ describe('Build my own routine', () => {
     await press('end-top');
     await press('end-top');
     expect(store.get().sessions[id]).toBeUndefined(); // nothing logged, nothing saved
-    await press('wk-back');
     expect(screen.getByTestId(`wk-r-${r.id}`)).toBeTruthy();
   });
 
   test('Empty workout → pick lifts → finish → Save as a routine', async () => {
     const store = await openApp();
-    await press('wk-seg-routines');
-    await press('wk-r-empty');
+    await press('wk-free');
     await fireEvent.changeText(screen.getByTestId('pick-search'), 'back squat');
     await press('pick-ex-Back squat');
     await press('pick-add');
@@ -203,8 +186,7 @@ describe('Build my own routine', () => {
 
   test('Empty workout with Not now: the workout stays in history, no routine is kept', async () => {
     const store = await openApp();
-    await press('wk-seg-routines');
-    await press('wk-r-empty');
+    await press('wk-free');
     await fireEvent.changeText(screen.getByTestId('pick-search'), 'back squat');
     await press('pick-ex-Back squat');
     await press('pick-add');
@@ -228,7 +210,7 @@ describe('Build my own routine', () => {
       profile: { routines: [ROUTINE('a', 'Chest', ['Bench press'])] },
       sessions: { '2026-11-30_pushA': { date: '2026-11-30', s: 'pushA', dn: 'Push A', W: 1, wk: 1, ex: { 'Bench press': [set(200, 5)] } } },
     });
-    expect(screen.getByTestId('wk-seg-routines').props.accessibilityState).toMatchObject({ selected: true });
+    await press('wk-free');
     await press('wk-r-play-a');
     await skipFeel();
     await advance(2500);

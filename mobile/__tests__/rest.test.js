@@ -9,6 +9,7 @@ import { adjustRest, createRestTimer, readaptRest, restAfterSet, restView, start
 import { resetRestTimer } from '../src/workout/appRest';
 import { scheduleRestAlert, cancelRestAlert } from '../src/device/restAlert';
 import { setHapticsEnabled } from '../src/device/haptics';
+import { openDay, startDay } from '../test-utils/day';
 
 // "How do you feel today?" opens at Start once a day (launch look): skip it.
 const skipFeel = async () => {
@@ -28,14 +29,7 @@ async function openWorkout(initial) {
   const store = createStore({ storage, now: () => Date.now() });
   await render(<App store={store} />);
   await fireEvent.press(await screen.findByTestId('tab-Workout'));
-  await fireEvent.press(await screen.findByTestId('wk-p-open'));
-  await screen.findByTestId('screen-Workout');
-  // The exercises live in focus mode: open it on the first one (like tapping it).
-  if (screen.queryByTestId('ex-0')) {
-    // Tap a lift: the lift island; "Log sets" opens it in focus mode.
-    await fireEvent.press(screen.getByTestId('ex-0'));
-    if (screen.queryByTestId('lift-open')) await fireEvent.press(screen.getByTestId('lift-open'));
-  }
+  await openDay();
   return store;
 }
 const type = (id, v) => fireEvent.changeText(screen.getByTestId(id), v);
@@ -212,15 +206,14 @@ describe('S6 Workout screen', () => {
   test('haptics off in the profile: no button buzz', async () => {
     await openWorkout({ profile: { haptics: false }, sessions: {} });
     Haptics.selectionAsync.mockClear();
-    await fireEvent.press(screen.getByTestId('day-pick')); // the day picker opens from the title
-    await fireEvent.press(screen.getByTestId('day-pullA'));
+    await fireEvent.press(screen.getByTestId('focus-exit'));
     expect(Haptics.selectionAsync).not.toHaveBeenCalled();
   });
 
   test('the screen stays on during a live workout and is released after it ends', async () => {
     await openWorkout();
     expect(activateKeepAwakeAsync).not.toHaveBeenCalled();
-    await fireEvent.press(screen.getByTestId('start'));
+    await startDay();
     await skipFeel();
     expect(activateKeepAwakeAsync).toHaveBeenCalledWith('kinbar-workout');
     await type('r-0-0', '5');

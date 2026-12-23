@@ -17,16 +17,6 @@ export const TABS = [
     blurb: 'Log sets with weight, reps and RPE, get the next weight suggested, and run the rest timer.',
   },
   {
-    name: 'Program',
-    icon: 'calendar',
-    hidden: true,
-    from: 'Workout', // opened from the Workout tab's Programs list (Nheil, 2026-12-04)
-    sub: 'Presets, your plan and swaps',
-    step: 'S10',
-    title: 'Program',
-    blurb: 'Presets, the 15-week PPL plan, your own programs and exercise swaps.',
-  },
-  {
     name: 'History',
     icon: 'time',
     hidden: true,

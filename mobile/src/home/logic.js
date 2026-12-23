@@ -1,5 +1,6 @@
 import { DAY_INK } from '../theme/tokens';
 import { planWeek } from '../program/plans';
+import { liftDays } from '../plan/life';
 // Home tab logic (rebuild step S9). Ports the HTML app's renderHome, endWeek / reopenWeek
 // and the weekly report numbers as plain functions over the copied coach.
 
@@ -82,6 +83,7 @@ export function weekModel(coach) {
   });
   const weekLogs = all.filter((d) => coach.sW(d) === W && !d.live);
   // Streak: weeks in a row (ending this week or last) with at least min(3, days) workouts.
+  const planned = p.kinbar ? liftDays(coach, W).length : p.days.length;
   const need = Math.min(3, p.days.length || 3);
   let streak = 0;
   for (let w = cW - (weekLogs.length >= need ? 0 : 1); w >= 1; w--) {
@@ -93,33 +95,12 @@ export function weekModel(coach) {
     W,
     label: coach.wkLabel(W),
     count: weekLogs.length,
-    planned: p.days.length,
+    planned,
     days,
     streak,
     vol: Math.round(vol),
     mins: weekLogs.reduce((a, d) => a + (d.dur || 0), 0),
   };
-}
-
-// End week / Undo (profile.endW), as the HTML app's endWeek / reopenWeek.
-export function endWeekModel(coach, W) {
-  const e = coach.endedW();
-  const last = e.length ? Math.max(...e) : 0;
-  return {
-    W,
-    endLabel: `End ${coach.wkLabel(W)} → start ${coach.wkLabel(W + 1)}`,
-    armedLabel: `Tap again: end ${coach.wkLabel(W)}, start ${coach.wkLabel(W + 1)}`,
-    undo: last && last === W - 1 ? { W: last, label: `Undo · reopen ${coach.wkLabel(last)}` } : null,
-  };
-}
-export function endWeekPatch(coach, W) {
-  const e = coach.endedW().filter((x) => x !== W);
-  e.push(W);
-  e.sort((a, b) => a - b);
-  return { patch: { endW: e }, msg: `${coach.wkLabel(W)} ended. You're on ${coach.wkLabel(W + 1)} now.` };
-}
-export function reopenWeekPatch(coach, W) {
-  return { patch: { endW: coach.endedW().filter((x) => x !== W) }, msg: `${coach.wkLabel(W)} reopened. You're back on it.` };
 }
 
 // 15-week plan progress (periodized programs only).
@@ -211,13 +192,8 @@ export function reportModel(coach, RW) {
   };
 }
 
-// More tab (Nheil, 2026-12-03): the short detail beside Program and History.
+// More tab (Nheil, 2026-12-03): the short detail beside History.
 export function moreModel(coach) {
-  const p = coach.prog();
-  const W = coach.curW();
   const n = logged(coach).length;
-  return {
-    program: p.periodize ? `Week ${coach.wkOf(W)} of 15` : `Week ${planWeek(coach, W)}`,
-    history: `${n} workout${n === 1 ? '' : 's'}`,
-  };
+  return { history: `${n} workout${n === 1 ? '' : 's'}` };
 }

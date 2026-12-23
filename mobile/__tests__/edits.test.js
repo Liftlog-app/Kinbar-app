@@ -118,7 +118,7 @@ describe('today edits (logic)', () => {
 describe('Your order before a workout', () => {
   test('routine page: hold to move saves right away, Undo puts it back', async () => {
     const store = await openApp({ profile: { routines: [ARMS] }, sessions: {} });
-    await press('wk-seg-routines');
+    await press('wk-free');
     await press('wk-r-a');
     expect(screen.getByTestId('wk-r-order')).toBeTruthy();
     await move('wk-r-lift-0', 'moveDown');
@@ -127,27 +127,12 @@ describe('Your order before a workout', () => {
     await press('toast-island-action');
     expect(store.get().profile.routines[0].ex.map((e) => e.n)).toEqual(['Barbell curl', 'Triceps pushdown', 'Hammer curl']);
   });
-
-  test('program day overview: moving a lift changes the plan, Undo restores it', async () => {
-    const store = await openApp();
-    await press('wk-p-open');
-    await screen.findByTestId('screen-Workout');
-    expect(screen.getByTestId('order')).toBeTruthy();
-    await move('ex-0', 'moveDown');
-    const p = store.get().profile.program;
-    expect(p.days.find((d) => d.k === 'pushA').ex.slice(0, 2).map((e) => e.n)).toEqual(['Seated DB shoulder press', 'Bench press']);
-    expect(screen.getByTestId('ex-0').props.accessibilityLabel).toMatch(/^1\. Seated DB shoulder press/);
-    await press('toast-island-action');
-    const back = store.get().profile.program;
-    expect(!back || back.ppl).toBeTruthy(); // the built-in PPL plan again
-    expect(screen.getByTestId('ex-0').props.accessibilityLabel).toMatch(/^1\. Bench press/);
-  });
 });
 
 describe('editing during a workout', () => {
   async function startArms() {
     const store = await openApp({ profile: { routines: [ARMS] }, sessions: {} });
-    await press('wk-seg-routines');
+    await press('wk-free');
     await press('wk-r-a');
     await press('wk-r-start');
     await skipFeel();
@@ -218,14 +203,13 @@ describe('editing during a workout', () => {
     expect(screen.getByTestId('keep-row-0').props.children[1].props.children).toBe('Triceps pushdown moved to 1st');
     await press('keep-today');
     expect(store.get().profile.routines[0].ex.map((e) => e.n)).toEqual(['Barbell curl', 'Triceps pushdown', 'Hammer curl']);
-    // The routine is ready again in its own order; the finished run keeps today's order.
-    expect(screen.getByTestId('ex-0').props.accessibilityLabel).toMatch(/^1\. Barbell curl/);
+    // The finished run keeps today's order.
     expect(store.get().sessions[ID + '_2'].ed.list[0].n).toBe('Triceps pushdown');
   });
 
   test('the tip never comes back, and a workout with no edits ends without the question', async () => {
     const store = await openApp({ profile: { routines: [ARMS], tipReorder: true }, sessions: {} });
-    await press('wk-seg-routines');
+    await press('wk-free');
     await press('wk-r-a');
     await press('wk-r-start');
     await skipFeel();

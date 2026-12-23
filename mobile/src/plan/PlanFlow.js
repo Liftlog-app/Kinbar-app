@@ -2,13 +2,11 @@ import React, { useState } from 'react';
 import { Modal, Pressable, ScrollView, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useNavigation } from '@react-navigation/native';
 import { useTheme } from '../theme';
 import { Card, GoButton, Pill, Text } from '../components';
-import { tap } from '../device/haptics';
 import { useTabSpace } from '../navigation/GlassTabBar';
 import { PlanSetup, Pick } from '../setup/PlanSetup';
-import { COMP_CHOICES, DOW, LENGTHS, fmtDay, setMeetDay, setupPatch, shiftMeet } from '../setup/model';
+import { COMP_CHOICES, DOW, LENGTHS, fmtDay, nextMeet, setMeetDay, setupPatch, shiftMeet } from '../setup/model';
 import { DEFAULT_COMP } from './meet';
 import { weeksOut } from './rules';
 import { PlanScreen } from './PlanScreen';
@@ -16,28 +14,37 @@ import { DayEdit } from './DayEdit';
 import { blockNow, changePatch, defaultMeet, movePreview, nextBlockModel, switchModel } from './settings';
 import { bentoModel } from '../home/bento';
 import { resumePlanPatch } from '../program/plans';
+import { afterMeetPatch, lifeModel } from './life';
+import { planOf } from './view';
 import { AttemptsScreen, ResultsScreen } from '../meet/MeetScreens';
 
 // Kinbar's plan and the pages off it: Meet / Block plan (08 / 32) → ⚙ Plan settings (26 / 36)
 // → Move date (09) or Add a meet, or (off-season) End block early → Next block (14);
 // title ⌄ → Your programs sheet (34).
-export function PlanFlow({ coach, store, today, onBack, onDay }) {
-  const nav = useNavigation();
-  const [page, setPage] = useState('plan');
+export function PlanFlow({ coach, store, today, start, onBack, onDay }) {
+  const [page, setPage] = useState(start || 'plan');
   const [day, setDay] = useState(null); // { week, k, now } the day open in Edit a day
-  const [sheet, setSheet] = useState(false);
+  const own = !planOf(coach.__data().profile || {}); // one of your own programs is running
+  const [sheet, setSheet] = useState(own);
   const [setup, setSetup] = useState(false);
   const pr = coach.__data().profile || {};
   const put = (patch) => store.putProfile(patch);
 
+  // Opened straight on a page (from Home or a card): Back leaves the plan.
+  const up = (to) => (start === page ? onBack() : setPage(to));
+  const life = own ? null : lifeModel(coach, today);
+
   let body;
-  if (page === 'settings') body = <PlanSettings coach={coach} today={today} onBack={() => setPage('plan')} onMove={() => setPage('move')} onEnd={() => setPage('next')} onChange={(ch) => put(changePatch(coach, ch, today))} />;
+  if (own) body = <View style={{ flex: 1 }} />;
+  else if (page === 'settings') body = <PlanSettings coach={coach} today={today} onBack={() => setPage('plan')} onMove={() => setPage('move')} onEnd={() => setPage('next')} onChange={(ch) => put(changePatch(coach, ch, today))} />;
   else if (page === 'next') {
     body = (
       <NextBlock
         coach={coach}
         today={today}
-        onBack={() => setPage('settings')}
+        ended={life && life.kind === 'block' ? life.ended : null}
+        back={start === 'next' ? 'Workout' : 'Plan settings'}
+        onBack={() => up('settings')}
         onPrograms={() => setSheet(true)}
         onMeet={() => setPage('move')}
         onStart={async (k) => {
@@ -52,7 +59,8 @@ export function PlanFlow({ coach, store, today, onBack, onDay }) {
       <MoveDate
         spec={pr.plan}
         today={today}
-        onBack={() => setPage('settings')}
+        back={start === 'move' ? 'Workout' : 'Plan settings'}
+        onBack={() => up('settings')}
         onRebuild={async (meet) => {
           await put(changePatch(coach, { kind: 'meet', meet }, today));
           setPage('plan');
@@ -70,10 +78,12 @@ export function PlanFlow({ coach, store, today, onBack, onDay }) {
         today={today}
         meet={pr.plan.meet}
         Page={Page}
-        onBack={() => setPage('plan')}
-        onSaved={() => {
-          setPage('plan');
-          setSetup(true);
+        onBack={() => up('plan')}
+        onSaved={async () => {
+          // Logged on or after meet day: the recovery week is next (29).
+          if (today < pr.plan.meet) return setPage('plan');
+          await put(afterMeetPatch(coach, today));
+          return onBack('Meet saved.');
         }}
       />
     );
@@ -104,16 +114,12 @@ export function PlanFlow({ coach, store, today, onBack, onDay }) {
         <SwitchSheet
           coach={coach}
           today={today}
-          onClose={() => setSheet(false)}
+          onClose={() => (own ? onBack() : setSheet(false))}
           onResume={async (pid) => {
             setSheet(false);
             const patch = resumePlanPatch(coach, pid);
             if (patch) await put(patch);
             onBack();
-          }}
-          onCreate={() => {
-            setSheet(false);
-            nav.navigate('Program');
           }}
           onRebuild={() => {
             setSheet(false);
@@ -126,7 +132,7 @@ export function PlanFlow({ coach, store, today, onBack, onDay }) {
           coach={coach}
           visible
           today={today}
-          onClose={() => setSetup(false)}
+          onClose={() => (own ? onBack() : setSetup(false))}
           onDone={async (a) => {
             await put(setupPatch(coach, a, today));
             setSetup(false);
@@ -228,7 +234,7 @@ function EndRow({ spec, today, onPress }) {
 
 // Next block (14): pick the block that starts this week. Done weeks stay; weights come from
 // today's maxes. Or run one of your programs, or set a meet date instead.
-function NextBlock({ coach, today, onBack, onPrograms, onMeet, onStart }) {
+function NextBlock({ coach, today, ended, back, onBack, onPrograms, onMeet, onStart }) {
   const t = useTheme();
   const c = t.colors;
   const pr = coach.__data().profile || {};
@@ -241,19 +247,19 @@ function NextBlock({ coach, today, onBack, onPrograms, onMeet, onStart }) {
   } catch (e) {
     up = null;
   }
-  const m = nextBlockModel(pr.plan, today, up ? `${up} ${unit}` : null);
+  const m = nextBlockModel(pr.plan, today, up ? `${up} ${unit}` : null, ended);
   const [pick, setPick] = useState(m.suggested);
   const chosen = m.options.find((o) => o.k === pick);
   return (
     <Page
-      back="Plan settings"
+      back={back}
       onBack={onBack}
       title="Pick your next block"
       testID="next-page"
       footer={<GoButton label={`Start ${chosen.name} block`} icon={null} size="lg" onPress={() => onStart(pick)} testID="nb-start" />}
     >
       <View style={{ gap: 4 }}>
-        <Text variant="label" tone="muted">{`Off-season · ${m.now.name}`}</Text>
+        <Text variant="label" tone="muted">{`Off-season · ${ended ? `${ended} ended` : m.now.name}`}</Text>
         <Text variant="body" tone="muted" testID="nb-line">{m.line}</Text>
       </View>
       {m.options.map((o) => {
@@ -288,17 +294,17 @@ function NextBlock({ coach, today, onBack, onPrograms, onMeet, onStart }) {
 }
 
 // Move date (09) / Add a meet: pick the date, see the plan before and after, Rebuild plan.
-function MoveDate({ spec, today, onBack, onRebuild }) {
+function MoveDate({ spec, today, back, onBack, onRebuild }) {
   const t = useTheme();
   const c = t.colors;
   const L = t.layout;
   const adding = spec.kind !== 'meet';
-  const [meet, setMeet] = useState(adding ? defaultMeet(today) : spec.meet);
+  const [meet, setMeet] = useState(adding ? defaultMeet(today) : nextMeet(spec.meet, today));
   const v = movePreview(spec, meet, today);
   const dow = (new Date(meet + 'T00:00:00Z').getUTCDay() + 6) % 7;
   return (
     <Page
-      back="Plan settings"
+      back={back}
       onBack={onBack}
       title={adding ? 'Add a meet' : 'Move meet date'}
       testID="move-page"
@@ -363,8 +369,8 @@ function Bars({ label, bars, meet, testID }) {
 }
 
 // Your programs (34): Kinbar's plan running, your paused programs (tap to switch back),
-// + Create a new program, and build a fresh Kinbar plan. Switching deletes nothing.
-function SwitchSheet({ coach, today, onClose, onResume, onCreate, onRebuild }) {
+// and build a fresh Kinbar plan. Switching deletes nothing.
+function SwitchSheet({ coach, today, onClose, onResume, onRebuild }) {
   const t = useTheme();
   const c = t.colors;
   const L = t.layout;
@@ -395,9 +401,6 @@ function SwitchSheet({ coach, today, onClose, onResume, onCreate, onRebuild }) {
             </View>
           </Card>
         ))}
-        <Card onPress={onCreate} testID="switch-create" accessibilityLabel="Create a new program">
-          <Text variant="body">+ Create a new program</Text>
-        </Card>
         <Card onPress={onRebuild} testID="switch-rebuild" accessibilityLabel="Build a new Kinbar plan">
           <Text variant="body">Build a new Kinbar plan</Text>
           <Text variant="caption" tone="muted" style={{ marginTop: 4 }}>Starts setup again. Your lifts and history stay.</Text>

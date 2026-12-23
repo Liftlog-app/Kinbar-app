@@ -37,8 +37,11 @@ export function defaults(coach, today) {
   };
 }
 
+export const nextMeet = (meet, today) => (meet > today ? meet : nextMeet(addDays(meet, 7), today));
 // Move the meet by whole weeks (min: next week's same day if it would land on or before today).
 export function shiftMeet(meet, weeks, today) {
+  // From a date already gone, the first week that's ahead of today.
+  if (meet <= today) return nextMeet(meet, today);
   const next = addDays(meet, 7 * weeks);
   return next > today ? next : meet;
 }
@@ -85,7 +88,7 @@ export function setupPatch(coach, a, today) {
     maxAt: today,
     comp: { ...a.comp },
     sex: a.sex,
-    plan: { kind: plan.kind, start: today, ...(plan.meet ? { meet: plan.meet } : {}), daysPerWeek: a.days, comp: { ...a.comp }, len: a.len },
+    plan: { kind: plan.kind, start: today, ...(plan.meet ? { meet: plan.meet, split: true } : {}), daysPerWeek: a.days, comp: { ...a.comp }, len: a.len },
     program,
     swaps,
     plans,
@@ -94,7 +97,7 @@ export function setupPatch(coach, a, today) {
   return patch;
 }
 
-// Show setup on its own until a plan is made (or the lifter picked their own program).
+// Show setup on its own until a plan is made.
 export const needsSetup = (data) => {
   if (globalThis.__kinbarNoSetup) return false;
   const pr = (data && data.profile) || {};

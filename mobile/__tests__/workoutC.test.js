@@ -8,6 +8,7 @@ import { createCoach } from '../src/coach';
 import { cardModel, raceTotals, swapOptions, swapPatch, warmList } from '../src/workout/logic';
 import { PHOTO_FILES } from '../src/workout/photoFiles';
 import { resetRestTimer } from '../src/workout/appRest';
+import { openDay, startDay } from '../test-utils/day';
 
 const T0 = new Date(2026, 11, 2, 18, 0).getTime(); // Wed 2 Dec 2026, 6 pm local
 const ID = '2026-12-02_pushA';
@@ -25,14 +26,7 @@ async function openWorkout(initial) {
   const store = createStore({ storage, now: () => Date.now() });
   await render(<App store={store} />);
   await fireEvent.press(await screen.findByTestId('tab-Workout'));
-  await fireEvent.press(await screen.findByTestId('wk-p-open'));
-  await screen.findByTestId('screen-Workout');
-  // The exercises live in focus mode: open it on the first one (like tapping it).
-  if (screen.queryByTestId('ex-0')) {
-    // Tap a lift: the lift island; "Log sets" opens it in focus mode.
-    await fireEvent.press(screen.getByTestId('ex-0'));
-    if (screen.queryByTestId('lift-open')) await fireEvent.press(screen.getByTestId('lift-open'));
-  }
+  await openDay();
   return store;
 }
 const type = (id, v) => fireEvent.changeText(screen.getByTestId(id), v);
@@ -109,8 +103,7 @@ describe('S7 logic', () => {
 describe('S7 Workout screen', () => {
   test('warm-up list opens, ticks off, and disappears after the first work set', async () => {
     await openWorkout({ profile: null, sessions: lastWeek });
-    await fireEvent.press(screen.getByTestId('day-pick')); // the day picker opens from the title
-    await fireEvent.press(screen.getByTestId('day-pushA')); // Push A is done this week, so pick it
+    await openDay('pushA');
     await fireEvent.press(screen.getByTestId('warm-0-toggle'));
     const first = screen.getByTestId('warm-0-0');
     expect(first.props.accessibilityState.checked).toBe(false);
@@ -124,8 +117,7 @@ describe('S7 Workout screen', () => {
 
   test('ghost race against last week', async () => {
     await openWorkout({ profile: null, sessions: lastWeek });
-    await fireEvent.press(screen.getByTestId('day-pick')); // the day picker opens from the title
-    await fireEvent.press(screen.getByTestId('day-pushA'));
+    await openDay('pushA');
     expect(screen.queryByTestId('ghost-race')).toBeNull();
     await type('w-0-0', '195');
     await type('r-0-0', '8');

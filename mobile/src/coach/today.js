@@ -7,10 +7,13 @@ export const isRough = (r) => !!r && (r.sl + r.so + r.en) / 3 <= 3;
 
 const half = (v) => Math.round(v * 2) / 2;
 
-export function trimLift(x) {
+// The first session back after a week or more off (src/plan/life.js) is about 5 % lighter.
+export const BACK = 0.95;
+
+export function trimLift(x, drop = DROP) {
   if (x.skip || x.extra) return x;
   if (!x.pct) return x.sets > 1 ? { ...x, sets: x.sets - 1 } : x;
-  const pct = half(x.pct * DROP);
+  const pct = half(x.pct * drop);
   const single = String(x.reps) === '1';
   return { ...x, pct, sets: single && x.sets > 1 ? x.sets - 1 : x.sets, note: x.note ? x.note.replace(`${x.pct}% of max`, `${pct}% of max`) : x.note };
 }

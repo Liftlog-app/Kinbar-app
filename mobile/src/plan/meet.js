@@ -15,7 +15,7 @@ import { addDays, mondayOf, weeksOut } from './rules';
 const copy = (o) => JSON.parse(JSON.stringify(o));
 const r25 = (v) => Math.round(v / 2.5) * 2.5;
 
-export const BLOCK_NAMES = { hyp: 'Hypertrophy', vol: 'Volume', str: 'Strength', peak: 'Peak', taper: 'Taper', test: 'Peak & test' };
+export const BLOCK_NAMES = { hyp: 'Hypertrophy', vol: 'Volume', str: 'Strength', peak: 'Peak', taper: 'Taper', test: 'Peak & test', rec: 'Recovery' };
 const PHASE = { hyp: 'off', vol: 'build', str: 'build', peak: 'peak', taper: 'taper', test: 'peak' };
 
 // [sets, reps, % of max] for a week wi (0-based) of a block, per role. null = left out.
@@ -28,6 +28,21 @@ const PRESC = {
   test: { heavy: () => [1, '1', 100], light: () => [2, '4', 65], var: () => null },
   taper: { heavy: () => [1, '1', 85], light: () => [2, '4', 60], var: () => null },
 };
+// The week after a meet (wireframe 29): 3 easy sessions, comp lifts around 60 %, nothing hard.
+// Its days have their own keys, so they never mix with the plan's normal days.
+const easy = (n, sets, pct) => ({ n, slot: 'main', sets, reps: '5', pct, base: n });
+const light = (n) => ({ n, slot: 'acc', sets: 2, reps: '10–12', rpe: 6 });
+export const REC_DAYS = [
+  ['R1', 'Easy squat + bench', 0, () => [easy('Squat', 3, 60), easy('Bench press', 3, 60), light('Back extension')]],
+  ['R2', 'Easy deadlift', 2, () => [easy('Deadlift', 3, 60), light('Lat pulldown'), light('Hanging leg raise')]],
+  ['R3', 'Easy bench + squat', 4, () => [easy('Bench press', 3, 60), easy('Squat', 2, 55), light('Face pull')]],
+];
+// n weeks of recovery; with 2, the first is the rest of the meet's own week, with no sessions.
+const recWeeks = (m0, n) =>
+  Array.from({ length: n }, (_, i) => {
+    const start = addDays(m0, 7 * i);
+    return { n: i + 1, start, phase: 'off', block: BLOCK_NAMES.rec, days: i < n - 1 ? [] : REC_DAYS.map((d) => ({ k: d[0], date: addDays(start, d[2]), lifts: d[3]() })) };
+  });
 const NOTE = { last: 'Last heavy single before the meet', taper: 'Opener practice: smooth and fast', test: 'Test day: work up to a new max' };
 
 // Comp style (setup step 2) picks the variations.
@@ -109,28 +124,31 @@ function dayLifts(tpl, kind, wi, { comp, len, deload }) {
   return out;
 }
 
-function makeWeek(n, ws, kind, wi, opts, { deload = false, until = null } = {}) {
+function makeWeek(n, ws, kind, wi, opts, { deload = false, until = null, off = false } = {}) {
   const days = dayTemplates(opts.daysPerWeek)
     .map((t) => ({ k: t[0], date: addDays(ws, t[2]), lifts: dayLifts(t, kind, wi, { ...opts, deload }) }))
     .filter((d) => !until || d.date < until)
     .sort((a, b) => (a.date < b.date ? -1 : 1));
   const phaseKind = kind === 'last' ? 'peak' : kind;
-  return { n, start: ws, phase: PHASE[phaseKind], block: BLOCK_NAMES[phaseKind], ...(deload ? { deload: true } : {}), days };
+  return { n, start: ws, phase: off ? 'off' : PHASE[phaseKind], block: BLOCK_NAMES[phaseKind], ...(deload ? { deload: true } : {}), days };
 }
 
 // Week kinds for R weeks to the meet (meet week last): taper 1; peak 3 (everything before the
 // taper when under 6); off-season first when over 16; the rest Volume then Strength.
-export function meetKinds(R) {
+// split: the off-season weeks alternate Hypertrophy and Strength blocks of about 4 weeks
+// (wireframes 18 / 33). Plans made before build 18 keep one long Hypertrophy block.
+export function meetKinds(R, split = true) {
   if (R <= 0) return [];
   const peak = R < 6 ? R - 1 : 3;
   const off = R > 16 ? R - 16 : 0;
   const build = R - 1 - peak - off;
   const vol = build >= 4 ? Math.ceil(build / 2) : 0;
   const ks = [];
-  const run = (k, n) => {
-    for (let i = 0; i < n; i++) ks.push({ k, wi: i, deload: k !== 'peak' && n >= 4 && i === n - 1 });
+  const run = (k, n, isOff) => {
+    for (let i = 0; i < n; i++) ks.push({ k, wi: i, deload: k !== 'peak' && n >= 4 && i === n - 1, ...(isOff ? { off: true } : {}) });
   };
-  run('hyp', off);
+  const parts = split && off ? Math.max(1, Math.round(off / 4)) : off ? 1 : 0;
+  for (let j = 0; j < parts; j++) run(j % 2 ? 'str' : 'hyp', Math.floor(off / parts) + (j < off % parts ? 1 : 0), true);
   run('vol', vol);
   run('str', build - vol);
   run('peak', peak);
@@ -146,15 +164,15 @@ export function buildMeetPlan(o, { from = 0, keep = [] } = {}) {
   const opts = optsOf(o);
   const N = weeksOut(start, meet);
   const m0 = mondayOf(start);
-  const kinds = meetKinds(N - from);
+  const kinds = meetKinds(N - from, o.split !== false);
   const weeks = [];
   for (let i = 0; i < N; i++) {
     if (i < from && keep[i]) {
       weeks.push(copy(keep[i]));
       continue;
     }
-    const { k, wi, deload } = kinds[i - from];
-    weeks.push(makeWeek(i + 1, addDays(m0, 7 * i), k, wi, opts, { deload, until: meet }));
+    const { k, wi, deload, off } = kinds[i - from];
+    weeks.push(makeWeek(i + 1, addDays(m0, 7 * i), k, wi, opts, { deload, until: meet, off }));
   }
   return { kind: 'meet', start, meet, ...opts, weeks };
 }
@@ -172,11 +190,13 @@ export function buildBlockPlan(o, { from = 0, keep = [] } = {}) {
   const opts = optsOf(o);
   const m0 = mondayOf(o.start);
   const weeks = [];
+  if (o.rec) weeks.push(...recWeeks(m0, o.rec));
   const nx = o.next && OFF_BLOCKS.some(([k]) => k === o.next.k) ? o.next : null;
   let order = OFF_BLOCKS;
   if (nx) {
     const i = OFF_BLOCKS.findIndex(([k]) => k === nx.k);
     order = [...OFF_BLOCKS.slice(i), ...OFF_BLOCKS.slice(0, i)];
+    weeks.length = 0;
     const base = buildBlockPlan({ ...o, next: null }, { from, keep }).weeks;
     for (let i2 = 0; i2 < nx.at; i2++) weeks.push(i2 < from && keep[i2] ? copy(keep[i2]) : base[i2]);
   }
@@ -227,7 +247,8 @@ export const stayOnSchedule = (plan) => copy(plan);
 
 // One block per plan week, so the coach's week count (w0, calendar weeks) walks the plan.
 export function toProgram(plan) {
-  const tpl = dayTemplates(plan.daysPerWeek);
+  const has = (k) => plan.weeks.some((w) => w.days.some((d) => d.k === k));
+  const tpl = [...REC_DAYS.filter((d) => has(d[0])), ...dayTemplates(plan.daysPerWeek)];
   const blocks = plan.weeks.map((w) => ({
     name: w.block,
     weeks: 1,
@@ -247,7 +268,7 @@ export function toProgram(plan) {
     days: tpl.map((t) => ({ k: t[0], n: t[1], c: 0, ex: [] })),
     blocks,
   };
-  for (const d of p.days) d.ex = (blocks[0].days[d.k] || []).map((e) => ({ n: e.n, sets: e.sets, reps: e.reps }));
+  for (const d of p.days) d.ex = ((blocks.find((b) => b.days[d.k].length) || blocks[0]).days[d.k] || []).map((e) => ({ n: e.n, sets: e.sets, reps: e.reps }));
   return p;
 }
 function toEx(l) {

@@ -5,6 +5,7 @@ import { resetRestTimer } from '../src/workout/appRest';
 import { colors, makeTheme } from '../src/theme/tokens';
 import { createCoach } from '../src/coach';
 import { prefill, stepWeight, vsLast } from '../src/workout/focusLog';
+import { openDay, startDay } from '../test-utils/day';
 
 // Workout tab in the launch look (Nheil, 2026-12-09): pure black, Volt lime as the one
 // accent, "How do you feel today?" once at Start, one-tap pre-filled sets with an optional
@@ -39,16 +40,6 @@ const press = (id) => fireEvent.press(screen.getByTestId(id));
 const advance = (ms) => act(async () => {
   jest.advanceTimersByTime(ms);
 });
-async function openDay() {
-  await press('tab-Workout');
-  await press('wk-p-open');
-  await screen.findByTestId('screen-Workout');
-  // Push A (with last week's sets, Pull A is up next).
-  if (screen.getByTestId('day-title').props.children !== 'Push A') {
-    await press('day-pick');
-    await press('day-pushA');
-  }
-}
 
 beforeEach(() => {
   jest.useFakeTimers({ now: T0 });
@@ -86,16 +77,13 @@ describe('launch look tokens', () => {
 });
 
 describe('no colours for program days (Nheil, 2026-12-09)', () => {
-  test('every day, block and preset gets the one neutral chalk; saved day colours stay in the data', () => {
+  test('every day gets the one neutral chalk; saved day colours stay in the data', () => {
     const { DAY_INK } = require('../src/theme/tokens');
-    const { BLOCK_COLOR, presetList } = require('../src/program/logic');
     const coach = createCoach({ now: () => T0, data: { profile: null, sessions: {} } });
     for (const d of coach.prog().days) {
       expect(d.c).toMatch(/^#/); // still saved for the HTML app
       expect(coach.dayColor(d.k)).toBe(DAY_INK);
     }
-    expect(BLOCK_COLOR.filter(Boolean).every((c) => c === DAY_INK)).toBe(true);
-    if (presetList) expect(presetList(coach).every((p) => p.color === DAY_INK)).toBe(true);
     // The HTML app's own answers are untouched.
     const html = createCoach({ now: () => T0, html: true, data: { profile: null, sessions: {} } });
     expect(html.dayColor('pushA')).toBe('#d8342c');
@@ -120,7 +108,7 @@ describe('Readiness check at Start (wireframe 10a)', () => {
   test('asked once at Start; the answer is today’s readiness and the workout starts', async () => {
     const store = await openApp();
     await openDay();
-    await press('start');
+    await startDay();
     expect(screen.getByTestId('feel-sheet')).toBeTruthy();
     expect(screen.queryByTestId('countdown')).toBeNull(); // not started yet
     await press('feel-sl-2');
@@ -137,7 +125,7 @@ describe('Readiness check at Start (wireframe 10a)', () => {
   test('Skip starts too and is remembered for today', async () => {
     const store = await openApp();
     await openDay();
-    await press('start');
+    await startDay();
     await press('feel-skip');
     expect(store.get().profile.feelSkip).toBe('2026-12-02');
     expect(store.get().profile.ready).toBeFalsy();
@@ -153,7 +141,7 @@ describe('one-tap logging in focus', () => {
   test('pre-filled set → −/+ → RPE → Log set → rest pill + logged card → next set', async () => {
     const store = await openApp(LAST);
     await openDay();
-    await press('start');
+    await startDay();
     await press('feel-skip');
     await advance(2500); // countdown
     // Set 1 is pre-filled with the coach's suggestion; reps from the plan.
@@ -203,7 +191,7 @@ describe('one-tap logging in focus', () => {
   test('every set in → best set (NEW BEST over last week) → Next lift → Finish summary', async () => {
     const store = await openApp(LAST);
     await openDay();
-    await press('start');
+    await startDay();
     await press('feel-skip');
     await advance(2500);
     // Log four sets of 200 × 8, well over last week's 185 × 8.
@@ -235,7 +223,7 @@ describe('one-tap logging in focus', () => {
   test('rest: only inside focus, −15 / +15, and it stops when the workout ends', async () => {
     await openApp(LAST);
     await openDay();
-    await press('start');
+    await startDay();
     await press('feel-skip');
     await advance(2500);
     await press('log-set');

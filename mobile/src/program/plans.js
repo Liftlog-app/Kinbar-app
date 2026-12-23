@@ -23,7 +23,7 @@ export function planWeek(coach, W = coach.curW()) {
 }
 
 const daysWord = (p) => `${p.days.length} day${p.days.length === 1 ? '' : 's'} a week`;
-const nameOf = (p) => String(p.name || 'Plan').replace(/ · 15-week blocks/, '');
+export const nameOf = (p) => String(p.name || 'Plan').replace(/ · 15-week blocks/, '');
 
 function weeksBetween(coach, fromIso) {
   const a = new Date(fromIso + 'T00:00');
@@ -45,7 +45,7 @@ export const pausedPlans = (coach) => {
   return Array.isArray(prof.plans) ? prof.plans.filter((x) => x && x.pid && x.program && Array.isArray(x.program.days)) : [];
 };
 
-// Your plans page: the current plan, then the paused ones.
+// The running plan, then the paused ones (Your programs sheet, 34).
 export function plansModel(coach) {
   const p = coach.prog();
   const per = (q) => q.ppl || q.periodize;
@@ -67,8 +67,8 @@ export function plansModel(coach) {
 function pauseCurrent(coach) {
   const d = coach.__data();
   const prof = d.profile || {};
-  // No saved program means the built-in 15-week PPL (as in the HTML app): it is paused too.
-  const cur = prof.program && Array.isArray(prof.program.days) ? prof.program : coach.prog();
+  // No saved program: nothing to put away (the old built-in Push Pull Legs is gone).
+  const cur = prof.program;
   if (!cur || !Array.isArray(cur.days) || !cur.days.length) return pausedPlans(coach);
   const program = copy(cur);
   if (!program.pid) program.pid = newPid();

@@ -7,13 +7,14 @@ import { Card, Cap, Feather, GoButton, Segmented, Text } from '../components';
 import { tap } from '../device/haptics';
 import { ImportExport } from '../transfer/ImportExport';
 import { blockRuns, dayTemplates } from '../plan/meet';
+import { RULES } from '../plan/rules';
 import { setLine, toUnit } from '../transfer/model';
 import { COMP_CHOICES, DOW, LENGTHS, compLine, defaults, fmtDay, maxesOk, meetWeeks, planFrom, setMeetDay, shiftMeet, weightClass } from './model';
 
 // Setup 1-4 in the bento look (wireframes 01-04, render bento-home/setup-flow.png):
 // 1 meet or off-season, 2 maxes + comp style, 3 days, session length, bodyweight, 4 the plan.
 // One lime button per screen (Next / Start week 1); choices are white when picked.
-export function PlanSetup({ coach, store, visible, today, onDone, onOwn, onClose }) {
+export function PlanSetup({ coach, store, visible, today, onDone, onClose }) {
   const t = useTheme();
   const c = t.colors;
   const L = t.layout;
@@ -24,10 +25,12 @@ export function PlanSetup({ coach, store, visible, today, onDone, onOwn, onClose
   const [from, setFrom] = useState(null); // what the last import found: { app, u, m }
   const set = (p) => setA((x) => ({ ...x, ...p }));
   const plan = useMemo(() => (step === 3 ? planFrom(a, today) : null), [step, a, today]);
-  const back = () => (step ? setStep(step - 1) : onClose ? onClose() : null);
+  const [short, setShort] = useState(null); // the Short prep sheet (17)
+  const back = () => (short ? setShort(null) : step ? setStep(step - 1) : onClose ? onClose() : null);
   const next = () => {
     tap();
-    setStep(step + 1);
+    if (step === 0 && a.kind === 'meet' && meetWeeks(today, a.meet) < RULES.shortMeet) return setShort(blockRuns(planFrom(a, today)));
+    return setStep(step + 1);
   };
   const canNext = step !== 1 || maxesOk(a);
 
@@ -72,14 +75,6 @@ export function PlanSetup({ coach, store, visible, today, onDone, onOwn, onClose
           <Text variant="caption" tone="muted" style={{ marginTop: 4 }}>No meet yet. Run training blocks and build your total.</Text>
         </Card>
         <Text variant="caption" tone="muted" style={{ textAlign: 'center' }}>You can add or move a meet any time.</Text>
-        {onOwn ? (
-          <Card onPress={onOwn} testID="setup-own" accessibilityLabel="Already have a program? Use your own">
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-              <Text variant="body">Already have a program?</Text>
-              <Text variant="caption" tone="muted">Use your own ›</Text>
-            </View>
-          </Card>
-        ) : null}
       </View>
     </>
   );
@@ -186,6 +181,9 @@ export function PlanSetup({ coach, store, visible, today, onDone, onOwn, onClose
   const H = { Hypertrophy: 14, Volume: 18, Strength: 28, Peak: 44, 'Peak & test': 44, Taper: 10 };
   const BG = { Hypertrophy: c.border, Volume: c.border, Strength: '#5A5A57', Peak: c.text, 'Peak & test': c.text, Taper: c.border };
   const wk1 = plan ? plan.weeks[0] : null;
+  // Over 16 weeks out (18): off-season blocks first, then meet prep.
+  const prepAt = plan && plan.kind === 'meet' ? plan.weeks.findIndex((w) => w.phase !== 'off') : 0;
+  const prepDay = prepAt > 0 ? fmtDay(plan.weeks[prepAt].start) : '';
   const step4 = plan ? (
     <>
       <Text variant="caption" tone="muted">4 of 4</Text>
@@ -204,12 +202,24 @@ export function PlanSetup({ coach, store, visible, today, onDone, onOwn, onClose
             {plan.kind === 'meet' ? <View style={{ width: 6, height: 48, borderRadius: 3, backgroundColor: c.accent }} /> : null}
           </View>
           <View style={{ flexDirection: 'row', gap: 4, marginTop: 8 }}>
-            {runs.map((r, i) => (
+            {(prepAt > 0 ? [{ name: 'Off-season', weeks: prepAt }, { name: 'Meet prep', weeks: total - prepAt }] : runs).map((r, i) => (
               <Text key={i} variant="label" tone="muted" numberOfLines={1} style={{ flex: r.weeks, textTransform: 'none', letterSpacing: 0 }}>{r.weeks / total > 0.12 ? r.name : ''}</Text>
             ))}
             {plan.kind === 'meet' ? <Text variant="label" style={{ color: c.accent, textTransform: 'none', letterSpacing: 0 }}>Meet</Text> : null}
           </View>
         </Card>
+        {prepAt > 0 ? (
+          <Card testID="setup-far">
+            <Text variant="caption" tone="muted">How it works</Text>
+            {[['Now', `Off-season blocks · ${prepAt} wk`], [prepDay, `Meet prep starts · ${total - prepAt} wk`], [fmtDay(plan.meet), 'Meet']].map(([when, what], i) => (
+              <View key={what} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12, paddingVertical: 12, borderTopWidth: i ? 1 : 0, borderTopColor: c.border }}>
+                <Text variant="bodyStrong">{when}</Text>
+                <Text variant="caption" tone="muted" style={{ flexShrink: 1, textAlign: 'right' }}>{what}</Text>
+              </View>
+            ))}
+            <Text variant="caption" tone="muted">Your meet is over 16 weeks out, so you build first. Kinbar switches to meet prep by itself and tells you.</Text>
+          </Card>
+        ) : null}
         <Card testID="setup-week">
           <Text variant="caption" tone="muted">A week looks like</Text>
           {(wk1.days.length ? wk1.days : []).map((d, i) => (
@@ -249,6 +259,31 @@ export function PlanSetup({ coach, store, visible, today, onDone, onOwn, onClose
             <GoButton label="Start week 1" icon={null} size="lg" onPress={() => onDone(a)} testID="setup-start" />
           )}
         </View>
+        {short ? (
+          <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, justifyContent: 'flex-end' }}>
+            <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.6)' }} onPress={() => setShort(null)} accessibilityLabel="Close" testID="short-dim" />
+            <View style={{ backgroundColor: c.bg, borderTopLeftRadius: 24, borderTopRightRadius: 24, padding: L.edge, paddingBottom: insets.bottom + L.edge, gap: L.between }} testID="short-sheet">
+              <Text variant="title" accessibilityRole="header">Short prep</Text>
+              <Text variant="body">{short.length > 1 ? `${meetWeeks(today, a.meet)} weeks is too short to build up, so Kinbar goes straight to peaking.` : 'Your meet is this week, so Kinbar keeps you fresh: light work only.'}</Text>
+              <Card>
+                <Text variant="caption" tone="muted">Your plan</Text>
+                <View style={{ flexDirection: 'row', gap: 4, marginTop: 12 }}>
+                  {short.map((r) => (
+                    <View key={r.name} style={{ flex: r.weeks }}>
+                      <View style={{ height: 24, borderRadius: 8, backgroundColor: r.name === 'Peak' ? c.text : c.border }} />
+                      <Text variant="label" tone="muted" numberOfLines={1} style={{ marginTop: 8, textTransform: 'none', letterSpacing: 0 }}>{`${r.name} · ${r.weeks} wk`}</Text>
+                    </View>
+                  ))}
+                </View>
+              </Card>
+              <Text variant="caption" tone="muted">Under 6 weeks out it's Peak and Taper only. Expect openers close to your current best.</Text>
+              <GoButton label="Sounds good" icon={null} size="lg" onPress={() => { setShort(null); setStep(1); }} testID="short-ok" />
+              <Pressable onPress={() => setShort(null)} accessibilityRole="button" testID="short-change" style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center' }}>
+                <Text variant="body" tone="muted">Change date</Text>
+              </Pressable>
+            </View>
+          </View>
+        ) : null}
         {impx ? (
           <ImportExport
             coach={coach}

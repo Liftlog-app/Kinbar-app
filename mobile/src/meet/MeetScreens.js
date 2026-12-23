@@ -179,7 +179,7 @@ export function ResultsScreen({ coach, store, today, meet, Page, onBack, onSaved
           {[r.dots ? `DOTS ${r.dots} · IPF GL ${r.gl}` : null, `${r.good} of 9 good`].filter(Boolean).join(' · ')}
         </Text>
       </Card>
-      <Text variant="caption" tone="muted" style={{ paddingHorizontal: 8 }}>After saving: pick a block or set the next meet. Lifts heavier than your maxes become your new maxes.</Text>
+      <Text variant="caption" tone="muted" style={{ paddingHorizontal: 8 }}>After saving: an easy recovery week, then you pick your next block. Lifts heavier than your maxes become your new maxes.</Text>
     </Page>
   );
 }

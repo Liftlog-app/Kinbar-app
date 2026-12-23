@@ -2,7 +2,7 @@ import { render, screen, fireEvent, act, within } from '@testing-library/react-n
 import App from '../App';
 import { createStore, STORAGE_KEY } from '../src/data';
 import { createCoach } from '../src/coach';
-import { blockModel, endWeekPatch, heroModel, recentRecords, reopenWeekPatch, reportModel, weekModel } from '../src/home/logic';
+import { blockModel, heroModel, recentRecords, reportModel, weekModel } from '../src/home/logic';
 import { resetRestTimer } from '../src/workout/appRest';
 import { liftsModel, orbAnswer, orbAsk, orbChips, orbModel, sorePatch } from '../src/home/orb';
 
@@ -72,14 +72,6 @@ describe('S9 Home logic (same rules as the HTML app)', () => {
     expect(w).toMatchObject({ count: 1, planned: 6, streak: 2, vol: 3200, mins: 50 });
   });
 
-  test('end week moves to the next week; undo reopens it', () => {
-    const e = endWeekPatch(c, 3);
-    expect(e.patch).toEqual({ endW: [3] });
-    expect(e.msg).toBe("Week 3 ended. You're on Week 4 now.");
-    const c2 = coachWith({ ...DATA, profile: { ...DATA.profile, endW: [3] } });
-    expect(c2.curW()).toBe(4);
-    expect(reopenWeekPatch(c2, 3)).toEqual({ patch: { endW: [] }, msg: "Week 3 reopened. You're back on it." });
-  });
 
   test('recent records: newest best per lift in the last 3 weeks', () => {
     const r = recentRecords(c);
@@ -199,8 +191,8 @@ describe('Bento Home screen', () => {
     expect(screen.queryByTestId('end-week')).toBeNull(); // finish the workout first
     await fireEvent.press(screen.getByTestId('hero-continue'));
     await skipFeel();
-    await fireEvent.press(screen.getByTestId('day-pick'));
-    expect(screen.getByTestId('day-pullA').props.accessibilityState).toMatchObject({ checked: true });
+    expect(screen.getByTestId('focus')).toBeTruthy();
+    expect(screen.getAllByText('Barbell row').length).toBeGreaterThan(0);
   });
 
   test('Home asks nothing and has only the wireframe cards (2026-12-20)', async () => {

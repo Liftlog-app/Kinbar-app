@@ -18,8 +18,7 @@ import { MeetCard } from '../meet/MeetCards';
 import { SettingsPage } from './SettingsPage';
 
 // More tab, "Simplest" (Nheil, 2026-12-03): no lines and no icon chips. A big light
-// title, Program and History as large words with where you are right beside them
-// ("Week 3 of 15", "8 workouts"), then Settings (its own page, 42). Background is the
+// title, History with how many workouts, Meets, then Settings (its own page, 42). Background is the
 // "Chalk mist" Nheil picked: a soft white haze from the top (faint grey in light mode).
 export function MoreScreen({ tab, now = () => Date.now() }) {
   const t = useTheme();
@@ -32,13 +31,13 @@ export function MoreScreen({ tab, now = () => Date.now() }) {
   const [meetsOpen, setMeetsOpen] = useState(false);
   const coach = useMemo(() => createCoach({ now }), [now]);
   coach.set({ data });
-  let model = { program: '', history: '' };
+  let model = { history: '' };
   try {
     model = moreModel(coach);
   } catch (e) {
-    model = { program: '', history: '' };
+    model = { history: '' };
   }
-  const detail = { Program: model.program, History: model.history };
+  const detail = { History: model.history };
   const unit = (data.profile && data.profile.unit) === 'kg' ? 'kg' : 'lb';
 
   const link = (key, title, sub, onPress, label) => (
@@ -51,7 +50,7 @@ export function MoreScreen({ tab, now = () => Date.now() }) {
     </Card>
   );
 
-  // More (wireframe 16, bento render more.png): History and Your programs, then settings.
+  // More (wireframe 16, bento render more.png): History and Meets, then settings.
   return (
     <View testID={`screen-${tab.name}`} style={{ flex: 1, backgroundColor: t.colors.bg }}>
       <ScrollView
@@ -60,7 +59,6 @@ export function MoreScreen({ tab, now = () => Date.now() }) {
       >
         <Text variant="hero" accessibilityRole="header" style={{ marginBottom: t.space.xs }}>{tab.title}</Text>
         {MORE_LINKS.map((l) => link(l.name, l.title, detail[l.name], () => nav.navigate(l.name)))}
-        {link('programs', 'Your programs', model.program, () => nav.navigate('Program'))}
         {link('meets', 'Meets', meetsLine(data.profile), () => setMeetsOpen(true))}
 
         {link('settings', 'Settings', `${unit} · rest timer · gym · data`, () => setSettingsOpen(true))}
