@@ -170,7 +170,7 @@ export function HomeScreen({ now = () => Date.now() }) {
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                 <Cap>Last 30 days</Cap>
                 <Text variant="caption" style={{ color: c.textSoft }} testID="week-count">
-                  {b.sessions30} sessions · {week.count}{goal ? ' of ' + goal : ''} this week
+                  {b.sessions30} session{b.sessions30 === 1 ? '' : 's'} · {week.count}{goal ? ' of ' + goal : ''} this week
                 </Text>
               </View>
               <View style={{ gap: t.space.sm, marginTop: t.space.md }} accessibilityRole="summary" accessibilityLabel={`${b.sessions30} sessions in the last 30 days`}>
@@ -219,7 +219,8 @@ export function HomeScreen({ now = () => Date.now() }) {
                 </View>
                 {b.rough ? <Text variant="caption" tone="muted" style={{ marginTop: t.space.md }} testID="rough-note">A lift is confirmed after 2 heavy sets (RPE 7+, 5 reps or fewer). Until then its max won’t go up and attempts stay cautious.</Text> : null}
               </Card>
-              <Card style={b.rough ? null : { flex: 1 }} testID="ready-card">
+              {/* Readiness never changes a program you built, so it isn't asked or shown (PRD). */}
+              {(coach.prog() || {}).own ? null : <Card style={b.rough ? null : { flex: 1 }} testID="ready-card">
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
                   <Cap>Readiness</Cap>
                   {b.ready ? <Text variant="caption" style={{ color: b.ready.word === 'Low' ? c.drop : c.text }}>{b.ready.word}</Text> : null}
@@ -234,7 +235,7 @@ export function HomeScreen({ now = () => Date.now() }) {
                 ) : (
                   <Text variant="caption" tone="muted" style={{ marginTop: t.space.sm }} testID="ready-none">Checked when you start a session</Text>
                 )}
-              </Card>
+              </Card>}
             </View>
 
             <Card onPress={() => setPainOpen(true)} accessibilityLabel={`Body, pain check. ${b.painLine}`} testID="pain-row" style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
@@ -246,7 +247,7 @@ export function HomeScreen({ now = () => Date.now() }) {
 
       </ScrollView>
       {painOpen ? <PainCheck coach={coach} store={store} onClose={() => setPainOpen(false)} /> : null}
-      {life && life.kind === 'ask' && !askOff && !firstRun ? <MeetAskSheet coach={coach} store={store} today={td} meet={life.meet} onPage={openPage} onClose={() => setAskOff(true)} /> : null}
+      {life && life.kind === 'ask' && !askOff && !firstRun ? <MeetAskSheet coach={coach} store={store} today={td} meet={life.meet} own={!!life.own} onPage={openPage} onClose={() => setAskOff(true)} /> : null}
       {firstRun || setupOpen ? (
         <PlanSetup
           coach={coach}

@@ -54,15 +54,17 @@ export function createCoach(ctx = {}) {
   // Kinbar's plans: the pain check and rough days change today's lifts by their own rules
   // (pain.js, today.js). A Free session is left as you made it.
   const own = (p) => !ctx.html && !!(p && p.kinbar);
-  const pain = (p, x) => (!own(p) ? null : isRoutineKey(core.__view().k) ? x : painLift(active(core), x));
-  const readyAdj = (p) => (own(p) ? 0 : null);
+  // A program you built yourself is never changed by pain or readiness (PRD 2026-12-13).
+  const mine = (p) => !ctx.html && !!(p && p.own);
+  const pain = (p, x) => (mine(p) ? x : !own(p) ? null : isRoutineKey(core.__view().k) ? x : painLift(active(core), x));
+  const readyAdj = (p) => (own(p) || mine(p) ? 0 : null);
   // A workout from before week 1 (an import, an earlier plan) belongs to no week of this one.
   const sW = (p, d) => (!ctx.html && d && !(d.pw > 0) && d.date < core.startISO() ? 0 : null);
   const imported = (p, d) => !ctx.html && !!(d && d.src);
   // Kinbar's plan skips days with nothing planned this week (after a midweek meet, or the
   // recovery days outside recovery week); otherwise the same order as the HTML app.
   const nextDay = (p, todayIso) => {
-    if (!own(p)) return hooks.nextDay(p, todayIso);
+    if (!own(p) && !mine(p)) return hooks.nextDay(p, todayIso);
     const W = core.curW();
     const days = p.days;
     const all = Object.values(core.__data().sessions || {}).filter((d) => d && days.some((x) => x.k === d.s));

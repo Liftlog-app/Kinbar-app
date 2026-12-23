@@ -94,7 +94,6 @@ describe('the old Push Pull Legs plan is gone', () => {
     await press('tab-Workout');
     await press('wk-p-edit');
     await press('plan-switch');
-    expect(has('switch-create')).toBe(false);
     expect(screen.queryByText(/Push Pull Legs/)).toBeNull();
   });
 

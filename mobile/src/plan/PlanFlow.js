@@ -1,6 +1,5 @@
 import React, { useState } from 'react';
-import { Modal, Pressable, ScrollView, View } from 'react-native';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme';
 import { Card, GoButton, Pill, Text } from '../components';
@@ -12,31 +11,64 @@ import { weeksOut } from './rules';
 import { PlanScreen } from './PlanScreen';
 import { Advanced } from './Advanced';
 import { DayEdit } from './DayEdit';
-import { blockNow, changePatch, defaultMeet, movePreview, nextBlockModel, switchModel } from './settings';
+import { blockNow, changePatch, defaultMeet, movePreview, nextBlockModel } from './settings';
 import { bentoModel } from '../home/bento';
-import { resumePlanPatch } from '../program/plans';
-import { afterMeetPatch, lifeModel } from './life';
+import { addOwnPatch, changeOwnPatch, findOwn, resumePlanPatch } from '../program/plans';
+import { draftOf, emptyDraft, isOwn, toProgram } from '../program/own';
+import { BuildOwn } from '../program/BuildOwn';
+import { AllPrograms, ResumeSheet, SwitchSheet } from '../program/ProgramSheets';
+import { afterMeetPatch, lifeModel, ownMeetDone } from './life';
 import { planOf } from './view';
 import { AttemptsScreen, ResultsScreen } from '../meet/MeetScreens';
 
 // Kinbar's plan and the pages off it: Meet / Block plan (08 / 32) → ⚙ Plan settings (26 / 36)
 // → Move date (09) or Add a meet, or (off-season) End block early → Next block (14);
-// title ⌄ → Your programs sheet (34).
+// title ⌄ → Your programs sheet (34) → Resume or start over (35), All programs (39) and
+// Build my own (28). While your own program runs, the first page is that program.
 export function PlanFlow({ coach, store, today, start, onBack, onDay }) {
   const [page, setPage] = useState(start || 'plan');
   const [day, setDay] = useState(null); // { week, k, now } the day open in Edit a day
-  const own = !planOf(coach.__data().profile || {}); // one of your own programs is running
-  const [sheet, setSheet] = useState(own);
-  const [setup, setSetup] = useState(false);
   const pr = coach.__data().profile || {};
+  const own = isOwn(pr.program); // a program you built is running
+  const none = !own && !planOf(pr); // an older kind of program: only the switcher
+  const [sheet, setSheet] = useState(none && !start);
+  const [setup, setSetup] = useState(start === 'setup');
+  const [to, setTo] = useState(null); // the program to switch to (35)
+  const [build, setBuild] = useState(start === 'edit' && own ? { pid: pr.program.pid, draft: draftOf(pr.program) } : null);
+  const meet = own ? pr.program.meet : (pr.plan || {}).meet;
+  const planName = own ? pr.program.name : 'Meet plan';
   const put = (patch) => store.putProfile(patch);
 
   // Opened straight on a page (from Home or a card): Back leaves the plan.
-  const up = (to) => (start === page ? onBack() : setPage(to));
-  const life = own ? null : lifeModel(coach, today);
+  const up = (p) => (start === page ? onBack() : setPage(p));
+  const life = own || none ? null : lifeModel(coach, today);
+  const live = !!coach.liveSess();
+  const create = () => {
+    setSheet(false);
+    setBuild({ draft: emptyDraft('My program') });
+  };
+  const change = (pid) => {
+    const p = findOwn(coach, pid);
+    if (p) setBuild({ pid, draft: draftOf(p) });
+  };
+  const saveOwn = async (d) => {
+    if (build.pid) {
+      const p = findOwn(coach, build.pid);
+      if (p) await put(changeOwnPatch(coach, build.pid, toProgram(d, p)));
+      setBuild(null);
+      if (start === 'edit') onBack();
+      return;
+    }
+    const { pid, patch } = addOwnPatch(coach, toProgram(d));
+    await put(patch);
+    setBuild(null);
+    setTo(pid); // saved; start it now?
+  };
 
   let body;
-  if (own) body = <View style={{ flex: 1 }} />;
+  if (page === 'programs') {
+    body = <AllPrograms coach={coach} store={store} today={today} Page={Page} back={start === 'programs' ? 'Workout' : none ? 'Back' : own ? 'Program' : 'Plan'} onBack={() => up('plan')} onSwitch={setTo} onEdit={change} onCreate={create} />;
+  } else if (none || (start === 'setup' && page === 'setup') || (start === 'edit' && page === 'edit')) body = <View style={{ flex: 1 }} />;
   else if (page === 'settings') body = <PlanSettings coach={coach} today={today} onBack={() => setPage('plan')} onMove={() => setPage('move')} onEnd={() => setPage('next')} onAdvanced={() => setPage('advanced')} onChange={(ch) => put(changePatch(coach, ch, today))} />;
   else if (page === 'advanced') body = <Advanced coach={coach} today={today} Page={Page} onBack={() => setPage('settings')} onChange={(ch) => put(changePatch(coach, ch, today))} onProfile={put} />;
   else if (page === 'next') {
@@ -71,22 +103,23 @@ export function PlanFlow({ coach, store, today, start, onBack, onDay }) {
     );
   } else if (page === 'day' && day) {
     body = <DayEdit coach={coach} store={store} week={day.week} dayK={day.k} Page={Page} onBack={() => setPage('plan')} onStart={day.now && onDay ? () => onDay(day.k) : null} />;
-  } else if (page === 'attempts') body = <AttemptsScreen coach={coach} store={store} today={today} meet={pr.plan.meet} Page={Page} onBack={() => up('plan')} />;
+  } else if (page === 'attempts') body = <AttemptsScreen coach={coach} store={store} today={today} meet={meet} Page={Page} back={planName} onBack={() => up('plan')} />;
   else if (page === 'results') {
     body = (
       <ResultsScreen
         coach={coach}
         store={store}
         today={today}
-        meet={pr.plan.meet}
+        meet={meet}
         Page={Page}
+        back={planName}
         onBack={() => up('plan')}
         onSaved={async () => {
           // Logged on or after meet day: the recovery week is next (29).
-          if (today < pr.plan.meet) return setPage('plan');
+          if (today < meet) return setPage('plan');
           // Leave this page first: the new plan has no meet for it to show.
           onBack('Meet saved.');
-          return put(afterMeetPatch(coach, today));
+          return put(own ? ownMeetDone(coach) : afterMeetPatch(coach, today));
         }}
       />
     );
@@ -99,10 +132,11 @@ export function PlanFlow({ coach, store, today, start, onBack, onDay }) {
         onDay={(d) => {
           // A workout already under way on that day opens instead: its sets belong to the lifts it started with.
           if (d.now && Object.values(coach.__data().sessions || {}).some((x) => x && x.live && x.s === d.k)) return onDay(d.k);
+          if (own) return setBuild({ pid: pr.program.pid, draft: draftOf(pr.program), at: { bi: d.bi, di: d.di }, k: d.now ? d.k : null });
           setDay(d);
           return setPage('day');
         }}
-        onSettings={() => setPage('settings')}
+        onSettings={() => (own ? change(pr.program.pid) : setPage('settings'))}
         onSwitch={() => setSheet(true)}
         onAttempts={() => setPage('attempts')}
         onResults={() => setPage('results')}
@@ -117,16 +151,56 @@ export function PlanFlow({ coach, store, today, start, onBack, onDay }) {
         <SwitchSheet
           coach={coach}
           today={today}
-          onClose={() => (own ? onBack() : setSheet(false))}
-          onResume={async (pid) => {
+          onClose={() => (none ? onBack() : setSheet(false))}
+          onSwitch={(pid) => {
             setSheet(false);
-            const patch = resumePlanPatch(coach, pid);
-            if (patch) await put(patch);
-            onBack();
+            setTo(pid);
           }}
+          onAll={() => {
+            setSheet(false);
+            setPage('programs');
+          }}
+          onCreate={create}
           onRebuild={() => {
             setSheet(false);
             setSetup(true);
+          }}
+        />
+      ) : null}
+      {to ? (
+        <ResumeSheet
+          key={to}
+          coach={coach}
+          today={today}
+          pid={to}
+          onClose={() => {
+            setTo(null);
+            if (none && page !== 'programs') onBack();
+          }}
+          onGo={async (fresh) => {
+            const patch = resumePlanPatch(coach, to, { fresh });
+            setTo(null);
+            // Leave first: this page belongs to the plan that is being paused.
+            onBack();
+            if (patch) await put(patch);
+          }}
+        />
+      ) : null}
+      {build ? (
+        <BuildOwn
+          key={`${build.pid || 'new'}${build.at ? build.at.di : ''}`}
+          coach={coach}
+          today={today}
+          draft={build.draft}
+          title={build.pid ? 'Edit program' : undefined}
+          back={build.pid ? 'Program' : 'Your programs'}
+          at={build.at}
+          locked={live && !!build.pid && own && build.pid === pr.program.pid}
+          onStart={build.k && onDay ? () => onDay(build.k) : null}
+          onSave={saveOwn}
+          onClose={() => {
+            setBuild(null);
+            if (start === 'edit' || (none && page !== 'programs')) onBack();
           }}
         />
       ) : null}
@@ -135,11 +209,12 @@ export function PlanFlow({ coach, store, today, start, onBack, onDay }) {
           coach={coach}
           visible
           today={today}
-          onClose={() => (own ? onBack() : setSetup(false))}
+          onClose={() => (none || start === 'setup' ? onBack() : setSetup(false))}
           onDone={async (a) => {
             await put(setupPatch(coach, a, today));
             setSetup(false);
-            setPage('plan');
+            if (start === 'setup') return onBack();
+            return setPage('plan');
           }}
         />
       ) : null}
@@ -375,48 +450,5 @@ function Bars({ label, bars, meet, testID }) {
         <Text variant="label" tone="muted" style={{ textTransform: 'none', letterSpacing: 0 }}>{meet ? 'Meet' : `Week ${bars.length}`}</Text>
       </View>
     </View>
-  );
-}
-
-// Your programs (34): Kinbar's plan running, your paused programs (tap to switch back),
-// and build a fresh Kinbar plan. Switching deletes nothing.
-function SwitchSheet({ coach, today, onClose, onResume, onRebuild }) {
-  const t = useTheme();
-  const c = t.colors;
-  const L = t.layout;
-  const insets = useSafeAreaInsets();
-  const m = switchModel(coach, today);
-  return (
-    <Modal visible transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.6)' }} onPress={onClose} accessibilityLabel="Close" testID="switch-dim" />
-      <View style={{ backgroundColor: c.bg, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: L.edge, paddingTop: L.edge, paddingBottom: insets.bottom + L.edge, gap: L.between }} testID="switch-sheet">
-        <Text variant="heading">Your programs</Text>
-        <Card style={{ borderWidth: 2, borderColor: c.text }} testID="switch-now">
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
-            <View style={{ flex: 1 }}>
-              <Text variant="bodyStrong">{m.now.name}</Text>
-              <Text variant="caption" tone="muted" style={{ marginTop: 4 }}>{m.now.meta}</Text>
-            </View>
-            <Pill>Running</Pill>
-          </View>
-        </Card>
-        {m.paused.map((x) => (
-          <Card key={x.pid} onPress={() => onResume(x.pid)} testID={`switch-${x.pid}`} accessibilityLabel={`Switch to ${x.name}`}>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
-              <View style={{ flex: 1 }}>
-                <Text variant="bodyStrong" numberOfLines={1}>{x.name}</Text>
-                <Text variant="caption" tone="muted" style={{ marginTop: 4 }}>{x.when}</Text>
-              </View>
-              <Ionicons name="chevron-forward" size={20} color={c.textMuted} />
-            </View>
-          </Card>
-        ))}
-        <Card onPress={onRebuild} testID="switch-rebuild" accessibilityLabel="Build a new Kinbar plan">
-          <Text variant="body">Build a new Kinbar plan</Text>
-          <Text variant="caption" tone="muted" style={{ marginTop: 4 }}>Starts setup again. Your lifts and history stay.</Text>
-        </Card>
-        <Text variant="caption" tone="muted" style={{ textAlign: 'center' }}>Switching doesn't delete anything.</Text>
-      </View>
-    </Modal>
   );
 }

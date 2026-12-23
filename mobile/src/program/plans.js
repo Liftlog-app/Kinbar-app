@@ -8,10 +8,11 @@
 //   program.t0    the date it was started or resumed (the program waits from there)
 //   program.ease  an app week that runs lighter ("Ease back in")
 //   plans: [{ pid, name, program, swaps, wk, at }]  paused plans, newest first
-import { isBuilder } from './builder';
+//                                                    (fin: finished on, for your own programs)
+import { blockAt, isBuilder, totalWeeks } from './builder';
+import { didNow, freshRun, isDone, isOwn, rawWeek } from './own';
 import { weeksOut } from '../plan/rules';
 
-const MAX_PAUSED = 12;
 const copy = (x) => JSON.parse(JSON.stringify(x));
 const newPid = () => 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
 
@@ -73,8 +74,19 @@ function pauseCurrent(coach) {
   const program = copy(cur);
   if (!program.pid) program.pid = newPid();
   delete program.ease;
-  const entry = { pid: program.pid, name: nameOf(program), program, swaps: copy(prof.swaps || {}), wk: planWeek(coach), at: coach.iso(coach.today()) };
-  return [entry, ...pausedPlans(coach).filter((x) => x.pid !== entry.pid)].slice(0, MAX_PAUSED);
+  const at = coach.iso(coach.today());
+  const entry = { pid: program.pid, name: nameOf(program), program, swaps: copy(prof.swaps || {}), wk: planWeek(coach), at };
+  if (isOwn(cur)) {
+    delete program.did;
+    if (isDone(coach)) Object.assign(entry, { wk: totalWeeks(cur), fin: at });
+    else {
+      entry.wk = Math.max(1, rawWeek(coach));
+      const did = didNow(coach);
+      if (did) program.did = did;
+    }
+  }
+  // Your programs are never dropped. Kinbar's plan is one plan: only the latest is kept.
+  return [entry, ...pausedPlans(coach).filter((x) => x.pid !== entry.pid && !(program.kinbar && x.program.kinbar))];
 }
 
 // The app week a new or resumed plan counts from: this calendar week (or later, when this
@@ -88,7 +100,14 @@ export function startPlanPatch(coach, program, swaps = {}) {
   q.w0 = startW(coach);
   q.t0 = coach.iso(coach.today());
   delete q.ease;
-  return { program: q, swaps: copy(swaps), plans: pauseCurrent(coach) };
+  if (isOwn(q)) {
+    // Its days are all still to do, so week 1 is this calendar week.
+    q.w0 = coach.wOf(q.t0);
+    q.s0 = q.t0;
+  }
+  // A new Kinbar plan takes the place of the old one.
+  const plans = pauseCurrent(coach).filter((x) => !(q.kinbar && x.program.kinbar));
+  return { program: q, swaps: copy(swaps), plans };
 }
 
 // Switch back to a paused plan: where it left off, or from week 1 (fresh). ease: this week
@@ -96,17 +115,79 @@ export function startPlanPatch(coach, program, swaps = {}) {
 export function resumePlanPatch(coach, pid, { fresh = false, ease = false } = {}) {
   const x = pausedPlans(coach).find((y) => y.pid === pid);
   if (!x) return null;
+  const today = coach.iso(coach.today());
+  if (isOwn(x.program)) return resumeOwn(coach, x, fresh || !!x.fin, today);
   const W = startW(coach);
   const q = copy(x.program);
   q.w0 = W - (fresh ? 0 : Math.max(1, +x.wk || 1) - 1);
   // Kinbar's plan follows the calendar (weeks to the meet), not where you left it.
   const spec = (coach.__data().profile || {}).plan;
-  if (q.kinbar && spec && spec.start) q.w0 = W - Math.max(0, weeksOut(spec.start, coach.iso(coach.today())) - 1);
-  q.t0 = coach.iso(coach.today());
+  if (q.kinbar && spec && spec.start) q.w0 = coach.wOf(today) - Math.max(0, weeksOut(spec.start, today) - 1);
+  q.t0 = today;
   if (ease) q.ease = W;
   else delete q.ease;
   const plans = pauseCurrent(coach).filter((y) => y.pid !== pid);
   return { program: q, swaps: copy(x.swaps || {}), plans };
+}
+
+// "Run it again" for the finished program that is still running: week 1 with today's maxes.
+export function againPatch(coach) {
+  const today = coach.iso(coach.today());
+  const q = freshRun(coach.prog(), today);
+  return { program: { ...q, w0: coach.wOf(today), t0: today } };
+}
+
+// Your own program: week 1 again, or the week you stopped in, less the days done in it.
+function resumeOwn(coach, x, fresh, today) {
+  const cal = coach.wOf(today);
+  let q = copy(x.program);
+  if (fresh) {
+    q = freshRun(q, today);
+    q.w0 = cal;
+  } else {
+    const wk = Math.min(totalWeeks(q), Math.max(1, +x.wk || 1));
+    // Paused and resumed in a week you had already finished early: the next one stays next.
+    const before = wk > 1 ? blockAt(q, wk - 1).b : null;
+    const ks = before ? q.days.map((d) => d.k).filter((k) => (before.days[k] || []).length) : [];
+    const ahead = ks.length > 0 && ks.every((k) => coach.doneThisWeek(k, cal));
+    q.w0 = cal + (ahead ? 1 : 0) - (wk - 1);
+    q.s0 = q.s0 || today;
+  }
+  q.t0 = today;
+  return { program: q, swaps: copy(x.swaps || {}), plans: pauseCurrent(coach).filter((y) => y.pid !== x.pid) };
+}
+
+// ---------- making and changing your own programs (Build my own, All programs) ----------
+
+// A new program waits in the list until you start it. → { patch, pid }
+export function addOwnPatch(coach, program) {
+  const q = { ...copy(program), pid: newPid() };
+  const entry = { pid: q.pid, name: q.name, program: q, swaps: {}, wk: 1, at: coach.iso(coach.today()), neu: true };
+  return { pid: q.pid, patch: { plans: [entry, ...pausedPlans(coach)] } };
+}
+
+export const findOwn = (coach, pid) => {
+  const cur = coach.prog();
+  if (isOwn(cur) && cur.pid === pid) return cur;
+  const x = pausedPlans(coach).find((y) => y.pid === pid);
+  return x && isOwn(x.program) ? x.program : null;
+};
+
+// Save a changed program where it is: running or waiting.
+export function changeOwnPatch(coach, pid, program) {
+  const cur = coach.prog();
+  if (isOwn(cur) && cur.pid === pid) return { program: copy(program) };
+  return { plans: pausedPlans(coach).map((x) => (x.pid === pid ? { ...x, name: program.name, program: copy(program), wk: Math.min(x.wk || 1, totalWeeks(program)) } : x)) };
+}
+export function renamePatch(coach, pid, name) {
+  const p = findOwn(coach, pid);
+  const v = String(name || '').trim().slice(0, 30);
+  return p && v ? changeOwnPatch(coach, pid, { ...copy(p), name: v }) : null;
+}
+// Deleting never touches workouts. Kinbar's plan and the running program can't be deleted.
+export function deletePatch(coach, pid) {
+  const x = pausedPlans(coach).find((y) => y.pid === pid);
+  return x && !x.program.kinbar ? { plans: pausedPlans(coach).filter((y) => y.pid !== pid) } : null;
 }
 
 // Is this app week an ease-back-in week?

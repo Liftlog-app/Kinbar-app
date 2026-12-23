@@ -12,6 +12,7 @@
 
 import { editProgram } from '../program/logic';
 import { blockAt, editV2, isBuilder, toV2 } from '../program/builder';
+import { liftBase, renamed, rpeFrom, withBase } from '../program/own';
 import { DEFAULT_REPS, DEFAULT_SETS, editRoutine, isRoutineKey, routineFor } from '../routines/logic';
 
 // A plan lift's own name: a pain swap shows another lift but stays this one in the plan.
@@ -56,6 +57,13 @@ export function applyEdits(plan, ed) {
     if (e.from && e.n !== e.from && !x.skip) {
       takeExtra(e.n);
       const y = { ...x, n: e.n, tfrom: e.from, orig: x.orig || e.from };
+      // Your own program: a % of one lift's max says nothing about another lift.
+      if (y.own && y.pct && liftBase(e.n) !== y.base) {
+        y.rpe = rpeFrom(y.pct, y.reps);
+        delete y.pct;
+        delete y.base;
+        delete y.note;
+      }
       delete y.porig;
       delete y.top;
       delete y.pain;
@@ -214,7 +222,7 @@ export function changesFor(raw, plan, logged, skipSets = () => false, ed = null)
 
 // Write a day's lift list: arr = the saved entries, final = [{ n, from?, add?, sets? }].
 // Saved entries are matched by name so their own fields (reps, RPE, rest, notes) stay.
-function rebuild(arr, final) {
+function rebuild(arr, final, own = false) {
   const src = Array.isArray(arr) ? arr : [];
   const used = new Set();
   const out = [];
@@ -228,7 +236,7 @@ function rebuild(arr, final) {
     if (i < 0) continue;
     used.add(i);
     if (e.rm) continue; // removed for good
-    const z = { ...src[i], n: e.n };
+    const z = own ? withBase(renamed(src[i], e.n)) : { ...src[i], n: e.n };
     if (e.sets > 0) z.sets = Math.min(10, e.sets);
     if (e.reps) z.reps = e.reps;
     out.push(z);
@@ -270,7 +278,7 @@ export function keepPatch(coach, data, k, wk, final, rows) {
     return editV2(coach, (q) => {
       const b = q.blocks[bi];
       if (!b) return false;
-      b.days[k] = rebuild(b.days[k], final);
+      b.days[k] = rebuild(b.days[k], final, !!q.own);
     });
   }
   return editProgram(coach, (q) => {

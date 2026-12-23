@@ -7,11 +7,13 @@
 //   recovery the easy week after a meet
 //   missed   7+ days without a session
 //   block    an off-season block just ended: pick the next one
+//   done     your own program is finished: what next (40)
 import { toProgram } from './meet';
 import { addDays, dayNum, mondayOf, weeksOut } from './rules';
 import { buildSpec, planOf } from './view';
-import { blockNow } from './settings';
-import { startPlanPatch } from '../program/plans';
+import { pausedPlans, startPlanPatch } from '../program/plans';
+import { doneModel, isDone, isOwn, ownWhere } from '../program/own';
+import { blockNow, kinbarLine } from './settings';
 
 export const MISSED_DAYS = 7;
 
@@ -61,9 +63,23 @@ export function easeToday(coach, today, id) {
   return !Object.entries(coach.__data().sessions || {}).some(([sid, d]) => sid !== id && logged(d) && d.date === today);
 }
 
+// Your own program: its meet date has passed, or its last week is over.
+function ownLife(coach, pr, today) {
+  if (pr.program.meet && today > pr.program.meet) return { kind: 'ask', meet: pr.program.meet, own: true };
+  if (!isDone(coach)) return null;
+  const kin = pr.plan && pr.plan.kind !== 'own' ? pausedPlans(coach).find((x) => x.program.kinbar) : null;
+  return { ...doneModel(coach, today), kin: kin ? { pid: kin.pid, line: kinbarLine(pr.plan, today) } : null };
+}
+// The meet is logged or off: the program goes on without a date.
+export function ownMeetDone(coach) {
+  const { meet, ...p } = coach.prog(); // eslint-disable-line no-unused-vars
+  return { program: p };
+}
+
 export function lifeModel(coach, today) {
   const data = coach.__data();
   const pr = data.profile || {};
+  if (isOwn(pr.program)) return ownLife(coach, pr, today);
   const plan = planOf(pr);
   if (!plan || !pr.program) return null;
   const spec = pr.plan;
@@ -146,6 +162,7 @@ export function afterMeetPatch(coach, today) {
 // Where you are, in a few words: "11 weeks to meet", "Strength · week 3 of 4".
 export function whereLine(coach, today) {
   const pr = coach.__data().profile || {};
+  if (isOwn(pr.program)) return ownWhere(coach);
   const plan = planOf(pr);
   if (!plan || !pr.program) return '';
   if (plan.kind === 'off') {

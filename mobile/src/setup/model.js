@@ -2,11 +2,13 @@
 // Saved on the profile (new fields only, nothing renamed):
 //   unit 'kg' | 'lb'           maxes { Squat, Bench, Deadlift } in that unit
 //   maxSrc 'tested' | 'est'    comp { squat: high|low, bench: medium|wide|close, dl: conv|sumo }
-//   bw (optional), sex 'M'|'F' plan { kind: meet|off, start, meet?, daysPerWeek, comp, len }
+//   bw (optional), sex 'M'|'F' plan { kind: meet|off, start, meet?, daysPerWeek, comp, len },
+//                             or { kind: 'own', start } when you only run your own program
 // and the plan itself as the running program (src/plan/meet.js toProgram).
 import { addDays, mondayOf, weeksOut } from '../plan/rules';
 import { buildBlockPlan, buildMeetPlan, toProgram } from '../plan/meet';
 import { startPlanPatch } from '../program/plans';
+import { toProgram as ownProgram } from '../program/own';
 
 export const DOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -79,8 +81,11 @@ export function compLine(comp) {
 
 // The profile patch that saves the answers and starts the plan.
 export function setupPatch(coach, a, today) {
-  const plan = planFrom(a, today);
-  const { program, swaps, plans } = startPlanPatch(coach, toProgram(plan), {});
+  // "Use your own" (28): a.own is the program from Build my own. Kinbar's plan, if there is
+  // one, stays paused with its recipe.
+  const plan = a.own ? null : planFrom(a, today);
+  const had = (coach.__data().profile || {}).plan;
+  const { program, swaps, plans } = startPlanPatch(coach, a.own ? ownProgram(a.own) : toProgram(plan), {});
   const patch = {
     unit: a.unit,
     maxes: { Squat: num(a.maxes.Squat), Bench: num(a.maxes.Bench), Deadlift: num(a.maxes.Deadlift) },
@@ -88,7 +93,7 @@ export function setupPatch(coach, a, today) {
     maxAt: today,
     comp: { ...a.comp },
     sex: a.sex,
-    plan: { kind: plan.kind, start: today, ...(plan.meet ? { meet: plan.meet, split: true } : {}), daysPerWeek: a.days, comp: { ...a.comp }, len: a.len },
+    plan: !plan ? (had && had.kind !== 'own' ? had : { kind: 'own', start: today }) : { kind: plan.kind, start: today, ...(plan.meet ? { meet: plan.meet, split: true } : {}), daysPerWeek: a.days, comp: { ...a.comp }, len: a.len },
     program,
     swaps,
     plans,

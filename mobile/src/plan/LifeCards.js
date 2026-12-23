@@ -3,10 +3,11 @@ import { Modal, Pressable, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme';
-import { Cap, Card, GoButton, Text } from '../components';
+import { Cap, Card, GoButton, Text, deltaColor } from '../components';
 import { tap } from '../device/haptics';
 import { fmtDay } from '../setup/model';
-import { afterMeetPatch, pickUpPatch } from './life';
+import { againPatch, resumePlanPatch } from '../program/plans';
+import { afterMeetPatch, ownMeetDone, pickUpPatch } from './life';
 
 // The card that stands in for "Up next" when the plan needs something first or the week is
 // different (life.js lifeModel): Welcome back (19), How did the meet go (20), Recovery week
@@ -15,12 +16,13 @@ export function LifeCard({ life, coach, store, today, hero, onStart, onPage, onA
   const t = useTheme();
   const c = t.colors;
   const [pick, setPick] = useState('stay');
+  if (life.kind === 'done') return <DoneCard life={life} coach={coach} store={store} onPage={onPage} testID={testID} />;
   if (life.kind === 'ask') {
     return (
       <Card testID={testID}>
         <Cap>{fmtDay(life.meet)}</Cap>
         <Text variant="title" style={{ marginTop: t.space.sm }}>How did the meet go?</Text>
-        <Text variant="caption" tone="muted" style={{ marginTop: t.space.xs }}>Log it and Kinbar sets up what's next.</Text>
+        <Text variant="caption" tone="muted" style={{ marginTop: t.space.xs }}>{life.own ? 'Log it to update your maxes.' : "Log it and Kinbar sets up what's next."}</Text>
         <GoButton label="Tell Kinbar" icon={null} onPress={onAsk} testID="life-ask" style={{ marginTop: t.space.lg }} />
       </Card>
     );
@@ -121,8 +123,71 @@ export function LifeCard({ life, coach, store, today, hero, onStart, onPage, onA
   );
 }
 
+// Your own program is finished (40, bento): what it did, then back to Kinbar's plan, run it
+// again, or pick another.
+function DoneCard({ life, coach, store, onPage, testID }) {
+  const t = useTheme();
+  const c = t.colors;
+  const [pick, setPick] = useState('kin');
+  const diff = life.from && life.to ? life.to - life.from : 0;
+  const opts = [
+    ['kin', life.kin ? "Back to Kinbar's plan" : 'Get a Kinbar plan', life.kin ? life.kin.line : 'Blocks planned for you, or a peak for your meet.'],
+    ['again', 'Run it again', "Week 1 with today's maxes."],
+  ];
+  const go = async () => {
+    if (pick === 'again') return store.putProfile(againPatch(coach));
+    if (!life.kin) return onPage('setup');
+    return store.putProfile(resumePlanPatch(coach, life.kin.pid));
+  };
+  return (
+    <>
+      <Card testID={testID}>
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 12 }}>
+          <Cap style={{ flexShrink: 1 }}>{`${life.name} · done`}</Cap>
+          <Cap>{`${life.weeks} of ${life.weeks} wk`}</Cap>
+        </View>
+        <Text variant="title" style={{ marginTop: t.space.sm }} testID="life-done-title">Program finished</Text>
+        <Text variant="caption" tone="muted" style={{ marginTop: t.space.xs }} testID="life-done-line">
+          {`${life.sessions} session${life.sessions === 1 ? '' : 's'}`}
+          {life.from && life.to ? ` · est. total ${life.from} → ` : ''}
+          {life.from && life.to ? <Text variant="caption" style={{ color: deltaColor(t, diff) }}>{`${life.to} ${life.unit}`}</Text> : null}
+        </Text>
+      </Card>
+      <Cap style={{ marginTop: 4, paddingHorizontal: 8 }}>What next?</Cap>
+      {opts.map(([k, title, text]) => <Radio key={k} on={pick === k} title={title} text={text} onPress={() => setPick(k)} testID={`life-done-${k}`} />)}
+      <Card onPress={() => onPage('programs')} accessibilityLabel="Pick another program" testID="life-done-other" style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+        <Text variant="body">Pick another program</Text>
+        <Ionicons name="chevron-forward" size={16} color={c.textMuted} />
+      </Card>
+      <GoButton label="Continue" icon={null} size="lg" onPress={go} testID="life-done-go" />
+    </>
+  );
+}
+
+// One choice in a list: white outline and dot when picked (render bento-resume.png).
+export function Radio({ on, title, text, onPress, testID }) {
+  const t = useTheme();
+  const c = t.colors;
+  return (
+    <Pressable
+      onPress={() => { tap(); onPress(); }}
+      accessibilityRole="radio"
+      accessibilityState={{ checked: on }}
+      accessibilityLabel={`${title}. ${text}`}
+      testID={testID}
+      style={{ minHeight: 64, borderRadius: 24, padding: 16, backgroundColor: c.surface, borderWidth: 2, borderColor: on ? c.text : 'transparent', flexDirection: 'row', alignItems: 'center', gap: 12 }}
+    >
+      <View style={{ flex: 1 }}>
+        <Text variant="bodyStrong">{title}</Text>
+        <Text variant="caption" tone="muted" style={{ marginTop: 4 }}>{text}</Text>
+      </View>
+      <View style={{ width: 20, height: 20, borderRadius: 10, borderWidth: on ? 6 : 2, borderColor: on ? c.text : c.textMuted }} />
+    </Pressable>
+  );
+}
+
 // "How did it go?" (20) the day after the meet: log results, didn't compete, or it moved.
-export function MeetAskSheet({ coach, store, today, meet, onPage, onClose }) {
+export function MeetAskSheet({ coach, store, today, meet, own, onPage, onClose }) {
   const t = useTheme();
   const c = t.colors;
   const insets = useSafeAreaInsets();
@@ -130,12 +195,12 @@ export function MeetAskSheet({ coach, store, today, meet, onPage, onClose }) {
   const opts = [
     ['results', 'Log my results', '9 attempts, total, DOTS and IPF GL'],
     ['none', "I didn't compete", 'Scratched or skipped. No results needed.'],
-    ['move', 'The meet moved', 'Set the new date and the plan rebuilds'],
+    ['move', 'The meet moved', own ? 'Set the new date in your program' : 'Set the new date and the plan rebuilds'],
   ];
   const go = async () => {
     onClose();
-    if (pick === 'none') await store.putProfile(afterMeetPatch(coach, today));
-    else onPage(pick);
+    if (pick === 'none') await store.putProfile(own ? ownMeetDone(coach) : afterMeetPatch(coach, today));
+    else onPage(own && pick === 'move' ? 'edit' : pick);
   };
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
@@ -149,7 +214,7 @@ export function MeetAskSheet({ coach, store, today, meet, onPage, onClose }) {
             <Text variant="caption" tone="muted" style={{ marginTop: 4 }}>{text}</Text>
           </Card>
         ))}
-        <Text variant="caption" tone="muted">Results or not, next comes a recovery week, then you pick your next block.</Text>
+        <Text variant="caption" tone="muted">{own ? 'Results or not, your program carries on.' : 'Results or not, next comes a recovery week, then you pick your next block.'}</Text>
         <GoButton label="Continue" icon={null} size="lg" onPress={go} testID="ask-go" />
       </View>
     </Modal>

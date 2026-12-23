@@ -118,8 +118,10 @@ export const hooks = {
   },
   planFor: (p, k, wk) => {
     if (!isBuilder(p) || !p.days.some((d) => d.k === k)) return null;
+    // Your own program, resumed mid-week: the days done before the pause are not asked again.
+    if (p.did && p.did.wk === wk && p.did.ks.includes(k)) return [];
     const { b, wi } = blockAt(p, wk);
-    return (b.days[k] || []).map((e) => planEntry(e, wi));
+    return (b.days[k] || []).map((e) => (p.own ? { ...planEntry(e, wi), own: true } : planEntry(e, wi)));
   },
   // Weekdays: today's day if one is set for today, else the next set weekday's day.
   nextDay: (p, todayIso) => {
@@ -209,6 +211,7 @@ export function maxSince(pr) {
   return (s && s.start) || '';
 }
 
+const COMP_LIFT = /^(squat|bench press|deadlift)$/i;
 // { w, why } for exercises whose rule sets the weight, else null (Kinbar coach / RPE).
 export function ruleWeight(coach, x, last) {
   const u = coach.unit();
@@ -218,6 +221,12 @@ export function ruleWeight(coach, x, last) {
     const m = planMax(coach, x.base || x.n);
     if (!m) return null;
     return { w: coach.roundW((m * x.pct) / 100, x.n), why: `${x.pct}% of your ${seedMax(coach, x.base || x.n) ? '' : 'best '}estimated max (${Math.round(m)} ${u})`, ...(x.top ? { top: coach.roundW(weightFor(m, 1, x.top), x.n) } : {}) };
+  }
+  // Your own program, a comp lift with an RPE target and nothing logged yet: from your max.
+  if (x.own && x.rpe && !x.prog && !(last && last.sets && last.sets.length) && COMP_LIFT.test(x.n)) {
+    const m = planMax(coach, x.n);
+    const w = m && weightFor(m, coach.repsFor(x, 0), x.rpe);
+    return w ? { w: coach.roundW(w, x.n), why: `RPE ${x.rpe} from your estimated max (${Math.round(m)} ${u})` } : null;
   }
   const top = last && last.sets && last.sets.length ? Math.max(...last.sets.map((s) => +s.w || 0)) : 0;
   if (!top) return null;

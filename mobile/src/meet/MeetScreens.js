@@ -13,7 +13,7 @@ const fmtW = (v) => (Number.isInteger(v) ? String(v) : String(+v.toFixed(1)));
 
 // Attempts (13): Safe / Normal / Bold from your recent top sets; tap an attempt to change it
 // by a plate step. Changes save as you go (profile.attempts, for this meet date).
-export function AttemptsScreen({ coach, store, today, meet, Page, onBack }) {
+export function AttemptsScreen({ coach, store, today, meet, Page, back = 'Meet plan', onBack }) {
   const t = useTheme();
   const c = t.colors;
   const pr = coach.__data().profile || {};
@@ -37,7 +37,7 @@ export function AttemptsScreen({ coach, store, today, meet, Page, onBack }) {
   const change = (l, i, dir) => save({ edits: { ...(saved.edits || {}), [l.label]: bump(l.att, i, dir, m.unit) } });
 
   return (
-    <Page back="Meet plan" onBack={onBack} title="Attempts" testID="attempts-page">
+    <Page back={back} onBack={onBack} title="Attempts" testID="attempts-page">
       <Text variant="caption" tone="muted" style={{ marginTop: -4 }}>From your recent top sets and their RPE</Text>
       <Segmented items={MODE_NAMES} value={m.mode} onPick={setMode} testIDPrefix="att-mode-" />
       {m.lifts.map((l) => (
@@ -109,7 +109,7 @@ export function AttemptsScreen({ coach, store, today, meet, Page, onBack }) {
 
 // Meet results (15): each attempt from your attempts sheet, tap to mark it good or no lift and
 // fix the weight; total, PR and scores; Save result, then pick a block or set the next meet.
-export function ResultsScreen({ coach, store, today, meet, Page, onBack, onSaved }) {
+export function ResultsScreen({ coach, store, today, meet, Page, back = 'Meet plan', onBack, onSaved }) {
   const t = useTheme();
   const c = t.colors;
   const pr = coach.__data().profile || {};
@@ -130,7 +130,7 @@ export function ResultsScreen({ coach, store, today, meet, Page, onBack, onSaved
 
   return (
     <Page
-      back="Meet plan"
+      back={back}
       onBack={onBack}
       title="Meet result"
       testID="results-page"

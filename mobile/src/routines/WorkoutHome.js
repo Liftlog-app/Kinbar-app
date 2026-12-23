@@ -170,7 +170,7 @@ function PlanHome({ coach, data, live, liveName, todayIso, total, wk, name, flas
             )}
           </Card>
         )}
-        {p.days.length ? (
+        {p.days.length && !(life && life.kind === 'done') ? (
           <Card onPress={onEditProgram} accessibilityLabel={`${name}. Open the plan`} testID="wk-p-edit">
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
               <Cap>Your plan</Cap>
@@ -186,7 +186,7 @@ function PlanHome({ coach, data, live, liveName, todayIso, total, wk, name, flas
                 const up = d.k === next;
                 return (
                   <View key={d.k} testID={`wk-day-${d.k}`} accessibilityLabel={`${d.n}${done ? ', done' : up ? ', up next' : ''}`} style={{ flex: 1, minHeight: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2, backgroundColor: done ? c.text : c.surfaceAlt, borderWidth: up ? 1.5 : 0, borderColor: c.accent }}>
-                    <Text variant="label" numberOfLines={1} style={{ letterSpacing: 0, textTransform: 'none', color: done ? c.bg : up ? c.text : c.textMuted }}>{d.n}</Text>
+                    <Text variant="label" numberOfLines={1} style={{ letterSpacing: 0, textTransform: 'none', color: done ? c.bg : up ? c.text : c.textMuted }}>{p.own ? d.n.split(' · ')[0] : d.n}</Text>
                   </View>
                 );
               })}
@@ -201,7 +201,7 @@ function PlanHome({ coach, data, live, liveName, todayIso, total, wk, name, flas
           <Ionicons name="chevron-forward" size={16} color={c.textMuted} />
         </Card>
       </ScrollView>
-      {ask && life && life.kind === 'ask' ? <MeetAskSheet coach={coach} store={store} today={todayIso} meet={life.meet} onPage={onPlan} onClose={() => setAsk(false)} /> : null}
+      {ask && life && life.kind === 'ask' ? <MeetAskSheet coach={coach} store={store} today={todayIso} meet={life.meet} own={!!life.own} onPage={onPlan} onClose={() => setAsk(false)} /> : null}
     </View>
   );
 }
