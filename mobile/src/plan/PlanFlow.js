@@ -69,7 +69,7 @@ export function PlanFlow({ coach, store, today, start, onBack, onDay }) {
     );
   } else if (page === 'day' && day) {
     body = <DayEdit coach={coach} store={store} week={day.week} dayK={day.k} Page={Page} onBack={() => setPage('plan')} onStart={day.now && onDay ? () => onDay(day.k) : null} />;
-  } else if (page === 'attempts') body = <AttemptsScreen coach={coach} store={store} today={today} meet={pr.plan.meet} Page={Page} onBack={() => setPage('plan')} />;
+  } else if (page === 'attempts') body = <AttemptsScreen coach={coach} store={store} today={today} meet={pr.plan.meet} Page={Page} onBack={() => up('plan')} />;
   else if (page === 'results') {
     body = (
       <ResultsScreen
@@ -82,8 +82,9 @@ export function PlanFlow({ coach, store, today, start, onBack, onDay }) {
         onSaved={async () => {
           // Logged on or after meet day: the recovery week is next (29).
           if (today < pr.plan.meet) return setPage('plan');
-          await put(afterMeetPatch(coach, today));
-          return onBack('Meet saved.');
+          // Leave this page first: the new plan has no meet for it to show.
+          onBack('Meet saved.');
+          return put(afterMeetPatch(coach, today));
         }}
       />
     );
@@ -294,6 +295,7 @@ function NextBlock({ coach, today, ended, back, onBack, onPrograms, onMeet, onSt
 }
 
 // Move date (09) / Add a meet: pick the date, see the plan before and after, Rebuild plan.
+const wks = (n) => `${n} week${n === 1 ? '' : 's'}`;
 function MoveDate({ spec, today, back, onBack, onRebuild }) {
   const t = useTheme();
   const c = t.colors;
@@ -333,9 +335,9 @@ function MoveDate({ spec, today, back, onBack, onRebuild }) {
         </View>
       </Card>
       <Card testID="move-preview">
-        <Bars label={`${adding ? "Now" : "Before"} · ${v.before.length} weeks`} bars={v.before} meet={!adding} />
+        <Bars label={`${adding ? "Now" : "Before"} · ${wks(v.before.length)}`} bars={v.before} meet={!adding} />
         <View style={{ height: L.edge }} />
-        <Bars label={`After · ${v.after.length} weeks`} bars={v.after} meet testID="move-after" />
+        <Bars label={`After · ${wks(v.after.length)}`} bars={v.after} meet testID="move-after" />
       </Card>
       <View style={{ paddingHorizontal: 8, gap: 4 }} testID="move-lines">
         {v.lines.map((x) => (
