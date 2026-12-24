@@ -106,7 +106,7 @@ export function useLine() {
   }, [still]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
-export function LineCanvas({ line }) {
+export function LineCanvas({ line, hidden }) {
   const { st, t, op, ink, dot, inkT, dotT, ah, ahOp, ring, ringOp } = line.sv;
   const pts = useDerivedValue(() => linePoints(st.get(), ease(t.get())));
   const path = useDerivedValue(() => pathOf(pts.get()));
@@ -119,7 +119,7 @@ export function LineCanvas({ line }) {
   const ry = useDerivedValue(() => ring.get()[1]);
   return (
     // The View lets touches through to the screen below; the canvas alone would catch them.
-    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, hidden ? { opacity: 0 } : null]}>
       <Canvas style={StyleSheet.absoluteFill} testID="onboard-line">
         <Group opacity={op}>
           <Path path={dash} style="stroke" strokeWidth={2} strokeCap="round" color="#5a5a57" opacity={ahOp}>

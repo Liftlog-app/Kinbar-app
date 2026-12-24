@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useRef } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 import Animated, { cubicBezier } from 'react-native-reanimated';
 import Svg, { Circle, Path } from 'react-native-svg';
@@ -8,6 +8,9 @@ import { tap } from '../device/haptics';
 
 // The onboarding's own pieces, measured from the interactive design (sizes, colours, motion).
 export const C = { ink: '#f2f2ee', mute: '#969691', soft: '#b3b3ae', lime: '#c6f432', onLime: '#0b1200', gain: '#3ecf6e', drop: '#ff5a52', key: '#262626', card: '#141414', seg: '#242424', chip: '#2b2b2b', rule: '#242424', bg: '#000' };
+// The room there is: `small` for a short phone, `typing` while the number pad is up.
+export const RoomContext = createContext({ small: false, typing: false });
+export const useRoom = () => useContext(RoomContext);
 export const EASE = cubicBezier(0.16, 1, 0.3, 1);
 const FAMILY = { 500: fonts.medium, 600: fonts.semibold, 700: fonts.bold, 800: fonts.extrabold };
 

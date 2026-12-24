@@ -6,7 +6,7 @@ import { tap } from '../device/haptics';
 import { meetWeeks } from '../setup/model';
 import { OFF, blocks, fullD, longD, monthOf, monthsBetween, plural } from './model';
 import { cardPts, ease, mix, toPath } from './geo';
-import { Btn, C, Card, Check, EASE, H, LinkRow, Names, Quiet, Steps, T } from './parts';
+import { Btn, C, Card, Check, EASE, H, LinkRow, Names, Quiet, Steps, T, useRoom } from './parts';
 
 const LIN = Easing.linear;
 const BLURB = { meet: ['A meet', 'Pick the date. Kinbar peaks you for it.'], off: ['Off-season', 'No meet yet. Run training blocks and build your total.'] };
@@ -45,7 +45,7 @@ function Option({ k, i, W, open, on, hideLine, onPress }) {
             <Circle cx={P[P.length - 2]} cy={P[P.length - 1]} r={4.5} fill={k === 'meet' ? C.lime : C.ink} />
           </Svg>
         </Animated.View>
-        <Animated.View style={{ position: 'absolute', right: 16, top: 16, opacity: on ? 1 : 0, transform: [{ scale: on ? 1 : 0.6 }], transitionProperty: ['opacity', 'transform'], transitionDuration: [150, 250], transitionTimingFunction: EASE }}><Check /></Animated.View>
+        <Animated.View style={{ position: 'absolute', right: 16, top: 16, opacity: on && W >= 300 ? 1 : 0, transform: [{ scale: on ? 1 : 0.6 }], transitionProperty: ['opacity', 'transform'], transitionDuration: [150, 250], transitionTimingFunction: EASE }}><Check /></Animated.View>
         <Animated.View pointerEvents="none" style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, borderRadius: 24, borderWidth: 2, borderColor: C.ink, opacity: on ? 1 : 0, transitionProperty: 'opacity', transitionDuration: 200 }} />
       </Pressable>
     </Animated.View>
@@ -174,6 +174,7 @@ export function Goal({ a, today, W, open, hideLine, slotRef, optsRefs, scrollRef
   let u = 0;
   const cuts = p ? p.B.map(([, n]) => { const x = u / w; u += n; return x; }) : [];
   const names = !p ? [] : w > 16 && a.kind === 'meet' ? [['Off-season', 0], ['Meet prep', (w - 16) / w]] : p.B.map(([n], i) => [n, cuts[i], n === 'Taper' && p.B.length > 1]);
+  const { small } = useRoom();
   const picked = a.kind === 'meet' || a.kind === 'off';
   return (
     <View style={{ flex: 1 }}>
@@ -216,7 +217,7 @@ export function Goal({ a, today, W, open, hideLine, slotRef, optsRefs, scrollRef
               <Appear key={a.kind} {...fade}><T c={C.soft} style={{ marginTop: 4 }}>{p.why}</T></Appear>
             </View>
             <Slot slotRef={slotRef} cuts={cuts.slice(1)} />
-            <Appear key={`${a.kind}-names`} {...fade}><Names items={names} width={W} style={{ marginTop: 4, marginBottom: 16 }} /></Appear>
+            <Appear key={`${a.kind}-names`} {...fade}><Names items={names} width={W} style={{ marginTop: 4, marginBottom: small ? 8 : 16 }} /></Appear>
           </View>
         ) : null}
         <Btn label="Next" off={!p} onPress={() => (p ? onNext() : onToast('Pick a meet or off-season first'))} testID="setup-next" />
@@ -229,13 +230,45 @@ export function Goal({ a, today, W, open, hideLine, slotRef, optsRefs, scrollRef
 export function Appear({ children, still, wait = 0, style }) {
   return <Animated.View style={[still ? null : { animationName: { from: { opacity: 0 }, to: { opacity: 1 } }, animationDuration: 320, animationDelay: wait, animationFillMode: 'both', animationTimingFunction: EASE }, style]}>{children}</Animated.View>;
 }
-export const Dock = ({ children }) => <View style={{ marginHorizontal: -24, paddingHorizontal: 24, paddingTop: 16, borderTopWidth: 1, borderTopColor: '#1f1f1f', backgroundColor: C.bg }}>{children}</View>;
+export function Dock({ children }) {
+  const { small, typing } = useRoom();
+  return <View style={{ marginHorizontal: -24, paddingHorizontal: 24, paddingTop: small || typing ? 12 : 16, borderTopWidth: 1, borderTopColor: '#1f1f1f', backgroundColor: C.bg }}>{children}</View>;
+}
+// The text and graph above Next. While the number pad is up they fold away, so the screen keeps
+// its room: they stay laid out, only unseen, so the line knows where to come back to.
+export function DockGraph({ children }) {
+  const { typing } = useRoom();
+  return (
+    <View collapsable={false} pointerEvents={typing ? 'none' : 'auto'} accessibilityElementsHidden={typing} importantForAccessibility={typing ? 'no-hide-descendants' : 'auto'} style={typing ? { position: 'absolute', left: 24, right: 24, top: 12, opacity: 0 } : null}>
+      {children}
+    </View>
+  );
+}
+// Next, or one slim row while typing: what the numbers add up to, and Next beside it.
+export function DockNext({ title, note, ...btn }) {
+  const { typing } = useRoom();
+  const row = typing && !!title;
+  return (
+    <View style={row ? { flexDirection: 'row', alignItems: 'center', gap: 16 } : null}>
+      {row ? (
+        <View style={{ flex: 1 }} testID="dock-slim">
+          <T s={20} w={800} lh={24} ls={-0.03} numberOfLines={1}>{title}</T>
+          {note ? <T c={C.soft} numberOfLines={1}>{note}</T> : null}
+        </View>
+      ) : null}
+      <Btn label="Next" testID="setup-next" {...btn} style={row ? { width: 112 } : null} />
+    </View>
+  );
+}
 // Where a dock's line is drawn, with a hairline between its parts (0-1).
-export const Slot = ({ slotRef, cuts, h = 48 }) => (
-  <View ref={slotRef} collapsable={false} testID="setup-slot" style={{ height: h, marginTop: 12 }}>
-    {cuts.map((x, i) => <View key={i} style={{ position: 'absolute', top: 0, bottom: 0, left: `${x * 100}%`, width: 1, backgroundColor: C.chip }} />)}
-  </View>
-);
+export function Slot({ slotRef, cuts, h }) {
+  const { small } = useRoom();
+  return (
+    <View ref={slotRef} collapsable={false} testID="setup-slot" style={{ height: h || (small ? 32 : 48), marginTop: 12 }}>
+      {cuts.map((x, i) => <View key={i} style={{ position: 'absolute', top: 0, bottom: 0, left: `${x * 100}%`, width: 1, backgroundColor: C.chip }} />)}
+    </View>
+  );
+}
 
 // Under 6 weeks: the plan's line rises into this sheet, and drops back when it closes.
 export function ShortSheet({ a, today, slotRef, bottom, onOk, onClose }) {

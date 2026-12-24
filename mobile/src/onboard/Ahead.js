@@ -138,7 +138,7 @@ export const Ahead = React.forwardRef(function Ahead({ M, a, W, small, chartRef,
     <View style={{ flex: 1 }}>
       <Steps at={4} onBack={onBack} />
       <ScrollView style={{ marginHorizontal: -24, marginTop: 6 }} contentContainerStyle={{ paddingHorizontal: 24, paddingTop: 12, paddingBottom: 16 }} showsVerticalScrollIndicator={false} onScrollBeginDrag={onScroll}>
-        <H lh={44} testID="setup-question">What’s ahead</H>
+        <H style={{ marginVertical: 6 }} testID="setup-question">What’s ahead</H>
         <T c={C.soft} testID="ahead-meta">{M.g === 'off' ? 'Your 12-week cycle' : `${plural(M.W, 'week')} to ${longD(M.D)}`}</T>
         <T c={C.soft} style={{ marginTop: 24 }} testID="ahead-cap">{cap}</T>
         <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>

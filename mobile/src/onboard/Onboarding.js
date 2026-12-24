@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { BackHandler, Keyboard, KeyboardAvoidingView, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { BackHandler, Keyboard, KeyboardAvoidingView, Platform, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BuildOwn } from '../program/BuildOwn';
@@ -17,7 +17,7 @@ import { LineCanvas, useLine } from './Line';
 import { Login, loginError } from './Login';
 import { Program, steps, stepsH } from './Program';
 import { cardPts, dockPts, ease, fadeIn, fadeOut, liftAhead, linePoints, move, NOW } from './geo';
-import { C, Toast, useTween } from './parts';
+import { C, RoomContext, Toast, useTween } from './parts';
 
 const LINEAR = { easing: Easing.linear };
 
@@ -32,7 +32,12 @@ export const Onboarding = React.forwardRef(function Onboarding({ coach, store, t
   const win = useWindowDimensions();
   const [size, setSize] = useState({ w: win.width, h: win.height });
   const W = size.w - 48;
-  const small = size.h < 700;
+  const [typing, setTyping] = useState(false); // the number pad is up
+  // Tallest seen at this width: the number pad takes height away but doesn't make the phone small.
+  const tall = useRef(size);
+  if (size.w !== tall.current.w || size.h > tall.current.h) tall.current = size;
+  const small = tall.current.h < 700;
+  const room = useMemo(() => ({ small, typing }), [small, typing]);
   const line = useLine();
   const { still } = line;
   const tween = useTween(still);
@@ -172,6 +177,20 @@ export const Onboarding = React.forwardRef(function Onboarding({ coach, store, t
     if (f) f();
   });
 
+  const settleNow = useRef(settle);
+  settleNow.current = settle;
+  // While you type, the graph folds away and the line with it; both come back with the room.
+  useEffect(() => {
+    const ios = Platform.OS === 'ios';
+    const at = (v) => () => {
+      if (v && !['lifts', 'days'].includes(now.current.view)) return;
+      next.current = next.current || (() => settleNow.current());
+      setTyping(v);
+    };
+    const subs = [Keyboard.addListener(ios ? 'keyboardWillShow' : 'keyboardDidShow', at(true)), Keyboard.addListener(ios ? 'keyboardWillHide' : 'keyboardDidHide', at(false))];
+    return () => subs.forEach((s) => s.remove());
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
   // ---------- login
   const started = useRef(false);
   const onHero = () => {
@@ -219,6 +238,7 @@ export const Onboarding = React.forwardRef(function Onboarding({ coach, store, t
   const go = (to, n, then) => {
     run.current++;
     Keyboard.dismiss();
+    setTyping(false);
     setPrev(now.current.view);
     setView(to);
     setSheet(null);
@@ -549,42 +569,44 @@ export const Onboarding = React.forwardRef(function Onboarding({ coach, store, t
   };
   const shown = prev && prev !== view ? [prev, view] : [view];
   return (
-    <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: C.bg }}>
-      <View
-        ref={root}
-        collapsable={false}
-        testID="onboarding"
-        style={{ flex: 1, overflow: 'hidden' }}
-        onLayout={(e) => {
-          const { width: w, height: h } = e.nativeEvent.layout;
-          if (w === size.w && h === size.h) return;
-          setSize({ w, h });
-          next.current = next.current || settle;
-        }}
-      >
-        {shown.map((v) => (
-          <Animated.View key={v} pointerEvents={v === view ? 'auto' : 'none'} accessibilityElementsHidden={v !== view || !!sheet} importantForAccessibility={v === view && !sheet ? 'auto' : 'no-hide-descendants'} style={[StyleSheet.absoluteFill, { paddingTop: insets.top + 16, paddingHorizontal: 24, paddingBottom: insets.bottom + 24 }, v === view ? inStyle : outStyle]}>
-            {screens[v]()}
-          </Animated.View>
-        ))}
-        {sheet ? (
-          <View style={StyleSheet.absoluteFill}>
-            <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: '#000' }, dimStyle]}>
-              <Pressable style={{ flex: 1 }} onPress={() => (sheet === 'short' ? closeShort() : closeImport())} accessibilityRole="button" accessibilityLabel="Close" testID="short-dim" />
+    <RoomContext.Provider value={room}>
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: C.bg }}>
+        <View
+          ref={root}
+          collapsable={false}
+          testID="onboarding"
+          style={{ flex: 1, overflow: 'hidden' }}
+          onLayout={(e) => {
+            const { width: w, height: h } = e.nativeEvent.layout;
+            if (w === size.w && h === size.h) return;
+            setSize({ w, h });
+            next.current = next.current || settle;
+          }}
+        >
+          {shown.map((v) => (
+            <Animated.View key={v} pointerEvents={v === view ? 'auto' : 'none'} accessibilityElementsHidden={v !== view || !!sheet} importantForAccessibility={v === view && !sheet ? 'auto' : 'no-hide-descendants'} style={[StyleSheet.absoluteFill, { paddingTop: insets.top + 16, paddingHorizontal: 24, paddingBottom: typing ? 12 : insets.bottom + 24 }, v === view ? inStyle : outStyle]}>
+              {screens[v]()}
             </Animated.View>
-            <Animated.View ref={refs.sheet} collapsable={false} style={[{ position: 'absolute', left: 0, right: 0, bottom: 0, maxHeight: size.h - insets.top - 16, backgroundColor: C.bg, borderTopLeftRadius: 24, borderTopRightRadius: 24, borderWidth: 1, borderBottomWidth: 0, borderColor: C.chip, overflow: 'hidden' }, sheetStyle]}>
-              {sheet === 'short' ? (
-                <ShortSheet a={a} today={today} slotRef={refs.short} bottom={insets.bottom} onOk={() => closeShort(() => toLifts())} onClose={() => closeShort()} />
-              ) : (
-                <ImportSheet coach={coach} store={store} guess={a.unit} today={today} bottom={insets.bottom} swap={swap} onSwapped={swapped} onClose={() => closeImport()} onDone={imported} />
-              )}
-            </Animated.View>
-          </View>
-        ) : null}
-        <LineCanvas line={line} />
-        <View pointerEvents="none" style={{ position: 'absolute', left: 24, right: 24, bottom: insets.bottom + 24 }}><Toast text={toast} /></View>
-        {build ? <BuildOwn coach={coach} draft={draft} today={today} onClose={() => setBuild(false)} onSave={(d) => { setBuild(false); return finish({ ...a, own: d }); }} /> : null}
-      </View>
-    </KeyboardAvoidingView>
+          ))}
+          {sheet ? (
+            <View style={StyleSheet.absoluteFill}>
+              <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: '#000' }, dimStyle]}>
+                <Pressable style={{ flex: 1 }} onPress={() => (sheet === 'short' ? closeShort() : closeImport())} accessibilityRole="button" accessibilityLabel="Close" testID="short-dim" />
+              </Animated.View>
+              <Animated.View ref={refs.sheet} collapsable={false} style={[{ position: 'absolute', left: 0, right: 0, bottom: 0, maxHeight: size.h - insets.top - 16, backgroundColor: C.bg, borderTopLeftRadius: 24, borderTopRightRadius: 24, borderWidth: 1, borderBottomWidth: 0, borderColor: C.chip, overflow: 'hidden' }, sheetStyle]}>
+                {sheet === 'short' ? (
+                  <ShortSheet a={a} today={today} slotRef={refs.short} bottom={insets.bottom} onOk={() => closeShort(() => toLifts())} onClose={() => closeShort()} />
+                ) : (
+                  <ImportSheet coach={coach} store={store} guess={a.unit} today={today} bottom={insets.bottom} swap={swap} onSwapped={swapped} onClose={() => closeImport()} onDone={imported} />
+                )}
+              </Animated.View>
+            </View>
+          ) : null}
+          <LineCanvas line={line} hidden={typing} />
+          <View pointerEvents="none" style={{ position: 'absolute', left: 24, right: 24, bottom: typing ? 12 : insets.bottom + 24 }}><Toast text={toast} /></View>
+          {build ? <BuildOwn coach={coach} draft={draft} today={today} onClose={() => setBuild(false)} onSave={(d) => { setBuild(false); return finish({ ...a, own: d }); }} /> : null}
+        </View>
+      </KeyboardAvoidingView>
+    </RoomContext.Provider>
   );
 });
