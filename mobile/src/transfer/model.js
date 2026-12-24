@@ -168,6 +168,19 @@ export function withImport(data, imp, today) {
   return { ...data, profile, sessions: { ...data.sessions, ...imp.sessions } };
 }
 
+// Workouts imported again after being removed: drop their delete records, and make them newer
+// than the delete so the backup takes them back too.
+export function undelete(data, ids) {
+  const del = { ...(data.del || {}) };
+  const sessions = { ...data.sessions };
+  for (const id of ids) {
+    const at = del[id] || 0;
+    if (at && sessions[id] && (sessions[id].updated || 0) <= at) sessions[id] = { ...sessions[id], updated: at + 1 };
+    delete del[id];
+  }
+  return { ...data, sessions, del };
+}
+
 // ---------- export ----------
 // Workout columns are named like Strong's, so other apps (and Kinbar) can read the file.
 export function workoutsCsv(data, unit) {

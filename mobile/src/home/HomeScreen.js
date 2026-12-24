@@ -18,7 +18,7 @@ import { recentMeet } from '../meet/model';
 import { MeetCard } from '../meet/MeetCards';
 import { useTabSpace } from '../navigation/GlassTabBar';
 import { PlanSetup } from '../setup/PlanSetup';
-import { needsSetup, setupPatch } from '../setup/model';
+import { needsSetup, saveSetup } from '../setup/model';
 
 // Home, bento look matching wireframe 5 (Nheil, 2026-12-20: strip what the wireframe
 // doesn't have). Today's session card with the one lime Start, Est. total with DOTS /
@@ -256,9 +256,7 @@ export function HomeScreen({ now = () => Date.now() }) {
           today={td}
           onClose={firstRun ? null : () => setSetupOpen(false)}
           onDone={async (a) => {
-            // Workouts saved in the other unit (earlier ones, or an import in setup) convert first.
-            if (a.unit !== coach.unit()) await store.setUnit(a.unit);
-            await store.putProfile(setupPatch(coach, a, td));
+            await saveSetup(coach, store, a, td);
             setSetupOpen(false);
           }}
         />

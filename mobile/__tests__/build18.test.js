@@ -128,16 +128,18 @@ describe('the old Push Pull Legs plan is gone', () => {
 describe('meet too close (17)', () => {
   test('under 6 weeks: Next explains Peak + Taper first; Change date goes back', async () => {
     await openApp(START, null);
-    for (let i = 0; i < 7; i++) await press('setup-meet-minus');
+    await press('setup-kind-meet');
+    await press('setup-month-0');
+    await press(`setup-day-${addDays(mondayOf(START), 26)}`);
     await press('setup-next');
     expect(has('short-sheet')).toBe(true);
     expect(screen.getByText(/4 weeks is too short to build up/)).toBeTruthy();
     expect(screen.getByText('Peak · 3 wk')).toBeTruthy();
     await press('short-change');
-    expect(has('setup-meet-minus')).toBe(true);
+    expect(has('setup-kind-meet')).toBe(true);
     await press('setup-next');
     await press('short-ok');
-    expect(has('setup-meet-minus')).toBe(false); // on to your numbers
+    expect(has('setup-kind-meet')).toBe(false); // on to your numbers
   });
 });
 

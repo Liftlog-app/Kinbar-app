@@ -5,7 +5,7 @@ import { useTheme } from '../theme';
 import { Cap, Card, GoButton, Num, Segmented, Text } from '../components';
 import { tap } from '../device/haptics';
 import { ExercisePicker } from '../program/ExercisePicker';
-import { imported, MAX_LIFTS, maxDetails, meetsCsv, planImport, readFile, setLine, toUnit, withImport, withoutImport, workoutsCsv } from './model';
+import { imported, MAX_LIFTS, maxDetails, meetsCsv, planImport, readFile, setLine, toUnit, undelete, withImport, withoutImport, workoutsCsv } from './model';
 import { pickText, shareText } from './files';
 
 const n1 = (n) => n.toLocaleString('en-US');
@@ -63,9 +63,7 @@ export function ImportExport({ coach, store, data, back = 'Settings', guess, onC
     // Setup, and every workout is already here: just hand the maxes over.
     if (!plan.count) return onMaxes(inFile, u, plan.app);
     const next = withImport(store.get(), plan, today);
-    const del = { ...(next.del || {}) };
-    for (const id of Object.keys(plan.sessions)) delete del[id];
-    await store.replaceAll({ ...next, del }, { quiet: false });
+    await store.replaceAll(undelete(next, Object.keys(plan.sessions)), { quiet: false });
     setFile(null);
     setMsg(`${n1(plan.count)} ${plan.count === 1 ? 'workout' : 'workouts'} added to History.`);
     if (onMaxes) onMaxes(inFile, u, plan.app);

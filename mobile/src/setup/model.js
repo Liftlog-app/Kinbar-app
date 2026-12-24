@@ -102,6 +102,13 @@ export function setupPatch(coach, a, today) {
   return patch;
 }
 
+// Save the answers and start the plan. Workouts saved in the other unit (earlier ones, or an
+// import during setup) convert first.
+export async function saveSetup(coach, store, a, today) {
+  if (a.unit !== coach.unit()) await store.setUnit(a.unit);
+  await store.putProfile(setupPatch(coach, a, today));
+}
+
 // Show setup on its own until a plan is made.
 export const needsSetup = (data) => {
   if (globalThis.__kinbarNoSetup) return false;

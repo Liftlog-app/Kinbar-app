@@ -132,6 +132,7 @@ test('setup: imported maxes follow the kg / lb switch, typed ones stay', async (
   globalThis.__kinbarNoSetup = false;
   await open(null);
   const v = (k) => screen.getByTestId(`setup-max-${k}`).props.value;
+  await fireEvent.press(screen.getByTestId('setup-kind-off'));
   await fireEvent.press(screen.getByTestId('setup-next'));
   await fireEvent.press(screen.getByTestId('setup-unit-kg'));
   await fireEvent.changeText(screen.getByTestId('setup-max-Deadlift'), '240');

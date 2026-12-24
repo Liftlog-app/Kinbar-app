@@ -82,21 +82,29 @@ describe('plans', () => {
   });
 });
 
-test('a new lifter goes through setup 1-4 and lands on Home with the plan running', async () => {
+test('a new lifter goes through setup and lands on Home with the plan running', async () => {
   globalThis.__kinbarNoSetup = false;
   globalThis.__kinbarTest = false;
   const store = createStore({ storage: memStorage(), now: () => Date.now() });
   await render(<App store={store} />);
   await screen.findByTestId('plan-setup');
-  expect(screen.getByTestId('setup-meet-date').props.children).toBe('Sat 13 Feb · 11 wk');
-  await fireEvent.press(screen.getByTestId('setup-meet-plus'));
-  expect(screen.getByTestId('setup-meet-date').props.children).toBe('Sat 20 Feb · 12 wk');
+  // Nothing is picked for you; Next says what's missing.
+  await fireEvent.press(screen.getByTestId('setup-next'));
+  expect(screen.getByTestId('setup-toast').props.children).toBe('Pick a meet or off-season first');
+  await fireEvent.press(screen.getByTestId('setup-kind-meet'));
+  expect(screen.getByTestId('setup-meet-date').props.children).toBe('Sat, Feb 13');
+  expect(screen.getByTestId('setup-weeks').props.children).toBe('11 weeks');
+  await fireEvent.press(screen.getByTestId('setup-day-2027-02-20'));
+  expect(screen.getByTestId('setup-meet-date').props.children).toBe('Sat, Feb 20');
   await fireEvent.press(screen.getByTestId('setup-next'));
   // 2: maxes are needed before Next
   expect(screen.getByTestId('setup-next').props.accessibilityState).toMatchObject({ disabled: true });
+  await fireEvent.press(screen.getByTestId('setup-next'));
+  expect(screen.getByTestId('setup-toast').props.children).toBe('Add your squat first');
   await fireEvent.changeText(screen.getByTestId('setup-max-Squat'), '235');
   await fireEvent.changeText(screen.getByTestId('setup-max-Bench'), '152.5');
   await fireEvent.changeText(screen.getByTestId('setup-max-Deadlift'), '247.5');
+  await fireEvent.press(screen.getByTestId('setup-style-dl'));
   await fireEvent.press(screen.getByTestId('setup-comp-dl-sumo'));
   await fireEvent.press(screen.getByTestId('setup-next'));
   // 3
@@ -104,9 +112,13 @@ test('a new lifter goes through setup 1-4 and lands on Home with the plan runnin
   await fireEvent.changeText(screen.getByTestId('setup-bw'), '89.4');
   expect(screen.getByTestId('setup-class').props.children).toBe('93 kg class');
   await fireEvent.press(screen.getByTestId('setup-next'));
-  // 4
+  // 4: what's ahead
+  expect(screen.getByTestId('ahead-meta').props.children).toBe('12 weeks to Sat, Feb 20');
+  expect(screen.getByTestId('ahead-range').props.children).toMatch(/^Likely .* Today: 635 kg\.$/);
+  await fireEvent.press(screen.getByTestId('setup-next'));
+  // 5: the plan
   expect(screen.getByTestId('setup-plan-name').props.children).toBe('Your meet plan');
-  expect(screen.getByTestId('setup-plan-meta').props.children).toBe('12 weeks to Sat 20 Feb · 4 days · ~75 min');
+  expect(screen.getByTestId('setup-plan-meta').props.children).toBe('12 weeks to Sat, Feb 20 · 4 days · ~75 min');
   await fireEvent.press(screen.getByTestId('setup-start'));
   await act(async () => {});
   const pr = store.get().profile;

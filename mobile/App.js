@@ -7,6 +7,8 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ThemeProvider, useTheme, useKinbarFonts } from './src/theme';
 import { AppTabs } from './src/navigation/AppTabs';
 import { DataProvider, getAppStore } from './src/data';
+import { AccountProvider, getAppAccount } from './src/account';
+import { LoginGate } from './src/onboard/LoginGate';
 import { bindHaptics } from './src/device/haptics';
 import { bindRestSound, getRestTimer, useRestTicker } from './src/workout/appRest';
 
@@ -14,16 +16,21 @@ import { bindRestSound, getRestTimer, useRestTicker } from './src/workout/appRes
 SplashScreen.preventAutoHideAsync().catch(() => {});
 if (!isRunningInExpoGo()) SplashScreen.setOptions({ duration: 250, fade: true }); // not supported in Expo Go
 
-export default function App({ store = getAppStore() }) {
+export default function App({ store = getAppStore(), account = globalThis.__kinbarNoLogin ? null : getAppAccount() }) {
   const { ready: fontsReady, loaded } = useKinbarFonts();
-  const [dataReady, setDataReady] = useState(store.isLoaded());
+  const [dataReady, setDataReady] = useState(store.isLoaded() && !account);
   useEffect(() => {
     let live = true;
-    if (!store.isLoaded()) store.load().finally(() => live && setDataReady(true));
+    // The saved data first: the account compares it with the backup.
+    const load = async () => {
+      if (!store.isLoaded()) await store.load();
+      if (account && !account.snapshot().loaded) await account.load();
+    };
+    if (!dataReady) load().finally(() => live && setDataReady(true));
     return () => {
       live = false;
     };
-  }, [store]);
+  }, [store, account]); // eslint-disable-line react-hooks/exhaustive-deps
   // Haptics and the rest-timer sound follow the saved settings.
   useEffect(() => {
     bindRestSound(store);
@@ -37,9 +44,11 @@ export default function App({ store = getAppStore() }) {
   return (
     <SafeAreaProvider>
       <DataProvider store={store}>
-        <ThemeProvider fontsLoaded={loaded}>
-          <Shell />
-        </ThemeProvider>
+        <AccountProvider account={account}>
+          <ThemeProvider fontsLoaded={loaded}>
+            {account ? <LoginGate><Shell /></LoginGate> : <Shell />}
+          </ThemeProvider>
+        </AccountProvider>
       </DataProvider>
     </SafeAreaProvider>
   );

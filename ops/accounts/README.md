@@ -1,4 +1,6 @@
-# Accounts and cloud backup: setup
+# Accounts and cloud backup: setup (old Lift Log app)
+
+> The Kinbar app uses its own Supabase project: see [`kinbar.md`](kinbar.md).
 
 Supabase project created by Nheil on 2026-11-26.
 

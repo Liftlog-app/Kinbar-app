@@ -268,6 +268,7 @@ describe('import and export', () => {
   test('setup: an import fills the maxes in the picked unit and keeps the weights right', async () => {
     globalThis.__kinbarNoSetup = false;
     const store = await open(null);
+    await fireEvent.press(screen.getByTestId('setup-kind-meet'));
     await fireEvent.press(screen.getByTestId('setup-next'));
     await fireEvent.press(screen.getByTestId('setup-import'));
     files.pickText.mockResolvedValue({ name: 'strong.csv', text: STRONG });
@@ -277,8 +278,7 @@ describe('import and export', () => {
     expect(sq).toBeGreaterThan(195);
     expect(sq).toBeLessThan(215);
     await fireEvent.changeText(screen.getByTestId('setup-max-Deadlift'), '240');
-    await fireEvent.press(screen.getByTestId('setup-next'));
-    await fireEvent.press(screen.getByTestId('setup-next'));
+    for (let i = 0; i < 3; i++) await fireEvent.press(screen.getByTestId('setup-next'));
     await fireEvent.press(screen.getByTestId('setup-start'));
     await act(async () => {});
     expect(store.get().profile.unit).toBe('kg');
@@ -304,10 +304,11 @@ describe('import and export', () => {
       files.pickText.mockResolvedValue({ name: 'h.csv', text: HV([['28 Nov 2026', 'Squat (Barbell)', 140, 8], ['28 Nov 2026', 'Bench Press (Barbell)', 100, 5]]) });
       await fireEvent.press(screen.getByTestId('impx-hevy'));
     };
+    await fireEvent.press(screen.getByTestId('setup-kind-off'));
     await fireEvent.press(screen.getByTestId('setup-next'));
     await fireEvent.changeText(screen.getByTestId('setup-max-Bench'), '130');
     await go();
-    expect(await screen.findByText(/No deadlift sets in this file/)).toBeTruthy();
+    expect(await screen.findByText('Not in this file.')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('impx-go'));
     expect(+screen.getByTestId('setup-max-Squat').props.value).toBeGreaterThan(170);
     expect(screen.getByTestId('setup-max-Bench').props.value).toBe('130');
