@@ -65,8 +65,8 @@ Core loop now: pick your block or set a meet → open Workout → start → log 
 - [ ] Health disclaimer shown once at setup ("training guidance, not medical advice"). S
 
 **Accounts and old data (in v1, decided 2026-12-09)**
-- [ ] Accounts + cloud sync (S18): optional Sign in with Google on Supabase, workouts backed up and synced, the app works fully without an account. Check database row-level security. L
-- [ ] Delete account in the app **and** on a web page that works without the app (Google Play rule); deleting removes the server data too. S
+- [ ] Accounts + cloud sync (S18): **Google login required** (Nheil, 2026-12-23), private backup on Supabase, works offline after the first login. Built in build 22 (PR open); check with two real Google accounts on a phone. Email codes come later. L
+- [ ] Delete account in the app (built in build 22) **and** on a web page that works without the app (Google Play rule); deleting removes the server data too. S
 - [ ] Importer (S20): Strong or Hevy CSV (the user exports it from that app), so lifters bring their history. Lift Log import dropped from v1 (2026-12-13). M
 
 **After launch (not v1)**
@@ -111,6 +111,8 @@ Your rule from 2026-12-02: measure on a real mid-range Android phone in a releas
 ## Phase 6 · Store listing and legal
 
 - [ ] Privacy policy page (e.g. on GitHub Pages or the domain): what's stored (on the phone; workouts in Supabase only for signed-in users), no ads, no tracking, no selling data, how to delete, contact email. S
+- [ ] Terms page, linked from the login screen (the Terms and Privacy Policy links only say "not written yet" for now). S
+- [ ] Google login for the store app: publish the Google app (it's in testing mode) and add an Android client for `com.nheil.kinbar` with the store signing key. S
 - [ ] Account deletion web page (e.g. GitHub Pages), linked in the Data safety form. S
 - [ ] **Nheil** · Support email address (a free Gmail is fine to start). S
 - [ ] Data safety form in Play Console: declares health & fitness data for signed-in users, encrypted in transit, deletable, plus the deletion link (Claude writes the answers, **Nheil** pastes them). S
