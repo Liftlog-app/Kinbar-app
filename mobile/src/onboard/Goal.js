@@ -165,6 +165,11 @@ export function Goal({ a, today, W, open, hideLine, slotRef, optsRefs, scrollRef
     }
     tween('wks', 300, (t) => setWks(Math.round(mix(a0, w, t))));
   }, [w]); // eslint-disable-line react-hooks/exhaustive-deps
+  // A new pick fades its card, reason and block names in; the first one waits for the cards to
+  // make room. Coming back to this screen shows them as they were.
+  const seen = useRef({ kind: a.kind, wait: 0, moved: false }).current;
+  if (seen.kind !== a.kind) Object.assign(seen, { kind: a.kind, wait: seen.kind ? 0 : 140, moved: true });
+  const fade = { still: still || !seen.moved, wait: seen.wait };
   const opts = useAnimatedStyle(() => ({ height: mix(56, 348, open.get()) }));
   let u = 0;
   const cuts = p ? p.B.map(([, n]) => { const x = u / w; u += n; return x; }) : [];
@@ -182,7 +187,7 @@ export function Goal({ a, today, W, open, hideLine, slotRef, optsRefs, scrollRef
           {['meet', 'off'].map((k, i) => <Option key={k} k={k} i={i} W={W} open={open} on={a.kind === k} hideLine={hideLine === k} onPress={() => { tap(); onKind(k); }} />)}
         </Animated.View>
         {picked ? (
-          <Appear key={a.kind} still={still} style={{ marginTop: 12 }}>
+          <Appear key={a.kind} {...fade} style={{ marginTop: 12 }}>
             {a.kind === 'meet' ? (
               <Calendar today={today} meet={a.meet} onPick={onMeet} still={still} />
             ) : (
@@ -208,10 +213,10 @@ export function Goal({ a, today, W, open, hideLine, slotRef, optsRefs, scrollRef
                 <T s={20} w={800} lh={24} ls={-0.03} testID="setup-weeks">{plural(wks || w, 'week')}</T>
                 <T s={16} w={600} testID="setup-meet-date">{p.day}</T>
               </View>
-              <T c={C.soft} style={{ marginTop: 4 }}>{p.why}</T>
+              <Appear key={a.kind} {...fade}><T c={C.soft} style={{ marginTop: 4 }}>{p.why}</T></Appear>
             </View>
             <Slot slotRef={slotRef} cuts={cuts.slice(1)} />
-            <Names items={names} width={W} style={{ marginTop: 4, marginBottom: 16 }} />
+            <Appear key={`${a.kind}-names`} {...fade}><Names items={names} width={W} style={{ marginTop: 4, marginBottom: 16 }} /></Appear>
           </View>
         ) : null}
         <Btn label="Next" off={!p} onPress={() => (p ? onNext() : onToast('Pick a meet or off-season first'))} testID="setup-next" />
@@ -220,7 +225,7 @@ export function Goal({ a, today, W, open, hideLine, slotRef, optsRefs, scrollRef
   );
 }
 
-// Fades in once, a touch after the cards have made room.
+// Fades in once.
 export function Appear({ children, still, wait = 0, style }) {
   return <Animated.View style={[still ? null : { animationName: { from: { opacity: 0 }, to: { opacity: 1 } }, animationDuration: 320, animationDelay: wait, animationFillMode: 'both', animationTimingFunction: EASE }, style]}>{children}</Animated.View>;
 }

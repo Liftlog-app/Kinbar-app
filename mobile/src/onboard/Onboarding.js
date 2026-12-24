@@ -284,7 +284,7 @@ export const Onboarding = React.forwardRef(function Onboarding({ coach, store, t
     line.ring(0);
     line.ahead(null, 0);
     line.ahead(liftAhead({ k: 'lift', a: s, b: s, box: box(refs.lifts) }, 1), 0);
-    line.ahead(null, 1, n * 0.7, n * 0.3);
+    line.ahead(null, 1, n * 0.915, n * 0.085); // with the screen's own fade
     line.paint(C.ink, liftDot(x));
     shapes.current.lift = s;
   };

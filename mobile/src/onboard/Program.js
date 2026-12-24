@@ -73,7 +73,7 @@ export function Program({ M, a, today, W, graphRef, hideLine, rows, onScroll, on
   const far = !!M.prep;
   const first = far ? 64 : M.g === 'off' ? 112 : 88;
   const row = (l, m, r, i, last) => (
-    <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 12, minHeight: 48, paddingTop: 12, paddingBottom: 12, marginBottom: last ? -12 : 0, borderTopWidth: i ? 1 : 0, borderTopColor: C.rule }}>
+    <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 12, minHeight: 48, paddingTop: 12, paddingBottom: 12, marginBottom: last ? -12 : 0, borderTopWidth: 1, borderTopColor: C.rule }}>
       <T s={16} w={600} style={{ width: first }}>{l}</T>
       <T c={C.soft} style={{ flex: 1 }}>{m}</T>
       {r ? <T c={C.soft}>{r}</T> : null}
@@ -87,17 +87,17 @@ export function Program({ M, a, today, W, graphRef, hideLine, rows, onScroll, on
         <H lh={44} testID="setup-plan-name">{M.g === 'off' ? 'Your off-season plan' : 'Your meet plan'}</H>
         <T c={C.soft} testID="setup-plan-meta">{`${M.g === 'off' ? '12-week cycle' : `${plural(M.W, 'week')} to ${longD(M.D)}`} · ${a.days} days · ~${a.len} min`}</T>
         <Card style={{ marginTop: 24 }} testID="setup-blocks">
-          <T c={C.soft} style={{ marginBottom: 4 }}>{far ? 'How it works' : 'How heavy each week is'}</T>
+          <T c={C.soft}>{far ? 'How it works' : 'How heavy each week is'}</T>
           <View ref={graphRef} collapsable={false} accessible accessibilityRole="image" accessibilityLabel={`How heavy the main lifts are each week, from week 1 to ${M.g === 'off' ? 'test week' : 'meet week'}`} style={{ height: h, marginTop: 8, marginBottom: 4 }}>
             <Svg width={w} height={h} style={{ overflow: 'visible' }}>
-              {B.slice(1).map((q) => <Path key={q.a} d={`M${S.X(q.a)} 0V${h}`} stroke={C.chip} strokeWidth={1} />)}
               {hideLine ? null : (
                 <>
+                  {B.slice(1).map((q) => <Path key={q.a} d={`M${S.X(q.a)} 0V${h}`} stroke={C.chip} strokeWidth={1} />)}
                   {B.map((q, i) => <Path key={i} d={S.piece(q.a, q.b)} fill="none" stroke={on < 0 || on === i ? C.ink : '#4a4a47'} strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" />)}
                   <Circle cx={S.end[0]} cy={S.end[1]} r={6} fill={C.lime} />
+                  {S.easy != null ? <SvgText x={S.easy} y={h - 4} fontSize={12} fontFamily={t.fontsLoaded ? fonts.medium : undefined} fill={C.mute}>Easy week</SvgText> : null}
                 </>
               )}
-              {S.easy != null ? <SvgText x={S.easy} y={h - 4} fontSize={12} fontFamily={t.fontsLoaded ? fonts.medium : undefined} fill={C.mute}>Easy week</SvgText> : null}
             </Svg>
           </View>
           {B.map((q, i) => {

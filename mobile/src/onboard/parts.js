@@ -158,7 +158,7 @@ export const NumField = React.forwardRef(function NumField({ value, onChange, un
         maxFontSizeMultiplier={1.3}
         accessibilityLabel={label}
         testID={testID}
-        style={[{ flex: 1, height: 48, padding: 0, textAlign: 'right', color: C.ink, fontSize: 20, letterSpacing: -0.4, opacity }, t.fontsLoaded ? { fontFamily: FAMILY[800] } : { fontWeight: '800' }]}
+        style={[{ flex: 1, minWidth: 0, height: 48, padding: 0, textAlign: 'right', color: C.ink, fontSize: 20, letterSpacing: -0.4, opacity }, t.fontsLoaded ? { fontFamily: FAMILY[800] } : { fontWeight: '800' }]}
       />
       <T c={C.mute} style={{ marginLeft: 4 }}>{unit}</T>
     </Pressable>

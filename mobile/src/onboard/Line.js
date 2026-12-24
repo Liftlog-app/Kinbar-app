@@ -1,5 +1,5 @@
 import React, { useMemo, useRef } from 'react';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { Canvas, Circle, DashPathEffect, Group, Path, Skia, interpolateColors } from '@shopify/react-native-skia';
 import { Easing, useDerivedValue, useReducedMotion, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { CURVE, N, NOW, ease, graphAhead, graphPt, liftAhead, linePoints } from './geo';
@@ -7,6 +7,7 @@ import { CURVE, N, NOW, ease, graphAhead, graphPt, liftAhead, linePoints } from 
 // The line over every onboarding screen, drawn on the GPU and moved on the UI thread. Screens
 // only say where it goes next; a new move always starts from where the line is right now.
 const LINEAR = { easing: Easing.linear };
+const OUT = { easing: (x) => { 'worklet'; return 1 - Math.pow(1 - x, 4); } };
 const FADE = 250; // colour changes
 
 function pathOf(P) {
@@ -51,7 +52,7 @@ export function useLine() {
       t.set(0);
       t.set(wait ? withDelay(wait, withTiming(1, { duration: d, ...LINEAR })) : withTiming(1, { duration: d, ...LINEAR }));
     };
-    const fade = (v, to, ms, wait = 0) => v.set(still || !ms ? to : withDelay(wait, withTiming(to, { duration: ms, ...LINEAR })));
+    const fade = (v, to, ms, wait = 0, how = LINEAR) => v.set(still || !ms ? to : withDelay(wait, withTiming(to, { duration: ms, ...how })));
     const api = {
       still,
       // Where the line is now, as points.
@@ -86,7 +87,7 @@ export function useLine() {
       show: (on, ms = 0) => fade(op, on ? 1 : 0, ms),
       ahead(P, o = 1, ms = 0, wait = 0) {
         if (P) ah.set(P);
-        fade(ahOp, o, ms, wait);
+        fade(ahOp, o, ms, wait, OUT);
       },
       ring(o, ms = 0) {
         fade(ringOp, o, ms);
@@ -117,18 +118,21 @@ export function LineCanvas({ line }) {
   const rx = useDerivedValue(() => ring.get()[0]);
   const ry = useDerivedValue(() => ring.get()[1]);
   return (
-    <Canvas style={StyleSheet.absoluteFill} pointerEvents="none" testID="onboard-line">
-      <Group opacity={op}>
-        <Path path={dash} style="stroke" strokeWidth={2} strokeCap="round" color="#5a5a57" opacity={ahOp}>
-          <DashPathEffect intervals={[1, 7]} />
-        </Path>
-        <Group opacity={ringOp}>
-          <Circle cx={rx} cy={ry} r={4.5} color="#000" />
-          <Circle cx={rx} cy={ry} r={4.5} color="#c6f432" style="stroke" strokeWidth={2.5} />
+    // The View lets touches through to the screen below; the canvas alone would catch them.
+    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+      <Canvas style={StyleSheet.absoluteFill} testID="onboard-line">
+        <Group opacity={op}>
+          <Path path={dash} style="stroke" strokeWidth={2} strokeCap="round" color="#5a5a57" opacity={ahOp}>
+            <DashPathEffect intervals={[1, 7]} />
+          </Path>
+          <Group opacity={ringOp}>
+            <Circle cx={rx} cy={ry} r={4.5} color="#000" />
+            <Circle cx={rx} cy={ry} r={4.5} color="#c6f432" style="stroke" strokeWidth={2.5} />
+          </Group>
+          <Path path={path} style="stroke" strokeWidth={2.5} strokeCap="round" strokeJoin="round" color={color} />
+          <Circle cx={cx} cy={cy} r={4.5} color={dotColor} />
         </Group>
-        <Path path={path} style="stroke" strokeWidth={2.5} strokeCap="round" strokeJoin="round" color={color} />
-        <Circle cx={cx} cy={cy} r={4.5} color={dotColor} />
-      </Group>
-    </Canvas>
+      </Canvas>
+    </View>
   );
 }
