@@ -7,8 +7,7 @@ import { COMP_CHOICES } from '../setup/model';
 import { setLine, toUnit } from '../transfer/model';
 import { LIFTS, fmtN, num } from './model';
 import { Dock, DockGraph, DockNext, Slot } from './Goal';
-import { mix } from './geo';
-import { C, Card, EASE, H, LinkRow, Names, NumField, Seg, Steps, T, useRoom } from './parts';
+import { C, Card, Count, EASE, H, LinkRow, Names, NumField, Seg, Steps, T, useRoom } from './parts';
 
 const KEY = { Squat: 'squat', Bench: 'bench', Deadlift: 'dl' };
 
@@ -39,7 +38,7 @@ function styleRow({ k, tight, value, open, onOpen, onPick }) {
 
 // Screen 3. from: what the last import found, { app, u, m }. The number boxes are filled one by
 // one after an import, so `ref.focus(i)` and `faded` come from the flow.
-export const Lifts = React.forwardRef(function Lifts({ a, set, today, W, from, faded, slotRef, onBack, onNext, onImport, onToast, tween }, ref) {
+export const Lifts = React.forwardRef(function Lifts({ a, set, today, W, from, faded, slotRef, onBack, onNext, onImport, onToast, still }, ref) {
   const inputs = [useRef(null), useRef(null), useRef(null)];
   const [open, setOpen] = useState(null);
   const timer = useRef(null);
@@ -65,19 +64,7 @@ export const Lifts = React.forwardRef(function Lifts({ a, set, today, W, from, f
   const v = LIFTS.map((k) => num(a.maxes[k]));
   const total = v.reduce((x, y) => x + y, 0);
   const all = v.every(Boolean);
-  const [shown, setShown] = useState(total);
-  const last = useRef({ total, unit: a.unit, src: a.maxSrc });
-  useEffect(() => {
-    const was = last.current;
-    last.current = { total, unit: a.unit, src: a.maxSrc };
-    if (was.total && total && was.total !== total && was.unit === a.unit) tween('tot', 320, (t) => setShown(t < 1 ? Math.round(mix(was.total, total, t)) : total));
-    else {
-      tween.stop('tot');
-      setShown(total);
-    }
-  }, [total, a.unit]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const sum = total ? `${fmtN(shown || total)} ${a.unit}` : 'Your total';
+  const sumText = (n) => (n ? `${fmtN(n)} ${a.unit}` : 'Your total');
   const sumNote = total ? `${a.maxSrc === 'tested' ? 'Tested total' : 'Est. total'}${all ? '' : ' so far'}` : '';
 
   const max = (k, x) => set((s) => ({ ...s, maxes: { ...s.maxes, [k]: x } }));
@@ -139,7 +126,7 @@ export const Lifts = React.forwardRef(function Lifts({ a, set, today, W, from, f
                     <T s={20} w={800} lh={24} ls={-0.03}>{k}</T>
                     {s.button}
                   </View>
-                  <NumField ref={inputs[i]} value={a.maxes[k]} onChange={(x) => max(k, x)} unit={a.unit} label={`${k} max in ${a.unit}`} testID={`setup-max-${k}`} style={W < 300 ? { width: 112 } : null} next={i < 2} onFocus={() => { spot.on = i; reveal(); }} onSubmit={() => (i < 2 && inputs[i + 1].current ? inputs[i + 1].current.focus() : null)} opacity={faded && faded.k === k ? faded.o : 1} />
+                  <NumField ref={inputs[i]} value={a.maxes[k]} onChange={(x) => max(k, x)} unit={a.unit} label={`${k} max in ${a.unit}`} testID={`setup-max-${k}`} style={W < 300 ? { width: 112 } : null} next={i < 2} onFocus={() => { spot.on = i; reveal(); }} onSubmit={() => (i < 2 && inputs[i + 1].current ? inputs[i + 1].current.focus() : null)} filled={faded === k} />
                 </View>
                 {s.chips}
                 {from ? note(k) : null}
@@ -156,13 +143,13 @@ export const Lifts = React.forwardRef(function Lifts({ a, set, today, W, from, f
       <Dock>
         <DockGraph>
           <View accessibilityLiveRegion="polite" style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
-            <T s={20} w={800} lh={24} ls={-0.03} testID="setup-total">{sum}</T>
+            <Count value={total} reset={a.unit} ms={320} still={still} text={sumText} s={20} w={800} lh={24} ls={-0.03} testID="setup-total" />
             <T c={C.soft}>{sumNote}</T>
           </View>
           <Slot slotRef={slotRef} cuts={[1 / 3, 2 / 3]} />
           <Names items={[['Squat', 0], ['Bench', 1 / 3], ['Deadlift', 2 / 3]]} width={W} style={{ marginTop: 4, marginBottom: small ? 8 : 16 }} />
         </DockGraph>
-        <DockNext title={sum} note={sumNote} off={!all} onPress={next} />
+        <DockNext title={sumText(total)} note={sumNote} off={!all} onPress={next} />
       </Dock>
     </View>
   );

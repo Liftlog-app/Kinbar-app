@@ -134,35 +134,38 @@ export function Seg({ items, value, onPick, label, prefix, h = 44, r = h / 2, in
 }
 
 // A number box with its unit, white ring while typing. Tapping anywhere in it starts typing.
-export const NumField = React.forwardRef(function NumField({ value, onChange, unit, label, testID, style, onSubmit, onFocus, next, opacity = 1 }, ref) {
+export const NumField = React.forwardRef(function NumField({ value, onChange, unit, label, testID, style, onSubmit, onFocus, next, filled = false }, ref) {
   const t = useTheme();
   const own = useRef(null);
   const input = ref || own;
   const [on, setOn] = React.useState(false);
   return (
     <Pressable accessible={false} onPress={() => input.current && input.current.focus()} style={[{ flexDirection: 'row', alignItems: 'center', width: 136, height: 52, paddingHorizontal: 14, borderRadius: 16, backgroundColor: C.seg, borderWidth: 2, borderColor: on ? C.ink : C.seg }, style]}>
-      <TextInput
-        ref={input}
-        value={value}
-        onChangeText={(v) => onChange(v.replace(/[^0-9.,]/g, '').slice(0, 6))}
-        onFocus={() => {
-          setOn(true);
-          if (onFocus) onFocus();
-        }}
-        onBlur={() => setOn(false)}
-        onSubmitEditing={onSubmit}
-        submitBehavior={next ? 'submit' : 'blurAndSubmit'}
-        returnKeyType={next ? 'next' : 'done'}
-        keyboardType="decimal-pad"
-        selectTextOnFocus
-        placeholder="0"
-        placeholderTextColor="#6f6f6b"
-        selectionColor={C.lime}
-        maxFontSizeMultiplier={1.3}
-        accessibilityLabel={label}
-        testID={testID}
-        style={[{ flex: 1, minWidth: 0, height: 48, padding: 0, textAlign: 'right', color: C.ink, fontSize: 20, letterSpacing: -0.4, opacity }, t.fontsLoaded ? { fontFamily: FAMILY[800] } : { fontWeight: '800' }]}
-      />
+      {/* An import fades its number in. */}
+      <Animated.View style={[{ flex: 1, minWidth: 0 }, filled ? { animationName: { from: { opacity: 0 }, to: { opacity: 1 } }, animationDuration: 380, animationTimingFunction: EASE } : null]}>
+        <TextInput
+          ref={input}
+          value={value}
+          onChangeText={(v) => onChange(v.replace(/[^0-9.,]/g, '').slice(0, 6))}
+          onFocus={() => {
+            setOn(true);
+            if (onFocus) onFocus();
+          }}
+          onBlur={() => setOn(false)}
+          onSubmitEditing={onSubmit}
+          submitBehavior={next ? 'submit' : 'blurAndSubmit'}
+          returnKeyType={next ? 'next' : 'done'}
+          keyboardType="decimal-pad"
+          selectTextOnFocus
+          placeholder="0"
+          placeholderTextColor="#6f6f6b"
+          selectionColor={C.lime}
+          maxFontSizeMultiplier={1.3}
+          accessibilityLabel={label}
+          testID={testID}
+          style={[{ height: 48, padding: 0, textAlign: 'right', color: C.ink, fontSize: 20, letterSpacing: -0.4 }, t.fontsLoaded ? { fontFamily: FAMILY[800] } : { fontWeight: '800' }]}
+        />
+      </Animated.View>
       <T c={C.mute} style={{ marginLeft: 4 }}>{unit}</T>
     </Pressable>
   );
@@ -208,7 +211,26 @@ export function Names({ items, width, style }) {
   );
 }
 
-// Small movements that change text or scroll, on the JS thread: one of each name at a time.
+// A number that counts to its new value. It keeps the counting to itself, so the screen around it
+// doesn't redraw every frame. Changing `reset` (kg to lb) jumps instead.
+export function Count({ value, ms, reset, still, text, ...rest }) {
+  const tween = useTween(still);
+  const [n, setN] = React.useState(value);
+  const last = useRef({ value, reset });
+  useEffect(() => {
+    const was = last.current;
+    last.current = { value, reset };
+    if (was.value && value && was.value !== value && was.reset === reset) tween('n', ms, (t) => setN(t < 1 ? Math.round(was.value + (value - was.value) * t) : value));
+    else {
+      tween.stop('n');
+      setN(value);
+    }
+  }, [value, reset]); // eslint-disable-line react-hooks/exhaustive-deps
+  return <T {...rest}>{text(value ? n || value : 0)}</T>;
+}
+
+// Small movements that change text, on the JS thread: one of each name at a time. Only for a
+// component as small as the text itself; anything bigger moves on the UI thread.
 export function useTween(still) {
   const jobs = useRef({}).current;
   useEffect(() => () => Object.values(jobs).forEach((id) => cancelAnimationFrame(id)), [jobs]);

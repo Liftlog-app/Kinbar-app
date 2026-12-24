@@ -1,11 +1,10 @@
-import React, { useRef } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { ScrollView, View } from 'react-native';
 import { accCount } from '../plan/meet';
 import { LB, dots, ipfGL } from '../plan/scores';
 import { weightClass } from '../setup/model';
 import { DAYN, LIFTS, heavyLine, num, plural, weekShape } from './model';
 import { Dock, DockGraph, DockNext } from './Goal';
-import { mix } from './geo';
 import { C, Card, H, NumField, Seg, Steps, T, useRoom } from './parts';
 
 const Cap = ({ l, r, first, testID }) => (
@@ -16,20 +15,23 @@ const Cap = ({ l, r, first, testID }) => (
 );
 
 // Screen 4. own: you're bringing your own program, so only your bodyweight is asked.
-export function Days({ a, set, own, slotRef, onBack, onNext, tween }) {
+export function Days({ a, set, own, slotRef, onBack, onNext, still }) {
   const { small, typing } = useRoom();
   const scroll = useRef(null);
-  const at = useRef({ y: 0, h: 0, full: 0 });
   const kg = a.unit === 'lb' ? LB : 1;
   const bw = num(a.bw) * kg;
   const total = LIFTS.reduce((s, k) => s + num(a.maxes[k]), 0) * kg;
   const gl = ipfGL({ sex: a.sex, bw, total });
   const extra = accCount(a.len);
   const on = weekShape(a.days, a.len);
-  const toEnd = () => {
-    const from = at.current.y;
-    tween('scroll', 320, (t) => scroll.current && scroll.current.scrollTo({ y: mix(from, Math.max(0, at.current.full - at.current.h), t), animated: false }));
-  };
+  const toEnd = () => scroll.current && scroll.current.scrollToEnd({ animated: !still });
+  // Once more when the screen has settled around the number pad: a scroll that starts while it
+  // is still shrinking stops short.
+  useEffect(() => {
+    if (!typing) return undefined;
+    const id = setTimeout(toEnd, 350);
+    return () => clearTimeout(id);
+  }, [typing]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <View style={{ flex: 1 }}>
       <Steps at={3} onBack={onBack} />
@@ -39,10 +41,7 @@ export function Days({ a, set, own, slotRef, onBack, onNext, tween }) {
         contentContainerStyle={{ paddingHorizontal: 24, paddingTop: 12, paddingBottom: 16 }}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
-        scrollEventThrottle={32}
-        onScroll={(e) => { at.current.y = e.nativeEvent.contentOffset.y; }}
-        onLayout={(e) => { at.current.h = e.nativeEvent.layout.height; if (typing) toEnd(); }}
-        onContentSizeChange={(_, h) => { at.current.full = h; }}
+        onLayout={() => { if (typing) toEnd(); }}
       >
         <H style={{ marginVertical: 6 }} testID="setup-question">{own ? 'Your bodyweight' : 'Days and bodyweight'}</H>
         {own ? null : (

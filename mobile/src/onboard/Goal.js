@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming, Easing } from 'react-native-reanimated';
 import Svg, { Circle, Path } from 'react-native-svg';
@@ -6,7 +6,7 @@ import { tap } from '../device/haptics';
 import { meetWeeks } from '../setup/model';
 import { OFF, blocks, fullD, longD, monthOf, monthsBetween, plural } from './model';
 import { cardPts, ease, mix, toPath } from './geo';
-import { Btn, C, Card, Check, EASE, H, LinkRow, Names, Quiet, Steps, T, useRoom } from './parts';
+import { Btn, C, Card, Check, Count, EASE, H, LinkRow, Names, Quiet, Steps, T, useRoom } from './parts';
 
 const LIN = Easing.linear;
 const BLURB = { meet: ['A meet', 'Pick the date. Kinbar peaks you for it.'], off: ['Off-season', 'No meet yet. Run training blocks and build your total.'] };
@@ -52,7 +52,7 @@ function Option({ k, i, W, open, on, hideLine, onPress }) {
   );
 }
 
-function Day({ d, iso, on, now, off, we, onPick }) {
+const Day = React.memo(function Day({ d, iso, on, now, off, we, onPick }) {
   return (
     <Pressable onPress={() => onPick(iso)} disabled={off} accessibilityRole="button" accessibilityLabel={`${fullD(iso)}${now ? ', today' : ''}`} accessibilityState={{ selected: on, disabled: off }} testID={`setup-day-${iso}`} style={{ flex: 1, height: 44, alignItems: 'center', justifyContent: 'center' }}>
       <Animated.View style={{ position: 'absolute', width: 40, height: 40, borderRadius: 20, backgroundColor: C.ink, opacity: on ? 1 : 0, transform: [{ scale: on ? 1 : 0.7 }], transitionProperty: ['opacity', 'transform'], transitionDuration: [120, 250], transitionTimingFunction: EASE }} />
@@ -60,7 +60,7 @@ function Day({ d, iso, on, now, off, we, onPick }) {
       {now ? <View style={{ position: 'absolute', bottom: 4, width: 4, height: 4, borderRadius: 2, backgroundColor: C.ink }} /> : null}
     </Pressable>
   );
-}
+});
 
 function Calendar({ today, meet, onPick, still }) {
   const [month, setMonth] = useState(() => Math.max(0, Math.min(12, monthsBetween(today, meet))));
@@ -80,11 +80,25 @@ function Calendar({ today, meet, onPick, still }) {
     const m = Math.max(0, Math.min(12, to));
     if (m === month) return;
     dir.set(Math.sign(m - month));
-    slide.set(still ? 1 : 0);
-    slide.set(still ? 1 : withTiming(1, { duration: 260, easing: LIN }));
+    if (!still) slide.set(0);
     setMonth(m);
     center(m, true);
   };
+  // The new month slides in once it's drawn, so a slow frame doesn't eat the start.
+  const was = useRef(month);
+  useLayoutEffect(() => {
+    if (was.current === month) return;
+    was.current = month;
+    if (!still) slide.set(withTiming(1, { duration: 260, easing: LIN }));
+  }, [month]); // eslint-disable-line react-hooks/exhaustive-deps
+  // One function for every day, so only the days that change draw again.
+  const pickRef = useRef(null);
+  pickRef.current = (x) => {
+    if (Date.now() - swiped.current <= 80) return;
+    tap();
+    onPick(x);
+  };
+  const pickDay = useCallback((x) => pickRef.current(x), []);
   const move = useAnimatedStyle(() => {
     const e = ease(slide.get());
     return { opacity: e, transform: [{ translateX: dir.get() * (1 - e) * 32 }] };
@@ -138,7 +152,7 @@ function Calendar({ today, meet, onPick, still }) {
               {r.map((d, j) => {
                 if (!d) return <View key={j} style={{ flex: 1, height: 44 }} />;
                 const iso = M.day(d);
-                return <Day key={j} d={d} iso={iso} on={iso === meet} now={iso === today} off={iso <= today} we={j > 4} onPick={(x) => { if (Date.now() - swiped.current > 80) { tap(); onPick(x); } }} />;
+                return <Day key={j} d={d} iso={iso} on={iso === meet} now={iso === today} off={iso <= today} we={j > 4} onPick={pickDay} />;
               })}
             </View>
           ))}
@@ -150,27 +164,20 @@ function Calendar({ today, meet, onPick, still }) {
 
 const OFF_ROWS = [['Hypertrophy', 'More sets at moderate weight', '5 weeks'], ['Strength', 'Fewer reps, heavier weight', '4 weeks'], ['Peak & test', 'Ends with new maxes', '3 weeks']];
 
+const OPEN_ROOM = 292; // how much taller the two cards are before you pick one
+
 // Screen 2.
-export function Goal({ a, today, W, open, hideLine, slotRef, optsRefs, scrollRef, onBack, onKind, onMeet, onOwn, onNext, onToast, tween, still }) {
+export function Goal({ a, today, W, open, hideLine, slotRef, optsRefs, scrollRef, onBack, onKind, onMeet, onOwn, onNext, onToast, still }) {
   const p = goalPlan(a, today);
-  const [wks, setWks] = useState(p ? p.w : 0);
-  const from = useRef(p ? p.w : 0);
   const w = p ? p.w : 0;
-  useEffect(() => {
-    const a0 = from.current;
-    from.current = w;
-    if (!a0 || a0 === w) {
-      setWks(w);
-      return;
-    }
-    tween('wks', 300, (t) => setWks(Math.round(mix(a0, w, t))));
-  }, [w]); // eslint-disable-line react-hooks/exhaustive-deps
   // A new pick fades its card, reason and block names in; the first one waits for the cards to
   // make room. Coming back to this screen shows them as they were.
   const seen = useRef({ kind: a.kind, wait: 0, moved: false }).current;
   if (seen.kind !== a.kind) Object.assign(seen, { kind: a.kind, wait: seen.kind ? 0 : 140, moved: true });
   const fade = { still: still || !seen.moved, wait: seen.wait };
-  const opts = useAnimatedStyle(() => ({ height: mix(56, 348, open.get()) }));
+  // As the cards shrink, what's below slides up with them. Only a transform moves, so the calendar
+  // isn't laid out again every frame; the room left at the end is taken off the page's length.
+  const below = useAnimatedStyle(() => ({ transform: [{ translateY: (open.get() - 1) * OPEN_ROOM }] }));
   let u = 0;
   const cuts = p ? p.B.map(([, n]) => { const x = u / w; u += n; return x; }) : [];
   const names = !p ? [] : w > 16 && a.kind === 'meet' ? [['Off-season', 0], ['Meet prep', (w - 16) / w]] : p.B.map(([n], i) => [n, cuts[i], n === 'Taper' && p.B.length > 1]);
@@ -181,12 +188,13 @@ export function Goal({ a, today, W, open, hideLine, slotRef, optsRefs, scrollRef
       <Steps at={1} onBack={onBack} close />
       <ScrollView ref={scrollRef} style={{ marginHorizontal: -24, marginTop: onBack ? 6 : 12 }} contentContainerStyle={{ paddingHorizontal: 24, paddingTop: 12, paddingBottom: 16 }} showsVerticalScrollIndicator={false}>
         <H testID="setup-question">What are you training for?</H>
-        <Animated.View style={[{ marginTop: 16 }, opts]} accessibilityRole="radiogroup">
+        <View style={{ marginTop: 16, height: 56 + OPEN_ROOM }} accessibilityRole="radiogroup">
           {['meet', 'off'].map((k, i) => (
             <View key={k} ref={optsRefs[k]} collapsable={false} style={{ position: 'absolute', left: 16, top: i * 180 + 96, width: W - 32, height: 56 }} pointerEvents="none" />
           ))}
           {['meet', 'off'].map((k, i) => <Option key={k} k={k} i={i} W={W} open={open} on={a.kind === k} hideLine={hideLine === k} onPress={() => { tap(); onKind(k); }} />)}
-        </Animated.View>
+        </View>
+        <Animated.View style={[picked ? { marginBottom: -OPEN_ROOM } : null, below]}>
         {picked ? (
           <Appear key={a.kind} {...fade} style={{ marginTop: 12 }}>
             {a.kind === 'meet' ? (
@@ -205,13 +213,14 @@ export function Goal({ a, today, W, open, hideLine, slotRef, optsRefs, scrollRef
         ) : null}
         {picked ? <T c={C.mute} style={{ marginTop: 12 }}>You can add or move a meet any time.</T> : null}
         <LinkRow text="Already have a program?" link="Use your own" onPress={onOwn} testID="setup-own" />
+        </Animated.View>
       </ScrollView>
       <Dock>
         {p ? (
           <View>
             <View accessibilityLiveRegion="polite">
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
-                <T s={20} w={800} lh={24} ls={-0.03} testID="setup-weeks">{plural(wks || w, 'week')}</T>
+                <Count value={w} ms={300} still={still} text={(n) => plural(n, 'week')} s={20} w={800} lh={24} ls={-0.03} testID="setup-weeks" />
                 <T s={16} w={600} testID="setup-meet-date">{p.day}</T>
               </View>
               <Appear key={a.kind} {...fade}><T c={C.soft} style={{ marginTop: 4 }}>{p.why}</T></Appear>
