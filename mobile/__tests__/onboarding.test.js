@@ -200,3 +200,43 @@ describe('Settings > Account', () => {
     expect(backupLine({ last: 0, error: 'auth' }, 1, now)).toMatch(/^Log in again/);
   });
 });
+
+describe('while the number pad is up', () => {
+  const { Keyboard } = require('react-native');
+  let on;
+  beforeEach(() => {
+    on = {};
+    jest.spyOn(Keyboard, 'addListener').mockImplementation((k, f) => {
+      (on[k] = on[k] || new Set()).add(f);
+      return { remove: () => on[k].delete(f) };
+    });
+  });
+  afterEach(() => jest.restoreAllMocks());
+  const pad = (up) => act(async () => { [`keyboardWill${up ? 'Show' : 'Hide'}`, `keyboardDid${up ? 'Show' : 'Hide'}`].forEach((k) => [...(on[k] || [])].forEach((f) => f({ endCoordinates: { height: 300, screenY: 500 } }))); });
+
+  test('the graph folds away to one row on Your lifts and Days, and comes back', async () => {
+    await openApp(fakeCloud());
+    await press('login-google');
+    await act(async () => {});
+    await press('setup-kind-meet');
+    await press('setup-next');
+    expect(has('dock-slim')).toBe(false);
+    await pad(true);
+    expect(has('dock-slim')).toBe(true);
+    await type('setup-max-Squat', '182.5');
+    await type('setup-max-Bench', '122.5');
+    await type('setup-max-Deadlift', '215');
+    expect(screen.getByTestId('dock-slim')).toHaveTextContent('520 kgEst. total');
+    await pad(false);
+    expect(has('dock-slim')).toBe(false);
+    expect(text('setup-total')).toBe('520 kg');
+    await pad(true);
+    await press('setup-next'); // Next closes the pad and brings the graph back
+    expect(has('dock-slim')).toBe(false);
+    await pad(true);
+    expect(screen.getByTestId('dock-slim')).toHaveTextContent('4 days a weekAbout 75 min each');
+    await press('setup-next');
+    expect(has('dock-slim')).toBe(false);
+    expect(text('ahead-meta')).toBe('11 weeks to Sat, Mar 6');
+  });
+});

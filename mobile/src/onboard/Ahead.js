@@ -1,12 +1,12 @@
-import React, { useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import React, { useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
-import Animated from 'react-native-reanimated';
-import Svg, { Circle, G, Path } from 'react-native-svg';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Svg, { Path } from 'react-native-svg';
 import { tap } from '../device/haptics';
 import { BNAME, LIFTS, dotsOf, fmtN, longD, plural, totalAt } from './model';
 import { Dock } from './Goal';
-import { N, mix, toPath } from './geo';
-import { Btn, C, Card, H, Names, Steps, T } from './parts';
+import { N, ease, toPath } from './geo';
+import { Btn, C, Card, H, Names, Steps, T, useTween } from './parts';
 
 // Where the projection sits in its box: 24 px in from both screen edges.
 export function chartOf(M, w, h) {
@@ -26,6 +26,8 @@ export function chartOf(M, w, h) {
 }
 export const chartH = (M, small) => (M.end === M.now && M.hi === M.now ? 72 : small ? 120 : 168);
 
+const CLIMB = 1100; // ms
+
 const phases = (M) => {
   const out = [];
   M.ks.forEach((w, i) => {
@@ -43,49 +45,52 @@ const Graph = React.memo(function Graph({ M, w, h, hideLine }) {
   const rev = [];
   for (let i = N - 1; i >= 0; i--) rev.push(back[i * 2], back[i * 2 + 1]);
   return (
-    <>
+    <Svg width={w} height={h}>
       <Path d={`${toPath(curve(M.hi))}${toPath(rev).replace('M', 'L')}Z`} fill="#1c1c1c" />
       {phases(M).slice(1).map((p) => <Path key={p.a} d={`M${spot(p.a, M.now)[0]} 0V${h}`} stroke={C.chip} strokeWidth={1} />)}
       {hideLine ? null : <Path d={toPath(curve())} fill="none" stroke={C.ink} strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" />}
-    </>
+    </Svg>
   );
 });
 
-// Screen 5. ref.reveal() plays the climb: the number rises with the line and each highlight lands
-// as the line reaches it.
-export const Ahead = React.forwardRef(function Ahead({ M, a, W, small, chartRef, hideLine, onScroll, onBack, onNext, tween, still }, ref) {
-  const w = W + 48;
-  const h = chartH(M, small);
-  const { spot } = useMemo(() => chartOf(M, w, h), [M, w, h]);
-  const [on, setOn] = useState(0); // the highlight that's lit
-  const [play, setPlay] = useState(null); // reveal progress, 0-1
-  const [read, setRead] = useState(null); // week under the finger
-  const rail = useRef(null);
-  const cards = useRef({});
-  const quiet = useRef(0);
-  const railW = useRef([0, 0]);
-  const lit = useRef(false);
+// The projected total. ref.play() counts it up from today's; only this one line of text draws
+// again while it does.
+const Climb = React.forwardRef(function Climb({ M, value, still, onLand }, ref) {
+  const [at, setAt] = useState(null); // 0-1 while it plays
+  const tween = useTween(still);
   useImperativeHandle(ref, () => ({
-    reveal() {
-      lit.current = false;
-      setOn(-1);
-      tween('made', 1100, (t) => setPlay(t < 1 ? t : null), () => {
-        if (!lit.current) setOn(0);
-      });
+    play: () => tween('climb', CLIMB, (t) => setAt(t < 1 ? t : null), onLand),
+    stop() {
+      tween.stop('climb');
+      setAt(null);
     },
   }));
-  useEffect(() => () => tween.stop('made'), [tween]);
+  return <T s={40} w={800} lh={48} ls={-0.04} testID="ahead-total">{fmtN(at == null ? value : Math.round(totalAt(M, at * M.W)))}</T>;
+});
 
-  const capEnd = M.g === 'off' ? 'Projected total after 12 weeks' : M.end > M.now ? 'Projected total on meet day' : 'Your total going in';
+// The number, the range and the chart. What moves while it plays or while you read a week stays in
+// here, so the cards and tables below don't draw again. ref.reveal() plays the climb: the number
+// rises with the line and each highlight's dot lands as the line reaches it.
+const Reader = React.forwardRef(function Reader({ M, w, h, on, chartRef, hideLine, still, onLand, onTouch }, ref) {
+  const { spot } = useMemo(() => chartOf(M, w, h), [M, w, h]);
+  const [read, setRead] = useState(null); // week under the finger
+  const p = useSharedValue(1); // how far the climb is, on the UI thread
+  const climb = useRef(null);
+  useImperativeHandle(ref, () => ({
+    reveal() {
+      p.set(still ? 1 : 0);
+      if (!still) p.set(withTiming(1, { duration: CLIMB, easing: Easing.linear }));
+      climb.current.play();
+    },
+  }));
+  const land = useAnimatedStyle(() => ({ opacity: ease(p.get()) }));
+  const follow = useAnimatedStyle(() => ({ opacity: Math.max(0, ease(p.get()) * 2 - 1) }));
+
   const up = M.end > M.now;
   let value = M.end;
-  let cap = capEnd;
+  let cap = M.g === 'off' ? 'Projected total after 12 weeks' : up ? 'Projected total on meet day' : 'Your total going in';
   let gain = up ? `+${fmtN(M.end - M.now)}` : '';
-  let fade = 1;
-  if (play != null) {
-    value = Math.round(totalAt(M, play * M.W));
-    fade = Math.max(0, play * 2 - 1);
-  } else if (read != null) {
+  if (read != null) {
     const i = Math.min(M.W - 1, Math.floor(read));
     const last = read >= M.W - 0.02;
     const v = totalAt(M, read);
@@ -97,6 +102,88 @@ export const Ahead = React.forwardRef(function Ahead({ M, a, W, small, chartRef,
   }
   const range = M.hi > M.lo ? `Likely ${fmtN(M.lo)} to ${fmtN(M.hi)} ${M.unit}. Today: ${fmtN(M.now)} ${M.unit}.` : M.W < 6 ? 'Too close to build more. Kinbar keeps you fresh.' : '';
 
+  const pageX = useRef(0);
+  const touch = (e) => {
+    if (read == null) {
+      climb.current.stop();
+      p.set(1);
+    }
+    onTouch();
+    setRead(Math.max(0, Math.min(M.W, ((e.nativeEvent.pageX - 24 - pageX.current) / (w - 48)) * M.W)));
+  };
+  const q = M.H[on];
+  let mark = null; // [x, top]
+  if (read != null) mark = [spot(read, 0)[0], 0];
+  else if (q && !q.end) {
+    const s = spot(q.x, totalAt(M, q.x));
+    mark = [s[0], s[1] + 8];
+  }
+  return (
+    <>
+      <T c={C.soft} style={{ marginTop: 24 }} testID="ahead-cap">{cap}</T>
+      <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
+        <Climb ref={climb} M={M} value={value} still={still} onLand={onLand} />
+        <T s={16} w={600} c={C.soft}>{M.unit}</T>
+        <Animated.View style={follow}><T s={16} w={700} c={C.gain} testID="ahead-gain">{gain}</T></Animated.View>
+      </View>
+      <Animated.View style={follow}><T c={C.soft} style={{ minHeight: 20 }} testID="ahead-range">{range}</T></Animated.View>
+      <View
+        ref={chartRef}
+        collapsable={false}
+        testID="ahead-chart"
+        accessible
+        accessibilityRole="image"
+        accessibilityLabel={`Total from ${fmtN(M.now)} ${M.unit} today to about ${fmtN(M.end)} ${M.unit}`}
+        onLayout={() => { if (chartRef.current && chartRef.current.measureInWindow) chartRef.current.measureInWindow((x) => { pageX.current = x || 0; }); }}
+        onStartShouldSetResponder={() => true}
+        onResponderGrant={touch}
+        onResponderMove={touch}
+        onResponderRelease={() => setRead(null)}
+        onResponderTerminate={() => setRead(null)}
+        style={{ height: h, marginTop: 12, marginHorizontal: -24 }}
+      >
+        <Animated.View pointerEvents="none" style={land}><Graph M={M} w={w} h={h} hideLine={hideLine} /></Animated.View>
+        {mark ? <View pointerEvents="none" style={{ position: 'absolute', left: mark[0] - 0.5, top: mark[1], bottom: 0, width: 1, backgroundColor: '#6f6f6b' }} /> : null}
+        {M.H.map((x, i) => <Dot key={i} at={x.x / M.W} p={p} spot={spot(x.x, totalAt(M, x.x))} end={x.end} on={i === on} />)}
+      </View>
+    </>
+  );
+});
+
+// A highlight's dot on the line. It shows once the climb has reached it.
+function Dot({ at, p, spot, end, on }) {
+  const seen = useAnimatedStyle(() => ({ opacity: at <= ease(p.get()) + 0.001 ? 1 : 0 }), [at]);
+  const r = on ? 8 : 6; // half its width, ring included
+  return <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: spot[0] - r, top: spot[1] - r, width: r * 2, height: r * 2, borderRadius: r, backgroundColor: end ? C.lime : on ? C.ink : '#000', borderWidth: end ? 0 : 2, borderColor: C.ink }, seen]} />;
+}
+
+// Screen 5.
+export const Ahead = React.forwardRef(function Ahead({ M, a, W, small, chartRef, hideLine, onScroll, onBack, onNext, still }, ref) {
+  const w = W + 48;
+  const h = chartH(M, small);
+  const [on, setOn] = useState(0); // the highlight that's lit
+  const rail = useRef(null);
+  const cards = useRef({});
+  const quiet = useRef(0);
+  const railW = useRef([0, 0]);
+  const lit = useRef(false);
+  const reader = useRef(null);
+  useImperativeHandle(ref, () => ({
+    reveal() {
+      lit.current = false;
+      setOn(-1);
+      reader.current.reveal();
+    },
+  }));
+  const landed = () => {
+    if (!lit.current) setOn(0);
+  };
+  const touched = () => {
+    lit.current = true;
+    setOn((i) => Math.max(0, i));
+  };
+  const up = M.end > M.now;
+
   const light = (i) => {
     lit.current = true;
     setOn(i);
@@ -106,23 +193,6 @@ export const Ahead = React.forwardRef(function Ahead({ M, a, W, small, chartRef,
     quiet.current = Date.now() + 600;
     if (b != null && rail.current) rail.current.scrollTo({ x: Math.max(0, b - 24), animated: !still });
   };
-  const touch = (e) => {
-    tween.stop('made');
-    setPlay(null);
-    lit.current = true;
-    if (on < 0) setOn(0);
-    setRead(Math.max(0, Math.min(M.W, ((e.nativeEvent.pageX - 24 - pageX.current) / (w - 48)) * M.W)));
-  };
-  const pageX = useRef(0);
-  const q = M.H[on];
-  let mark = null;
-  if (read != null) {
-    const p = spot(read, totalAt(M, read));
-    mark = `M${p[0]} 0V${h}`;
-  } else if (q && !q.end) {
-    const p = spot(q.x, totalAt(M, q.x));
-    mark = `M${p[0]} ${p[1] + 8}V${h}`;
-  }
   const dots0 = dotsOf(a, M.now);
   const dots1 = dotsOf(a, M.end);
   const names = phases(M).map((p) => [p.n, p.a / M.W, p.a + p.k === M.W && p.a > 0 && p.k < 3]);
@@ -138,41 +208,9 @@ export const Ahead = React.forwardRef(function Ahead({ M, a, W, small, chartRef,
     <View style={{ flex: 1 }}>
       <Steps at={4} onBack={onBack} />
       <ScrollView style={{ marginHorizontal: -24, marginTop: 6 }} contentContainerStyle={{ paddingHorizontal: 24, paddingTop: 12, paddingBottom: 16 }} showsVerticalScrollIndicator={false} onScrollBeginDrag={onScroll}>
-        <H lh={44} testID="setup-question">What’s ahead</H>
+        <H style={{ marginVertical: 6 }} testID="setup-question">What’s ahead</H>
         <T c={C.soft} testID="ahead-meta">{M.g === 'off' ? 'Your 12-week cycle' : `${plural(M.W, 'week')} to ${longD(M.D)}`}</T>
-        <T c={C.soft} style={{ marginTop: 24 }} testID="ahead-cap">{cap}</T>
-        <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 8 }}>
-          <T s={40} w={800} lh={48} ls={-0.04} testID="ahead-total">{fmtN(value)}</T>
-          <T s={16} w={600} c={C.soft}>{M.unit}</T>
-          <T s={16} w={700} c={C.gain} style={{ opacity: fade }} testID="ahead-gain">{gain}</T>
-        </View>
-        <T c={C.soft} style={{ minHeight: 20, opacity: fade }} testID="ahead-range">{range}</T>
-        <View
-          ref={chartRef}
-          collapsable={false}
-          testID="ahead-chart"
-          accessible
-          accessibilityRole="image"
-          accessibilityLabel={`Total from ${fmtN(M.now)} ${M.unit} today to about ${fmtN(M.end)} ${M.unit}`}
-          onLayout={() => { if (chartRef.current && chartRef.current.measureInWindow) chartRef.current.measureInWindow((x) => { pageX.current = x || 0; }); }}
-          onStartShouldSetResponder={() => true}
-          onResponderGrant={touch}
-          onResponderMove={touch}
-          onResponderRelease={() => setRead(null)}
-          onResponderTerminate={() => setRead(null)}
-          style={{ height: h, marginTop: 12, marginHorizontal: -24 }}
-        >
-          <Svg width={w} height={h} pointerEvents="none">
-            <G opacity={play == null ? 1 : play}><Graph M={M} w={w} h={h} hideLine={hideLine} /></G>
-            {mark ? <Path d={mark} stroke="#6f6f6b" strokeWidth={1} /> : null}
-            {M.H.map((x, i) => {
-              if (play != null && x.x > play * M.W + 0.01) return null;
-              const p = spot(x.x, totalAt(M, x.x));
-              if (x.end) return <Circle key={i} cx={p[0]} cy={p[1]} r={i === on ? 8 : 6} fill={C.lime} />;
-              return <Circle key={i} cx={p[0]} cy={p[1]} r={i === on ? 7 : 5} fill={i === on ? C.ink : '#000'} stroke={C.ink} strokeWidth={2} />;
-            })}
-          </Svg>
-        </View>
+        <Reader ref={reader} M={M} w={w} h={h} on={on} chartRef={chartRef} hideLine={hideLine} still={still} onLand={landed} onTouch={touched} />
         <Names items={names} width={W} style={{ height: 16, marginTop: 4 }} />
         <ScrollView
           ref={rail}

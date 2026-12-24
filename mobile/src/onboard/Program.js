@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import Svg, { Circle, Path, Text as SvgText } from 'react-native-svg';
 import { fonts, useTheme } from '../theme';
@@ -71,7 +71,8 @@ export function Program({ M, a, today, W, graphRef, hideLine, rows, onScroll, on
   const B = useMemo(() => planBlocks(M), [M]);
   const [on, setOn] = useState(-1);
   const far = !!M.prep;
-  const first = far ? 64 : M.g === 'off' ? 112 : 88;
+  const { fontScale } = useWindowDimensions();
+  const first = (far ? 64 : M.g === 'off' ? 112 : 88) * Math.max(1, Math.min(1.6, fontScale));
   const row = (l, m, r, i, last) => (
     <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 12, minHeight: 48, paddingTop: 12, paddingBottom: 12, marginBottom: last ? -12 : 0, borderTopWidth: 1, borderTopColor: C.rule }}>
       <T s={16} w={600} style={{ width: first }}>{l}</T>
@@ -84,7 +85,7 @@ export function Program({ M, a, today, W, graphRef, hideLine, rows, onScroll, on
     <View style={{ flex: 1 }}>
       <Steps at={5} onBack={onBack} />
       <ScrollView style={{ marginHorizontal: -24, marginTop: 6 }} contentContainerStyle={{ paddingHorizontal: 24, paddingTop: 12, paddingBottom: 16 }} showsVerticalScrollIndicator={false} onScrollBeginDrag={onScroll}>
-        <H lh={44} testID="setup-plan-name">{M.g === 'off' ? 'Your off-season plan' : 'Your meet plan'}</H>
+        <H style={{ marginVertical: 6 }} testID="setup-plan-name">{M.g === 'off' ? 'Your off-season plan' : 'Your meet plan'}</H>
         <T c={C.soft} testID="setup-plan-meta">{`${M.g === 'off' ? '12-week cycle' : `${plural(M.W, 'week')} to ${longD(M.D)}`} · ${a.days} days · ~${a.len} min`}</T>
         <Card style={{ marginTop: 24 }} testID="setup-blocks">
           <T c={C.soft}>{far ? 'How it works' : 'How heavy each week is'}</T>

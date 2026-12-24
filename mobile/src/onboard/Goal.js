@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming, Easing } from 'react-native-reanimated';
 import Svg, { Circle, Path } from 'react-native-svg';
@@ -6,7 +6,7 @@ import { tap } from '../device/haptics';
 import { meetWeeks } from '../setup/model';
 import { OFF, blocks, fullD, longD, monthOf, monthsBetween, plural } from './model';
 import { cardPts, ease, mix, toPath } from './geo';
-import { Btn, C, Card, Check, EASE, H, LinkRow, Names, Quiet, Steps, T } from './parts';
+import { Btn, C, Card, Check, Count, EASE, H, LinkRow, Names, Quiet, Steps, T, useRoom } from './parts';
 
 const LIN = Easing.linear;
 const BLURB = { meet: ['A meet', 'Pick the date. Kinbar peaks you for it.'], off: ['Off-season', 'No meet yet. Run training blocks and build your total.'] };
@@ -45,14 +45,14 @@ function Option({ k, i, W, open, on, hideLine, onPress }) {
             <Circle cx={P[P.length - 2]} cy={P[P.length - 1]} r={4.5} fill={k === 'meet' ? C.lime : C.ink} />
           </Svg>
         </Animated.View>
-        <Animated.View style={{ position: 'absolute', right: 16, top: 16, opacity: on ? 1 : 0, transform: [{ scale: on ? 1 : 0.6 }], transitionProperty: ['opacity', 'transform'], transitionDuration: [150, 250], transitionTimingFunction: EASE }}><Check /></Animated.View>
+        <Animated.View style={{ position: 'absolute', right: 16, top: 16, opacity: on && W >= 300 ? 1 : 0, transform: [{ scale: on ? 1 : 0.6 }], transitionProperty: ['opacity', 'transform'], transitionDuration: [150, 250], transitionTimingFunction: EASE }}><Check /></Animated.View>
         <Animated.View pointerEvents="none" style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, borderRadius: 24, borderWidth: 2, borderColor: C.ink, opacity: on ? 1 : 0, transitionProperty: 'opacity', transitionDuration: 200 }} />
       </Pressable>
     </Animated.View>
   );
 }
 
-function Day({ d, iso, on, now, off, we, onPick }) {
+const Day = React.memo(function Day({ d, iso, on, now, off, we, onPick }) {
   return (
     <Pressable onPress={() => onPick(iso)} disabled={off} accessibilityRole="button" accessibilityLabel={`${fullD(iso)}${now ? ', today' : ''}`} accessibilityState={{ selected: on, disabled: off }} testID={`setup-day-${iso}`} style={{ flex: 1, height: 44, alignItems: 'center', justifyContent: 'center' }}>
       <Animated.View style={{ position: 'absolute', width: 40, height: 40, borderRadius: 20, backgroundColor: C.ink, opacity: on ? 1 : 0, transform: [{ scale: on ? 1 : 0.7 }], transitionProperty: ['opacity', 'transform'], transitionDuration: [120, 250], transitionTimingFunction: EASE }} />
@@ -60,7 +60,7 @@ function Day({ d, iso, on, now, off, we, onPick }) {
       {now ? <View style={{ position: 'absolute', bottom: 4, width: 4, height: 4, borderRadius: 2, backgroundColor: C.ink }} /> : null}
     </Pressable>
   );
-}
+});
 
 function Calendar({ today, meet, onPick, still }) {
   const [month, setMonth] = useState(() => Math.max(0, Math.min(12, monthsBetween(today, meet))));
@@ -80,11 +80,25 @@ function Calendar({ today, meet, onPick, still }) {
     const m = Math.max(0, Math.min(12, to));
     if (m === month) return;
     dir.set(Math.sign(m - month));
-    slide.set(still ? 1 : 0);
-    slide.set(still ? 1 : withTiming(1, { duration: 260, easing: LIN }));
+    if (!still) slide.set(0);
     setMonth(m);
     center(m, true);
   };
+  // The new month slides in once it's drawn, so a slow frame doesn't eat the start.
+  const was = useRef(month);
+  useLayoutEffect(() => {
+    if (was.current === month) return;
+    was.current = month;
+    if (!still) slide.set(withTiming(1, { duration: 260, easing: LIN }));
+  }, [month]); // eslint-disable-line react-hooks/exhaustive-deps
+  // One function for every day, so only the days that change draw again.
+  const pickRef = useRef(null);
+  pickRef.current = (x) => {
+    if (Date.now() - swiped.current <= 80) return;
+    tap();
+    onPick(x);
+  };
+  const pickDay = useCallback((x) => pickRef.current(x), []);
   const move = useAnimatedStyle(() => {
     const e = ease(slide.get());
     return { opacity: e, transform: [{ translateX: dir.get() * (1 - e) * 32 }] };
@@ -138,7 +152,7 @@ function Calendar({ today, meet, onPick, still }) {
               {r.map((d, j) => {
                 if (!d) return <View key={j} style={{ flex: 1, height: 44 }} />;
                 const iso = M.day(d);
-                return <Day key={j} d={d} iso={iso} on={iso === meet} now={iso === today} off={iso <= today} we={j > 4} onPick={(x) => { if (Date.now() - swiped.current > 80) { tap(); onPick(x); } }} />;
+                return <Day key={j} d={d} iso={iso} on={iso === meet} now={iso === today} off={iso <= today} we={j > 4} onPick={pickDay} />;
               })}
             </View>
           ))}
@@ -150,42 +164,37 @@ function Calendar({ today, meet, onPick, still }) {
 
 const OFF_ROWS = [['Hypertrophy', 'More sets at moderate weight', '5 weeks'], ['Strength', 'Fewer reps, heavier weight', '4 weeks'], ['Peak & test', 'Ends with new maxes', '3 weeks']];
 
+const OPEN_ROOM = 292; // how much taller the two cards are before you pick one
+
 // Screen 2.
-export function Goal({ a, today, W, open, hideLine, slotRef, optsRefs, scrollRef, onBack, onKind, onMeet, onOwn, onNext, onToast, tween, still }) {
+export function Goal({ a, today, W, open, hideLine, slotRef, optsRefs, scrollRef, onBack, onKind, onMeet, onOwn, onNext, onToast, still }) {
   const p = goalPlan(a, today);
-  const [wks, setWks] = useState(p ? p.w : 0);
-  const from = useRef(p ? p.w : 0);
   const w = p ? p.w : 0;
-  useEffect(() => {
-    const a0 = from.current;
-    from.current = w;
-    if (!a0 || a0 === w) {
-      setWks(w);
-      return;
-    }
-    tween('wks', 300, (t) => setWks(Math.round(mix(a0, w, t))));
-  }, [w]); // eslint-disable-line react-hooks/exhaustive-deps
   // A new pick fades its card, reason and block names in; the first one waits for the cards to
   // make room. Coming back to this screen shows them as they were.
   const seen = useRef({ kind: a.kind, wait: 0, moved: false }).current;
   if (seen.kind !== a.kind) Object.assign(seen, { kind: a.kind, wait: seen.kind ? 0 : 140, moved: true });
   const fade = { still: still || !seen.moved, wait: seen.wait };
-  const opts = useAnimatedStyle(() => ({ height: mix(56, 348, open.get()) }));
+  // As the cards shrink, what's below slides up with them. Only a transform moves, so the calendar
+  // isn't laid out again every frame; the room left at the end is taken off the page's length.
+  const below = useAnimatedStyle(() => ({ transform: [{ translateY: (open.get() - 1) * OPEN_ROOM }] }));
   let u = 0;
   const cuts = p ? p.B.map(([, n]) => { const x = u / w; u += n; return x; }) : [];
   const names = !p ? [] : w > 16 && a.kind === 'meet' ? [['Off-season', 0], ['Meet prep', (w - 16) / w]] : p.B.map(([n], i) => [n, cuts[i], n === 'Taper' && p.B.length > 1]);
+  const { small } = useRoom();
   const picked = a.kind === 'meet' || a.kind === 'off';
   return (
     <View style={{ flex: 1 }}>
       <Steps at={1} onBack={onBack} close />
       <ScrollView ref={scrollRef} style={{ marginHorizontal: -24, marginTop: onBack ? 6 : 12 }} contentContainerStyle={{ paddingHorizontal: 24, paddingTop: 12, paddingBottom: 16 }} showsVerticalScrollIndicator={false}>
         <H testID="setup-question">What are you training for?</H>
-        <Animated.View style={[{ marginTop: 16 }, opts]} accessibilityRole="radiogroup">
+        <View style={{ marginTop: 16, height: 56 + OPEN_ROOM }} accessibilityRole="radiogroup">
           {['meet', 'off'].map((k, i) => (
             <View key={k} ref={optsRefs[k]} collapsable={false} style={{ position: 'absolute', left: 16, top: i * 180 + 96, width: W - 32, height: 56 }} pointerEvents="none" />
           ))}
           {['meet', 'off'].map((k, i) => <Option key={k} k={k} i={i} W={W} open={open} on={a.kind === k} hideLine={hideLine === k} onPress={() => { tap(); onKind(k); }} />)}
-        </Animated.View>
+        </View>
+        <Animated.View style={[picked ? { marginBottom: -OPEN_ROOM } : null, below]}>
         {picked ? (
           <Appear key={a.kind} {...fade} style={{ marginTop: 12 }}>
             {a.kind === 'meet' ? (
@@ -204,19 +213,20 @@ export function Goal({ a, today, W, open, hideLine, slotRef, optsRefs, scrollRef
         ) : null}
         {picked ? <T c={C.mute} style={{ marginTop: 12 }}>You can add or move a meet any time.</T> : null}
         <LinkRow text="Already have a program?" link="Use your own" onPress={onOwn} testID="setup-own" />
+        </Animated.View>
       </ScrollView>
       <Dock>
         {p ? (
           <View>
             <View accessibilityLiveRegion="polite">
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 8 }}>
-                <T s={20} w={800} lh={24} ls={-0.03} testID="setup-weeks">{plural(wks || w, 'week')}</T>
+                <Count value={w} ms={300} still={still} text={(n) => plural(n, 'week')} s={20} w={800} lh={24} ls={-0.03} testID="setup-weeks" />
                 <T s={16} w={600} testID="setup-meet-date">{p.day}</T>
               </View>
               <Appear key={a.kind} {...fade}><T c={C.soft} style={{ marginTop: 4 }}>{p.why}</T></Appear>
             </View>
             <Slot slotRef={slotRef} cuts={cuts.slice(1)} />
-            <Appear key={`${a.kind}-names`} {...fade}><Names items={names} width={W} style={{ marginTop: 4, marginBottom: 16 }} /></Appear>
+            <Appear key={`${a.kind}-names`} {...fade}><Names items={names} width={W} style={{ marginTop: 4, marginBottom: small ? 8 : 16 }} /></Appear>
           </View>
         ) : null}
         <Btn label="Next" off={!p} onPress={() => (p ? onNext() : onToast('Pick a meet or off-season first'))} testID="setup-next" />
@@ -229,13 +239,45 @@ export function Goal({ a, today, W, open, hideLine, slotRef, optsRefs, scrollRef
 export function Appear({ children, still, wait = 0, style }) {
   return <Animated.View style={[still ? null : { animationName: { from: { opacity: 0 }, to: { opacity: 1 } }, animationDuration: 320, animationDelay: wait, animationFillMode: 'both', animationTimingFunction: EASE }, style]}>{children}</Animated.View>;
 }
-export const Dock = ({ children }) => <View style={{ marginHorizontal: -24, paddingHorizontal: 24, paddingTop: 16, borderTopWidth: 1, borderTopColor: '#1f1f1f', backgroundColor: C.bg }}>{children}</View>;
+export function Dock({ children }) {
+  const { small, typing } = useRoom();
+  return <View style={{ marginHorizontal: -24, paddingHorizontal: 24, paddingTop: small || typing ? 12 : 16, borderTopWidth: 1, borderTopColor: '#1f1f1f', backgroundColor: C.bg }}>{children}</View>;
+}
+// The text and graph above Next. While the number pad is up they fold away, so the screen keeps
+// its room: they stay laid out, only unseen, so the line knows where to come back to.
+export function DockGraph({ children }) {
+  const { typing } = useRoom();
+  return (
+    <View collapsable={false} pointerEvents={typing ? 'none' : 'auto'} accessibilityElementsHidden={typing} importantForAccessibility={typing ? 'no-hide-descendants' : 'auto'} style={typing ? { position: 'absolute', left: 24, right: 24, top: 12, opacity: 0 } : null}>
+      {children}
+    </View>
+  );
+}
+// Next, or one slim row while typing: what the numbers add up to, and Next beside it.
+export function DockNext({ title, note, ...btn }) {
+  const { typing } = useRoom();
+  const row = typing && !!title;
+  return (
+    <View style={row ? { flexDirection: 'row', alignItems: 'center', gap: 16 } : null}>
+      {row ? (
+        <View style={{ flex: 1 }} testID="dock-slim">
+          <T s={20} w={800} lh={24} ls={-0.03} numberOfLines={1}>{title}</T>
+          {note ? <T c={C.soft} numberOfLines={1}>{note}</T> : null}
+        </View>
+      ) : null}
+      <Btn label="Next" testID="setup-next" {...btn} style={row ? { width: 112 } : null} />
+    </View>
+  );
+}
 // Where a dock's line is drawn, with a hairline between its parts (0-1).
-export const Slot = ({ slotRef, cuts, h = 48 }) => (
-  <View ref={slotRef} collapsable={false} testID="setup-slot" style={{ height: h, marginTop: 12 }}>
-    {cuts.map((x, i) => <View key={i} style={{ position: 'absolute', top: 0, bottom: 0, left: `${x * 100}%`, width: 1, backgroundColor: C.chip }} />)}
-  </View>
-);
+export function Slot({ slotRef, cuts, h }) {
+  const { small } = useRoom();
+  return (
+    <View ref={slotRef} collapsable={false} testID="setup-slot" style={{ height: h || (small ? 32 : 48), marginTop: 12 }}>
+      {cuts.map((x, i) => <View key={i} style={{ position: 'absolute', top: 0, bottom: 0, left: `${x * 100}%`, width: 1, backgroundColor: C.chip }} />)}
+    </View>
+  );
+}
 
 // Under 6 weeks: the plan's line rises into this sheet, and drops back when it closes.
 export function ShortSheet({ a, today, slotRef, bottom, onOk, onClose }) {

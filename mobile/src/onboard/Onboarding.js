@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { BackHandler, Keyboard, KeyboardAvoidingView, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { BackHandler, Keyboard, KeyboardAvoidingView, Platform, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BuildOwn } from '../program/BuildOwn';
@@ -17,9 +17,20 @@ import { LineCanvas, useLine } from './Line';
 import { Login, loginError } from './Login';
 import { Program, steps, stepsH } from './Program';
 import { cardPts, dockPts, ease, fadeIn, fadeOut, liftAhead, linePoints, move, NOW } from './geo';
-import { C, Toast, useTween } from './parts';
+import { C, RoomContext, Toast } from './parts';
 
 const LINEAR = { easing: Easing.linear };
+
+// One screen of the flow. It reads its part (coming in or going out) from `stage` on the UI
+// thread, so a screen being swapped never blinks: a new one stays unseen until the move starts.
+function Stage({ id, stage, fade, style, ...rest }) {
+  const seen = useAnimatedStyle(() => {
+    const { from, to } = stage.get();
+    const t = ease(fade.get());
+    return { opacity: to === id ? fadeIn(t) : from === id ? fadeOut(t) : 0 };
+  });
+  return <Animated.View style={[StyleSheet.absoluteFill, style, seen]} {...rest} />;
+}
 
 // Login and setup as one flow with one line running through it (Nheil, 2026-12-23: exactly the
 // interactive design, ui-redesign/onboarding). start: 'login', or 'goal' for a new plan later on.
@@ -32,10 +43,14 @@ export const Onboarding = React.forwardRef(function Onboarding({ coach, store, t
   const win = useWindowDimensions();
   const [size, setSize] = useState({ w: win.width, h: win.height });
   const W = size.w - 48;
-  const small = size.h < 700;
+  const [typing, setTyping] = useState(false); // the number pad is up
+  // Tallest seen at this width: the number pad takes height away but doesn't make the phone small.
+  const tall = useRef(size);
+  if (size.w !== tall.current.w || size.h > tall.current.h) tall.current = size;
+  const small = tall.current.h < 700;
+  const room = useMemo(() => ({ small, typing }), [small, typing]);
   const line = useLine();
   const { still } = line;
-  const tween = useTween(still);
 
   const fresh = useCallback(() => ({ ...defaults(coach, today), kind: null, meet: suggested(today) }), [coach, today]);
   const [a, setA] = useState(fresh);
@@ -57,8 +72,9 @@ export const Onboarding = React.forwardRef(function Onboarding({ coach, store, t
 
   const open = useSharedValue(1); // goal cards: 1 tall, 0 small
   const fade = useSharedValue(1); // between two screens
+  const stage = useSharedValue({ from: null, to: start });
   const rows = useSharedValue(1);
-  const ty = useSharedValue(0);
+  const ty = useSharedValue(win.height); // the sheet, out of sight until it's asked for
   const dim = useSharedValue(0);
 
   const root = useRef(null);
@@ -69,10 +85,12 @@ export const Onboarding = React.forwardRef(function Onboarding({ coach, store, t
   const run = useRef(0); // each step raises it, so a wait from the step before does nothing
   const timers = useRef(new Set());
   const next = useRef(null); // runs once the coming render is laid out
+  const frames = useRef(0);
+  const waiting = useRef(0); // the frame a move is about to start on
   const gone = useRef(null); // takes the old screen away once it has faded
   const reach = useRef(NOW);
   const now = useRef({});
-  now.current = { a, view, sheet, login };
+  now.current = { a, view, sheet, login, h: size.h };
 
   const later = (ms, f) => {
     if (still) {
@@ -93,6 +111,21 @@ export const Onboarding = React.forwardRef(function Onboarding({ coach, store, t
       clearTimeout(gone.current);
     };
   }, []);
+  // Runs once what was just rendered is on the glass. Motion that starts any earlier loses its
+  // first, fastest frames to the work of putting the new screen up, and seems to jump.
+  const drawn = (f, ok) => {
+    if (still) {
+      f();
+      return;
+    }
+    const r = run.current;
+    const id = ++frames.current;
+    waiting.current = id;
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (waiting.current === id) waiting.current = 0;
+      if (ok ? ok() : r === run.current) f();
+    }));
+  };
   const say = (text) => {
     setToast(text);
     clearTimeout(say.id.current);
@@ -118,9 +151,9 @@ export const Onboarding = React.forwardRef(function Onboarding({ coach, store, t
     return { ...b, w: b.w + b.x };
   };
   const model = useMemo(() => (['made', 'program'].includes(view) || prev === 'made' ? aheadModel(a, today) : null), [a, today, view, prev]);
-  const dockLine = (x, s = refs.goal) => {
+  const dockLine = (x) => {
     const p = goalPlan(x, today);
-    return p ? dockPts(p.B, box(s)) : null;
+    return p ? dockPts(p.B, box(refs.goal)) : null;
   };
   const liftLine = (x) => linePoints({ k: 'lift', a: liftShape(x.maxes), b: liftShape(x.maxes), box: box(refs.lifts) }, 1);
   const weekLine = (x) => {
@@ -132,6 +165,12 @@ export const Onboarding = React.forwardRef(function Onboarding({ coach, store, t
     const b = box(refs.chart);
     return move(chartOf(M, W + 48, chartH(M, small)).curve(), b.x, b.y);
   };
+  // The short-prep sheet's line, where it will be once the sheet has slid up.
+  const shortLine = (x) => {
+    const b = box(refs.short);
+    const s = box(refs.sheet);
+    return dockPts(goalPlan(x, today).B, { ...b, y: now.current.h - s.h + b.y - s.y });
+  };
   const planLine = () => {
     const M = aheadModel(now.current.a, today);
     const b = box(refs.graph);
@@ -142,7 +181,9 @@ export const Onboarding = React.forwardRef(function Onboarding({ coach, store, t
 
   // The room changed (another phone size, the keyboard): the line keeps to its place.
   const settle = () => {
+    if (waiting.current) return; // the move measures for itself when it starts
     const { a: x, view: v, sheet: s } = now.current;
+    const goalLine = () => (s === 'short' ? shortLine(x) : dockLine(x));
     const left = line.left();
     if (v === 'login') {
       const b = heroBox();
@@ -152,11 +193,11 @@ export const Onboarding = React.forwardRef(function Onboarding({ coach, store, t
       return;
     }
     if (left) {
-      const to = { goal: () => (x.kind && !own ? dockLine(x, s === 'short' ? refs.short : refs.goal) : null), lifts: () => liftLine(x), days: () => (own ? null : weekLine(x)), made: chartLine, program: planLine }[v]();
+      const to = { goal: () => (x.kind && !own ? goalLine() : null), lifts: () => liftLine(x), days: () => (own ? null : weekLine(x)), made: chartLine, program: planLine }[v]();
       if (to) line.flow(to, left);
       return;
     }
-    if (v === 'goal' && x.kind && !own) line.draw(dockLine(x, s === 'short' ? refs.short : refs.goal));
+    if (v === 'goal' && x.kind && !own) line.draw(goalLine());
     if (v === 'lifts') line.morph('lift', liftShape(x.maxes), box(refs.lifts));
     if (v === 'days' && !own) line.morph('week', weekShape(x.days, x.len), box(refs.days));
   };
@@ -171,6 +212,20 @@ export const Onboarding = React.forwardRef(function Onboarding({ coach, store, t
     next.current = null;
     if (f) f();
   });
+
+  const settleNow = useRef(settle);
+  settleNow.current = settle;
+  // While you type, the graph folds away and the line with it; both come back with the room.
+  useEffect(() => {
+    const ios = Platform.OS === 'ios';
+    const at = (v) => () => {
+      if (v && !['lifts', 'days'].includes(now.current.view)) return;
+      next.current = next.current || (() => settleNow.current());
+      setTyping(v);
+    };
+    const subs = [Keyboard.addListener(ios ? 'keyboardWillShow' : 'keyboardDidShow', at(true)), Keyboard.addListener(ios ? 'keyboardWillHide' : 'keyboardDidHide', at(false))];
+    return () => subs.forEach((s) => s.remove());
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---------- login
   const started = useRef(false);
@@ -216,19 +271,26 @@ export const Onboarding = React.forwardRef(function Onboarding({ coach, store, t
   };
 
   // ---------- moving between screens: the old one fades, the new one fades in, the line travels
-  const go = (to, n, then) => {
+  // first: runs with the new screen's own first frame, before anything moves.
+  const go = (to, n, then, first) => {
+    const was = now.current.view;
     run.current++;
     Keyboard.dismiss();
-    setPrev(now.current.view);
+    setTyping(false);
+    setPrev(was);
     setView(to);
     setSheet(null);
-    fade.set(still ? 1 : 0);
+    clearTimeout(gone.current);
     next.current = () => {
-      then();
-      ms(n, fade, 1);
-      clearTimeout(gone.current);
-      if (still) setPrev(null);
-      else gone.current = setTimeout(() => setPrev(null), n);
+      if (first) first();
+      drawn(() => {
+        stage.set({ from: was, to });
+        fade.set(still ? 1 : 0);
+        then();
+        ms(n, fade, 1);
+        if (still) setPrev(null);
+        else gone.current = setTimeout(() => setPrev(null), Math.max(n, line.left()) + 50); // nothing left to disturb
+      }, () => now.current.view === to); // whatever else happens, the new screen must show
     };
   };
   function toGoal() {
@@ -244,10 +306,12 @@ export const Onboarding = React.forwardRef(function Onboarding({ coach, store, t
       line.flow(cardPts('meet', W - 32, b.x, b.y), 560);
       later(560, () => {
         setCardLine(null);
-        line.show(false);
+        handOver();
       });
     });
   }
+  // A screen's own copy of the line is back: the travelling one goes once that copy is drawn.
+  const handOver = () => drawn(() => line.show(false));
   const pick = (k) => {
     const x0 = now.current.a;
     if (x0.kind === k) return;
@@ -261,12 +325,11 @@ export const Onboarding = React.forwardRef(function Onboarding({ coach, store, t
       if (first) line.draw(cardPts(k, W - 32, b.x, b.y));
       line.show(true);
       line.paint(C.ink, goalDot(x));
-      line.flow(dockLine(x), first ? 520 : 420);
-      if (first) {
-        open.set(1);
-        open.set(still ? 0 : withTiming(0, { duration: 420, easing: Easing.out(Easing.poly(4)) }));
-      }
-      if (small && scroll.current) tween('scroll', 420, (t) => scroll.current && scroll.current.scrollTo({ y: 48 * t, animated: false }));
+      drawn(() => {
+        line.flow(dockLine(x), first ? 520 : 420);
+        if (first) open.set(still ? 0 : withTiming(0, { duration: 420, easing: Easing.out(Easing.poly(4)) }));
+        if (small && scroll.current) scroll.current.scrollTo({ y: 48, animated: !still });
+      });
     };
   };
   const pickMeet = (meet) => {
@@ -351,41 +414,40 @@ export const Onboarding = React.forwardRef(function Onboarding({ coach, store, t
   // The travelling line hands over to the screen's own, which scrolls with the page.
   const landMade = () => {
     setMadeHide(false);
-    line.show(false);
+    handOver();
   };
   const landPlan = () => {
     setProgHide(false);
-    line.show(false);
+    handOver();
+  };
+  // The travelling line takes the place of the screen's own, just before it leaves.
+  const takeOver = (P) => {
+    line.draw(P);
+    line.show(true);
+    line.paint(C.ink);
   };
   const madeBack = () => {
     const P = chartLine();
     setMadeHide(true);
     go('days', 420, () => {
-      line.draw(P);
-      line.show(true);
-      line.paint(C.ink);
       shapes.current.week = weekShape(a.days, a.len);
       line.flow(weekLine(a), 420);
       later(420, () => setMadeHide(false));
-    });
+    }, () => takeOver(P));
   };
   const toPlan = () => {
     const P = chartLine();
-    tween.stop('made');
     setMadeHide(true);
     setProgHide(true);
     rows.set(still ? 1 : 0);
     go('program', 420, () => {
-      line.draw(P);
-      line.show(true);
-      line.paint(C.ink);
       line.flow(planLine(), 640);
       ms(760, rows, 1);
       later(640, () => {
         landPlan();
         setMadeHide(false);
       });
-    });
+    }, () => takeOver(P));
   };
   const planBack = () => {
     const P = planLine();
@@ -393,15 +455,12 @@ export const Onboarding = React.forwardRef(function Onboarding({ coach, store, t
     setMadeHide(true);
     rows.set(1);
     go('made', 420, () => {
-      line.draw(P);
-      line.show(true);
-      line.paint(C.ink);
       line.flow(chartLine(), 420);
       later(420, () => {
         landMade();
         setProgHide(false);
       });
-    });
+    }, () => takeOver(P));
   };
   const finish = async (x) => {
     if (busy) return;
@@ -449,17 +508,17 @@ export const Onboarding = React.forwardRef(function Onboarding({ coach, store, t
     ms(n, dim, 0);
     later(n, () => {
       setSheet(null);
+      ty.set(now.current.h); // so the next one doesn't show before it slides up
       if (then) then();
     });
   };
   const openShort = () => {
     run.current++;
     setSheet('short');
-    next.current = () => {
-      ty.set(0);
-      line.flow(dockLine(now.current.a, refs.short), 420);
+    next.current = () => drawn(() => {
+      line.flow(shortLine(now.current.a), 420);
       lift(420);
-    };
+    });
   };
   const closeShort = (then) => {
     run.current++;
@@ -470,10 +529,10 @@ export const Onboarding = React.forwardRef(function Onboarding({ coach, store, t
     run.current++;
     Keyboard.dismiss();
     setSheet('import');
-    next.current = () => {
+    next.current = () => drawn(() => {
       line.show(false, 420);
       lift(420);
-    };
+    });
   };
   const closeImport = (then) => {
     run.current++;
@@ -507,7 +566,7 @@ export const Onboarding = React.forwardRef(function Onboarding({ coach, store, t
         }
         const k = todo[i];
         setA((x) => ({ ...x, maxes: { ...x.maxes, [k]: String(toUnit(got.m[k].v, got.u, x.unit)) } }));
-        tween('fill', 380, (o) => setFaded({ k, o }));
+        setFaded(k);
         later(260, () => fill(i + 1));
       };
       fill(0);
@@ -534,57 +593,57 @@ export const Onboarding = React.forwardRef(function Onboarding({ coach, store, t
     return () => s.remove();
   }, []);
 
-  const inStyle = useAnimatedStyle(() => ({ opacity: fadeIn(ease(fade.get())) }));
-  const outStyle = useAnimatedStyle(() => ({ opacity: fadeOut(ease(fade.get())) }));
   const sheetStyle = useAnimatedStyle(() => ({ transform: [{ translateY: ty.get() }] }));
   const dimStyle = useAnimatedStyle(() => ({ opacity: 0.6 * ease(dim.get()) }));
 
   const screens = {
     login: () => <Login state={login.state} err={login.err} heroRef={refs.hero} marks={marks} onHero={onHero} onGoogle={google} onToast={say} />,
-    goal: () => <Goal a={a} today={today} W={W} open={open} hideLine={cardLine} slotRef={refs.goal} optsRefs={refs} scrollRef={scroll} onBack={onClose} onKind={pick} onMeet={pickMeet} onOwn={() => toLifts('own')} onNext={goalNext} onToast={say} tween={tween} still={still} />,
-    lifts: () => <Lifts ref={lifts} a={a} set={setA} today={today} W={W} from={from} faded={faded} slotRef={refs.lifts} onBack={liftsBack} onNext={toDays} onImport={store ? openImport : null} onToast={say} tween={tween} />,
-    days: () => <Days a={a} set={setA} own={own} slotRef={refs.days} onBack={daysBack} onNext={toMade} tween={tween} />,
-    made: () => <Ahead ref={ahead} M={model} a={a} W={W} small={small} chartRef={refs.chart} hideLine={madeHide} onScroll={() => { if (madeHide) { run.current++; landMade(); } }} onBack={madeBack} onNext={toPlan} tween={tween} still={still} />,
+    goal: () => <Goal a={a} today={today} W={W} open={open} hideLine={cardLine} slotRef={refs.goal} optsRefs={refs} scrollRef={scroll} onBack={onClose} onKind={pick} onMeet={pickMeet} onOwn={() => toLifts('own')} onNext={goalNext} onToast={say} still={still} />,
+    lifts: () => <Lifts ref={lifts} a={a} set={setA} today={today} W={W} from={from} faded={faded} slotRef={refs.lifts} onBack={liftsBack} onNext={toDays} onImport={store ? openImport : null} onToast={say} still={still} />,
+    days: () => <Days a={a} set={setA} own={own} slotRef={refs.days} onBack={daysBack} onNext={toMade} still={still} />,
+    made: () => <Ahead ref={ahead} M={model} a={a} W={W} small={small} chartRef={refs.chart} hideLine={madeHide} onScroll={() => { if (madeHide) { run.current++; landMade(); } }} onBack={madeBack} onNext={toPlan} still={still} />,
     program: () => <Program M={model} a={a} today={today} W={W} graphRef={refs.graph} hideLine={progHide} rows={rows} onScroll={() => { if (progHide) { run.current++; setMadeHide(false); landPlan(); } }} onBack={planBack} onStart={() => finish(a)} busy={busy} />,
   };
   const shown = prev && prev !== view ? [prev, view] : [view];
   return (
-    <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: C.bg }}>
-      <View
-        ref={root}
-        collapsable={false}
-        testID="onboarding"
-        style={{ flex: 1, overflow: 'hidden' }}
-        onLayout={(e) => {
-          const { width: w, height: h } = e.nativeEvent.layout;
-          if (w === size.w && h === size.h) return;
-          setSize({ w, h });
-          next.current = next.current || settle;
-        }}
-      >
-        {shown.map((v) => (
-          <Animated.View key={v} pointerEvents={v === view ? 'auto' : 'none'} accessibilityElementsHidden={v !== view || !!sheet} importantForAccessibility={v === view && !sheet ? 'auto' : 'no-hide-descendants'} style={[StyleSheet.absoluteFill, { paddingTop: insets.top + 16, paddingHorizontal: 24, paddingBottom: insets.bottom + 24 }, v === view ? inStyle : outStyle]}>
-            {screens[v]()}
-          </Animated.View>
-        ))}
-        {sheet ? (
-          <View style={StyleSheet.absoluteFill}>
-            <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: '#000' }, dimStyle]}>
-              <Pressable style={{ flex: 1 }} onPress={() => (sheet === 'short' ? closeShort() : closeImport())} accessibilityRole="button" accessibilityLabel="Close" testID="short-dim" />
-            </Animated.View>
-            <Animated.View ref={refs.sheet} collapsable={false} style={[{ position: 'absolute', left: 0, right: 0, bottom: 0, maxHeight: size.h - insets.top - 16, backgroundColor: C.bg, borderTopLeftRadius: 24, borderTopRightRadius: 24, borderWidth: 1, borderBottomWidth: 0, borderColor: C.chip, overflow: 'hidden' }, sheetStyle]}>
-              {sheet === 'short' ? (
-                <ShortSheet a={a} today={today} slotRef={refs.short} bottom={insets.bottom} onOk={() => closeShort(() => toLifts())} onClose={() => closeShort()} />
-              ) : (
-                <ImportSheet coach={coach} store={store} guess={a.unit} today={today} bottom={insets.bottom} swap={swap} onSwapped={swapped} onClose={() => closeImport()} onDone={imported} />
-              )}
-            </Animated.View>
-          </View>
-        ) : null}
-        <LineCanvas line={line} />
-        <View pointerEvents="none" style={{ position: 'absolute', left: 24, right: 24, bottom: insets.bottom + 24 }}><Toast text={toast} /></View>
-        {build ? <BuildOwn coach={coach} draft={draft} today={today} onClose={() => setBuild(false)} onSave={(d) => { setBuild(false); return finish({ ...a, own: d }); }} /> : null}
-      </View>
-    </KeyboardAvoidingView>
+    <RoomContext.Provider value={room}>
+      <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: C.bg }}>
+        <View
+          ref={root}
+          collapsable={false}
+          testID="onboarding"
+          style={{ flex: 1, overflow: 'hidden' }}
+          onLayout={(e) => {
+            const { width: w, height: h } = e.nativeEvent.layout;
+            if (w === size.w && h === size.h) return;
+            setSize({ w, h });
+            next.current = next.current || settle;
+          }}
+        >
+          {shown.map((v) => (
+            <Stage key={v} id={v} stage={stage} fade={fade} pointerEvents={v === view ? 'auto' : 'none'} accessibilityElementsHidden={v !== view || !!sheet} importantForAccessibility={v === view && !sheet ? 'auto' : 'no-hide-descendants'} style={{ paddingTop: insets.top + 16, paddingHorizontal: 24, paddingBottom: typing ? 12 : insets.bottom + 24 }}>
+              {screens[v]()}
+            </Stage>
+          ))}
+          {sheet ? (
+            <View style={StyleSheet.absoluteFill}>
+              <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: '#000' }, dimStyle]}>
+                <Pressable style={{ flex: 1 }} onPress={() => (sheet === 'short' ? closeShort() : closeImport())} accessibilityRole="button" accessibilityLabel="Close" testID="short-dim" />
+              </Animated.View>
+              <Animated.View ref={refs.sheet} collapsable={false} style={[{ position: 'absolute', left: 0, right: 0, bottom: 0, maxHeight: size.h - insets.top - 16, backgroundColor: C.bg, borderTopLeftRadius: 24, borderTopRightRadius: 24, borderWidth: 1, borderBottomWidth: 0, borderColor: C.chip, overflow: 'hidden' }, sheetStyle]}>
+                {sheet === 'short' ? (
+                  <ShortSheet a={a} today={today} slotRef={refs.short} bottom={insets.bottom} onOk={() => closeShort(() => toLifts())} onClose={() => closeShort()} />
+                ) : (
+                  <ImportSheet coach={coach} store={store} guess={a.unit} today={today} bottom={insets.bottom} swap={swap} onSwapped={swapped} onClose={() => closeImport()} onDone={imported} />
+                )}
+              </Animated.View>
+            </View>
+          ) : null}
+          <LineCanvas line={line} hidden={typing} />
+          <View pointerEvents="none" style={{ position: 'absolute', left: 24, right: 24, bottom: typing ? 12 : insets.bottom + 24 }}><Toast text={toast} /></View>
+          {build ? <BuildOwn coach={coach} draft={draft} today={today} onClose={() => setBuild(false)} onSave={(d) => { setBuild(false); return finish({ ...a, own: d }); }} /> : null}
+        </View>
+      </KeyboardAvoidingView>
+    </RoomContext.Provider>
   );
 });

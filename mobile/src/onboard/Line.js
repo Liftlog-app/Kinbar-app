@@ -2,7 +2,7 @@ import React, { useMemo, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Canvas, Circle, DashPathEffect, Group, Path, Skia, interpolateColors } from '@shopify/react-native-skia';
 import { Easing, useDerivedValue, useReducedMotion, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
-import { CURVE, N, NOW, ease, graphAhead, graphPt, liftAhead, linePoints } from './geo';
+import { CURVE, N, NOW, ease, graphAhead, graphPt, liftAhead, linePoints, mix } from './geo';
 
 // The line over every onboarding screen, drawn on the GPU and moved on the UI thread. Screens
 // only say where it goes next; a new move always starts from where the line is right now.
@@ -106,20 +106,36 @@ export function useLine() {
   }, [still]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
-export function LineCanvas({ line }) {
+export function LineCanvas({ line, hidden }) {
   const { st, t, op, ink, dot, inkT, dotT, ah, ahOp, ring, ringOp } = line.sv;
-  const pts = useDerivedValue(() => linePoints(st.get(), ease(t.get())));
-  const path = useDerivedValue(() => pathOf(pts.get()));
-  const cx = useDerivedValue(() => pts.get()[N * 2 - 2]);
-  const cy = useDerivedValue(() => pts.get()[N * 2 - 1]);
+  // A plain move builds its two ends once and lets Skia blend them, so a frame costs one call.
+  const ends = useDerivedValue(() => {
+    const s = st.get();
+    return s.k === 'mix' ? [pathOf(s.a), pathOf(s.b)] : null;
+  });
+  const shape = useDerivedValue(() => {
+    const s = st.get();
+    const e = ease(t.get());
+    const [a, b] = ends.get() || [];
+    if (s.k === 'mix' && a && b) {
+      const p = e >= 1 ? b : b.interpolate(a, e);
+      if (p) return { p, x: mix(s.a[N * 2 - 2], s.b[N * 2 - 2], e), y: mix(s.a[N * 2 - 1], s.b[N * 2 - 1], e) };
+    }
+    const P = linePoints(s, e);
+    return { p: pathOf(P), x: P[N * 2 - 2], y: P[N * 2 - 1] };
+  });
+  const path = useDerivedValue(() => shape.get().p);
+  const cx = useDerivedValue(() => shape.get().x);
+  const cy = useDerivedValue(() => shape.get().y);
   const color = useDerivedValue(() => interpolateColors(inkT.get(), [0, 1], ink.get()));
   const dotColor = useDerivedValue(() => interpolateColors(dotT.get(), [0, 1], dot.get()));
-  const dash = useDerivedValue(() => pathOf(st.get().k === 'lift' ? liftAhead(st.get(), ease(t.get())) : ah.get()));
+  const rest = useDerivedValue(() => pathOf(ah.get()));
+  const dash = useDerivedValue(() => (st.get().k === 'lift' ? pathOf(liftAhead(st.get(), ease(t.get()))) : rest.get()));
   const rx = useDerivedValue(() => ring.get()[0]);
   const ry = useDerivedValue(() => ring.get()[1]);
   return (
     // The View lets touches through to the screen below; the canvas alone would catch them.
-    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+    <View pointerEvents="none" style={[StyleSheet.absoluteFill, hidden ? { opacity: 0 } : null]}>
       <Canvas style={StyleSheet.absoluteFill} testID="onboard-line">
         <Group opacity={op}>
           <Path path={dash} style="stroke" strokeWidth={2} strokeCap="round" color="#5a5a57" opacity={ahOp}>

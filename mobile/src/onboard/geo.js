@@ -80,11 +80,16 @@ export function linePoints(s, t) {
   // week
   const c = q.w / 7;
   const wide = mix(s.a[7], s.b[7], t);
+  const H = [];
+  for (let d = 0; d < 7; d++) H.push(mix(s.a[d], s.b[d], t));
   for (let i = 0; i < N; i++) {
     const x = (i / (N - 1)) * (q.w - 10) + 5;
     const u = x / c - 0.5;
     let y = 0;
-    for (let d = 0; d < 7; d++) y = Math.max(y, mix(s.a[d], s.b[d], t) * Math.exp(-((u - d) * (u - d)) / (2 * wide * wide)));
+    for (let d = 0; d < 7; d++) {
+      const far = (u - d) / wide;
+      if (far < 4 && far > -4) y = Math.max(y, H[d] * Math.exp((-far * far) / 2)); // further away it adds nothing
+    }
     out[i * 2] = q.x + x;
     out[i * 2 + 1] = q.y + q.h - 4 - y * (q.h - 8);
   }
