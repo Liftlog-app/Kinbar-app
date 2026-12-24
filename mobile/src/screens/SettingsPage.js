@@ -6,6 +6,8 @@ import { Cap, Card, Segmented, Text } from '../components';
 import { tap } from '../device/haptics';
 import { resetRestTimer } from '../workout/appRest';
 import { ImportExport } from '../transfer/ImportExport';
+import { useAccountState, wipedData } from '../account';
+import { AccountCard } from './AccountCard';
 
 const BARS = { kg: [15, 20, 25], lb: [35, 45, 55] };
 const PLATES = { kg: [0.25, 0.5, 1.25, 2.5], lb: [0.5, 1.25, 2.5, 5] };
@@ -32,6 +34,7 @@ export function SettingsPage({ coach, store, data, error, onClose, onWiped }) {
   const [bw, setBw] = useState(null); // text while typing, else the saved one
   const [wipe, setWipe] = useState(false);
   const [impx, setImpx] = useState(false);
+  const { user } = useAccountState();
   const count = Object.keys(data.sessions).length;
   const saveBw = () => {
     const v = parseFloat(String(bw).replace(',', '.'));
@@ -130,6 +133,8 @@ export function SettingsPage({ coach, store, data, error, onClose, onWiped }) {
             {toggle('Sound when rest ends', tm.sound, (v) => timer({ sound: v }), 'set-rest-sound')}
           </Card>
 
+          <AccountCard onGone={() => resetRestTimer(null)} />
+
           <Card>
             <Cap>Data</Cap>
             <Text variant="caption" testID="data-status" tone={error ? 'danger' : 'muted'} style={{ marginTop: 8 }}>
@@ -141,13 +146,13 @@ export function SettingsPage({ coach, store, data, error, onClose, onWiped }) {
             </Pressable>
             {wipe ? (
               <View style={{ marginTop: 12, gap: 12 }}>
-                <Text variant="body" testID="wipe-ask">Delete everything and start setup again? This can't be undone.</Text>
+                <Text variant="body" testID="wipe-ask">{user ? "Delete all your workouts and your plan, on this phone and in your backup, and start setup again? Your account stays. This can't be undone." : "Delete everything and start setup again? This can't be undone."}</Text>
                 <View style={{ flexDirection: 'row', gap: 8 }}>
                   {pillBtn('Cancel', () => setWipe(false), 'wipe-cancel')}
                   {pillBtn('Delete', async () => {
                     tap();
                     resetRestTimer(null);
-                    await store.replaceAll({ profile: {}, sessions: {} }, { quiet: false });
+                    await store.replaceAll(wipedData(store.get(), Date.now()), { quiet: false });
                     onWiped();
                   }, 'wipe-confirm', true)}
                 </View>

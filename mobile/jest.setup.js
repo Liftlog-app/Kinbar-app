@@ -49,14 +49,36 @@ jest.spyOn(AccessibilityInfo, 'isReduceMotionEnabled').mockImplementation(async 
 // The orb is a Skia GPU shader animated by Reanimated (2026-12-07). Both are native; tests get
 // small stubs of the parts the orb uses; Skia's Canvas is a plain View.
 jest.mock('react-native-reanimated', () => {
-  const { useRef } = require('react');
+  const React = require('react');
+  const { useRef } = React;
+  const { View } = require('react-native');
+  const shared = (v) => {
+    const s = { value: v, get: () => s.value, set: (x) => void (s.value = typeof x === 'function' ? x(s.value) : x) };
+    return s;
+  };
+  // Animated.View is a View without the CSS transition / animation props.
+  const AView = React.forwardRef(({ style, ...p }, ref) => {
+    const flat = Object.assign({}, ...[style].flat(9).filter(Boolean));
+    for (const k of Object.keys(flat)) if (/^(transition|animation)/.test(k)) delete flat[k];
+    return React.createElement(View, { ...p, ref, style: flat });
+  });
   return {
-    useSharedValue: (v) => useRef({ value: v }).current,
-    useDerivedValue: (fn) => ({ value: fn() }),
+    __esModule: true,
+    default: { View: AView },
+    useSharedValue: (v) => {
+      const r = useRef(null);
+      if (!r.current) r.current = shared(v);
+      return r.current;
+    },
+    useDerivedValue: (fn) => shared(fn()),
+    useAnimatedStyle: (fn) => fn(),
+    useReducedMotion: () => globalThis.__kinbarMotion !== true,
     withTiming: (to) => to,
+    withDelay: (_, a) => a,
     withRepeat: (a) => a,
     cancelAnimation: () => {},
-    Easing: { linear: (x) => x },
+    cubicBezier: () => 'ease',
+    Easing: { linear: (x) => x, out: (f) => f, poly: () => (x) => x },
   };
 });
 jest.mock('@shopify/react-native-skia', () => {
@@ -66,7 +88,12 @@ jest.mock('@shopify/react-native-skia', () => {
     Canvas: ({ children, ...p }) => React.createElement(View, p, children),
     Fill: ({ children }) => React.createElement(React.Fragment, null, children),
     Shader: () => null,
-    Skia: { RuntimeEffect: { Make: (src) => (typeof src === 'string' && src.includes('half4 main') ? { mock: true } : null) } },
+    Path: () => null,
+    Circle: () => null,
+    DashPathEffect: () => null,
+    Group: ({ children }) => React.createElement(React.Fragment, null, children),
+    interpolateColors: (t, i, o) => o[o.length - 1],
+    Skia: { PathBuilder: { Make: () => { const b = { moveTo: () => b, lineTo: () => b, build: () => null }; return b; } }, RuntimeEffect: { Make: (src) => (typeof src === 'string' && src.includes('half4 main') ? { mock: true } : null) } },
   };
 });
 
@@ -79,3 +106,6 @@ globalThis.__kinbarTest = true;
 globalThis.__kinbarPagedFocus = true;
 // Setup 1-4 shows on its own for a profile without a plan; older tests start past it.
 globalThis.__kinbarNoSetup = true;
+// The app opens on the login; tests of everything behind it start logged in (account.test.js and
+// onboarding.test.js pass their own account).
+globalThis.__kinbarNoLogin = true;

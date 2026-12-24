@@ -111,8 +111,11 @@ export function createStore({ storage, now = () => Date.now(), key = STORAGE_KEY
   function restoreSession(id, doc) {
     if (!id || !doc) return Promise.resolve();
     const del = { ...state.del };
+    // Newer than the delete, so the backup (and other phones) take it back too.
+    const at = del[id] || 0;
+    const back = at >= (doc.updated || 0) ? { ...doc, updated: at + 1 } : doc;
     delete del[id];
-    set({ ...state, sessions: { ...state.sessions, [id]: doc }, del });
+    set({ ...state, sessions: { ...state.sessions, [id]: back }, del });
     return persist();
   }
 
