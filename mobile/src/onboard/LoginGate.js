@@ -28,7 +28,7 @@ export function LoginGate({ children, now }) {
         store={store}
         today={today}
         start="login"
-        onLogin={account.login}
+        account={account}
         onReady={() => setOpen(false)}
         onDone={async (a) => {
           coach.set({ data: store.get() });

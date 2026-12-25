@@ -1,156 +1,492 @@
-import React, { useEffect, useImperativeHandle, useRef, useState } from 'react';
-import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
-import Animated from 'react-native-reanimated';
+import React, { useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import { Pressable, View, useWindowDimensions } from 'react-native';
+import Animated, { Easing, cancelAnimation, useAnimatedReaction, useAnimatedStyle, useDerivedValue, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
+import { Canvas, Picture, Skia, createPicture, useFont } from '@shopify/react-native-skia';
 import Svg, { Path } from 'react-native-svg';
-import { tap } from '../device/haptics';
-import { COMP_CHOICES } from '../setup/model';
+import { scheduleOnRN } from 'react-native-worklets';
+import { buzz, tap } from '../device/haptics';
 import { setLine, toUnit } from '../transfer/model';
-import { LIFTS, fmtN, num } from './model';
-import { Dock, DockGraph, DockNext, Slot } from './Goal';
-import { C, Card, Count, EASE, H, LinkRow, Names, NumField, Seg, Steps, T, useRoom } from './parts';
+import { LIFTS, PLATES, fmtN, num } from './model';
+import { OUT4, OwnRow, Step } from './frame';
+import { Btn, C, Count, EASE, H, Seg, T } from './parts';
 
-const KEY = { Squat: 'squat', Bench: 'bench', Deadlift: 'dl' };
+// Best lifts, one at a time on a curved ruler. Every number here is the design's own.
+const TICK = 14; // px between steps
+const RAD = 440; // how curved the ruler is
+export const BEGIN = { kg: { Squat: 100, Bench: 60, Deadlift: 120 }, lb: { Squat: 225, Bench: 135, Deadlift: 275 } };
+export const stepOf = (unit) => (unit === 'lb' ? 5 : 2.5);
+export const topOf = (unit) => (unit === 'lb' ? 1200 : 550);
+export const snapTo = (v, unit) => Math.max(stepOf(unit), Math.min(topOf(unit), Math.round(v / stepOf(unit)) * stepOf(unit)));
+export const platesIn = (v, unit) => PLATES[unit].filter((p) => p <= v).length;
+// The next lift with no number, looking past the one you're on, or -1.
+export const nextEmpty = (v, cur) => [1, 2].map((d) => (cur + d) % 3).find((i) => !v[i]) ?? -1;
+const LIN = { easing: Easing.linear };
 
-// Your competition style, folded under each lift.
-function styleRow({ k, tight, value, open, onOpen, onPick }) {
-  const items = COMP_CHOICES[k];
-  return { button: (
-    <Pressable onPress={() => { tap(); onOpen(!open); }} accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={`${k === 'dl' ? 'Deadlift' : k} style, ${items.find((x) => x[0] === value)[1]}`} testID={`setup-style-${k}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, height: 44, marginTop: -6, marginBottom: -14, paddingRight: 12, alignSelf: 'flex-start' }}>
-      <T c={C.soft}>{items.find((x) => x[0] === value)[1]}</T>
-      <Animated.View style={{ transform: [{ rotate: open ? '180deg' : '0deg' }], transitionProperty: 'transform', transitionDuration: 250, transitionTimingFunction: EASE }}>
-        <Svg width={10} height={6} viewBox="0 0 12 7"><Path d="M1 1l5 5 5-5" fill="none" stroke={C.soft} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" /></Svg>
-      </Animated.View>
-    </Pressable>
-  ), chips: (
-    <Animated.View pointerEvents={open ? 'auto' : 'none'} accessibilityElementsHidden={!open} importantForAccessibility={open ? 'auto' : 'no-hide-descendants'} style={{ height: open ? 56 : 0, overflow: 'hidden', transitionProperty: 'height', transitionDuration: 250, transitionTimingFunction: EASE }}>
-      <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', gap: 8, paddingTop: 12 }}>
-        {items.map(([v, lab]) => (
-          <Animated.View key={v} style={{ borderRadius: 22, backgroundColor: v === value ? C.ink : C.chip, transitionProperty: 'backgroundColor', transitionDuration: 150 }}>
-            <Pressable onPress={() => { tap(); onPick(v); }} accessibilityRole="radio" accessibilityState={{ checked: v === value }} accessibilityLabel={lab} testID={`setup-comp-${k}-${v}`} style={{ height: 44, paddingHorizontal: tight ? 10 : 16, justifyContent: 'center' }}>
-              <T w={600} c={v === value ? '#000' : C.ink}>{lab}</T>
-            </Pressable>
-          </Animated.View>
-        ))}
-      </View>
-    </Animated.View>
-  ) };
-}
+// The ruler itself, redrawn on the UI thread as `pos` moves.
+const Ruler = React.memo(function Ruler({ pos, sway, set, unit, w, h }) {
+  const font = useFont(require('@expo-google-fonts/plus-jakarta-sans/600SemiBold/PlusJakartaSans_600SemiBold.ttf'), 12);
+  const st = stepOf(unit);
+  const top = topOf(unit);
+  const big = unit === 'lb' ? 5 : 4;
+  const paint = useMemo(() => {
+    const p = Skia.Paint();
+    p.setAntiAlias(true);
+    p.setStrokeCap(1); // round
+    return p;
+  }, []);
+  const colors = useMemo(() => Object.fromEntries(Object.entries({ ink: C.ink, on: '#a9a9a3', big: '#6c6c67', small: '#3d3d3a', label: C.mute }).map(([k, v]) => [k, Skia.Color(v)])), []);
+  const picture = useDerivedValue(() => {
+    const at = (pos.get() + sway.get()) / st;
+    const lit = set.get();
+    return createPicture((c) => {
+      const mid = w / 2;
+      const Y = h - 80;
+      const line = (x1, y1, x2, y2, col, width, alpha) => {
+        paint.setColor(col);
+        paint.setAlphaf(alpha);
+        paint.setStyle(1); // stroke
+        paint.setStrokeWidth(width);
+        c.drawLine(x1, y1, x2, y2, paint);
+      };
+      for (let n = Math.max(0, Math.floor(at - mid / TICK) - 3); n <= Math.min(top / st, at + mid / TICK + 3); n++) {
+        const a = ((n - at) * TICK) / RAD;
+        const sn = Math.sin(a);
+        const cs = Math.cos(a);
+        const d = Math.abs(RAD * sn);
+        const edge = Math.max(0, 1 - Math.pow(d / mid, 3));
+        if (edge <= 0) continue;
+        const five = n % big === 0;
+        const H2 = (five ? 22 : 12) + Math.exp((-d * d) / 2600) * 26;
+        const on = a <= 0 && lit;
+        const col = on ? (five ? colors.ink : colors.on) : five ? colors.big : colors.small;
+        line(mid + RAD * sn, Y + RAD - RAD * cs, mid + (RAD + H2) * sn, Y + RAD - (RAD + H2) * cs, col, five ? 3 : 2, edge);
+        if (five && d > 18 && font) {
+          const v = n * st;
+          const s = v >= 1000 ? `1,${String(v - 1000).padStart(3, '0')}` : String(v);
+          paint.setColor(colors.label);
+          paint.setAlphaf(edge);
+          paint.setStyle(0); // fill
+          c.save();
+          c.translate(mid + (RAD - 24) * sn, Y + RAD - (RAD - 24) * cs);
+          c.rotate((a * 180) / Math.PI, 0, 0);
+          c.drawText(s, -font.getTextWidth(s) / 2, 4, paint, font);
+          c.restore();
+        }
+      }
+      line(mid, Math.max(3, Y - 66), mid, Y + 12, colors.ink, 5, 1);
+    }, { width: w, height: h });
+  }, [w, h, unit, font]);
+  return <Canvas style={{ width: w, height: h }} pointerEvents="none"><Picture picture={picture} /></Canvas>;
+});
 
-// Screen 3. from: what the last import found, { app, u, m }. The number boxes are filled one by
-// one after an import, so `ref.focus(i)` and `faded` come from the flow.
-export const Lifts = React.forwardRef(function Lifts({ a, set, today, W, from, faded, slotRef, onBack, onNext, onImport, onToast, still }, ref) {
-  const inputs = [useRef(null), useRef(null), useRef(null)];
-  const [open, setOpen] = useState(null);
-  const timer = useRef(null);
-  useEffect(() => () => clearTimeout(timer.current), []);
-  useImperativeHandle(ref, () => ({ fold: () => setOpen(null) }));
-
-  const { small, typing } = useRoom();
-  const { fontScale } = useWindowDimensions();
-  // Not enough width for the label and both choices side by side: the label goes on top.
-  const stack = W - 32 < 300 * fontScale;
-  // The lift you're typing stays in view above the number pad.
-  const scroll = useRef(null);
-  const spot = useRef({ on: -1, card: 0, rows: [], h: 0, y: 0 }).current;
-  const reveal = () => {
-    const r = spot.rows[spot.on];
-    if (!r || !typing || !scroll.current) return;
-    const top = spot.card + r.y;
-    const y = top < spot.y ? top : Math.max(spot.y, top + r.height - spot.h);
-    if (y !== spot.y) scroll.current.scrollTo({ y, animated: true });
-  };
-  useEffect(reveal, [typing]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const v = LIFTS.map((k) => num(a.maxes[k]));
-  const total = v.reduce((x, y) => x + y, 0);
-  const all = v.every(Boolean);
-  const sumText = (n) => (n ? `${fmtN(n)} ${a.unit}` : 'Your total');
-  const sumNote = total ? `${a.maxSrc === 'tested' ? 'Tested total' : 'Est. total'}${all ? '' : ' so far'}` : '';
-
-  const max = (k, x) => set((s) => ({ ...s, maxes: { ...s.maxes, [k]: x } }));
-  // Imported numbers follow the unit. One you typed stays, since switching usually means "I meant lb".
-  const pickUnit = (unit) =>
-    set((s) => {
-      const maxes = { ...s.maxes };
-      if (from) for (const [k, x] of Object.entries(from.m)) if (maxes[k] === String(toUnit(x.v, from.u, s.unit))) maxes[k] = String(toUnit(x.v, from.u, unit));
-      return { ...s, unit, maxes };
-    });
-  const note = (k) => {
-    const m = from.m[k];
-    if (!m) return <T c={C.soft} style={{ marginTop: 8 }} testID={`setup-from-${k}`}>{`No ${k.toLowerCase()} in your ${from.app} file. Type your best guess, and go low if unsure.`}</T>;
-    const x = String(toUnit(m.v, from.u, a.unit));
-    const line = `${from.app}: ${setLine(m, from.u, a.unit, today)}${m.rough ? ', rough guess' : ''}`;
-    if (a.maxes[k] === x) return <T c={C.soft} style={{ marginTop: 8 }} testID={`setup-from-${k}`}>{line}</T>;
-    return (
-      <Pressable onPress={() => { tap(); max(k, x); }} accessibilityRole="button" testID={`setup-from-${k}`} style={{ minHeight: 44, justifyContent: 'center', marginTop: -4, marginBottom: -12 }}>
-        <T c={C.soft}>{`${line}. `}<T w={600}>{`Use ${x}`}</T></T>
+const Round = ({ d, label, onPress, testID, size }) => {
+  const [down, setDown] = useState(false);
+  return (
+    <Animated.View style={{ width: size, height: size, borderRadius: 24, backgroundColor: down ? '#3a3a37' : C.key, transform: [{ scale: down ? 0.9 : 1 }], transitionProperty: ['transform', 'backgroundColor'], transitionDuration: [120, 200], transitionTimingFunction: EASE }}>
+      <Pressable onPressIn={() => setDown(true)} onPressOut={() => setDown(false)} onPress={onPress} accessibilityRole="button" accessibilityLabel={label} testID={testID} style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+        <Svg width={16} height={16} viewBox="0 0 16 16"><Path d={d} fill="none" stroke={C.ink} strokeWidth={2.4} strokeLinecap="round" /></Svg>
       </Pressable>
-    );
-  };
-  const next = () => {
-    const i = v.findIndex((x) => !x);
-    if (i < 0) return onNext();
-    onToast(`Add your ${LIFTS[i].toLowerCase()} first`);
-    if (inputs[i].current) inputs[i].current.focus();
+    </Animated.View>
+  );
+};
+
+const Tile = React.forwardRef(function Tile({ k, value, on, hidden, onPress, small, bump }, ref) {
+  const [down, setDown] = useState(false);
+  const pop = useAnimatedStyle(() => {
+    const t = bump.get();
+    return { transform: [{ scale: t < 1 ? 1 + 0.07 * (1 - t) * Math.cos(t * 8) : 1 }] };
+  });
+  return (
+    <Animated.View style={[{ flex: 1 }, pop]}>
+      <Animated.View style={{ borderRadius: 20, backgroundColor: on ? '#1f1f1e' : C.card, borderWidth: 2, borderColor: on ? C.ink : C.card, transform: [{ scale: down ? 0.97 : 1 }], transitionProperty: ['transform', 'backgroundColor', 'borderColor'], transitionDuration: [120, 250, 250], transitionTimingFunction: EASE }}>
+        <Pressable onPressIn={() => setDown(true)} onPressOut={() => setDown(false)} onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`${k}, ${value ? fmtN(value) : 'not set'}`} testID={`setup-tile-${k}`} style={{ paddingVertical: small ? 2 : 8, paddingHorizontal: 10 }}>
+          <T lh={20} c={C.soft} numberOfLines={1}>{k}</T>
+          <View ref={ref} collapsable={false} style={{ height: 28, justifyContent: 'center' }}>
+            {value ? <T s={20} w={800} lh={28} ls={-0.03} numberOfLines={1} style={{ opacity: hidden ? 0 : 1 }} testID={`setup-max-${k}`}>{fmtN(value)}</T> : <View style={{ width: 16, height: 4, borderRadius: 2, backgroundColor: '#3a3a37' }} />}
+          </View>
+        </Pressable>
+      </Animated.View>
+    </Animated.View>
+  );
+});
+
+// maxes: { Squat: '180', … } as saved. from: the last import, { app, u, m }.
+//   ref.back()       steps back a lift; false on the first one
+//   ref.fill(from)   an import: the ruler spins to every lift that has no number yet
+export const Lifts = React.forwardRef(function Lifts({ maxes, unit, maxSrc, from, today, still, onMax, onSrc, onNext, onImport, onToast }, ref) {
+  const win = useWindowDimensions();
+  const small = win.height <= 720;
+  const W = win.width;
+  const RH = small ? 120 : 160;
+  const st = stepOf(unit);
+  const values = LIFTS.map((k) => num(maxes[k]));
+  const [cur, setCur] = useState(() => { const e = values.findIndex((v) => !v); return e < 0 ? 2 : e; });
+  const k = LIFTS[cur];
+  const v = values[cur];
+  const begin = v || BEGIN[unit][k];
+  const [shown, setShown] = useState(begin); // what the ruler points at while nothing is set
+  const [flying, setFlying] = useState(null); // { i, text, size, x0, y0, x1, y1 }
+
+  const pos = useSharedValue(begin);
+  const sway = useSharedValue(0); // the hint that the ruler moves
+  const swayT = useSharedValue(1);
+  const set = useSharedValue(!!v);
+  const writing = useSharedValue(false);
+  const lean = useSharedValue(0);
+  const punchT = useSharedValue(1);
+  const punchK = useSharedValue(0);
+  const inT = useSharedValue(1);
+  const inDir = useSharedValue(1);
+  const numOn = useSharedValue(1);
+  const plateT = useSharedValue(1);
+  const flyT = useSharedValue(0);
+  const flyBox = useSharedValue({ x0: 0, y0: 0, x1: 0, y1: 0, k: 1 });
+  const sumT = useSharedValue(1);
+  const bumps = [useSharedValue(1), useSharedValue(1), useSharedValue(1)];
+
+  const root = useRef(null);
+  const big = useRef(null);
+  const slots = [useRef(null), useRef(null), useRef(null)];
+  const now = useRef({});
+  now.current = { values, cur, unit, k, maxes };
+  const timers = useRef(new Set());
+  const busy = useRef(false);
+  const later = (ms, f) => {
+    if (still) return f();
+    const id = setTimeout(() => { timers.current.delete(id); f(); }, ms);
+    timers.current.add(id);
     return undefined;
   };
+  const drop = () => { timers.current.forEach(clearTimeout); timers.current.clear(); };
+  useEffect(() => drop, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const run = (sv, ms, to = 1, o = {}) => sv.set(still ? to : withTiming(to, { duration: ms, easing: OUT4, ...o }));
+
+  const punch = (scale, ms) => {
+    if (still) return;
+    punchK.set(scale - 1);
+    punchT.set(0);
+    run(punchT, ms);
+  };
+  // A new answer. Crossing a plate gives it a kick, any other step a tiny tick.
+  const write = (n) => {
+    const { values: all, cur: i, unit: u } = now.current;
+    const old = all[i];
+    if (n === old) return;
+    set.set(true);
+    all[i] = n;
+    onMax(LIFTS[i], String(n));
+    const was = platesIn(old, u);
+    const is = platesIn(n, u);
+    if (is > was && old) {
+      buzz([10, 20, 24]);
+      punch(1.14, 420);
+    } else buzz(3);
+    if (is !== was && is && !still) {
+      plateT.set(0);
+      run(plateT, 360);
+    }
+  };
+  const live = useRef(null);
+  live.current = (n, w) => {
+    if (w) write(n);
+    else setShown(n);
+  };
+  const say = useMemo(() => (n, w) => live.current(n, w), []);
+  const top = topOf(unit);
+  useAnimatedReaction(
+    () => Math.max(st, Math.min(top, Math.round((pos.get() + sway.get()) / st) * st)),
+    (n, was) => { if (was !== null && n !== was) scheduleOnRN(say, n, writing.get()); },
+    [st, top],
+  );
+  useAnimatedReaction(() => swayT.get(), (x) => { sway.set(x < 1 ? Math.sin(x * Math.PI * 3) * (1 - x) * 3 * st : 0); }, [st]);
+
+  const stop = () => { cancelAnimation(pos); cancelAnimation(swayT); swayT.set(1); };
+  const settleT = useRef(null);
+  // Spins to a number. `asAnswer` also makes it the answer, the last step for certain.
+  const roll = (to, ms, asAnswer, wait = 0) => {
+    clearTimeout(settleT.current);
+    writing.set(!!asAnswer);
+    const go = withTiming(to, { duration: ms, easing: OUT4 });
+    pos.set(still ? to : wait ? withDelay(wait, go) : go);
+    const end = () => {
+      writing.set(false);
+      if (asAnswer) write(to);
+      else setShown(to);
+    };
+    if (still) end();
+    else settleT.current = setTimeout(end, ms + wait + 20);
+  };
+  useEffect(() => () => clearTimeout(settleT.current), []);
+  // Nothing set yet: the ruler sways once to show it moves.
+  const nudge = () => {
+    if (still) return;
+    swayT.set(0);
+    swayT.set(withDelay(500, withTiming(1, { duration: 1500, ...LIN })));
+  };
+  // Brings a lift up: its name slides in and the ruler spins to its number.
+  const pick = (i, animate = true) => {
+    const { values: all, cur: was, unit: u } = now.current;
+    const d = i >= was ? 1 : -1;
+    stop();
+    now.current.cur = i;
+    setCur(i);
+    set.set(!!all[i]);
+    const to = all[i] || BEGIN[u][LIFTS[i]];
+    numOn.set(1);
+    if (!animate || still) {
+      pos.set(to);
+      setShown(to);
+      return;
+    }
+    inDir.set(d);
+    inT.set(0);
+    pos.set(Math.max(0, to - d * 18 * stepOf(u)));
+    requestAnimationFrame(() => {
+      run(inT, 420);
+      roll(to, 900, false, 80);
+      if (!all[i]) later(980, nudge);
+    });
+  };
+  const began = useRef(false);
+  useEffect(() => {
+    if (began.current) return;
+    began.current = true;
+    if (still) return;
+    // The screen itself is still sliding in; start once it is on the glass.
+    const f = requestAnimationFrame(() => requestAnimationFrame(() => pick(now.current.cur)));
+    return () => cancelAnimationFrame(f);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const box = (r) => {
+    try {
+      const a = r.current.getBoundingClientRect();
+      const p = root.current.getBoundingClientRect();
+      return { x: a.left - p.left, y: a.top - p.top };
+    } catch {
+      return { x: 0, y: 0 }; // tests have no layout
+    }
+  };
+  const size = small || unit === 'kg' ? 56 : 72;
+  // Next: the number flies up into its tile, the total counts, the next lift rolls in.
+  const fly = (then) => {
+    if (still) return then();
+    const i = now.current.cur;
+    const A = box(big);
+    const B = box(slots[i]);
+    flyBox.set({ x0: A.x, y0: A.y, x1: B.x, y1: B.y, k: 20 / size });
+    flyT.set(0);
+    numOn.set(0);
+    setFlying({ i, text: fmtN(now.current.values[i]) });
+    requestAnimationFrame(() => {
+      run(flyT, 460);
+      later(460, () => {
+        setFlying(null);
+        bumps[i].set(0);
+        run(bumps[i], 420);
+      });
+      later(240, then);
+    });
+    return undefined;
+  };
+  const next = () => {
+    if (busy.current) return;
+    const { values: all, cur: i } = now.current;
+    if (!all[i]) {
+      onToast(`Drag to your ${LIFTS[i].toLowerCase()} first`);
+      nudge();
+      return;
+    }
+    stop();
+    clearTimeout(settleT.current);
+    pos.set(all[i]);
+    busy.current = true;
+    const n = nextEmpty(all, i);
+    fly(() => {
+      if (n >= 0) {
+        busy.current = false;
+        pick(n);
+        return;
+      }
+      sumT.set(0);
+      run(sumT, 420);
+      later(420, () => {
+        busy.current = false;
+        numOn.set(1);
+        onNext();
+      });
+    });
+  };
+  const bump = (d) => {
+    const { values: all, cur: i, unit: u } = now.current;
+    stop();
+    const old = all[i];
+    roll(snapTo((old || snapTo(pos.get(), u)) + (old ? d * stepOf(u) : 0), u), 180, true);
+  };
+
+  useImperativeHandle(ref, () => ({
+    back: () => {
+      if (now.current.cur === 0) return false;
+      pick(now.current.cur - 1);
+      return true;
+    },
+    // A number you set yourself stays; the import fills the empty ones, one after another.
+    fill: (got, done) => {
+      const { unit: u, values: all } = now.current;
+      const todo = LIFTS.map((_, i) => i).filter((i) => got.m[LIFTS[i]] && !all[i]);
+      busy.current = true;
+      const go = (n) => {
+        if (n === todo.length) {
+          busy.current = false;
+          const e = now.current.values.findIndex((x) => !x);
+          if (e >= 0) later(500, () => pick(e));
+          if (done) done();
+          return;
+        }
+        const i = todo[n];
+        const m = got.m[LIFTS[i]];
+        const to = toUnit(m.v, got.u, u);
+        pick(i, false);
+        pos.set(Math.max(0, to - 30 * stepOf(u)));
+        roll(to, 850, true);
+        later(900, () => {
+          punch(1.1, 300);
+          later(250, () => go(n + 1));
+        });
+      };
+      go(0);
+    },
+  }));
+
+  // ---------- dragging: it follows the finger, flings, and settles on a real step
+  const drag = useRef(null);
+  const responder = {
+    onStartShouldSetResponder: () => !busy.current,
+    onMoveShouldSetResponder: () => !busy.current,
+    onResponderTerminationRequest: () => false,
+    onResponderGrant: (e) => {
+      stop();
+      clearTimeout(settleT.current);
+      const { pageX, locationX, timestamp } = e.nativeEvent;
+      drag.current = { x: pageX, at: locationX, l: pageX, t: timestamp, v: pos.get(), vx: 0, moved: false };
+    },
+    onResponderMove: (e) => {
+      const q = drag.current;
+      if (!q) return;
+      const { pageX, timestamp } = e.nativeEvent;
+      const dt = Math.max(1, timestamp - q.t);
+      q.vx += ((pageX - q.l) / dt - q.vx) * 0.5;
+      q.l = pageX;
+      q.t = timestamp;
+      if (Math.abs(pageX - q.x) < 3 && !q.moved) return;
+      q.moved = true;
+      const to = Math.max(0, Math.min(topOf(now.current.unit), q.v - ((pageX - q.x) / TICK) * st));
+      writing.set(true);
+      pos.set(to);
+      write(snapTo(to, now.current.unit));
+      if (!still) lean.set(Math.max(-9, Math.min(9, q.vx * 5)));
+    },
+    onResponderRelease: (e) => {
+      const q = drag.current;
+      drag.current = null;
+      if (!q) return;
+      const p = pos.get();
+      const t = !q.moved || Math.abs(e.nativeEvent.pageX - q.x) < 4;
+      const fling = e.nativeEvent.timestamp - q.t < 80 ? q.vx * 320 : 0;
+      const off = Math.max(-1, Math.min(1, (q.at - W / 2) / RAD));
+      const to = snapTo(t ? p + ((RAD * Math.asin(off)) / TICK) * st : p - (fling / TICK) * st, now.current.unit);
+      run(lean, 380, 0);
+      roll(to, Math.min(1300, 160 + (Math.abs(to - p) / st) * 32), true);
+    },
+    onResponderTerminate: () => {
+      drag.current = null;
+      run(lean, 380, 0);
+      if (now.current.values[now.current.cur]) roll(snapTo(pos.get(), now.current.unit), 160, true);
+    },
+  };
+
+  const title = useAnimatedStyle(() => ({ opacity: inT.get(), transform: [{ translateX: inDir.get() * 40 * (1 - inT.get()) }] }));
+  const number = useAnimatedStyle(() => {
+    const t = punchT.get();
+    return { opacity: numOn.get() * inT.get(), transform: [{ scale: t < 1 ? 1 + punchK.get() * (1 - t) * Math.cos(t * 7) : 1 }, { skewX: `${lean.get()}deg` }] };
+  });
+  const plate = useAnimatedStyle(() => ({ transform: [{ translateY: 10 * (1 - plateT.get()) }] }));
+  const flight = useAnimatedStyle(() => {
+    const t = flyT.get();
+    const b = flyBox.get();
+    return { transform: [{ translateX: b.x0 + (b.x1 - b.x0) * t }, { translateY: b.y0 + (b.y1 - b.y0) * t - Math.sin(t * Math.PI) * 24 }, { scale: 1 + (b.k - 1) * t }] };
+  });
+  const sumUp = useAnimatedStyle(() => {
+    const t = sumT.get();
+    return { transform: [{ scale: t < 1 ? 1 + 0.25 * (1 - t) * Math.cos(t * 7) : 1 }] };
+  });
+
+  const total = values.reduce((x, y) => x + y, 0);
+  const all = values.every(Boolean);
+  const nx = nextEmpty(values, cur);
+  const p = platesIn(v, unit);
+  const line = !v ? 'Drag to set' : p ? `${p}-plate ${k.toLowerCase()}` : '';
+  const got = from && from.m[k];
+  const use = got ? toUnit(got.v, from.u, unit) : 0;
+  const src = got ? `${from.app}: ${setLine(got, from.u, unit, today)}${got.rough ? ', rough guess' : ''}` : from ? `No ${k.toLowerCase()} in your ${from.app} file. Go low if unsure.` : '';
 
   return (
-    <View style={{ flex: 1 }}>
-      <Steps at={2} onBack={onBack} />
-      <ScrollView ref={scroll} scrollEventThrottle={32} onScroll={(e) => { spot.y = e.nativeEvent.contentOffset.y; }} onLayout={(e) => { spot.h = e.nativeEvent.layout.height; reveal(); }} style={{ marginHorizontal: -24, marginTop: 6 }} contentContainerStyle={{ paddingHorizontal: 24, paddingTop: 12, paddingBottom: 16 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-          <H testID="setup-question">Your lifts</H>
-          <Seg items={[['kg', 'kg'], ['lb', 'lb']]} value={a.unit} onPick={pickUnit} label="Unit" prefix="setup-unit-" style={{ width: 112 }} />
+    <View ref={root} collapsable={false} style={{ flex: 1 }}>
+      <Step
+        testID="step-lifts"
+        dockStyle={small ? { paddingTop: 8, paddingBottom: 16 } : null}
+        dock={
+          <>
+            <View accessibilityLiveRegion="polite" style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: small ? 8 : 16 }}>
+              <Animated.View style={[{ transformOrigin: 'left' }, sumUp]}><Count value={total} reset={unit} ms={320} still={still} text={(n) => (n ? `${fmtN(n)} ${unit}` : 'Your total')} s={20} w={800} lh={24} ls={-0.03} testID="setup-total" /></Animated.View>
+              <T c={C.soft}>{total ? `${maxSrc === 'tested' ? 'Tested total' : 'Est. total'}${all ? '' : ' so far'}` : ''}</T>
+            </View>
+            <Btn label={nx < 0 ? 'Next' : `Next: ${LIFTS[nx].toLowerCase()}`} off={!v} onPress={next} testID="setup-next" />
+          </>
+        }
+      >
+        <Animated.View style={title}><H testID="setup-question">{`Your best ${k.toLowerCase()}`}</H></Animated.View>
+        {small ? null : <T s={16} lh={22} c={C.soft} style={{ marginTop: 8 }}>A guess is fine</T>}
+        <View accessibilityLabel="Your lifts" style={{ flexDirection: 'row', gap: 8, marginTop: small ? 8 : 20 }}>
+          {LIFTS.map((x, i) => <Tile key={x} ref={slots[i]} k={x} value={values[i]} on={i === cur} hidden={flying && flying.i === i} small={small} bump={bumps[i]} onPress={() => { if (i !== cur && !busy.current) { tap(); pick(i); } }} />)}
         </View>
-        <T c={C.soft} style={{ marginTop: 4 }}>Best guess is fine. Kinbar corrects it from your sets.</T>
-        <Card style={{ marginTop: 16, paddingVertical: 0 }} onLayout={(e) => { spot.card = e.nativeEvent.layout.y; }}>
-          {LIFTS.map((k, i) => {
-            const c = KEY[k];
-            const s = styleRow({
-              k: c,
-              tight: W < 300,
-              value: a.comp[c],
-              open: open === k,
-              onOpen: (o) => setOpen(o ? k : null),
-              onPick: (x) => {
-                set((q) => ({ ...q, comp: { ...q.comp, [c]: x } }));
-                clearTimeout(timer.current);
-                timer.current = setTimeout(() => setOpen((o) => (o === k ? null : o)), 220);
-              },
-            });
-            return (
-              <View key={k} onLayout={(e) => { spot.rows[i] = e.nativeEvent.layout; }} style={{ paddingVertical: 12, borderBottomWidth: 1, borderBottomColor: C.rule }}>
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
-                  <View style={{ flexShrink: 1 }}>
-                    <T s={20} w={800} lh={24} ls={-0.03}>{k}</T>
-                    {s.button}
-                  </View>
-                  <NumField ref={inputs[i]} value={a.maxes[k]} onChange={(x) => max(k, x)} unit={a.unit} label={`${k} max in ${a.unit}`} testID={`setup-max-${k}`} style={W < 300 ? { width: 112 } : null} next={i < 2} onFocus={() => { spot.on = i; reveal(); }} onSubmit={() => (i < 2 && inputs[i + 1].current ? inputs[i + 1].current.focus() : null)} filled={faded === k} />
-                </View>
-                {s.chips}
-                {from ? note(k) : null}
-              </View>
-            );
-          })}
-          <View style={{ flexDirection: stack ? 'column' : 'row', justifyContent: 'space-between', alignItems: stack ? 'stretch' : 'center', gap: stack ? 8 : 12, paddingVertical: 12 }} testID="setup-src">
-            <T c={C.soft}>These are</T>
-            <Seg items={[['est', 'Gym estimate'], ['tested', 'Tested']]} value={a.maxSrc} onPick={(x) => set((s) => ({ ...s, maxSrc: x }))} label="Where the numbers come from" prefix="setup-src-" style={stack ? null : { flex: 1, maxWidth: 232 }} />
-          </View>
-        </Card>
-        {onImport ? <LinkRow text="Coming from Strong or Hevy?" link="Import" onPress={() => { setOpen(null); onImport(); }} testID="setup-import" style={{ marginTop: 8 }} /> : null}
-      </ScrollView>
-      <Dock>
-        <DockGraph>
-          <View accessibilityLiveRegion="polite" style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
-            <Count value={total} reset={a.unit} ms={320} still={still} text={sumText} s={20} w={800} lh={24} ls={-0.03} testID="setup-total" />
-            <T c={C.soft}>{sumNote}</T>
-          </View>
-          <Slot slotRef={slotRef} cuts={[1 / 3, 2 / 3]} />
-          <Names items={[['Squat', 0], ['Bench', 1 / 3], ['Deadlift', 2 / 3]]} width={W} style={{ marginTop: 4, marginBottom: small ? 8 : 16 }} />
-        </DockGraph>
-        <DockNext title={sumText(total)} note={sumNote} off={!all} onPress={next} />
-      </Dock>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: small ? 8 : 28 }}>
+          <Round d="M2 8h12" label="Less" onPress={() => bump(-1)} testID="setup-less" size={small ? 44 : 48} />
+          <Animated.View style={[{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }, number]}>
+            <View ref={big} collapsable={false}><T s={size} w={800} lh={small ? 60 : 76} ls={-0.05} c={v ? C.ink : '#4a4a47'} maxFontSizeMultiplier={1} testID="setup-number">{fmtN(v || snapTo(shown, unit))}</T></View>
+            <T s={20} w={600} c={C.soft} maxFontSizeMultiplier={1.2}>{unit}</T>
+          </Animated.View>
+          <Round d="M2 8h12M8 2v12" label="More" onPress={() => bump(1)} testID="setup-more" size={small ? 44 : 48} />
+        </View>
+        <Animated.View style={[{ minHeight: small ? 20 : 24 }, plate]}><T s={16} w={600} lh={small ? 20 : 24} c={p ? C.ink : C.soft} center testID="setup-plate">{line}</T></Animated.View>
+        <View
+          {...responder}
+          accessible
+          accessibilityRole="adjustable"
+          accessibilityLabel={`Best ${k.toLowerCase()}`}
+          accessibilityValue={{ text: v ? `${fmtN(v)} ${unit}` : 'Not set' }}
+          accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+          onAccessibilityAction={(e) => bump(e.nativeEvent.actionName === 'increment' ? 1 : -1)}
+          testID="setup-ruler"
+          style={{ height: RH, marginTop: small ? 0 : 8, marginHorizontal: -24 }}
+        >
+          <Ruler pos={pos} sway={sway} set={set} unit={unit} w={W} h={RH} />
+        </View>
+        {from ? (
+          <Pressable disabled={!got || v === use} onPress={() => { tap(); roll(use, 700, true); }} accessibilityRole={got && v !== use ? 'button' : 'text'} testID={`setup-from-${k}`} style={{ minHeight: got && v !== use ? 44 : 20, justifyContent: 'center', marginBottom: 4 }}>
+            <T c={C.soft} center>{src}{got && v !== use ? <T w={600}>{`. Use ${fmtN(use)}`}</T> : null}</T>
+          </Pressable>
+        ) : null}
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: small ? 4 : 12, marginTop: small ? 0 : 8, paddingVertical: small ? 4 : 12 }}>
+          <T c={C.soft}>These are</T>
+          <Seg items={[['est', 'Gym estimate'], ['tested', 'Tested']]} value={maxSrc} onPick={onSrc} label="Where the numbers come from" prefix="setup-src-" style={{ width: 232 }} />
+        </View>
+        {onImport ? <OwnRow text="Coming from Strong or Hevy?" link="Import" onPress={() => { if (!busy.current) onImport(); }} testID="setup-import" /> : null}
+      </Step>
+      {flying ? (
+        <Animated.View pointerEvents="none" style={[{ position: 'absolute', zIndex: 3, left: 0, top: 0, transformOrigin: 'top left' }, flight]}>
+          <T s={size} w={800} lh={small ? 60 : 76} ls={-0.05} maxFontSizeMultiplier={1}>{flying.text}</T>
+        </Animated.View>
+      ) : null}
     </View>
   );
 });

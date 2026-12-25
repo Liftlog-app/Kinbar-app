@@ -1,5 +1,6 @@
 import { render, screen, fireEvent, act } from '@testing-library/react-native';
 import App from '../App';
+import { liftText, setLift } from '../test-utils/onboard';
 import { createStore } from '../src/data';
 import { createCoach } from '../src/coach';
 import { resetRestTimer } from '../src/workout/appRest';
@@ -128,24 +129,30 @@ describe('imported workouts', () => {
   });
 });
 
-test('setup: imported maxes follow the kg / lb switch, typed ones stay', async () => {
+test('setup: imported and typed maxes both follow the kg / lb switch', async () => {
   globalThis.__kinbarNoSetup = false;
   await open(null);
-  const v = (k) => screen.getByTestId(`setup-max-${k}`).props.value;
-  await fireEvent.press(screen.getByTestId('setup-kind-off'));
-  await fireEvent.press(screen.getByTestId('setup-next'));
-  await fireEvent.press(screen.getByTestId('setup-unit-kg'));
-  await fireEvent.changeText(screen.getByTestId('setup-max-Deadlift'), '240');
-  await fireEvent.press(screen.getByTestId('setup-import'));
+  const press = (id) => fireEvent.press(screen.getByTestId(id));
+  const units = async (u) => {
+    while (!screen.queryByTestId('setup-unit-kg')) await press('setup-back');
+    await press(`setup-unit-${u}`);
+    await press('setup-next');
+  };
+  await press('setup-kind-off');
+  await press('setup-next');
+  await press('setup-next');
+  await setLift('Deadlift', 240);
+  await press('setup-import');
   files.pickText.mockResolvedValue({ name: 'h.csv', text: 'title,start_time,end_time,exercise_title,set_index,set_type,weight_kg,reps,rpe\nDay,"28 Nov 2026, 17:29","28 Nov 2026, 18:29",Squat (Barbell),0,normal,200,1,10' });
-  await fireEvent.press(screen.getByTestId('impx-hevy'));
+  await press('impx-hevy');
   await fireEvent.press(await screen.findByTestId('impx-go'));
-  expect(v('Squat')).toBe('200');
-  await fireEvent.press(screen.getByTestId('setup-unit-lb'));
-  expect(v('Squat')).toBe('441');
-  expect(v('Deadlift')).toBe('240');
-  await fireEvent.press(screen.getByTestId('setup-unit-kg'));
-  expect(v('Squat')).toBe('200');
+  expect(liftText('Squat')).toBe('200');
+  await units('lb');
+  expect(liftText('Squat')).toBe('441');
+  expect(liftText('Deadlift')).toBe('529');
+  await units('kg');
+  expect(liftText('Squat')).toBe('200');
+  expect(liftText('Deadlift')).toBe('240');
 });
 
 test('deload button on a % lift: a typed weight doesn’t hide it, and off / on gives the same numbers', async () => {

@@ -1,10 +1,12 @@
-import React, { useLayoutEffect, useState } from 'react';
+import React, { useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { tap } from '../device/haptics';
-import { ExercisePicker } from '../program/ExercisePicker';
+import { LiftSheet } from '../program/LiftSheet';
+import { labelOf, likeOf, search, showName } from '../program/liftLibrary';
 import { MAX_LIFTS, maxDetails, planImport, readFile, setLine, toUnit, undelete, withImport } from '../transfer/model';
 import { pickText } from '../transfer/files';
 import { plural, fmtN } from './model';
+import { Sheet } from './frame';
 import { Btn, C, Card, Chevron, H, Quiet, Seg, T } from './parts';
 
 const Row = ({ title, sub, right, value, first, onPress, testID }) => {
@@ -24,8 +26,9 @@ const Row = ({ title, sub, right, value, first, onPress, testID }) => {
 
 // Import inside onboarding: pick the app and its file, see what it holds, match names Kinbar
 // doesn't know, then the workouts go into History and the numbers into the empty boxes. Same
-// rules as Settings > Import (src/transfer/model.js). swap(fn) slides the sheet as it resizes.
-export function ImportSheet({ coach, store, guess, today, bottom, swap, onSwapped, onClose, onDone }) {
+// rules as Settings > Import (src/transfer/model.js). onDone(what it found, workouts added)
+// comes after the sheet has slid away.
+export const ImportSheet = React.forwardRef(function ImportSheet({ coach, store, guess, today, onClosed, onDone }, ref) {
   const [file, setFile] = useState(null);
   const [unit, setUnit] = useState(guess); // only used when the file doesn't say
   const [fix, setFix] = useState({});
@@ -33,7 +36,12 @@ export function ImportSheet({ coach, store, guess, today, bottom, swap, onSwappe
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
   const u = coach.unit();
-  useLayoutEffect(() => onSwapped(), [file]); // eslint-disable-line react-hooks/exhaustive-deps
+  const sheet = useRef(null);
+  const lib = useRef(null);
+  const own = useMemo(() => Object.values(fix), [fix]);
+  useImperativeHandle(ref, () => ({ back: () => (match ? lib.current.close() : sheet.current.close()) }));
+  useLayoutEffect(() => sheet.current.slide(), [file]);
+  const swap = (f) => { sheet.current.hold(); f(); };
   const plan = file ? planImport(coach, file, { unit, fix }) : null;
   const found = plan ? maxDetails(plan.all, today) : {};
   const useOnly = !!(plan && !plan.count && Object.keys(found).length);
@@ -64,13 +72,15 @@ export function ImportSheet({ coach, store, guess, today, bottom, swap, onSwappe
   const add = () =>
     run(async () => {
       if (plan.count) await store.replaceAll(undelete(withImport(store.get(), plan, today), Object.keys(plan.sessions)), { quiet: false });
-      onDone({ app: plan.app, u, m: found }, plan.count);
+      const got = { app: plan.app, u, m: found };
+      sheet.current.close(() => onDone(got, plan.count));
     });
 
   const names = plan ? [...Object.entries(fix).map(([raw, n]) => ({ raw, n })), ...plan.check] : [];
   return (
     <>
-      <ScrollView contentContainerStyle={{ padding: 24, paddingBottom: 24 + bottom }} testID="import-sheet" accessibilityViewIsModal>
+      <Sheet ref={sheet} onClosed={onClosed} label="Import workouts" testID="import-sheet">
+      <ScrollView showsVerticalScrollIndicator={false} style={{ flexGrow: 0, flexShrink: 1 }}>
         <H>{plan ? `From ${plan.app}` : 'Import workouts'}</H>
         <T s={16} c={C.soft} style={{ marginTop: 8 }} testID="import-sub">
           {plan
@@ -96,14 +106,14 @@ export function ImportSheet({ coach, store, guess, today, bottom, swap, onSwappe
               <Card style={{ marginTop: 16, paddingVertical: 0 }}>
                 {names.map((x, i) =>
                   x.n ? (
-                    <Row key={x.raw} first={!i} title={x.raw} sub={`Matched to ${x.n}`} right="Undo" testID={`impx-fix-${x.raw}`} onPress={() => setFix((f) => { const q = { ...f }; delete q[x.raw]; return q; })} />
+                    <Row key={x.raw} first={!i} title={x.raw} sub={`Matched to ${showName(x.n)}`} right="Undo" testID={`impx-fix-${x.raw}`} onPress={() => setFix((f) => { const q = { ...f }; delete q[x.raw]; return q; })} />
                   ) : (
                     <Row key={x.raw} first={!i} title={x.raw} sub="Kinbar doesn’t know this name" right={`${plural(x.sets, 'set')} · Match`} testID={`impx-match-${x.raw}`} onPress={() => setMatch(x.raw)} />
                   )
                 )}
               </Card>
             ) : null}
-            <T c={C.soft} style={{ marginTop: 8 }}>Fills only the empty boxes. Edit them after.</T>
+            <T c={C.soft} style={{ marginTop: 8 }}>Fills only the lifts you haven’t set. Change them after.</T>
             <Btn label={plan.count ? `Import ${plural(plan.count, 'workout')}` : useOnly ? 'Use these maxes' : 'Nothing new to import'} off={!plan.count && !useOnly} disabled={busy || (!plan.count && !useOnly)} onPress={add} testID="impx-go" style={{ marginTop: 16 }} />
             <Quiet label="Pick another file" onPress={() => swap(() => setFile(null))} testID="impx-again" />
           </>
@@ -113,22 +123,32 @@ export function ImportSheet({ coach, store, guess, today, bottom, swap, onSwappe
               <Row first title="Strong" sub="CSV file" right={<Chevron />} onPress={pick} testID="impx-strong" />
               <Row title="Hevy" sub="CSV file" right={<Chevron />} onPress={pick} testID="impx-hevy" />
             </Card>
-            <Quiet label="Cancel" onPress={onClose} testID="impx-cancel" />
+            <Quiet label="Cancel" onPress={() => sheet.current.close()} testID="impx-cancel" />
           </>
         )}
       </ScrollView>
+      </Sheet>
       {match ? (
-        <ExercisePicker
-          coach={coach}
-          visible
-          title={`Match ${match}`}
-          onClose={() => setMatch(null)}
-          onPick={(n) => {
-            setFix((f) => ({ ...f, [match]: n }));
-            setMatch(null);
-          }}
-        />
+        <Sheet ref={lib} outMs={260} bg={C.card} height={0.88} padTop={16} onClosed={() => setMatch(null)} label={`Match ${match}`} testID="lib-sheet">
+          <LiftSheet
+            coach={coach}
+            title={`Match ${match}`}
+            one
+            sug={guesses(match)}
+            own={own}
+            onClose={() => lib.current.close()}
+            onPick={(n) => {
+              setFix((f) => ({ ...f, [match]: n }));
+              lib.current.close();
+            }}
+          />
+        </Sheet>
       ) : null}
     </>
   );
+});
+// The lifts a strange name most likely means, then ones like the first of them.
+function guesses(raw) {
+  const hits = search(raw).slice(0, 5).map(labelOf);
+  return hits.length ? [...new Set([...hits, ...likeOf(hits[0])])].slice(0, 6) : null;
 }

@@ -1,4 +1,4 @@
-import { act, render, screen, fireEvent } from '@testing-library/react-native';
+import { act, render, screen, fireEvent, within } from '@testing-library/react-native';
 import App from '../App';
 import { createStore, normalize } from '../src/data';
 import { createCoach } from '../src/coach';
@@ -129,17 +129,19 @@ describe('meet too close (17)', () => {
   test('under 6 weeks: Next explains Peak + Taper first; Change date goes back', async () => {
     await openApp(START, null);
     await press('setup-kind-meet');
+    await press('setup-next');
     await press('setup-month-0');
     await press(`setup-day-${addDays(mondayOf(START), 26)}`);
     await press('setup-next');
     expect(has('short-sheet')).toBe(true);
     expect(screen.getByText(/4 weeks is too short to build up/)).toBeTruthy();
-    expect(screen.getByText('Peak · 3 wk')).toBeTruthy();
+    expect(within(screen.getByTestId('short-sheet')).getByText('Peak')).toBeTruthy();
+    expect(within(screen.getByTestId('short-sheet')).getByText('3 weeks')).toBeTruthy();
     await press('short-change');
-    expect(has('setup-kind-meet')).toBe(true);
+    expect(has('setup-month-0')).toBe(true);
     await press('setup-next');
     await press('short-ok');
-    expect(has('setup-kind-meet')).toBe(false); // on to your numbers
+    expect(has('setup-unit-kg')).toBe(true); // on to the units
   });
 });
 

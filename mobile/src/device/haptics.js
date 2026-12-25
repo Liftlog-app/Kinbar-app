@@ -1,3 +1,4 @@
+import { Platform, Vibration } from 'react-native';
 import * as Haptics from 'expo-haptics';
 
 // Haptics (rebuild step S6). The HTML app gives a short buzz on every button press and a
@@ -35,4 +36,19 @@ export function logged(best = false) {
   if (!enabled) return;
   if (best) Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
   else Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+}
+
+// A buzz measured in milliseconds, as the interactive designs write it: 10, or
+// [on, off, on, …]. Android plays it exactly. iPhone has no timed buzz for apps, so it gets the
+// closest tap: light, medium or heavy by the longest pulse.
+export function buzz(pattern) {
+  if (!enabled) return;
+  const p = Array.isArray(pattern) ? pattern : [pattern];
+  if (Platform.OS === 'android') {
+    Vibration.vibrate(p.length > 1 ? [0, ...p] : p[0]);
+    return;
+  }
+  const top = Math.max(...p.filter((_, i) => i % 2 === 0));
+  const { Light, Medium, Heavy } = Haptics.ImpactFeedbackStyle;
+  Haptics.impactAsync(top < 12 ? Light : top < 30 ? Medium : Heavy).catch(() => {});
 }
