@@ -1,5 +1,5 @@
 import React, { useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming, Easing } from 'react-native-reanimated';
 import { tap } from '../device/haptics';
 import { meetWeeks } from '../setup/model';
@@ -13,10 +13,11 @@ const LIN = Easing.linear;
 // Goal: a meet or off-season, nothing picked for you.
 export function Goal({ kind, onKind, onOwn, onNext, onToast }) {
   const ok = kind === 'meet' || kind === 'off';
+  const small = useWindowDimensions().height <= 720;
   return (
     <Step testID="step-goal" dock={<Btn label="Next" off={!ok} onPress={() => (ok ? onNext() : onToast('Pick a meet or off-season first'))} testID="setup-next" />}>
       <H testID="setup-question">What are you training for?</H>
-      <View accessibilityRole="radiogroup" style={{ gap: 12, marginTop: 24 }}>
+      <View accessibilityRole="radiogroup" style={{ gap: 12, marginTop: small ? 16 : 24 }}>
         <Option title="A meet" sub="Peak for a date" on={kind === 'meet'} onPress={() => onKind('meet')} testID="setup-kind-meet" />
         <Option title="Off-season" sub="Build your total" on={kind === 'off'} onPress={() => onKind('off')} testID="setup-kind-off" />
       </View>
@@ -29,7 +30,7 @@ const Day = React.memo(function Day({ d, iso, on, now, off, we, onPick }) {
   return (
     <Pressable onPress={() => onPick(iso)} disabled={off} accessibilityRole="button" accessibilityLabel={`${fullD(iso)}${now ? ', today' : ''}`} accessibilityState={{ selected: on, disabled: off }} testID={`setup-day-${iso}`} style={{ flex: 1, height: 44, alignItems: 'center', justifyContent: 'center' }}>
       <Animated.View style={{ position: 'absolute', width: 40, height: 40, borderRadius: 20, backgroundColor: C.ink, opacity: on ? 1 : 0, transform: [{ scale: on ? 1 : 0.7 }], transitionProperty: ['opacity', 'transform'], transitionDuration: [120, 250], transitionTimingFunction: EASE }} />
-      <T s={16} w={on || (we && !off) ? 700 : 500} c={on ? '#000' : off ? '#4d4d4a' : we ? C.ink : '#a5a5a0'}>{d}</T>
+      <T s={16} num="proportional" w={on || (we && !off) ? 700 : 500} c={on ? '#000' : off ? '#4d4d4a' : we ? C.ink : '#a5a5a0'}>{d}</T>
       {now ? <View style={{ position: 'absolute', bottom: 4, width: 4, height: 4, borderRadius: 2, backgroundColor: C.ink }} /> : null}
     </Pressable>
   );
@@ -141,6 +142,7 @@ export const whyLine = (w) => (w < 2 ? 'Meet week, so light work only.' : w < 6 
 // Meet date. own: the date is for your own program, so nothing is said about Kinbar's plan.
 export function DateStep({ meet, today, own, onMeet, onNext, still }) {
   const w = meetWeeks(today, meet);
+  const small = useWindowDimensions().height <= 720;
   return (
     <Step
       testID="step-date"
@@ -151,14 +153,14 @@ export function DateStep({ meet, today, own, onMeet, onNext, still }) {
               <Count value={w} ms={300} still={still} text={(n) => plural(n, 'week')} s={28} w={800} lh={32} ls={-0.04} testID="setup-weeks" />
               <T s={16} w={600} c={C.soft} testID="setup-meet-date">{longD(meet)}</T>
             </View>
-            {own ? <View style={{ height: 16 }} /> : <T c={C.soft} style={{ marginTop: 4, marginBottom: 16 }} testID="setup-why">{whyLine(w)}</T>}
+            {own || !whyLine(w) ? <View style={{ height: 16 }} /> : <T c={C.soft} style={{ marginTop: 4, marginBottom: 16 }} testID="setup-why">{whyLine(w)}</T>}
           </View>
           <Btn label="Next" onPress={onNext} testID="setup-next" />
         </>
       }
     >
       <H testID="setup-question">When’s the meet?</H>
-      <View style={{ marginTop: 24 }}><Calendar today={today} meet={meet} onPick={onMeet} still={still} /></View>
+      <View style={{ marginTop: small ? 16 : 24 }}><Calendar today={today} meet={meet} onPick={onMeet} still={still} /></View>
     </Step>
   );
 }

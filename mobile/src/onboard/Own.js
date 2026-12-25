@@ -104,7 +104,7 @@ export const Own = React.forwardRef(function Own({ draft, bi, still, onDraft, on
     <View style={{ flex: 1 }}>
       <Step testID="step-own" dock={<Btn label="Next" onPress={onNext} testID="setup-next" />}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-          <TextInput value={name} onChangeText={(v) => { setName(v); onDraft({ ...draft, name: v.trim() || 'My program' }); }} onFocus={() => setTyping(true)} onBlur={() => { setTyping(false); setName(draft.name); }} maxLength={24} returnKeyType="done" selectionColor={C.lime} accessibilityLabel="Program name" testID="own-name" maxFontSizeMultiplier={1.3} style={field({ flex: 1, height: 44, marginVertical: -4, fontSize: 28, letterSpacing: -1.12 })} />
+          <TextInput value={name} onChangeText={(v) => { setName(v); onDraft({ ...draft, name: v.trim() || 'My program' }); }} onFocus={() => setTyping(true)} onBlur={() => { setTyping(false); setName(draft.name); }} maxLength={24} returnKeyType="done" selectionColor={C.lime} accessibilityLabel="Program name" testID="own-name" maxFontSizeMultiplier={1.3} style={field({ flex: 1, minWidth: 0, height: 44, marginVertical: -4, fontSize: 28, letterSpacing: -1.12 })} />
           {typing ? null : <Svg width={20} height={20} viewBox="0 0 20 20"><Path d="M13.5 3.5l3 3L7 16l-4 1 1-4z" fill="none" stroke={C.mute} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" /></Svg>}
         </View>
         <T s={16} lh={22} c={C.soft} style={{ marginTop: 4 }} accessibilityLiveRegion="polite" testID="own-sum">{`${plural(draftWeeks(draft), 'week')}, ${plural(block.days.length, 'day')} a week`}</T>
@@ -133,7 +133,7 @@ export const Own = React.forwardRef(function Own({ draft, bi, still, onDraft, on
                 <Animated.View key={nope === i ? 'nope' : 'ok'} style={[{ marginTop: i ? 8 : 0 }, nope === i && !still ? { animationName: { '0%': { transform: [{ translateX: 0 }] }, '25%': { transform: [{ translateX: -6 }] }, '75%': { transform: [{ translateX: 6 }] }, '100%': { transform: [{ translateX: 0 }] } }, animationDuration: 140, animationIterationCount: 3 } : null]}>
                   <Press onPress={() => onDay(i)} testID={`own-day-${i}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 80, paddingVertical: 10, paddingHorizontal: 14, borderRadius: 24, borderWidth: 2, borderColor: nope === i ? C.ink : C.card, backgroundColor: C.card }}>
                     <View style={{ flex: 1 }}>
-                      <T lh={20} c={C.soft}>{`Day ${i + 1}`}</T>
+                      <T lh={20} num="proportional" c={C.soft}>{`Day ${i + 1}`}</T>
                       <T s={20} w={names.length ? 800 : 600} lh={28} ls={-0.03} c={names.length ? C.ink : C.soft}>{names[0] || 'No lifts yet'}</T>
                       {names[1] ? <T lh={20} c={C.soft} numberOfLines={1}>{names.slice(1).join(', ')}</T> : null}
                     </View>
@@ -208,9 +208,8 @@ function LiftCard({ e, i, open, still, onOpen, onEdit, onSwap, onUp, onRemove })
               <Wheel key={e.tgt} values={pct ? PCTS : RPES} value={pct ? e.pct : e.rpe} format={(v) => (pct ? `${v}%` : String(v))} label={pct ? 'Percent of max' : 'RPE'} onPick={(v) => onEdit((x) => (x.tgt === 'pct' ? { ...x, pct: v } : { ...x, rpe: v }))} still={still} order={2} testID="wheel-target" />
             </View>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12 }}>
-              {can ? <Seg items={[['pct', '%'], ['rpe', 'RPE']]} value={e.tgt} onPick={(v) => onEdit((x) => setTarget(x, v))} label="Target" prefix="own-tgt-" style={{ width: 128 }} /> : null}
-              {can ? <View style={{ flex: 1 }} /> : null}
-              <Pressable onPress={() => { tap(); onSwap(); }} accessibilityRole="button" accessibilityLabel={`Swap ${name}`} testID="own-swap" style={{ height: 44, paddingHorizontal: 16, borderRadius: 22, backgroundColor: C.key, justifyContent: 'center' }}><T w={600}>Swap</T></Pressable>
+              {can ? <Seg items={[['pct', '%'], ['rpe', 'RPE']]} value={e.tgt} onPick={(v) => onEdit((x) => setTarget(x, v))} label="Target" prefix="own-tgt-" style={{ width: 136, flexShrink: 1 }} /> : null}
+              <Pressable onPress={() => { tap(); onSwap(); }} accessibilityRole="button" accessibilityLabel={`Swap ${name}`} testID="own-swap" style={{ marginLeft: can ? 'auto' : 0, height: 44, paddingHorizontal: 16, borderRadius: 22, backgroundColor: C.key, justifyContent: 'center' }}><T w={600}>Swap</T></Pressable>
               {can ? null : <View style={{ flex: 1 }} />}
               {i ? <Orb icon="up" label={`Move ${name} up`} onPress={() => { tap(); onUp(); }} testID="own-up" /> : null}
               <Orb icon="x" label={`Remove ${name}`} onPress={() => { tap(); onRemove(); }} testID="own-remove" />

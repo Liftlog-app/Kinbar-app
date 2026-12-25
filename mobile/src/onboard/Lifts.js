@@ -452,7 +452,7 @@ export const Lifts = React.forwardRef(function Lifts({ maxes, unit, maxSrc, from
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: small ? 8 : 28 }}>
           <Round d="M2 8h12" label="Less" onPress={() => bump(-1)} testID="setup-less" size={small ? 44 : 48} />
           <Animated.View style={[{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }, number]}>
-            <View ref={big} collapsable={false}><T s={size} w={800} lh={small ? 60 : 76} ls={-0.05} c={v ? C.ink : '#4a4a47'} maxFontSizeMultiplier={1} testID="setup-number">{fmtN(v || snapTo(shown, unit))}</T></View>
+            <View ref={big} collapsable={false}><T s={size} w={800} lh={small ? 60 : 76} ls={-0.05} c={v ? C.ink : '#4a4a47'} num="tabular" maxFontSizeMultiplier={1} testID="setup-number">{fmtN(v || snapTo(shown, unit))}</T></View>
             <T s={20} w={600} c={C.soft} maxFontSizeMultiplier={1.2}>{unit}</T>
           </Animated.View>
           <Round d="M2 8h12M8 2v12" label="More" onPress={() => bump(1)} testID="setup-more" size={small ? 44 : 48} />

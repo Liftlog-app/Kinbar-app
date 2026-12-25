@@ -162,7 +162,7 @@ function WorkoutCard({ c, unit, first, i, still, small }) {
       <T w={600} lh={20} c={m}>{c.when}</T>
       <T s={28} w={800} lh={32} ls={-0.04} c={ink} numberOfLines={1} adjustsFontSizeToFit style={{ marginTop: small ? 8 : 16, marginBottom: 4 }}>{c.name}</T>
       <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', marginBottom: 12 }}>
-        <T s={40} w={800} lh={48} ls={-0.04} c={ink}>{c.w}<T s={16} w={600} c={m} ls={0}>{` ${unit}`}</T></T>
+        <T s={40} w={800} lh={48} ls={-0.04} c={ink}>{c.w}<T s={16} w={600} c={m} ls={0}><T s={16} ls={0.13}> </T>{unit}</T></T>
         <T s={20} w={700} lh={28} c={ink}>{c.sets}</T>
       </View>
       {c.more.map((x, j) => (

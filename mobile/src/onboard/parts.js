@@ -12,16 +12,17 @@ export const EASE = cubicBezier(0.16, 1, 0.3, 1);
 const FAMILY = { 500: fonts.medium, 600: fonts.semibold, 700: fonts.bold, 800: fonts.extrabold };
 
 // Text in the design's own terms: size, weight, colour, line height, tracking (em).
-export function T({ s = 14, w = 500, c = C.ink, lh, ls = 0, center, style, ...rest }) {
+// Digits: every number the same width in running text, natural widths in titles, buttons and big numbers.
+export function T({ s = 14, w = 500, c = C.ink, lh, ls = 0, center, num = s >= 20 || w >= 700 || (s === 16 && w === 600) ? 'proportional' : 'tabular', style, ...rest }) {
   const t = useTheme();
   return (
     <Text
-      style={[{ fontSize: s, lineHeight: lh || Math.round(s * 1.4), letterSpacing: s * ls, color: c, fontVariant: ['tabular-nums'], textTransform: 'none' }, t.fontsLoaded ? { fontFamily: FAMILY[w] } : { fontWeight: String(w) }, center ? { textAlign: 'center' } : null, style]}
+      style={[{ fontSize: s, lineHeight: lh || Math.round(s * 1.4), letterSpacing: s * ls, color: c, fontVariant: [`${num}-nums`], textTransform: 'none' }, t.fontsLoaded ? { fontFamily: FAMILY[w] } : { fontWeight: String(w) }, center ? { textAlign: 'center' } : null, style]}
       {...rest}
     />
   );
 }
-export const H = (p) => <T s={28} w={800} lh={32} ls={-0.04} accessibilityRole="header" {...p} />;
+export const H = (p) => <T s={28} w={800} lh={32} ls={-0.04} accessibilityRole="header" textBreakStrategy="balanced" {...p} />;
 export const Card = ({ style, ...p }) => <View style={[{ backgroundColor: C.card, borderRadius: 24, padding: 16 }, style]} {...p} />;
 
 // 50 px pill that gives a little under the thumb. A lime one that isn't ready stays tappable,

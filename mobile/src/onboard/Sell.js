@@ -37,7 +37,7 @@ function Bill({ yearly, onPick, tight, top }) {
         {y ? <View style={{ position: 'absolute', right: 12, top: -12, height: 24, paddingHorizontal: 10, borderRadius: 12, backgroundColor: C.ink, justifyContent: 'center' }}><T s={12} w={700} lh={16} c="#0c0c0b">{PRICE.save}</T></View> : null}
         <T lh={20} c={C.soft}>{name}</T>
         <T s={20} w={800} lh={28} ls={-0.03}>{price}</T>
-        <T lh={20} c={C.soft}>{sub}</T>
+        <T lh={20} num="proportional" c={C.soft}>{sub}</T>
       </Pressable>
     );
   };
@@ -48,7 +48,7 @@ function Bill({ yearly, onPick, tight, top }) {
     </View>
   );
 }
-const Fine = ({ children, style }) => <T s={12} lh={16} c={C.soft} center accessibilityLiveRegion="polite" testID="fine" style={[{ marginTop: 12 }, style]}>{children}</T>;
+const Fine = ({ children, style }) => <T s={12} lh={16} c={C.soft} center accessibilityLiveRegion="polite" testID="fine" textBreakStrategy="balanced" style={[{ marginTop: 12 }, style]}>{children}</T>;
 
 // The pass: name of the plan on top, how long it runs underneath.
 function Pass({ name, line, size, still }) {
@@ -67,8 +67,8 @@ function Pass({ name, line, size, still }) {
       <View pointerEvents="none" style={{ position: 'absolute', right: f[1], top: f[2] }}><Mark size={f[0]} color="#0c0c0b" /></View>
       <T w={600} lh={20} c="#4a4a46" testID="trial-plan">{name}</T>
       <View style={{ flex: 1 }} />
-      <T s={size === 'tall' ? 40 : 28} w={800} lh={size === 'tall' ? 40 : 32} ls={-0.04} c="#0c0c0b" accessibilityRole="header" maxFontSizeMultiplier={1.2} style={{ fontVariant: ['proportional-nums'] }}>{size === 'tall' ? '14 days\nfree' : '14 days free'}</T>
-      <T w={600} lh={20} c="#4a4a46" style={{ marginTop: 8 }} testID="trial-length">{line}</T>
+      <T s={size === 'tall' ? 40 : 28} w={800} lh={size === 'tall' ? 40 : 32} ls={-0.04} c="#0c0c0b" accessibilityRole="header" maxFontSizeMultiplier={1.2}>{size === 'tall' ? '14 days\nfree' : '14 days free'}</T>
+      <T w={600} lh={20} c="#4a4a46" style={{ marginTop: 8 }} num="proportional" testID="trial-length">{line}</T>
       {box && !still ? (
         <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { transform: [{ translateX: '-110%' }], animationName: { from: { transform: [{ translateX: '-110%' }] }, to: { transform: [{ translateX: '110%' }] } }, animationDuration: 1000, animationDelay: 550, animationTimingFunction: 'ease-in-out' }]}>
           <Svg width={box.width} height={h}>
@@ -155,7 +155,7 @@ export function Remind({ today, onOn, onLater, still }) {
           </Svg>
           <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: '#000', marginBottom: 36 }} />
           <T s={16} w={600} lh={24} c="#c9c9c4" maxFontSizeMultiplier={1.2}>{longD(remindOn(today))}</T>
-          <T s={80} w={700} lh={84} ls={-0.05} maxFontSizeMultiplier={1} style={{ fontVariant: ['proportional-nums'] }}>9:41</T>
+          <T s={80} w={700} lh={84} ls={-0.05} maxFontSizeMultiplier={1}>9:41</T>
         </View>
         <Animated.View style={[{ position: 'absolute', zIndex: 1, left: 24, right: 24, top: small ? 180 : 212, padding: 16, borderRadius: 24, backgroundColor: '#30302e', borderWidth: 1, borderColor: '#4a4a46', flexDirection: 'row', gap: 12, alignItems: 'center', elevation: 12, shadowColor: '#000', shadowOpacity: 0.6, shadowRadius: 20, shadowOffset: { width: 0, height: 16 } }, still ? null : { animationName: { from: { opacity: 0, transform: [{ translateY: -72 }, { scale: 0.92 }] }, to: { opacity: 1, transform: [{ translateY: 0 }, { scale: 1 }] } }, animationDuration: 700, animationDelay: 450, animationFillMode: 'backwards', animationTimingFunction: cubicBezier(0.2, 1.25, 0.35, 1) }]}>
           <View style={{ width: 48, height: 48, borderRadius: 14, backgroundColor: '#000', alignItems: 'center', justifyContent: 'center' }}><Mark size={44} color={C.ink} /></View>
@@ -232,8 +232,8 @@ export function Ended({ state, gain, unit, sessions, weeks, end, onKeep, onDone,
     p.set(still ? 1 : withTiming(1, { duration: 1500, easing: (x) => { 'worklet'; return 1 - Math.pow(1 - x, 1.8); } }));
     timer.current = setTimeout(() => { setDone('full'); buzz([10, 30, 24]); onDone(); }, still ? 0 : 1500);
   };
-  const big = { s: small ? 56 : 72, w: 800, lh: small ? 60 : 76, ls: -0.055, maxFontSizeMultiplier: 1.1, numberOfLines: 1, style: { fontVariant: ['proportional-nums'] } };
-  const unitT = (x) => <T s={28} w={800} ls={-0.04} c={state === 'up' ? C.gain : C.ink} maxFontSizeMultiplier={1.1}>{` ${x}`}</T>;
+  const big = { s: small ? 56 : 72, w: 800, lh: small ? 60 : 76, ls: -0.055, maxFontSizeMultiplier: 1.1, numberOfLines: 1 };
+  const unitT = (x) => <T s={28} w={800} ls={-0.04} c={state === 'up' ? C.gain : C.ink} maxFontSizeMultiplier={1.1}><T s={28} ls={0.04} maxFontSizeMultiplier={1.1}> </T>{x}</T>;
   const x = 24 + cut * (w - 48);
   return (
     <Step
@@ -253,9 +253,9 @@ export function Ended({ state, gain, unit, sessions, weeks, end, onKeep, onDone,
       <Animated.View style={[{ marginTop: small ? 4 : 8, transformOrigin: 'left' }, grown]}>
         <T {...big} c={state === 'up' ? C.gain : C.ink} testID="ended-number">{state === 'idle' ? 'Day 1' : <>{state === 'up' ? `+${n}` : n}{unitT(state === 'up' ? unit : plural(sessions, 'session').replace(/^\d+ /, ''))}</>}</T>
       </Animated.View>
-      <T s={16} lh={24} c={C.soft} style={{ marginTop: 4 }}>{{ up: 'on your total in 14 days', flat: 'done in your first 14 days', idle: 'Your plan starts fresh from today' }[state]}</T>
+      <T s={16} lh={24} num="proportional" c={C.soft} style={{ marginTop: 4 }}>{{ up: 'on your total in 14 days', flat: 'done in your first 14 days', idle: 'Your plan starts fresh from today' }[state]}</T>
       <Road Y={Y} p={p} cut={cut} color={state === 'up' ? C.gain : C.ink} tint={0.28} rest restOn={rest} done={done} low={12} high={28} onSize={setW} label={{ up: 'Your total has climbed for 14 days. The road to the end of your plan is still ahead.', flat: 'You trained for 14 days. The climb is still ahead.', idle: 'Your plan, from today to the end.' }[state]} style={{ marginTop: small ? 8 : 16, ...(small ? { minHeight: 88 } : null) }}>
-        <T lh={20} c={C.soft} onLayout={(e) => setLw(e.nativeEvent.layout.width)} style={{ position: 'absolute', left: Math.max(24, x - lw / 2), bottom: 0 }}>{state === 'idle' ? 'Today' : 'Day 14'}</T>
+        <T lh={20} num="proportional" c={C.soft} onLayout={(e) => setLw(e.nativeEvent.layout.width)} style={{ position: 'absolute', left: Math.max(24, x - lw / 2), bottom: 0 }}>{state === 'idle' ? 'Today' : 'Day 14'}</T>
         <T lh={20} w={done === 'full' ? 600 : 500} c={done === 'full' ? C.ink : C.soft} style={{ position: 'absolute', right: 24, bottom: 0 }}>{end}</T>
       </Road>
       <Bill yearly={yearly} onPick={setYearly} tight={small} top={small ? 20 : 28} />

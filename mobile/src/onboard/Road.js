@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import { Canvas, Circle, DashPathEffect, Group, LinearGradient, Path, Skia, vec } from '@shopify/react-native-skia';
-import Animated, { useDerivedValue } from 'react-native-reanimated';
+import Animated, { useDerivedValue, useReducedMotion } from 'react-native-reanimated';
 import { C } from './parts';
 
 const at = (Y, x) => {
@@ -39,6 +39,7 @@ function run(Y, from, to, w, h, s, close) {
 export function Road({ Y, p, cut = 1, color = C.ink, tint = 0.22, rest, restOn, done, low = 8, high = 20, label, onSize, children, style }) {
   const [size, setSize] = useState({ w: 0, h: 0 });
   const { w, h } = size;
+  const still = useReducedMotion();
   const s = useMemo(() => ({ low, high }), [low, high]);
   const mine = useDerivedValue(() => run(Y, 0, Math.min(p.get(), cut), w, h, s), [Y, cut, w, h, s]);
   const more = useDerivedValue(() => run(Y, cut, p.get(), w, h, s), [Y, cut, w, h, s]);
@@ -65,7 +66,7 @@ export function Road({ Y, p, cut = 1, color = C.ink, tint = 0.22, rest, restOn, 
         }}
       >
         {w ? (
-          <Canvas style={[StyleSheet.absoluteFill, { top: -20, bottom: -20 }]}>
+          <Canvas style={{ position: 'absolute', left: 0, right: 0, top: -20, bottom: -20 }}>
             <Shift>
               {ahead ? <Path path={ahead} style="stroke" strokeWidth={3} strokeCap="round" color="#5a5a56" end={restOn}><DashPathEffect intervals={[0.1, 9]} /></Path> : null}
               <Path path={area}><LinearGradient start={vec(0, 0)} end={vec(0, h)} colors={[`rgba(${rgb},${tint})`, `rgba(${rgb},0)`]} /></Path>
@@ -75,7 +76,7 @@ export function Road({ Y, p, cut = 1, color = C.ink, tint = 0.22, rest, restOn, 
             </Shift>
           </Canvas>
         ) : null}
-        {end ? <Animated.View style={{ position: 'absolute', left: end[0] - 16, top: end[1] - 16, width: 32, height: 32, borderRadius: 16, borderWidth: 2, borderColor: done === 'full' ? C.ink : color, opacity: 0, animationName: { from: { opacity: 0.8, transform: [{ scale: 0.5 }] }, to: { opacity: 0, transform: [{ scale: 2.4 }] } }, animationDuration: 1800, animationTimingFunction: 'ease-out', animationIterationCount: 'infinite' }} /> : null}
+        {end && !still ? <Animated.View style={{ position: 'absolute', left: end[0] - 16, top: end[1] - 16, width: 32, height: 32, borderRadius: 16, borderWidth: 2, borderColor: done === 'full' ? C.ink : color, opacity: 0, animationName: { from: { opacity: 0.8, transform: [{ scale: 0.5 }] }, to: { opacity: 0, transform: [{ scale: 2.4 }] } }, animationDuration: 1800, animationTimingFunction: 'ease-out', animationIterationCount: 'infinite' }} /> : null}
       </View>
       {children}
     </View>

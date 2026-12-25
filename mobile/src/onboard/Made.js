@@ -81,7 +81,7 @@ const Column = React.memo(function Column({ c, i, cols, size, p }) {
     <Animated.View style={[{ position: 'absolute', left: '50%', marginLeft: -size / 2, top: 0, width: size, height: size * (c.pt ? 1.25 : 1.02), overflow: 'hidden' }, place]}>
       <Animated.View style={roll}>
         {/* One text for the whole strip: forty separate ones would make the screen slow to open. */}
-        <T s={size} w={800} lh={size} c={C.ink} center maxFontSizeMultiplier={1} style={{ width: size, fontVariant: ['proportional-nums'] }}>{c.list.map((x) => x || ' ').join('\n')}</T>
+        <T s={size} w={800} lh={size} c={C.ink} center maxFontSizeMultiplier={1} style={{ width: size }}>{c.list.map((x) => x || ' ').join('\n')}</T>
       </Animated.View>
     </Animated.View>
   );

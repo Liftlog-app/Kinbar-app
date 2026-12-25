@@ -28,8 +28,8 @@ const Big = ({ p, total, small }) => {
   const [n, setN] = useState(0);
   useAnimatedReaction(() => Math.round(total * p.get()), (v, was) => { if (v !== was) scheduleOnRN(setN, v); }, [total]);
   return (
-    <T s={small ? 56 : 72} w={800} lh={small ? 60 : 76} ls={-0.055} numberOfLines={1} maxFontSizeMultiplier={1.1} testID="back-number" style={{ fontVariant: ['proportional-nums'] }}>
-      {n}<T s={28} w={800} ls={-0.04} maxFontSizeMultiplier={1.1}> sessions</T>
+    <T s={small ? 56 : 72} w={800} lh={small ? 60 : 76} ls={-0.055} numberOfLines={1} maxFontSizeMultiplier={1.1} testID="back-number">
+      {n}<T s={28} w={800} ls={-0.04} maxFontSizeMultiplier={1.1}><T s={28} ls={0.04} maxFontSizeMultiplier={1.1}> </T>sessions</T>
     </T>
   );
 };
@@ -98,9 +98,7 @@ export function Back({ total, dates, today, next, onRestore, onNext, onSkip, sti
       dock={
         <>
           <Btn label={btn} off={state === 'load'} disabled={state === 'load'} onPress={() => (state === 'cut' ? load() : onNext())} testID="back-go" />
-          <View style={{ opacity: state === 'cut' ? 1 : 0 }} pointerEvents={state === 'cut' ? 'auto' : 'none'} importantForAccessibility={state === 'cut' ? 'auto' : 'no-hide-descendants'} accessibilityElementsHidden={state !== 'cut'}>
-            <Quiet label="Train now, get the rest later" onPress={onSkip} testID="back-skip" />
-          </View>
+          {state === 'cut' ? <Quiet label="Train now, get the rest later" onPress={onSkip} testID="back-skip" /> : null}
         </>
       }
     >
@@ -108,16 +106,16 @@ export function Back({ total, dates, today, next, onRestore, onNext, onSkip, sti
       <Animated.View style={[{ marginTop: small ? 4 : 8, transformOrigin: 'left' }, grown]}><Big p={p} total={total} small={small} /></Animated.View>
       <T s={16} lh={24} c={C.soft} style={{ marginTop: 4 }} accessibilityLiveRegion="polite" testID="back-sub">{sub}</T>
       <Road Y={Y} p={p} done={state === 'done'} label="Your training so far" style={{ marginTop: small ? 8 : 16, ...(small ? { minHeight: 88 } : null) }}>
-        <T lh={20} c={C.soft} style={{ position: 'absolute', left: 24, bottom: 0 }}>{firstMonth(dates)}</T>
+        <T lh={20} num="proportional" c={C.soft} style={{ position: 'absolute', left: 24, bottom: 0 }}>{firstMonth(dates)}</T>
         <T lh={20} c={C.soft} style={{ position: 'absolute', right: 24, bottom: 0 }}>Today</T>
       </Road>
       {next ? (
         <Animated.View testID="back-next" style={[{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12, marginTop: 24, padding: 16, borderRadius: 24, backgroundColor: C.card }, still ? null : { animationName: { from: { opacity: 0, transform: [{ translateY: 24 }] }, to: { opacity: 1, transform: [{ translateY: 0 }] } }, animationDuration: 500, animationDelay: 250, animationFillMode: 'backwards', animationTimingFunction: EASE }]}>
           <View style={{ flex: 1 }}>
             <T lh={20} c={C.soft}>Up next</T>
-            <T s={28} w={800} lh={32} ls={-0.04} numberOfLines={2}>{next.name}</T>
+            <T s={next.name.length > 14 ? 20 : 28} w={800} lh={next.name.length > 14 ? 24 : 32} ls={-0.04} numberOfLines={2}>{next.name}</T>
           </View>
-          {next.week ? <T w={600} lh={28} c={C.soft}>{next.week}</T> : null}
+          {next.week ? <T w={600} lh={28} num="proportional" c={C.soft}>{next.week}</T> : null}
         </Animated.View>
       ) : null}
     </Step>
