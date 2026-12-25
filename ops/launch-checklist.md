@@ -110,13 +110,17 @@ Your rule from 2026-12-02: measure on a real mid-range Android phone in a releas
 
 ## Phase 6 · Store listing and legal
 
-- [ ] Privacy policy page (e.g. on GitHub Pages or the domain): what's stored (on the phone; workouts in Supabase only for signed-in users), no ads, no tracking, no selling data, how to delete, contact email. S
-- [ ] Terms page, linked from the login screen (the Terms and Privacy Policy links only say "not written yet" for now). S
+- [ ] Privacy policy page (e.g. on GitHub Pages or the domain): what's stored (on the phone; workouts in Supabase only for signed-in users), no ads, no tracking, no selling data, how to delete, contact email, and that Kinbar is for 18 and over. S
+- [ ] Terms page, saying you must be 18 or older, linked from the login screen and the 18+ pop-up (the Terms and Privacy Policy links only say "not written yet" for now). S
+- [ ] 18+ pop-up after Continue with Google or Continue with email, before login goes on: "By continuing, you confirm you're 18 or older and agree to the Terms." Asked once per phone, no birthday question (Nheil, 2026-12-25). Drawn in the onboarding design, goes in with the new onboarding. S
+- [ ] A lawyer checks the Terms, the Privacy Policy and the 18+ rule. M
 - [ ] Google login for the store app: publish the Google app (it's in testing mode) and add an Android client for `com.nheil.kinbar` with the store signing key. S
 - [ ] Account deletion web page (e.g. GitHub Pages), linked in the Data safety form. S
 - [ ] **Nheil** · Support email address (a free Gmail is fine to start). S
 - [ ] Data safety form in Play Console: declares health & fitness data for signed-in users, encrypted in transit, deletable, plus the deletion link (Claude writes the answers, **Nheil** pastes them). S
-- [ ] Content rating questionnaire, target audience (13+ or 18+), "no ads" declaration, health apps declaration. Claude drafts, **Nheil** submits. S
+- [ ] Content rating questionnaire, target audience **18 and over** (Nheil, 2026-12-25), "no ads" declaration, health apps declaration. Claude drafts, **Nheil** submits. S
+- [ ] **Nheil** · Turn on the Play Console setting that blocks users Google knows are minors ([how](https://support.google.com/googleplay/android-developer/answer/9867159?hl=en)). S
+- [ ] Check whether US state age laws mean the app must read the age information Google Play provides, even at 18+ (Texas now; Alabama and California due January 1, 2027). S
 - [ ] Store text: app name, 80-character short description, full description (update the Lift Log draft in `ops/marketing/store-listing.md` to Kinbar). S
 - [ ] Graphics: 512×512 icon, 1024×500 feature graphic, 4–8 phone screenshots (1080×1920 or more). M
 - [ ] Credits in About: Free Exercise DB photos (public domain), Barlow fonts (open font licence), plus Lift Rank sources if it ships. S
