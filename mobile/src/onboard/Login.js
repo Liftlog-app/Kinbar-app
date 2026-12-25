@@ -354,12 +354,12 @@ export const Login = React.forwardRef(function Login({ onLogin, onCode, onIn, on
       <LineCanvas line={line} />
       {asking ? (
         <Sheet ref={age} inMs={420} outMs={240} bg={C.card} padTop={32} padBottom={16} onClosed={() => setAsking(null)} label="Terms and Conditions" testID="age-sheet">
-          <H>Terms and Conditions</H>
+          <H ls={-0.03}>Terms and Conditions</H>
           <T s={16} lh={24} c="#c9c9c4" style={{ marginTop: 12 }}>
             By continuing, you confirm you’re 18 or older and agree to the <T s={16} lh={24} onPress={() => onToast('The terms aren’t written yet')} accessibilityRole="link" testID="age-terms" style={{ textDecorationLine: 'underline' }}>Terms</T>.
           </T>
           <Btn label="Continue" onPress={() => { agree(); const then = asking; age.current.close(); then(); }} testID="age-ok" style={{ marginTop: 32 }} />
-          <Quiet label="Go back" onPress={() => age.current.close()} testID="age-no" style={{ marginBottom: 0 }} />
+          <Quiet label="Go back" onPress={() => age.current.close()} testID="age-no" />
         </Sheet>
       ) : null}
     </View>

@@ -113,7 +113,7 @@ export function Back({ total, dates, today, next, onRestore, onNext, onSkip, sti
         <Animated.View testID="back-next" style={[{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: 12, marginTop: 24, padding: 16, borderRadius: 24, backgroundColor: C.card }, still ? null : { animationName: { from: { opacity: 0, transform: [{ translateY: 24 }] }, to: { opacity: 1, transform: [{ translateY: 0 }] } }, animationDuration: 500, animationDelay: 250, animationFillMode: 'backwards', animationTimingFunction: EASE }]}>
           <View style={{ flex: 1 }}>
             <T lh={20} c={C.soft}>Up next</T>
-            <T s={next.name.length > 14 ? 20 : 28} w={800} lh={next.name.length > 14 ? 24 : 32} ls={-0.04} numberOfLines={2}>{next.name}</T>
+            <T s={next.name.length > 14 ? 20 : 28} w={800} lh={next.name.length > 14 ? 24 : 32} ls={-0.04} numberOfLines={3}>{next.name}</T>
           </View>
           {next.week ? <T w={600} lh={28} num="proportional" c={C.soft}>{next.week}</T> : null}
         </Animated.View>

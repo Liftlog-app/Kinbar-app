@@ -44,6 +44,12 @@ export function Road({ Y, p, cut = 1, color = C.ink, tint = 0.22, rest, restOn, 
   const mine = useDerivedValue(() => run(Y, 0, Math.min(p.get(), cut), w, h, s), [Y, cut, w, h, s]);
   const more = useDerivedValue(() => run(Y, cut, p.get(), w, h, s), [Y, cut, w, h, s]);
   const area = useDerivedValue(() => run(Y, 0, p.get(), w, h, s, true), [Y, w, h, s]);
+  // The tint starts at the highest point drawn so far.
+  const top = useDerivedValue(() => {
+    let y = h;
+    for (let i = 0; i <= 40; i++) y = Math.min(y, pt(Y, (p.get() * i) / 40, w, h, s)[1]);
+    return vec(0, y);
+  }, [Y, w, h, s]);
   const ahead = useMemo(() => (rest && w ? run(Y, cut, 1, w, h, s) : null), [rest, Y, cut, w, h, s]);
   const cx = useDerivedValue(() => 24 + p.get() * (w - 48), [w]);
   const cy = useDerivedValue(() => pt(Y, p.get(), w, h, s)[1], [Y, w, h, s]);
@@ -69,7 +75,7 @@ export function Road({ Y, p, cut = 1, color = C.ink, tint = 0.22, rest, restOn, 
           <Canvas style={{ position: 'absolute', left: 0, right: 0, top: -20, bottom: -20 }}>
             <Shift>
               {ahead ? <Path path={ahead} style="stroke" strokeWidth={3} strokeCap="round" color="#5a5a56" end={restOn}><DashPathEffect intervals={[0.1, 9]} /></Path> : null}
-              <Path path={area}><LinearGradient start={vec(0, 0)} end={vec(0, h)} colors={[`rgba(${rgb},${tint})`, `rgba(${rgb},0)`]} /></Path>
+              <Path path={area}><LinearGradient start={top} end={vec(0, h)} colors={[`rgba(${rgb},${tint})`, `rgba(${rgb},0)`]} /></Path>
               <Path path={more} style="stroke" strokeWidth={4} strokeCap="round" strokeJoin="round" color={C.ink} />
               <Path path={mine} style="stroke" strokeWidth={4} strokeCap="round" strokeJoin="round" color={color} />
               <Circle cx={cx} cy={cy} r={8} color={head} />

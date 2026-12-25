@@ -68,7 +68,7 @@ function Pass({ name, line, size, still }) {
       <T w={600} lh={20} c="#4a4a46" testID="trial-plan">{name}</T>
       <View style={{ flex: 1 }} />
       <T s={size === 'tall' ? 40 : 28} w={800} lh={size === 'tall' ? 40 : 32} ls={-0.04} c="#0c0c0b" accessibilityRole="header" maxFontSizeMultiplier={1.2}>{size === 'tall' ? '14 days\nfree' : '14 days free'}</T>
-      <T w={600} lh={20} c="#4a4a46" style={{ marginTop: 8 }} num="proportional" testID="trial-length">{line}</T>
+      <T w={600} lh={20} c="#4a4a46" style={{ marginTop: 8 }} num="proportional" maxFontSizeMultiplier={1.1} testID="trial-length">{line}</T>
       {box && !still ? (
         <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { transform: [{ translateX: '-110%' }], animationName: { from: { transform: [{ translateX: '-110%' }] }, to: { transform: [{ translateX: '110%' }] } }, animationDuration: 1000, animationDelay: 550, animationTimingFunction: 'ease-in-out' }]}>
           <Svg width={box.width} height={h}>
@@ -255,7 +255,7 @@ export function Ended({ state, gain, unit, sessions, weeks, end, onKeep, onDone,
       </Animated.View>
       <T s={16} lh={24} num="proportional" c={C.soft} style={{ marginTop: 4 }}>{{ up: 'on your total in 14 days', flat: 'done in your first 14 days', idle: 'Your plan starts fresh from today' }[state]}</T>
       <Road Y={Y} p={p} cut={cut} color={state === 'up' ? C.gain : C.ink} tint={0.28} rest restOn={rest} done={done} low={12} high={28} onSize={setW} label={{ up: 'Your total has climbed for 14 days. The road to the end of your plan is still ahead.', flat: 'You trained for 14 days. The climb is still ahead.', idle: 'Your plan, from today to the end.' }[state]} style={{ marginTop: small ? 8 : 16, ...(small ? { minHeight: 88 } : null) }}>
-        <T lh={20} num="proportional" c={C.soft} onLayout={(e) => setLw(e.nativeEvent.layout.width)} style={{ position: 'absolute', left: Math.max(24, x - lw / 2), bottom: 0 }}>{state === 'idle' ? 'Today' : 'Day 14'}</T>
+        <T lh={20} num="proportional" w={600} onLayout={(e) => setLw(e.nativeEvent.layout.width)} style={{ position: 'absolute', left: Math.max(24, x - lw / 2), bottom: 0 }}>{state === 'idle' ? 'Today' : 'Day 14'}</T>
         <T lh={20} w={done === 'full' ? 600 : 500} c={done === 'full' ? C.ink : C.soft} style={{ position: 'absolute', right: 24, bottom: 0 }}>{end}</T>
       </Road>
       <Bill yearly={yearly} onPick={setYearly} tight={small} top={small ? 20 : 28} />

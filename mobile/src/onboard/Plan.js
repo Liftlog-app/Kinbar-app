@@ -48,7 +48,7 @@ const NameTag = ({ text, x, last, head, w }) => {
   useAnimatedReaction(() => head.get() >= x - 1, (now, was) => { if (now !== was) scheduleOnRN(setLit, now); }, [x]);
   return (
     <Animated.View style={{ position: 'absolute', maxWidth: w - 48, ...(last ? { right: EDGE } : { left: x }), opacity: lit ? 1 : 0.35, transitionProperty: 'opacity', transitionDuration: 300 }}>
-      <T w={last && lit ? 600 : 500} lh={20} c={last && lit ? C.ink : C.soft} numberOfLines={1}>{text}</T>
+      <T w={last && lit ? 600 : 500} lh={20} c={last && lit ? C.ink : C.soft} numberOfLines={1} maxFontSizeMultiplier={1.15}>{text}</T>
     </Animated.View>
   );
 };

@@ -151,7 +151,7 @@ export function DateStep({ meet, today, own, onMeet, onNext, still }) {
           <View accessibilityLiveRegion="polite">
             <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 }}>
               <Count value={w} ms={300} still={still} text={(n) => plural(n, 'week')} s={28} w={800} lh={32} ls={-0.04} testID="setup-weeks" />
-              <T s={16} w={600} c={C.soft} testID="setup-meet-date">{longD(meet)}</T>
+              <T s={16} w={600} num="tabular" c={C.soft} testID="setup-meet-date">{longD(meet)}</T>
             </View>
             {own || !whyLine(w) ? <View style={{ height: 16 }} /> : <T c={C.soft} style={{ marginTop: 4, marginBottom: 16 }} testID="setup-why">{whyLine(w)}</T>}
           </View>
@@ -172,7 +172,7 @@ export function ShortSheet({ meet, today, onOk, onClose }) {
     <View testID="short-sheet">
       <H>Short prep</H>
       <T s={16} c={C.soft} style={{ marginTop: 8 }}>{w < 2 ? 'Your meet is this week, so Kinbar keeps you fresh: light work only.' : `${w} weeks is too short to build up, so Kinbar goes straight to peaking.`}</T>
-      <Card style={{ marginTop: 16 }}>
+      <Card style={{ marginTop: 16, paddingTop: 28 }}>
         <Rows items={blocks(w).map(([n, x]) => [n, plural(x, 'week')])} />
       </Card>
       <T c={C.soft} style={{ marginTop: 16 }}>Under 6 weeks out it’s Peak and Taper only. Expect openers close to your current best.</T>
@@ -188,7 +188,7 @@ export function Rows({ items }) {
     <View key={a} style={{ flexDirection: 'row', alignItems: 'baseline', gap: 12, paddingTop: i ? 12 : 0, paddingBottom: i < items.length - 1 ? 12 : 0, borderTopWidth: i ? 1 : 0, borderTopColor: C.rule }}>
       <T s={16} w={600}>{a}</T>
       <View style={{ flex: 1, alignItems: 'flex-end' }}>{typeof b === 'string' ? <T c={C.soft}>{b}</T> : b}</View>
-      {c ? <T w={700} c={C.gain}>{c}</T> : null}
+      {c ? <T w={700} num="tabular" c={C.gain} style={{ width: 52, textAlign: 'right' }}>{c}</T> : null}
     </View>
   ));
 }
