@@ -60,7 +60,7 @@ const num = (v) => {
 export const maxesOk = (a) => ['Squat', 'Bench', 'Deadlift'].every((k) => num(a.maxes[k]) > 0);
 
 // IPF weight class for a bodyweight (kg), e.g. "93 kg class" or "120+ kg class".
-const CLASSES = { M: [59, 66, 74, 83, 93, 105, 120], F: [47, 52, 57, 63, 69, 76, 84] };
+export const CLASSES = { M: [59, 66, 74, 83, 93, 105, 120], F: [47, 52, 57, 63, 69, 76, 84] };
 export function weightClass(bw, unit, sex) {
   const kg = unit === 'lb' ? num(bw) * 0.45359237 : num(bw);
   if (!kg) return null;

@@ -64,7 +64,21 @@ jest.mock('react-native-reanimated', () => {
   });
   return {
     __esModule: true,
-    default: { View: AView },
+    default: { View: AView, createAnimatedComponent: (X) => X },
+    // An animated number lands at once, so a reaction to it runs after the render that moved it.
+    useAnimatedReaction: (read, act, deps) => {
+      const was = useRef(null);
+      React.useEffect(() => {
+        const v = read();
+        if (v !== was.current) {
+          const old = was.current;
+          was.current = v;
+          act(v, old);
+        }
+      }, deps && [...deps, read()]);
+    },
+    LinearTransition: { duration: () => undefined },
+    FadeInDown: { duration: () => undefined },
     useSharedValue: (v) => {
       const r = useRef(null);
       if (!r.current) r.current = shared(v);
@@ -73,14 +87,15 @@ jest.mock('react-native-reanimated', () => {
     useDerivedValue: (fn) => shared(fn()),
     useAnimatedStyle: (fn) => fn(),
     useReducedMotion: () => globalThis.__kinbarMotion !== true,
-    withTiming: (to) => to,
+    withTiming: (to, o, done) => { if (done) setTimeout(() => done(true), 0); return to; },
     withDelay: (_, a) => a,
     withRepeat: (a) => a,
     cancelAnimation: () => {},
     cubicBezier: () => 'ease',
-    Easing: { linear: (x) => x, out: (f) => f, poly: () => (x) => x },
+    Easing: { linear: (x) => x, quad: (x) => x, out: (f) => f, inOut: (f) => f, poly: () => (x) => x },
   };
 });
+jest.mock('react-native-worklets', () => ({ __esModule: true, scheduleOnRN: (f, ...a) => f(...a) }));
 jest.mock('@shopify/react-native-skia', () => {
   const React = require('react');
   const { View } = require('react-native');
@@ -90,10 +105,15 @@ jest.mock('@shopify/react-native-skia', () => {
     Shader: () => null,
     Path: () => null,
     Circle: () => null,
+    Picture: () => null,
+    LinearGradient: () => null,
+    vec: (x, y) => ({ x, y }),
+    useFont: () => null,
+    createPicture: () => null,
     DashPathEffect: () => null,
     Group: ({ children }) => React.createElement(React.Fragment, null, children),
     interpolateColors: (t, i, o) => o[o.length - 1],
-    Skia: { PathBuilder: { Make: () => { const b = { moveTo: () => b, lineTo: () => b, build: () => null }; return b; } }, RuntimeEffect: { Make: (src) => (typeof src === 'string' && src.includes('half4 main') ? { mock: true } : null) } },
+    Skia: { Path: { MakeFromSVGString: () => null }, Paint: () => new Proxy({}, { get: () => () => {} }), Color: (c) => c, Shader: { MakeRadialGradient: () => null }, RRectXY: () => null, XYWHRect: () => null, PathBuilder: { Make: () => { const b = { moveTo: () => b, lineTo: () => b, close: () => b, build: () => null }; return b; } }, RuntimeEffect: { Make: (src) => (typeof src === 'string' && src.includes('half4 main') ? { mock: true } : null) } },
   };
 });
 
@@ -109,3 +129,5 @@ globalThis.__kinbarNoSetup = true;
 // The app opens on the login; tests of everything behind it start logged in (account.test.js and
 // onboarding.test.js pass their own account).
 globalThis.__kinbarNoLogin = true;
+// Setup starts on kilograms; a phone set to the United States starts on pounds.
+globalThis.__kinbarLocale = 'en-GB';

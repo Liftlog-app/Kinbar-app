@@ -1,5 +1,6 @@
 import { render, screen, fireEvent, act } from '@testing-library/react-native';
 import App from '../App';
+import { setLifts, typeWeight } from '../test-utils/onboard';
 import { createStore } from '../src/data';
 import { createCoach } from '../src/coach';
 import { resetRestTimer } from '../src/workout/appRest';
@@ -92,33 +93,32 @@ test('a new lifter goes through setup and lands on Home with the plan running', 
   await fireEvent.press(screen.getByTestId('setup-next'));
   expect(screen.getByTestId('setup-toast').props.children).toBe('Pick a meet or off-season first');
   await fireEvent.press(screen.getByTestId('setup-kind-meet'));
+  await fireEvent.press(screen.getByTestId('setup-next'));
   expect(screen.getByTestId('setup-meet-date').props.children).toBe('Sat, Feb 13');
   expect(screen.getByTestId('setup-weeks').props.children).toBe('11 weeks');
   await fireEvent.press(screen.getByTestId('setup-day-2027-02-20'));
   expect(screen.getByTestId('setup-meet-date').props.children).toBe('Sat, Feb 20');
   await fireEvent.press(screen.getByTestId('setup-next'));
-  // 2: maxes are needed before Next
+  // units, then maxes: each is needed before Next
+  await fireEvent.press(screen.getByTestId('setup-next'));
   expect(screen.getByTestId('setup-next').props.accessibilityState).toMatchObject({ disabled: true });
   await fireEvent.press(screen.getByTestId('setup-next'));
-  expect(screen.getByTestId('setup-toast').props.children).toBe('Add your squat first');
-  await fireEvent.changeText(screen.getByTestId('setup-max-Squat'), '235');
-  await fireEvent.changeText(screen.getByTestId('setup-max-Bench'), '152.5');
-  await fireEvent.changeText(screen.getByTestId('setup-max-Deadlift'), '247.5');
-  await fireEvent.press(screen.getByTestId('setup-style-dl'));
+  expect(screen.getByTestId('setup-question').props.children).toBe('Your best squat');
+  await setLifts({ Squat: 235, Bench: 152.5, Deadlift: 247.5 });
+  await fireEvent.press(screen.getByTestId('setup-next'));
   await fireEvent.press(screen.getByTestId('setup-comp-dl-sumo'));
   await fireEvent.press(screen.getByTestId('setup-next'));
-  // 3
   await fireEvent.press(screen.getByTestId('setup-days-4'));
-  await fireEvent.changeText(screen.getByTestId('setup-bw'), '89.4');
+  await fireEvent.press(screen.getByTestId('setup-next'));
+  await typeWeight(89.4);
   expect(screen.getByTestId('setup-class').props.children).toBe('93 kg class');
   await fireEvent.press(screen.getByTestId('setup-next'));
-  // 4: what's ahead
-  expect(screen.getByTestId('ahead-meta').props.children).toBe('12 weeks to Sat, Feb 20');
-  expect(screen.getByTestId('ahead-range').props.children).toMatch(/^Likely .* Today: 635 kg\.$/);
+  // what's ahead
+  expect(screen.getByTestId('made-gain').props.children).toMatch(/^\+\d+(\.5)? kg in 12 weeks$/);
   await fireEvent.press(screen.getByTestId('setup-next'));
-  // 5: the plan
-  expect(screen.getByTestId('setup-plan-name').props.children).toBe('Your meet plan');
-  expect(screen.getByTestId('setup-plan-meta').props.children).toBe('12 weeks to Sat, Feb 20 · 4 days · ~75 min');
+  // the plan
+  expect(screen.getByTestId('setup-plan-name').props.children).toBe('12 weeks to meet day');
+  expect(screen.getByTestId('setup-plan-meta').props.children).toBe('Sat, Feb 20 · 4 days a week · ~75 min');
   await fireEvent.press(screen.getByTestId('setup-start'));
   await act(async () => {});
   const pr = store.get().profile;

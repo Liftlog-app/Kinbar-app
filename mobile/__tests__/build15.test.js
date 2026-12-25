@@ -1,5 +1,6 @@
 import { render, screen, fireEvent, act } from '@testing-library/react-native';
 import App from '../App';
+import { liftText, setLift } from '../test-utils/onboard';
 import { createStore } from '../src/data';
 import { convertUnits } from '../src/data/units';
 import { createCoach } from '../src/coach';
@@ -268,17 +269,18 @@ describe('import and export', () => {
   test('setup: an import fills the maxes in the picked unit and keeps the weights right', async () => {
     globalThis.__kinbarNoSetup = false;
     const store = await open(null);
+    const next = () => fireEvent.press(screen.getByTestId('setup-next'));
     await fireEvent.press(screen.getByTestId('setup-kind-meet'));
-    await fireEvent.press(screen.getByTestId('setup-next'));
+    for (let i = 0; i < 3; i++) await next(); // goal, date, units
     await fireEvent.press(screen.getByTestId('setup-import'));
     files.pickText.mockResolvedValue({ name: 'strong.csv', text: STRONG });
     await fireEvent.press(screen.getByTestId('impx-strong'));
     await fireEvent.press(await screen.findByTestId('impx-go'));
-    const sq = +screen.getByTestId('setup-max-Squat').props.value;
+    const sq = +liftText('Squat');
     expect(sq).toBeGreaterThan(195);
     expect(sq).toBeLessThan(215);
-    await fireEvent.changeText(screen.getByTestId('setup-max-Deadlift'), '240');
-    for (let i = 0; i < 3; i++) await fireEvent.press(screen.getByTestId('setup-next'));
+    for (const k of ['Bench', 'Deadlift']) if (!liftText(k)) await setLift(k, 120);
+    for (let i = 0; i < 5; i++) await next(); // lifts, style, days, bodyweight, what's ahead
     await fireEvent.press(screen.getByTestId('setup-start'));
     await act(async () => {});
     expect(store.get().profile.unit).toBe('kg');
@@ -306,21 +308,22 @@ describe('import and export', () => {
     };
     await fireEvent.press(screen.getByTestId('setup-kind-off'));
     await fireEvent.press(screen.getByTestId('setup-next'));
-    await fireEvent.changeText(screen.getByTestId('setup-max-Bench'), '130');
+    await fireEvent.press(screen.getByTestId('setup-next'));
+    await setLift('Bench', 130);
     await go();
     expect(await screen.findByText('Not in this file.')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('impx-go'));
-    expect(+screen.getByTestId('setup-max-Squat').props.value).toBeGreaterThan(170);
-    expect(screen.getByTestId('setup-max-Bench').props.value).toBe('130');
-    expect(screen.getByTestId('setup-max-Deadlift').props.value).toBe('');
-    expect(screen.getByText(/No deadlift in your Hevy file/)).toBeTruthy();
+    expect(+liftText('Squat')).toBeGreaterThan(170);
+    expect(liftText('Bench')).toBe('130');
+    expect(liftText('Deadlift')).toBeUndefined();
+    await fireEvent.press(screen.getByTestId('setup-tile-Deadlift'));
     expect(screen.getByTestId('setup-next').props.accessibilityState.disabled).toBe(true);
+    await fireEvent.press(screen.getByTestId('setup-tile-Bench'));
     await fireEvent.press(screen.getByTestId('setup-from-Bench'));
-    expect(+screen.getByTestId('setup-max-Bench').props.value).toBeLessThan(120);
-    await fireEvent.changeText(screen.getByTestId('setup-max-Squat'), '');
+    expect(+liftText('Bench')).toBeLessThan(120);
     await go();
     await fireEvent.press(await screen.findByText('Use these maxes'));
-    expect(+screen.getByTestId('setup-max-Squat').props.value).toBeGreaterThan(170);
+    expect(+liftText('Squat')).toBeGreaterThan(170);
     expect(Object.keys(store.get().sessions)).toHaveLength(1);
   });
 });

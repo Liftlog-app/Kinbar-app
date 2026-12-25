@@ -2,10 +2,10 @@ import React, { useMemo, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Canvas, Circle, DashPathEffect, Group, Path, Skia, interpolateColors } from '@shopify/react-native-skia';
 import { Easing, useDerivedValue, useReducedMotion, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
-import { CURVE, N, NOW, ease, graphAhead, graphPt, liftAhead, linePoints, mix } from './geo';
+import { CURVE, N, ease, graphAhead, graphPt, linePoints, mix } from './geo';
 
-// The line over every onboarding screen, drawn on the GPU and moved on the UI thread. Screens
-// only say where it goes next; a new move always starts from where the line is right now.
+// The line that runs through the login, drawn on the GPU and moved on the UI thread. The screen
+// only says where it goes next; a new move always starts from where the line is right now.
 const LINEAR = { easing: Easing.linear };
 const OUT = { easing: (x) => { 'worklet'; return 1 - Math.pow(1 - x, 4); } };
 const FADE = 250; // colour changes
@@ -25,15 +25,14 @@ export function useLine() {
   const zero = useMemo(() => new Array(N * 2).fill(0), []);
   const st = useSharedValue({ k: 'mix', a: zero, b: zero });
   const t = useSharedValue(1);
-  const op = useSharedValue(0);
+  const dotOp = useSharedValue(1);
   const ink = useSharedValue(['#3ecf6e', '#3ecf6e']);
   const dot = useSharedValue(['#3ecf6e', '#3ecf6e']);
   const inkT = useSharedValue(1);
   const dotT = useSharedValue(1);
-  const ah = useSharedValue([]); // the dashed line ahead, when it doesn't move by itself
+  const ah = useSharedValue([]); // the dashed line ahead
   const ahOp = useSharedValue(0);
   const ring = useSharedValue([-20, -20]);
-  const ringOp = useSharedValue(0);
   // The same state on the JS thread, so the next move can start from here without waiting.
   const js = useRef({ s: { k: 'mix', a: zero, b: zero }, t0: 0, ms: 0, ink: '#3ecf6e', dot: '#3ecf6e' }).current;
 
@@ -61,14 +60,12 @@ export function useLine() {
       left: () => Math.max(0, js.ms ? js.t0 + js.ms - Date.now() : 0),
       draw: (P) => go({ k: 'mix', a: P, b: P }, 0),
       flow: (P, ms, wait) => go({ k: 'mix', a: api.now(), b: P }, ms, wait),
-      // A line that redraws itself from numbers: 'graph', 'lift' or 'week'.
-      // from: what it showed before, when the line got here as a plain move.
-      morph(k, b, box, ms = 0, from = b) {
+      // The training graph, drawn up to b (0 to 1).
+      graph(b, box, ms = 0) {
         const s = js.s;
         const e = prog();
-        let a = from;
-        if (s.k === k) a = Array.isArray(b) ? b.map((_, i) => s.a[i] + (s.b[i] - s.a[i]) * e) : s.a + (s.b - s.a) * e;
-        go({ k, a, b, box, ...(k === 'graph' ? { curve: CURVE } : {}) }, ms);
+        const a = s.k === 'graph' ? s.a + (s.b - s.a) * e : b;
+        go({ k: 'graph', a, b, box, curve: CURVE }, ms);
       },
       paint(c, d = c) {
         if (c !== js.ink) {
@@ -84,30 +81,26 @@ export function useLine() {
           fade(dotT, 1, FADE);
         }
       },
-      show: (on, ms = 0) => fade(op, on ? 1 : 0, ms),
-      ahead(P, o = 1, ms = 0, wait = 0) {
-        if (P) ah.set(P);
-        fade(ahOp, o, ms, wait, OUT);
-      },
-      ring(o, ms = 0) {
-        fade(ringOp, o, ms);
+      dot: (on) => dotOp.set(on ? 1 : 0),
+      // The road still ahead: the dashes and the ring at meet day.
+      ahead(on, ms = 0) {
+        fade(ahOp, on ? 1 : 0, ms, 0, OUT);
       },
       // Login's graph: the part still ahead, and the ring at meet day.
       scene(box) {
         ah.set(graphAhead(box));
         ring.set(graphPt(1, box, CURVE));
       },
-      today: (box) => graphPt(NOW, box, CURVE),
-      meetDay: (box) => graphPt(1, box, CURVE),
-      sv: { st, t, op, ink, dot, inkT, dotT, ah, ahOp, ring, ringOp },
+      graphPts: (to, box) => linePoints({ k: 'graph', a: to, b: to, box, curve: CURVE }, 1),
+      sv: { st, t, dotOp, ink, dot, inkT, dotT, ah, ahOp, ring },
     };
     return api;
     // Shared values and refs never change identity.
   }, [still]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
-export function LineCanvas({ line, hidden }) {
-  const { st, t, op, ink, dot, inkT, dotT, ah, ahOp, ring, ringOp } = line.sv;
+export function LineCanvas({ line }) {
+  const { st, t, dotOp, ink, dot, inkT, dotT, ah, ahOp, ring } = line.sv;
   // A plain move builds its two ends once and lets Skia blend them, so a frame costs one call.
   const ends = useDerivedValue(() => {
     const s = st.get();
@@ -129,24 +122,23 @@ export function LineCanvas({ line, hidden }) {
   const cy = useDerivedValue(() => shape.get().y);
   const color = useDerivedValue(() => interpolateColors(inkT.get(), [0, 1], ink.get()));
   const dotColor = useDerivedValue(() => interpolateColors(dotT.get(), [0, 1], dot.get()));
-  const rest = useDerivedValue(() => pathOf(ah.get()));
-  const dash = useDerivedValue(() => (st.get().k === 'lift' ? pathOf(liftAhead(st.get(), ease(t.get()))) : rest.get()));
+  const dash = useDerivedValue(() => pathOf(ah.get()));
   const rx = useDerivedValue(() => ring.get()[0]);
   const ry = useDerivedValue(() => ring.get()[1]);
   return (
     // The View lets touches through to the screen below; the canvas alone would catch them.
-    <View pointerEvents="none" style={[StyleSheet.absoluteFill, hidden ? { opacity: 0 } : null]}>
+    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
       <Canvas style={StyleSheet.absoluteFill} testID="onboard-line">
-        <Group opacity={op}>
+        <Group>
           <Path path={dash} style="stroke" strokeWidth={2} strokeCap="round" color="#5a5a57" opacity={ahOp}>
             <DashPathEffect intervals={[1, 7]} />
           </Path>
-          <Group opacity={ringOp}>
+          <Group opacity={ahOp}>
             <Circle cx={rx} cy={ry} r={4.5} color="#000" />
             <Circle cx={rx} cy={ry} r={4.5} color="#c6f432" style="stroke" strokeWidth={2.5} />
           </Group>
           <Path path={path} style="stroke" strokeWidth={2.5} strokeCap="round" strokeJoin="round" color={color} />
-          <Circle cx={cx} cy={cy} r={4.5} color={dotColor} />
+          <Circle cx={cx} cy={cy} r={4.5} color={dotColor} opacity={dotOp} />
         </Group>
       </Canvas>
     </View>

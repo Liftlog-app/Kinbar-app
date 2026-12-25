@@ -1,588 +1,269 @@
 import React, { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { BackHandler, Keyboard, KeyboardAvoidingView, Platform, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
-import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { BuildOwn } from '../program/BuildOwn';
-import { emptyDraft } from '../program/own';
+import { BackHandler, Keyboard, KeyboardAvoidingView, View } from 'react-native';
+import { useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
+import { setTrialReminder } from '../device/trialReminder';
 import { RULES } from '../plan/rules';
+import { totalWeeks } from '../program/builder';
+import { draftWeeks, edit, rawWeek } from '../program/own';
 import { defaults, meetWeeks, needsSetup } from '../setup/model';
 import { toUnit } from '../transfer/model';
-import { LIFTS, aheadModel, blocks, liftShape, num, suggested, weekShape } from './model';
-import { Ahead, chartH, chartOf } from './Ahead';
-import { Days } from './Days';
-import { Goal, ShortSheet, goalPlan } from './Goal';
+import { Back } from './Back';
+import { Bar, Note, OUT4, STEP_MS, Sheet, Slide } from './frame';
+import { DateStep, Goal, ShortSheet } from './Goal';
 import { ImportSheet } from './ImportSheet';
 import { Lifts } from './Lifts';
-import { LineCanvas, useLine } from './Line';
-import { Login, loginError } from './Login';
-import { Program, steps, stepsH } from './Program';
-import { cardPts, dockPts, ease, fadeIn, fadeOut, liftAhead, linePoints, move, NOW } from './geo';
-import { C, RoomContext, Toast } from './parts';
+import { Login } from './Login';
+import { LiftSheet, Made } from './Made';
+import { LIFTS, aheadModel, longD, num, plural, suggested } from './model';
+import { Own, OwnDay, emptyDay, starter } from './Own';
+import { C } from './parts';
+import { Plan } from './Plan';
+import { Days, Style, Units } from './Questions';
+import { Remind, Trial } from './Sell';
+import { endsOn, remindOn, trialOn } from './trial';
+import { Weight } from './Weight';
 
-const LINEAR = { easing: Easing.linear };
-
-// One screen of the flow. It reads its part (coming in or going out) from `stage` on the UI
-// thread, so a screen being swapped never blinks: a new one stays unseen until the move starts.
-function Stage({ id, stage, fade, style, ...rest }) {
-  const seen = useAnimatedStyle(() => {
-    const { from, to } = stage.get();
-    const t = ease(fade.get());
-    return { opacity: to === id ? fadeIn(t) : from === id ? fadeOut(t) : 0 };
-  });
-  return <Animated.View style={[StyleSheet.absoluteFill, style, seen]} {...rest} />;
+// Every screen in order; a move to a later one comes in from the right, to an earlier one from
+// the left.
+export const STEPS = ['login', 'goal', 'own', 'oday', 'date', 'units', 'lifts', 'style', 'days', 'weight', 'made', 'program', 'trial', 'remind', 'back'];
+const SELL = ['trial', 'remind'];
+const NO_BAR = ['login', 'back', ...SELL];
+// The screens one lifter goes through. Your own program already answers the date, style and days.
+export function pathOf(kind, trial = trialOn()) {
+  const p = kind === 'own' ? ['goal', 'own', 'units', 'lifts', 'weight', ...SELL] : ['goal', 'date', 'units', 'lifts', 'style', 'days', 'weight', 'made', 'program', ...SELL];
+  return p.filter((k) => (k !== 'date' || kind !== 'off') && (trial || !SELL.includes(k)));
+}
+// Phones set to the United States, Canada, Liberia or Myanmar start on pounds.
+export function localUnit() {
+  let l = globalThis.__kinbarLocale;
+  if (!l) try { l = Intl.DateTimeFormat().resolvedOptions().locale; } catch { l = ''; }
+  return /[-_](US|CA|LR|MM)\b/i.test(l || '') ? 'lb' : 'kg';
+}
+// "Up next: Bench, week 6 of 11", from the plan that just came back.
+export function upNext(coach, store) {
+  coach.set({ data: store.get() });
+  const p = coach.prog();
+  const day = p && p.days.find((d) => d.k === coach.nextDay());
+  if (!day) return null;
+  const all = p.v === 2 ? totalWeeks(p) : 0;
+  const wk = all ? rawWeek(coach) : 0;
+  return { name: day.n, week: wk >= 1 && wk <= all ? `Week ${wk} of ${all}` : '' };
 }
 
-// Login and setup as one flow with one line running through it (Nheil, 2026-12-23: exactly the
-// interactive design, ui-redesign/onboarding). start: 'login', or 'goal' for a new plan later on.
-//   onLogin()   logs in: { ok } | { cancelled } | { error, code }
+// Login and setup as one flow, built from the interactive design (ui-redesign/onboarding).
+// start: 'login', or 'goal' for a new plan later on.
+//   account     { login, sendCode, restore, endRestore, logout }, only needed from 'login'
 //   onReady()   logged in and there's a plan already: go to the app
 //   onDone(a)   save the answers and start the plan
 //   onClose     set when the flow was opened from inside the app
-export const Onboarding = React.forwardRef(function Onboarding({ coach, store, today, start = 'goal', onLogin, onReady, onDone, onClose }, ref) {
-  const insets = useSafeAreaInsets();
-  const win = useWindowDimensions();
-  const [size, setSize] = useState({ w: win.width, h: win.height });
-  const W = size.w - 48;
-  const [typing, setTyping] = useState(false); // the number pad is up
-  // Tallest seen at this width: the number pad takes height away but doesn't make the phone small.
-  const tall = useRef(size);
-  if (size.w !== tall.current.w || size.h > tall.current.h) tall.current = size;
-  const small = tall.current.h < 700;
-  const room = useMemo(() => ({ small, typing }), [small, typing]);
-  const line = useLine();
-  const { still } = line;
-
-  const fresh = useCallback(() => ({ ...defaults(coach, today), kind: null, meet: suggested(today) }), [coach, today]);
+//   onBuy(period)  starts the trial with Google Play: { ok }. Nothing starts a trial without it.
+export const Onboarding = React.forwardRef(function Onboarding({ coach, store, today, start = 'goal', account, onReady, onDone, onClose, onBuy }, ref) {
+  const still = useReducedMotion();
+  const fresh = useCallback(() => {
+    const d = defaults(coach, today);
+    const pr = coach.__data().profile || {};
+    return { ...d, kind: null, meet: suggested(today), unit: pr.unit || localUnit() };
+  }, [coach, today]);
   const [a, setA] = useState(fresh);
+  const [draft, setDraft] = useState(starter);
+  const [bi, setBi] = useState(0); // the block and the day of your own program on screen
+  const [di, setDi] = useState(0);
+  const [ownDate, setOwnDate] = useState(null);
   const [view, setView] = useState(start);
   const [prev, setPrev] = useState(null);
-  const [login, setLogin] = useState({ state: 'idle', err: '' });
-  const [marks, setMarks] = useState(null);
-  const [cardLine, setCardLine] = useState(null); // the goal card whose own line is on the move
-  const [madeHide, setMadeHide] = useState(false);
-  const [progHide, setProgHide] = useState(false);
-  const [sheet, setSheet] = useState(null); // 'short' | 'import'
+  const [sheet, setSheet] = useState(null); // 'short' | 'import' | 'lifts'
   const [from, setFrom] = useState(null); // what the last import found: { app, u, m }
-  const [faded, setFaded] = useState(null); // the number box an import is filling
-  const [toast, setToast] = useState('');
-  const [build, setBuild] = useState(false);
-  const [draft] = useState(() => emptyDraft('My program'));
+  const [note, setNote] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [found, setFound] = useState(null); // someone back: { total, dates }
+  const [next, setNext] = useState(null);
   const own = a.kind === 'own';
+  const set = (p) => setA((x) => ({ ...x, ...p }));
 
-  const open = useSharedValue(1); // goal cards: 1 tall, 0 small
-  const fade = useSharedValue(1); // between two screens
-  const stage = useSharedValue({ from: null, to: start });
-  const rows = useSharedValue(1);
-  const ty = useSharedValue(win.height); // the sheet, out of sight until it's asked for
-  const dim = useSharedValue(0);
-
-  const root = useRef(null);
-  const refs = { hero: useRef(null), meet: useRef(null), off: useRef(null), goal: useRef(null), short: useRef(null), lifts: useRef(null), days: useRef(null), chart: useRef(null), graph: useRef(null), sheet: useRef(null) };
-  const scroll = useRef(null);
-  const lifts = useRef(null);
-  const ahead = useRef(null);
-  const run = useRef(0); // each step raises it, so a wait from the step before does nothing
-  const timers = useRef(new Set());
-  const next = useRef(null); // runs once the coming render is laid out
-  const frames = useRef(0);
-  const waiting = useRef(0); // the frame a move is about to start on
-  const gone = useRef(null); // takes the old screen away once it has faded
-  const reach = useRef(NOW);
+  const refs = { login: useRef(null), own: useRef(null), oday: useRef(null), lifts: useRef(null), weight: useRef(null), made: useRef(null), sheet: useRef(null), imp: useRef(null) };
   const now = useRef({});
-  now.current = { a, view, sheet, login, h: size.h };
+  now.current = { a, view, draft, bi, di };
 
-  const later = (ms, f) => {
-    if (still) {
-      f();
-      return;
-    }
-    const r = run.current;
-    const id = setTimeout(() => {
-      timers.current.delete(id);
-      if (r === run.current) f();
-    }, ms);
-    timers.current.add(id);
+  // ---------- messages
+  const noteT = useRef(null);
+  useEffect(() => () => clearTimeout(noteT.current), []);
+  const tell = (n, ms) => {
+    clearTimeout(noteT.current);
+    setNote(n);
+    noteT.current = setTimeout(() => setNote(null), ms);
   };
-  useEffect(() => {
-    const all = timers.current;
-    return () => {
-      all.forEach(clearTimeout);
-      clearTimeout(gone.current);
-    };
-  }, []);
-  // Runs once what was just rendered is on the glass. Motion that starts any earlier loses its
-  // first, fastest frames to the work of putting the new screen up, and seems to jump.
-  const drawn = (f, ok) => {
-    if (still) {
-      f();
-      return;
-    }
-    const r = run.current;
-    const id = ++frames.current;
-    waiting.current = id;
-    requestAnimationFrame(() => requestAnimationFrame(() => {
-      if (waiting.current === id) waiting.current = 0;
-      if (ok ? ok() : r === run.current) f();
-    }));
-  };
-  const say = (text) => {
-    setToast(text);
-    clearTimeout(say.id.current);
-    say.id.current = setTimeout(() => setToast(''), 2200);
-  };
-  say.id = useRef(null);
-  useEffect(() => () => clearTimeout(say.id.current), []); // eslint-disable-line react-hooks/exhaustive-deps
+  const say = (text) => tell({ text }, 2200);
+  const sayUndo = (text, undo) => tell({ text, action: 'Undo', onAction: () => { setNote(null); undo(); } }, 4500);
 
-  const box = (r) => {
-    try {
-      const x = r.current.getBoundingClientRect();
-      const p = root.current.getBoundingClientRect();
-      return { x: x.left - p.left, y: x.top - p.top, w: x.width, h: x.height };
-    } catch {
-      return { x: 24, y: 0, w: W, h: 48 }; // tests have no layout
-    }
-  };
-  const ms = (n, v, to) => v.set(still ? to : withTiming(to, { duration: n, ...LINEAR }));
-
-  // ---------- where the line belongs on each screen
-  const heroBox = () => {
-    const b = box(refs.hero);
-    return { ...b, w: b.w + b.x };
-  };
-  const model = useMemo(() => (['made', 'program'].includes(view) || prev === 'made' ? aheadModel(a, today) : null), [a, today, view, prev]);
-  const dockLine = (x) => {
-    const p = goalPlan(x, today);
-    return p ? dockPts(p.B, box(refs.goal)) : null;
-  };
-  const liftLine = (x) => linePoints({ k: 'lift', a: liftShape(x.maxes), b: liftShape(x.maxes), box: box(refs.lifts) }, 1);
-  const weekLine = (x) => {
-    const s = weekShape(x.days, x.len);
-    return linePoints({ k: 'week', a: s, b: s, box: box(refs.days) }, 1);
-  };
-  const chartLine = () => {
-    const M = aheadModel(now.current.a, today);
-    const b = box(refs.chart);
-    return move(chartOf(M, W + 48, chartH(M, small)).curve(), b.x, b.y);
-  };
-  // The short-prep sheet's line, where it will be once the sheet has slid up.
-  const shortLine = (x) => {
-    const b = box(refs.short);
-    const s = box(refs.sheet);
-    return dockPts(goalPlan(x, today).B, { ...b, y: now.current.h - s.h + b.y - s.y });
-  };
-  const planLine = () => {
-    const M = aheadModel(now.current.a, today);
-    const b = box(refs.graph);
-    return move(steps(M, W - 32, stepsH(M)).pts, b.x, b.y);
-  };
-  const goalDot = (x) => (x.kind === 'off' ? C.ink : C.lime);
-  const liftDot = (x) => (liftShape(x.maxes)[0] === 3 ? C.lime : C.ink);
-
-  // The room changed (another phone size, the keyboard): the line keeps to its place.
-  const settle = () => {
-    if (waiting.current) return; // the move measures for itself when it starts
-    const { a: x, view: v, sheet: s } = now.current;
-    const goalLine = () => (s === 'short' ? shortLine(x) : dockLine(x));
-    const left = line.left();
-    if (v === 'login') {
-      const b = heroBox();
-      line.scene(b);
-      markHero(b);
-      line.morph('graph', reach.current, b, left);
-      return;
-    }
-    if (left) {
-      const to = { goal: () => (x.kind && !own ? goalLine() : null), lifts: () => liftLine(x), days: () => (own ? null : weekLine(x)), made: chartLine, program: planLine }[v]();
-      if (to) line.flow(to, left);
-      return;
-    }
-    if (v === 'goal' && x.kind && !own) line.draw(goalLine());
-    if (v === 'lifts') line.morph('lift', liftShape(x.maxes), box(refs.lifts));
-    if (v === 'days' && !own) line.morph('week', weekShape(x.days, x.len), box(refs.days));
-  };
-  const markHero = (b) => {
-    const n = line.today(b);
-    const m = line.meetDay(b);
-    setMarks({ now: [n[0] - b.x, n[1] - b.y], meet: [m[0] - b.x, m[1] - b.y], right: b.w - m[0] + 16 });
-  };
-
-  useLayoutEffect(() => {
-    const f = next.current;
-    next.current = null;
-    if (f) f();
-  });
-
-  const settleNow = useRef(settle);
-  settleNow.current = settle;
-  // While you type, the graph folds away and the line with it; both come back with the room.
-  useEffect(() => {
-    const ios = Platform.OS === 'ios';
-    const at = (v) => () => {
-      if (v && !['lifts', 'days'].includes(now.current.view)) return;
-      next.current = next.current || (() => settleNow.current());
-      setTyping(v);
-    };
-    const subs = [Keyboard.addListener(ios ? 'keyboardWillShow' : 'keyboardDidShow', at(true)), Keyboard.addListener(ios ? 'keyboardWillHide' : 'keyboardDidHide', at(false))];
-    return () => subs.forEach((s) => s.remove());
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // ---------- login
-  const started = useRef(false);
-  const onHero = () => {
-    if (now.current.view !== 'login') return;
-    const b = heroBox();
-    line.scene(b);
-    markHero(b);
-    if (started.current) {
-      line.morph('graph', reach.current, b, line.left());
-      return;
-    }
-    started.current = true;
-    line.paint(C.gain);
-    line.ahead(null, 1);
-    line.ring(1);
-    line.show(true);
-    line.morph('graph', 0, b);
-    line.morph('graph', NOW, b, 900);
-  };
-  const grow = (to, n) => {
-    reach.current = to;
-    line.morph('graph', to, heroBox(), n);
-  };
-  const google = async () => {
-    run.current++;
-    setLogin({ state: 'busy', err: '' });
-    grow(NOW + 0.2, 900);
-    const r = await onLogin();
-    if (r.ok) {
-      run.current++;
-      const back = !needsSetup(store.get());
-      setLogin({ state: back ? 'back' : 'done', err: '' });
-      grow(1, 700);
-      later(700, () => {
-        line.paint(C.gain, C.lime);
-        later(500, () => (back ? onReady() : toGoal()));
-      });
-      return;
-    }
-    setLogin({ state: 'idle', err: r.cancelled ? '' : loginError(r) });
-    grow(NOW, 300);
-  };
-
-  // ---------- moving between screens: the old one fades, the new one fades in, the line travels
-  // first: runs with the new screen's own first frame, before anything moves.
-  const go = (to, n, then, first) => {
+  // ---------- from screen to screen
+  const move = useSharedValue({ from: null, to: start, dir: 1, still });
+  const t = useSharedValue(1);
+  const gone = useRef(null);
+  const starting = useRef(null);
+  useEffect(() => () => clearTimeout(gone.current), []);
+  const go = (to, then) => {
     const was = now.current.view;
-    run.current++;
+    if (was === to) return;
     Keyboard.dismiss();
-    setTyping(false);
+    clearTimeout(noteT.current);
+    setNote(null);
+    setSheet(null);
     setPrev(was);
     setView(to);
-    setSheet(null);
+    now.current.view = to;
     clearTimeout(gone.current);
-    next.current = () => {
-      if (first) first();
-      drawn(() => {
-        stage.set({ from: was, to });
-        fade.set(still ? 1 : 0);
-        then();
-        ms(n, fade, 1);
-        if (still) setPrev(null);
-        else gone.current = setTimeout(() => setPrev(null), Math.max(n, line.left()) + 50); // nothing left to disturb
-      }, () => now.current.view === to); // whatever else happens, the new screen must show
-    };
-  };
-  function toGoal() {
-    const x = fresh(); // the account may have brought your numbers along
-    setA(x);
-    open.set(1);
-    setCardLine('meet');
-    go('goal', 560, () => {
-      const b = box(refs.meet);
-      line.ahead(null, 0);
-      line.ring(0);
-      line.paint(C.ink, C.lime);
-      line.flow(cardPts('meet', W - 32, b.x, b.y), 560);
-      later(560, () => {
-        setCardLine(null);
-        handOver();
-      });
-    });
-  }
-  // A screen's own copy of the line is back: the travelling one goes once that copy is drawn.
-  const handOver = () => drawn(() => line.show(false));
-  const pick = (k) => {
-    const x0 = now.current.a;
-    if (x0.kind === k) return;
-    const first = !x0.kind;
-    const b = first ? box(refs[k]) : null;
-    const x = { ...x0, kind: k };
-    run.current++;
-    setA(x);
-    if (first) setCardLine(k);
-    next.current = () => {
-      if (first) line.draw(cardPts(k, W - 32, b.x, b.y));
-      line.show(true);
-      line.paint(C.ink, goalDot(x));
-      drawn(() => {
-        line.flow(dockLine(x), first ? 520 : 420);
-        if (first) open.set(still ? 0 : withTiming(0, { duration: 420, easing: Easing.out(Easing.poly(4)) }));
-        if (small && scroll.current) scroll.current.scrollTo({ y: 48, animated: !still });
-      });
-    };
-  };
-  const pickMeet = (meet) => {
-    const x = { ...now.current.a, meet };
-    setA(x);
-    next.current = () => line.flow(dockLine(x), 420);
-  };
-  const goalNext = () => {
-    const x = now.current.a;
-    if (x.kind === 'meet' && meetWeeks(today, x.meet) < RULES.shortMeet) return openShort();
-    return toLifts();
-  };
-  const liftsIn = (x, n) => {
-    const s = liftShape(x.maxes);
-    line.ring(0);
-    line.ahead(null, 0);
-    line.ahead(liftAhead({ k: 'lift', a: s, b: s, box: box(refs.lifts) }, 1), 0);
-    line.ahead(null, 1, n * 0.915, n * 0.085); // with the screen's own fade
-    line.paint(C.ink, liftDot(x));
-    shapes.current.lift = s;
-  };
-  const toLifts = (kind = now.current.a.kind) => {
-    const had = goalPlan(now.current.a, today);
-    const x = { ...now.current.a, kind };
-    setA(x);
-    go('lifts', 520, () => {
-      liftsIn(x, 520);
-      if (had) line.flow(liftLine(x), 520);
-      else {
-        line.draw(liftLine(x));
-        line.show(false);
-        line.show(true, 520);
+    starting.current = () => {
+      const dir = STEPS.indexOf(to) >= STEPS.indexOf(was) ? 1 : -1;
+      const play = () => { if (to === 'made' && refs.made.current) refs.made.current.reveal(); };
+      move.set({ from: was, to, dir, still });
+      t.set(still ? 1 : 0);
+      if (still) {
+        setPrev(null);
+        play();
+        if (then) then();
+        return;
       }
-    });
+      // Motion waits until the new screen is on the glass, or its first frames are lost.
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        if (now.current.view !== to) return;
+        t.set(withTiming(1, { duration: STEP_MS, easing: OUT4 }));
+        play();
+        gone.current = setTimeout(() => { setPrev(null); if (then) then(); }, STEP_MS + 40);
+      }));
+    };
   };
-  const liftsBack = () => {
-    const x = own ? { ...a, kind: null } : a;
-    if (own) {
-      setA(x);
-      setCardLine(null);
-      open.set(1);
-    }
-    go('goal', 420, () => {
-      line.ahead([], 0);
-      if (x.kind) {
-        line.paint(C.ink, goalDot(x));
-        line.flow(dockLine(x), 420);
-      } else line.show(false, 170);
-    });
+  useLayoutEffect(() => {
+    const f = starting.current;
+    starting.current = null;
+    if (f) f();
+  });
+  const path = pathOf(a.kind);
+  const step = (d) => {
+    const k = path[path.indexOf(now.current.view) + d];
+    if (k) go(k);
+    else if (d > 0) finish();
   };
-  const toDays = () =>
-    go('days', 520, () => {
-      line.ahead([], 0);
-      line.paint(C.ink);
-      shapes.current.week = weekShape(a.days, a.len);
-      if (own) line.show(false, 200);
-      else line.flow(weekLine(a), 520);
-    });
-  const daysBack = () =>
-    go('lifts', 420, () => {
-      liftsIn(a, 420);
-      if (own) {
-        line.draw(liftLine(a));
-        line.show(true, 420);
-      } else line.flow(liftLine(a), 420);
-    });
-  const toMade = () => {
-    if (own) {
-      Keyboard.dismiss();
-      setBuild(true);
-      return;
-    }
-    setMadeHide(true);
-    go('made', 620, () => {
-      line.paint(C.ink);
-      line.show(true);
-      line.flow(chartLine(), 900);
-      if (ahead.current) ahead.current.reveal();
-      later(900, landMade);
-    });
-  };
-  // The travelling line hands over to the screen's own, which scrolls with the page.
-  const landMade = () => {
-    setMadeHide(false);
-    handOver();
-  };
-  const landPlan = () => {
-    setProgHide(false);
-    handOver();
-  };
-  // The travelling line takes the place of the screen's own, just before it leaves.
-  const takeOver = (P) => {
-    line.draw(P);
-    line.show(true);
-    line.paint(C.ink);
-  };
-  const madeBack = () => {
-    const P = chartLine();
-    setMadeHide(true);
-    go('days', 420, () => {
-      shapes.current.week = weekShape(a.days, a.len);
-      line.flow(weekLine(a), 420);
-      later(420, () => setMadeHide(false));
-    }, () => takeOver(P));
-  };
-  const toPlan = () => {
-    const P = chartLine();
-    setMadeHide(true);
-    setProgHide(true);
-    rows.set(still ? 1 : 0);
-    go('program', 420, () => {
-      line.flow(planLine(), 640);
-      ms(760, rows, 1);
-      later(640, () => {
-        landPlan();
-        setMadeHide(false);
-      });
-    }, () => takeOver(P));
-  };
-  const planBack = () => {
-    const P = planLine();
-    setProgHide(true);
-    setMadeHide(true);
-    rows.set(1);
-    go('made', 420, () => {
-      line.flow(chartLine(), 420);
-      later(420, () => {
-        landMade();
-        setProgHide(false);
-      });
-    }, () => takeOver(P));
-  };
-  const finish = async (x) => {
-    if (busy) return;
+
+  // ---------- saving
+  const saving = useRef(false);
+  const finish = async () => {
+    if (saving.current) return;
+    saving.current = true;
     setBusy(true);
+    const x = now.current.a;
     try {
-      await onDone(x);
+      await onDone(x.kind === 'own' ? { ...x, own: now.current.draft } : x);
     } catch {
       say('That didn’t save. Try again.');
     }
+    saving.current = false;
     setBusy(false);
   };
 
-  // ---------- the line follows what you type and tap
-  const shapes = useRef({ lift: null, week: null });
-  const climb = useRef(420);
-  const liftKey = liftShape(a.maxes).join();
-  useLayoutEffect(() => {
-    if (now.current.view !== 'lifts' || !shapes.current.lift) return;
-    const s = liftShape(a.maxes);
-    if (s.join() === shapes.current.lift.join()) return;
-    line.paint(C.ink, liftDot(a));
-    line.ahead(null, 1);
-    line.morph('lift', s, box(refs.lifts), climb.current, shapes.current.lift);
-    shapes.current.lift = s;
-  }, [liftKey]); // eslint-disable-line react-hooks/exhaustive-deps
-  useLayoutEffect(() => {
-    if (now.current.view !== 'days' || own || !shapes.current.week) return;
-    const s = weekShape(a.days, a.len);
-    if (s.join() === shapes.current.week.join()) return;
-    line.morph('week', s, box(refs.days), 420, shapes.current.week);
-    shapes.current.week = s;
-  }, [a.days, a.len]); // eslint-disable-line react-hooks/exhaustive-deps
+  // ---------- login, and someone back on a new phone
+  const inside = (r) => {
+    if (!needsSetup(store.get())) {
+      if (!r.back) {
+        onReady();
+        return;
+      }
+      setFound(r.back);
+      setNext(upNext(coach, store));
+      go('back');
+      return;
+    }
+    coach.set({ data: store.get() });
+    setA(fresh()); // the account may have brought your numbers along
+    go('goal');
+    // A new account says so once, in case they logged in the wrong way and their plan sits
+    // under another address.
+    if (r.email) tell({ text: `New account: ${r.email}`, action: 'Switch', top: true, onAction: async () => { setNote(null); await account.logout(); go('login'); } }, 5000);
+  };
+  const bringBack = useCallback(async (onStep) => {
+    const r = await account.restore((n) => { setNext(upNext(coach, store)); onStep(n); });
+    if (r.ok) setNext(upNext(coach, store));
+    return r;
+  }, [account, coach, store]);
 
-  // ---------- the two sheets
-  const lift = (n) => {
-    const h = box(refs.sheet).h;
-    ty.set(h);
-    dim.set(0);
-    slideTo(0, n);
-    ms(n, dim, 1);
+  // ---------- answers
+  // Changing the unit later converts what is already there.
+  const pickUnit = (to) => setA((x) => {
+    if (x.unit === to) return x;
+    const c = (v) => (num(v) ? String(toUnit(num(v), x.unit, to)) : v);
+    return { ...x, unit: to, maxes: Object.fromEntries(LIFTS.map((k) => [k, c(x.maxes[k])])), bw: c(x.bw) };
+  });
+  const dateNext = () => {
+    if (own) {
+      setDraft((d) => ({ ...d, meet: ownDate }));
+      go('own');
+    } else if (meetWeeks(today, a.meet) < RULES.shortMeet) setSheet('short');
+    else step(1);
   };
-  const slideTo = (to, n) => ty.set(still ? to : withTiming(to, { duration: n, easing: Easing.out(Easing.poly(4)) }));
-  const drop = (n, then) => {
-    slideTo(box(refs.sheet).h, n);
-    ms(n, dim, 0);
-    later(n, () => {
-      setSheet(null);
-      ty.set(now.current.h); // so the next one doesn't show before it slides up
-      if (then) then();
-    });
+  const ownNext = () => {
+    const gap = emptyDay(draft);
+    if (!gap) {
+      step(1);
+      return;
+    }
+    say(`Add a lift to day ${gap.d + 1} first`);
+    refs.own.current.shake(gap);
   };
-  const openShort = () => {
-    run.current++;
-    setSheet('short');
-    next.current = () => drawn(() => {
-      line.flow(shortLine(now.current.a), 420);
-      lift(420);
-    });
+  const openDay = (i, empty) => {
+    setDi(i);
+    now.current.di = i;
+    go('oday', empty ? () => refs.oday.current && refs.oday.current.pick() : null);
   };
-  const closeShort = (then) => {
-    run.current++;
-    line.flow(dockLine(now.current.a), 320);
-    drop(320, then);
+  // A day left with nothing on it goes away again.
+  const leaveDay = () => {
+    const { draft: d, bi: b, di: i } = now.current;
+    if (!d.blocks[b].days[i].ex.length && d.blocks[b].days.length > 1) setDraft(edit.removeDay(d, b, i));
+    go('own');
   };
-  const openImport = () => {
-    run.current++;
-    Keyboard.dismiss();
-    setSheet('import');
-    next.current = () => drawn(() => {
-      line.show(false, 420);
-      lift(420);
-    });
+  const removeDay = () => {
+    const { draft: old, bi: b, di: i } = now.current;
+    setDraft(edit.removeDay(old, b, i));
+    setDi(0);
+    go('own');
+    sayUndo(`Day ${i + 1} removed`, () => { setDraft(old); setBi(b); setDi(i); go('oday'); });
   };
-  const closeImport = (then) => {
-    run.current++;
-    line.show(true, 320);
-    drop(320, then);
+  const imported = (got, count) => {
+    setSheet(null);
+    setFrom(got);
+    set({ maxSrc: 'est' });
+    refs.lifts.current.fill(got, () => { if (count) say(`${count.toLocaleString('en-US')} ${count === 1 ? 'workout' : 'workouts'} added to History`); });
   };
-  const swapH = useRef(0);
-  const swap = (f) => {
-    swapH.current = box(refs.sheet).h;
-    f();
+  const startTrial = async (period) => {
+    if (busy) return;
+    setBusy(true);
+    const r = onBuy ? await onBuy(period).catch(() => ({})) : {};
+    setBusy(false);
+    if (r.ok) go('remind');
+    else if (!r.cancelled) say('The trial isn’t ready yet');
   };
-  const swapped = () => {
-    if (!swapH.current) return;
-    ty.set(box(refs.sheet).h - swapH.current);
-    swapH.current = 0;
-    slideTo(0, 320);
+  const remindMe = async () => {
+    if (!(await setTrialReminder(remindOn(today), longD(endsOn(today))))) say('Notifications are off for Kinbar');
+    finish();
   };
-  // A number you typed stays. The import fills the empty boxes, one lift after another.
-  const imported = (got, count) =>
-    closeImport(() => {
-      setFrom(got);
-      setA((x) => ({ ...x, maxSrc: 'est' }));
-      const todo = LIFTS.filter((k) => got.m[k] && !num(now.current.a.maxes[k]));
-      climb.current = 380;
-      const fill = (i) => {
-        if (i === todo.length) {
-          climb.current = 420;
-          setFaded(null);
-          if (count) say(`${count.toLocaleString('en-US')} ${count === 1 ? 'workout' : 'workouts'} added to History`);
-          return;
-        }
-        const k = todo[i];
-        setA((x) => ({ ...x, maxes: { ...x.maxes, [k]: String(toUnit(got.m[k].v, got.u, x.unit)) } }));
-        setFaded(k);
-        later(260, () => fill(i + 1));
-      };
-      fill(0);
-    });
 
   // ---------- Back, on screen and on Android
+  const stepBack = () => {
+    if (view === 'lifts' && refs.lifts.current.back()) return true;
+    if (view === 'oday') leaveDay();
+    else if (view === 'date' && own) go('own');
+    else if (view === 'trial') step(-1);
+    else if (view === 'goal') {
+      if (!onClose) return false;
+      onClose();
+    } else if (NO_BAR.includes(view)) return view !== 'login';
+    else step(-1);
+    return true;
+  };
   const back = () => {
-    if (build) setBuild(false);
-    else if (sheet === 'short') closeShort();
-    else if (sheet === 'import') closeImport();
-    else if (view === 'lifts') liftsBack();
-    else if (view === 'days') daysBack();
-    else if (view === 'made') madeBack();
-    else if (view === 'program') planBack();
-    else if (view === 'goal' && onClose) onClose();
-    else return false;
+    if (busy) return true;
+    if (sheet === 'import') refs.imp.current.back();
+    else if (sheet) refs.sheet.current.close();
+    else if (['login', 'own', 'oday', 'weight'].includes(view) && refs[view].current && refs[view].current.back()) return true;
+    else return stepBack();
     return true;
   };
   useImperativeHandle(ref, () => ({ back }));
@@ -593,57 +274,65 @@ export const Onboarding = React.forwardRef(function Onboarding({ coach, store, t
     return () => s.remove();
   }, []);
 
-  const sheetStyle = useAnimatedStyle(() => ({ transform: [{ translateY: ty.get() }] }));
-  const dimStyle = useAnimatedStyle(() => ({ opacity: 0.6 * ease(dim.get()) }));
-
-  const screens = {
-    login: () => <Login state={login.state} err={login.err} heroRef={refs.hero} marks={marks} onHero={onHero} onGoogle={google} onToast={say} />,
-    goal: () => <Goal a={a} today={today} W={W} open={open} hideLine={cardLine} slotRef={refs.goal} optsRefs={refs} scrollRef={scroll} onBack={onClose} onKind={pick} onMeet={pickMeet} onOwn={() => toLifts('own')} onNext={goalNext} onToast={say} still={still} />,
-    lifts: () => <Lifts ref={lifts} a={a} set={setA} today={today} W={W} from={from} faded={faded} slotRef={refs.lifts} onBack={liftsBack} onNext={toDays} onImport={store ? openImport : null} onToast={say} still={still} />,
-    days: () => <Days a={a} set={setA} own={own} slotRef={refs.days} onBack={daysBack} onNext={toMade} still={still} />,
-    made: () => <Ahead ref={ahead} M={model} a={a} W={W} small={small} chartRef={refs.chart} hideLine={madeHide} onScroll={() => { if (madeHide) { run.current++; landMade(); } }} onBack={madeBack} onNext={toPlan} still={still} />,
-    program: () => <Program M={model} a={a} today={today} W={W} graphRef={refs.graph} hideLine={progHide} rows={rows} onScroll={() => { if (progHide) { run.current++; setMadeHide(false); landPlan(); } }} onBack={planBack} onStart={() => finish(a)} busy={busy} />,
+  const model = useMemo(() => (['made', 'program', 'trial'].includes(view) || ['made', 'program'].includes(prev)) && !own ? aheadModel(a, today) : null, [a, today, view, prev, own]);
+  const pass = () => {
+    if (own) return [draft.name, `${plural(draftWeeks(draft), 'week')} of training`];
+    return model.g === 'off' ? ['Your off-season plan', '12 weeks to your max test'] : ['Your meet plan', `${plural(model.W, 'week')} to ${longD(model.D)}`];
   };
+  const screens = {
+    login: () => <Login ref={refs.login} onLogin={(o) => account.login({ ...o, step: true })} onCode={account.sendCode} onIn={inside} onToast={say} />,
+    goal: () => <Goal kind={a.kind} onKind={(kind) => set({ kind })} onOwn={() => { set({ kind: 'own' }); go('own'); }} onNext={() => step(1)} onToast={say} />,
+    own: () => (
+      <Own
+        ref={refs.own}
+        draft={draft}
+        bi={bi}
+        still={still}
+        onDraft={setDraft}
+        onBlock={setBi}
+        onDay={(i) => openDay(i, !draft.blocks[bi].days[i].ex.length)}
+        onAddDay={() => { setDraft(edit.addDay(draft, bi)); openDay(draft.blocks[bi].days.length, true); }}
+        onMeet={() => { setOwnDate(draft.meet || suggested(today)); go('date'); }}
+        onNext={ownNext}
+        say={sayUndo}
+      />
+    ),
+    oday: () => (draft.blocks[bi] && draft.blocks[bi].days[di] ? <OwnDay ref={refs.oday} coach={coach} draft={draft} bi={bi} di={di} still={still} onDraft={setDraft} onDone={leaveDay} onRemoveDay={removeDay} say={sayUndo} /> : null),
+    date: () => <DateStep meet={own ? ownDate : a.meet} today={today} own={own} onMeet={own ? setOwnDate : (meet) => set({ meet })} onNext={dateNext} still={still} />,
+    units: () => <Units unit={a.unit} onUnit={pickUnit} onNext={() => step(1)} />,
+    lifts: () => <Lifts ref={refs.lifts} maxes={a.maxes} unit={a.unit} maxSrc={a.maxSrc} from={from} today={today} still={still} onMax={(k, v) => setA((x) => ({ ...x, maxes: { ...x.maxes, [k]: v } }))} onSrc={(maxSrc) => set({ maxSrc })} onNext={() => step(1)} onImport={store ? () => setSheet('import') : null} onToast={say} />,
+    style: () => <Style comp={a.comp} onComp={(k, v) => setA((x) => ({ ...x, comp: { ...x.comp, [k]: v } }))} onNext={() => step(1)} />,
+    days: () => <Days days={a.days} len={a.len} onDays={(days) => set({ days })} onLen={(len) => set({ len })} onNext={() => step(1)} />,
+    weight: () => <Weight ref={refs.weight} bw={a.bw} sex={a.sex} unit={a.unit} still={still} onBw={(bw) => set({ bw })} onSex={(sex) => set({ sex })} onNext={() => step(1)} />,
+    made: () => <Made ref={refs.made} M={model} still={still} onNext={() => step(1)} onMore={() => setSheet('lifts')} />,
+    program: () => <Plan M={model} a={a} today={today} still={still} busy={busy} onStart={() => step(1)} />,
+    trial: () => { const [name, line] = pass(); return <Trial name={name} line={line} today={today} still={still} busy={busy} onStart={startTrial} onClose={() => go(own ? 'own' : 'program')} />; },
+    remind: () => <Remind today={today} still={still} onOn={remindMe} onLater={finish} />,
+    back: () => <Back total={found.total} dates={found.dates} today={today} next={next} still={still} onRestore={bringBack} onNext={onReady} onSkip={() => { account.endRestore(); onReady(); }} />,
+  };
+  const at = path.filter((k) => !SELL.includes(k));
+  const place = at.indexOf(view === 'oday' || (own && view === 'date') ? 'own' : view) + 1;
   const shown = prev && prev !== view ? [prev, view] : [view];
   return (
-    <RoomContext.Provider value={room}>
-      <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: C.bg }}>
-        <View
-          ref={root}
-          collapsable={false}
-          testID="onboarding"
-          style={{ flex: 1, overflow: 'hidden' }}
-          onLayout={(e) => {
-            const { width: w, height: h } = e.nativeEvent.layout;
-            if (w === size.w && h === size.h) return;
-            setSize({ w, h });
-            next.current = next.current || settle;
-          }}
-        >
-          {shown.map((v) => (
-            <Stage key={v} id={v} stage={stage} fade={fade} pointerEvents={v === view ? 'auto' : 'none'} accessibilityElementsHidden={v !== view || !!sheet} importantForAccessibility={v === view && !sheet ? 'auto' : 'no-hide-descendants'} style={{ paddingTop: insets.top + 16, paddingHorizontal: 24, paddingBottom: typing ? 12 : insets.bottom + 24 }}>
-              {screens[v]()}
-            </Stage>
-          ))}
-          {sheet ? (
-            <View style={StyleSheet.absoluteFill}>
-              <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: '#000' }, dimStyle]}>
-                <Pressable style={{ flex: 1 }} onPress={() => (sheet === 'short' ? closeShort() : closeImport())} accessibilityRole="button" accessibilityLabel="Close" testID="short-dim" />
-              </Animated.View>
-              <Animated.View ref={refs.sheet} collapsable={false} style={[{ position: 'absolute', left: 0, right: 0, bottom: 0, maxHeight: size.h - insets.top - 16, backgroundColor: C.bg, borderTopLeftRadius: 24, borderTopRightRadius: 24, borderWidth: 1, borderBottomWidth: 0, borderColor: C.chip, overflow: 'hidden' }, sheetStyle]}>
-                {sheet === 'short' ? (
-                  <ShortSheet a={a} today={today} slotRef={refs.short} bottom={insets.bottom} onOk={() => closeShort(() => toLifts())} onClose={() => closeShort()} />
-                ) : (
-                  <ImportSheet coach={coach} store={store} guess={a.unit} today={today} bottom={insets.bottom} swap={swap} onSwapped={swapped} onClose={() => closeImport()} onDone={imported} />
-                )}
-              </Animated.View>
-            </View>
-          ) : null}
-          <LineCanvas line={line} hidden={typing} />
-          <View pointerEvents="none" style={{ position: 'absolute', left: 24, right: 24, bottom: typing ? 12 : insets.bottom + 24 }}><Toast text={toast} /></View>
-          {build ? <BuildOwn coach={coach} draft={draft} today={today} onClose={() => setBuild(false)} onSave={(d) => { setBuild(false); return finish({ ...a, own: d }); }} /> : null}
+    <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: C.bg }}>
+      <View testID="onboarding" style={{ flex: 1, overflow: 'hidden', backgroundColor: C.bg }}>
+        <View style={{ flex: 1 }} accessibilityElementsHidden={!!sheet} importantForAccessibility={sheet ? 'no-hide-descendants' : 'auto'}>
+          {shown.map((v) => <Slide key={v} id={v} move={move} t={t} active={v === view}>{screens[v]()}</Slide>)}
+          <Bar at={place} of={at.length} hidden={NO_BAR.includes(view)} onBack={view !== 'goal' || onClose ? stepBack : null} />
         </View>
-      </KeyboardAvoidingView>
-    </RoomContext.Provider>
+        {sheet === 'short' ? (
+          <Sheet ref={refs.sheet} inMs={420} outMs={240} onClosed={() => setSheet(null)} label="Short prep">
+            <ShortSheet meet={a.meet} today={today} onOk={() => refs.sheet.current.close(() => step(1))} onClose={() => refs.sheet.current.close()} />
+          </Sheet>
+        ) : null}
+        {sheet === 'lifts' ? (
+          <Sheet ref={refs.sheet} inMs={420} outMs={280} onClosed={() => setSheet(null)} label="Lift by lift">
+            <LiftSheet M={model} a={a} onClose={() => refs.sheet.current.close()} />
+          </Sheet>
+        ) : null}
+        {sheet === 'import' ? <ImportSheet ref={refs.imp} coach={coach} store={store} guess={a.unit} today={today} onClosed={() => setSheet(null)} onDone={imported} /> : null}
+        <Note note={note} />
+      </View>
+    </KeyboardAvoidingView>
   );
 });

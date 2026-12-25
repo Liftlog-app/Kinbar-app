@@ -9,6 +9,8 @@ export function fakeCloud() {
   let n = 0;
   const tokens = {}; // access -> uid
   const log = [];
+  const codes = []; // addresses a code was sent to
+  let cut = 0; // lose the connection on this read of workouts, counting from now
   const stamp = () => new Date((clock += 1000)).toISOString();
   const need = (tk) => {
     if (!online) throw new ApiError('offline', 'No connection');
@@ -25,6 +27,10 @@ export function fakeCloud() {
   return {
     users,
     log,
+    codes,
+    cutAfter: (n) => {
+      cut = n;
+    },
     offline: (v) => {
       online = !v;
     },
@@ -34,6 +40,16 @@ export function fakeCloud() {
         if (!online) throw new ApiError('offline', 'No connection');
         users[idToken] = users[idToken] || { profile: null, workouts: {} };
         return login(idToken);
+      },
+      async sendCode(email) {
+        if (!online) throw new ApiError('offline', 'No connection');
+        codes.push(email);
+      },
+      async signInCode(email, code) {
+        if (!online) throw new ApiError('offline', 'No connection');
+        if (code !== '123456') throw new ApiError('code', 'Token has expired or is invalid', 403);
+        users[email] = users[email] || { profile: null, workouts: {} };
+        return login(email);
       },
       async refresh(r) {
         if (!online) throw new ApiError('offline', 'No connection');
@@ -46,10 +62,14 @@ export function fakeCloud() {
         const u = need(tk);
         if (table === 'kinbar_profiles') return u.profile ? [u.profile] : [];
         const p = Object.fromEntries(q.split('&').map((x) => x.split(/=(.*)/s).slice(0, 2)));
+        if (cut && p.select.includes('doc') && !--cut) {
+          online = false;
+          need(tk);
+        }
         const since = p.changed_at ? Date.parse(decodeURIComponent(p.changed_at.slice(4))) : 0;
         return Object.values(u.workouts)
           .filter((r) => Date.parse(r.changed_at) >= since)
-          .sort((a, b) => (a.changed_at < b.changed_at ? -1 : 1))
+          .sort((a, b) => (/^id\.desc/.test(p.order) ? (a.id < b.id ? 1 : -1) : /^id/.test(p.order) ? (a.id < b.id ? -1 : 1) : a.changed_at < b.changed_at ? -1 : 1))
           .slice(+p.offset, +p.offset + +p.limit)
           .map((r) => JSON.parse(JSON.stringify(r)));
       },

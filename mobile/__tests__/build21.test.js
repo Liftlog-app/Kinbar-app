@@ -1,5 +1,6 @@
 import { act, render, screen, fireEvent } from '@testing-library/react-native';
 import App from '../App';
+import { setLifts } from '../test-utils/onboard';
 import { createStore } from '../src/data';
 import { createCoach } from '../src/coach';
 import { resetRestTimer } from '../src/workout/appRest';
@@ -215,22 +216,15 @@ describe('weeks, pausing and the end', () => {
 });
 
 describe('in the app', () => {
-  test('setup: Use your own → lifts → bodyweight → builder → Workout', async () => {
+  test('setup: Use your own → builder → units → lifts → bodyweight → Workout', async () => {
     const store = await openApp(START, null);
     await press('setup-own');
-    for (const l of ['Squat', 'Bench', 'Deadlift']) if (has(`setup-max-${l}`)) await fireEvent.changeText(screen.getByTestId(`setup-max-${l}`), MAXES[l]);
+    await press('setup-next'); // the starter program, as it is
+    await press('setup-next');
+    await setLifts(MAXES);
     await press('setup-next');
     expect(has('setup-days-4')).toBe(false);
     await press('setup-next');
-    expect(has('own-build')).toBe(true);
-    await press('own-day-0-0');
-    await press('own-add-lift');
-    await fireEvent.changeText(screen.getByTestId('pick-search'), 'Squat');
-    await press('pick-ex-Back squat');
-    await press('pick-add');
-    expect(text('own-lift-0-target')).toBe('70%');
-    await press('own-day-done');
-    await press('own-save');
     const pr = store.get().profile;
     expect(pr.program).toMatchObject({ own: true, name: 'My program' });
     expect(pr.plan.kind).toBe('own');

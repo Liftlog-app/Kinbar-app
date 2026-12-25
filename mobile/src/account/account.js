@@ -19,6 +19,8 @@ const PAGE = 500;
 const BATCH = 100;
 const OVERLAP = 2 * 60 * 1000; // re-read the last two minutes, in case two phones wrote at once
 const WAIT = 4000;
+const RESTORE = 100; // workouts at a time while coming back on a new phone
+const IDS = 1000;
 const RETRY = [15000, 60000, 300000];
 
 const sigs = new WeakMap(); // the store replaces documents, never edits them, so this is safe
@@ -58,6 +60,7 @@ export function createAccount({ store, storage, api, google, now = () => Date.no
   let refreshing = null;
   let gen = 0; // goes up at log in / log out, so an old backup can't write into a new account
   let writes = Promise.resolve();
+  let rest = null; // a restore under way: { at, got, newest }. Backups wait for it.
   const listeners = new Set();
   let snap = null;
 
@@ -188,7 +191,7 @@ export function createAccount({ store, storage, api, google, now = () => Date.no
   // One backup at a time. Resolves { ok, waiting }.
   function sync() {
     if (run) return run;
-    if (!meta.session) return Promise.resolve({ ok: false, waiting: 0 });
+    if (!meta.session || rest) return Promise.resolve({ ok: false, waiting: 0 });
     clearTimeout(timer);
     timer = null;
     const g = gen;
@@ -231,7 +234,7 @@ export function createAccount({ store, storage, api, google, now = () => Date.no
   }
 
   function later(ms) {
-    if (!auto || !meta.session) return;
+    if (!auto || !meta.session || rest) return;
     clearTimeout(timer);
     timer = setTimeout(() => {
       timer = null;
@@ -259,16 +262,94 @@ export function createAccount({ store, storage, api, google, now = () => Date.no
     meta = { ...meta, owner: uid, marks: { w: {} }, cursor: null, last: 0 };
   }
 
+  // Someone back on a new phone: their plan first, so they can train, and which workouts there are.
+  // { profile, pAt, dates, newest } or null when a plain login does.
+  async function peek(session) {
+    if (meta.owner === session.user.id && meta.cursor) return null; // this phone has it all already
+    const [p] = (await api.select(session.access, 'kinbar_profiles', 'select=doc,updated')) || [];
+    if (!p || !p.doc || !p.doc.plan) return null;
+    const dates = [];
+    let missing = 0;
+    const here = meta.owner === session.user.id ? store.get().sessions : {};
+    let newest = null;
+    for (let at = 0; ; at += IDS) {
+      const rows = (await api.select(session.access, 'kinbar_workouts', `select=id,deleted,changed_at&order=id.asc&limit=${IDS}&offset=${at}`)) || [];
+      for (const r of rows) {
+        if (!r.deleted) {
+          dates.push(String(r.id).slice(0, 10));
+          if (!here[r.id]) missing++;
+        }
+        if (!newest || Date.parse(r.changed_at) > Date.parse(newest)) newest = r.changed_at;
+      }
+      if (rows.length < IDS) break;
+    }
+    return missing ? { profile: p.doc, pAt: +p.updated || 0, dates, newest } : null;
+  }
+
+  // The rest of a login that found a plan: the newest workouts first, a page at a time. Resolves
+  // { ok } or { error }; calling it again goes on where it stopped. onStep(workouts here so far).
+  async function restore(onStep = () => {}) {
+    const g = gen;
+    const r = rest;
+    if (!r) return { ok: true };
+    try {
+      for (let more = true; more; ) {
+        const rows = (await api.select(await token(), 'kinbar_workouts', `select=id,doc,updated,deleted,changed_at&order=id.desc&limit=${RESTORE}&offset=${r.at}`)) || [];
+        if (g !== gen || rest !== r) return { ok: false };
+        const data = { profile: null, pAt: 0, sessions: {}, del: {} };
+        for (const x of rows) {
+          if (x.deleted) data.del[x.id] = +x.updated || 0;
+          else if (x.doc) data.sessions[x.id] = x.doc;
+        }
+        await take({ data, newest: null });
+        if (g !== gen || rest !== r) return { ok: false };
+        r.at += rows.length;
+        r.got += Object.keys(data.sessions).length;
+        onStep(r.got);
+        more = rows.length === RESTORE;
+      }
+    } catch (e) {
+      return { error: (e && e.kind) || 'other' };
+    }
+    meta = { ...meta, cursor: r.newest || meta.cursor };
+    await save();
+    endRestore();
+    return { ok: true };
+  }
+  // Done, or "Train now, get the rest later": the normal backup takes it from here. Without a
+  // cursor it asks for everything, so nothing is missed.
+  function endRestore() {
+    if (!rest) return;
+    rest = null;
+    later(0);
+  }
+
   // { ok } | { cancelled } | { error }. Data already on the phone joins the account. The account's
   // copy must arrive first: without it a returning lifter would be sent through setup again.
-  async function login() {
-    const g = await google.signIn();
+  //   code  { email, code }: log in with an emailed code instead of Google
+  //   step  a plan in the account comes first ({ ok, back: { total, dates } }); restore() gets the rest
+  async function login({ code, step } = {}) {
+    const g = code ? {} : await google.signIn();
     if (g.cancelled) return { cancelled: true };
     if (g.error) return { error: g.error, code: g.code };
     try {
-      const session = await api.signIn(g.idToken);
+      const session = code ? await api.signInCode(code.email, code.code) : await api.signIn(g.idToken);
+      const found = step ? await peek(session) : null;
+      if (found) {
+        gen++;
+        await own(session.user.id);
+        meta = { ...meta, session };
+        rest = { at: 0, got: 0, newest: found.newest };
+        await take({ data: { profile: found.profile, pAt: found.pAt, sessions: {}, del: {} }, newest: null });
+        await save();
+        error = null;
+        tries = 0;
+        emit();
+        return { ok: true, email: session.user.email, back: { total: found.dates.length, dates: found.dates } };
+      }
       const got = await pull(session.access, null);
       gen++;
+      rest = null;
       await own(session.user.id);
       meta = { ...meta, session };
       await take(got);
@@ -277,7 +358,7 @@ export function createAccount({ store, storage, api, google, now = () => Date.no
       tries = 0;
       emit();
       later(0);
-      return { ok: true };
+      return step ? { ok: true, email: session.user.email } : { ok: true };
     } catch (e) {
       return { error: (e && e.kind) || 'other', code: (e && (e.status || e.message)) || '' };
     }
@@ -287,6 +368,7 @@ export function createAccount({ store, storage, api, google, now = () => Date.no
   async function logout() {
     const s = meta.session;
     gen++;
+    rest = null;
     clearTimeout(timer);
     meta = { ...meta, session: null };
     error = null;
@@ -305,6 +387,7 @@ export function createAccount({ store, storage, api, google, now = () => Date.no
     }
     const uid = meta.owner;
     gen++;
+    rest = null;
     clearTimeout(timer);
     await store.replaceAll(emptyData(), { quiet: true });
     if (uid) await storage.removeItem(asideKey(uid)).catch(() => {});
@@ -319,6 +402,10 @@ export function createAccount({ store, storage, api, google, now = () => Date.no
   return {
     load,
     login,
+    restore,
+    endRestore,
+    // { ok } or { error }: send a login code to this address.
+    sendCode: (email) => api.sendCode(email).then(() => ({ ok: true }), (e) => ({ error: (e && e.kind) || 'other' })),
     logout,
     remove,
     sync,

@@ -58,6 +58,16 @@ export function createApi({ url = SUPABASE_URL, key = SUPABASE_KEY, fetch: go = 
 
   return {
     signIn: async (idToken) => session(await call('POST', '/auth/v1/token?grant_type=id_token', { body: { provider: 'google', id_token: idToken } })),
+    // A 6-digit code by email, then the code for a login. A new address makes a new account.
+    sendCode: (email) => call('POST', '/auth/v1/otp', { body: { email, create_user: true } }),
+    signInCode: async (email, code) => {
+      try {
+        return session(await call('POST', '/auth/v1/verify', { body: { type: 'email', email, token: code } }));
+      } catch (e) {
+        if (e.kind !== 'offline') throw new ApiError('code', e.message, e.status); // wrong, used or too old
+        throw e;
+      }
+    },
     refresh: async (refresh) => {
       try {
         return session(await call('POST', '/auth/v1/token?grant_type=refresh_token', { body: { refresh_token: refresh } }));
