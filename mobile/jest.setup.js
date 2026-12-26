@@ -96,6 +96,16 @@ jest.mock('react-native-reanimated', () => {
   };
 });
 jest.mock('react-native-worklets', () => ({ __esModule: true, scheduleOnRN: (f, ...a) => f(...a) }));
+// Gestures are native. A test reaches a ruler's or wheel's callbacks through its `gesture` prop.
+jest.mock('react-native-gesture-handler', () => {
+  const React = require('react');
+  const { View } = require('react-native');
+  return {
+    GestureHandlerRootView: (p) => React.createElement(View, p),
+    usePanGesture: (config) => config,
+    GestureDetector: ({ gesture, children }) => React.cloneElement(children, { gesture }),
+  };
+});
 jest.mock('@shopify/react-native-skia', () => {
   const React = require('react');
   const { View } = require('react-native');
@@ -109,6 +119,7 @@ jest.mock('@shopify/react-native-skia', () => {
     LinearGradient: () => null,
     vec: (x, y) => ({ x, y }),
     useFont: () => null,
+    useTypeface: () => null,
     createPicture: () => null,
     DashPathEffect: () => null,
     Group: ({ children }) => React.createElement(React.Fragment, null, children),

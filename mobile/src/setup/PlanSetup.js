@@ -1,5 +1,6 @@
 import React, { useRef } from 'react';
 import { Modal, Pressable } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useTheme } from '../theme';
 import { Text } from '../components';
@@ -13,9 +14,12 @@ export function PlanSetup({ coach, store, visible, today, onDone, onClose }) {
   const flow = useRef(null);
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={() => flow.current && flow.current.back()} statusBarTranslucent navigationBarTranslucent testID="plan-setup">
-      <SafeAreaProvider>
-        <Onboarding ref={flow} coach={coach} store={store} today={today} onDone={onDone} onClose={onClose} />
-      </SafeAreaProvider>
+      {/* Android draws a modal in a window of its own, which needs its own gesture root. */}
+      <GestureHandlerRootView style={{ flex: 1 }}>
+        <SafeAreaProvider>
+          <Onboarding ref={flow} coach={coach} store={store} today={today} onDone={onDone} onClose={onClose} />
+        </SafeAreaProvider>
+      </GestureHandlerRootView>
     </Modal>
   );
 }

@@ -1,19 +1,23 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, View, useWindowDimensions } from 'react-native';
-import Animated, { cancelAnimation, useAnimatedStyle, useDerivedValue, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
-import { Canvas, Picture, Skia, createPicture, useFont } from '@shopify/react-native-skia';
+import Animated, { cancelAnimation, useAnimatedReaction, useAnimatedStyle, useDerivedValue, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
+import { Canvas, Picture, Skia, createPicture } from '@shopify/react-native-skia';
+import { GestureDetector } from 'react-native-gesture-handler';
+import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { tap } from '../device/haptics';
 import { LB } from '../plan/scores';
 import { CLASSES } from '../setup/model';
 import { num } from './model';
+import { useDrag } from './drag';
 import { OUT4, Step } from './frame';
-import { Btn, C, H, Seg, T } from './parts';
+import { Btn, C, H, Seg, T, useStable } from './parts';
+import { useSkFont } from './skFont';
 
 export const LIMITS = { kg: [35, 200], lb: [77, 440] };
 const start = (unit) => (unit === 'kg' ? 80 : 175); // where the ruler rests before you answer
-const px = (unit) => (unit === 'kg' ? 10 : 10 * LB); // 10 px a kilo
+const px = (unit) => { 'worklet'; return unit === 'kg' ? 10 : 10 * LB; }; // 10 px a kilo
 export const capOf = (kg, unit) => (unit === 'kg' ? kg : Math.round((kg / LB) * 2) / 2); // a class limit in your unit
 export const classAt = (v, unit, sex) => {
   const i = CLASSES[sex].findIndex((c) => v <= capOf(c, unit));
@@ -28,11 +32,11 @@ export function classLine(bw, unit, sex) {
   const k = list[Math.min(i, list.length - 1)];
   return unit === 'kg' ? `${k}${plus} kg class` : `${capOf(k, unit)}${plus} lb class (${k}${plus} kg)`;
 }
-const clamp = (v, unit) => Math.round(Math.max(LIMITS[unit][0], Math.min(LIMITS[unit][1], v)) * 2) / 2;
+const clamp = (v, unit) => { 'worklet'; return Math.round(Math.max(LIMITS[unit][0], Math.min(LIMITS[unit][1], v)) * 2) / 2; };
 
 const RH = 112;
 const Ruler = React.memo(function Ruler({ pos, on, unit, sex, w }) {
-  const font = useFont(require('@expo-google-fonts/plus-jakarta-sans/600SemiBold/PlusJakartaSans_600SemiBold.ttf'), 12);
+  const font = useSkFont(600, 12);
   const paint = useMemo(() => {
     const p = Skia.Paint();
     p.setAntiAlias(true);
@@ -126,7 +130,10 @@ function Pad({ up, step, onKey, onHeight, small }) {
   const h = useSharedValue(400);
   const t = useSharedValue(0);
   useEffect(() => { t.set(withTiming(up ? 1 : 0, { duration: 300, easing: OUT4 })); }, [up, t]);
-  const move = useAnimatedStyle(() => ({ transform: [{ translateY: h.get() * (1 - t.get()) }], opacity: t.get() > 0 ? 1 : 0 }));
+  const move = useAnimatedStyle(() => {
+    const at = { transform: [{ translateY: h.get() * (1 - t.get()) }], opacity: t.get() > 0 ? 1 : 0 };
+    return t.get() >= 1 ? { ...at, zIndex: 3 } : at; // tells the layout tree where the keys are; see Sheet
+  });
   const num1 = (k) => <Key key={k} label={k} onPress={() => onKey(k)} testID={`pad-${k}`} style={{ flex: 1, height: kh }}><T s={20} w={600} maxFontSizeMultiplier={1.2}>{k}</T></Key>;
   const rows = [['1', '2', '3', '-'], ['4', '5', '6', '+']];
   return (
@@ -163,7 +170,8 @@ function Pad({ up, step, onKey, onHeight, small }) {
 }
 
 // ref.back() puts the pad away first.
-export const Weight = React.forwardRef(function Weight({ bw, sex, unit, still, onBw, onSex, onNext }, ref) {
+export const Weight = React.forwardRef(function Weight({ bw: given, sex, unit, still, onBw, onSex, onNext }, ref) {
+  const [bw, setBw] = useState(given); // moves with the ruler; the rest of setup hears once it rests
   const win = useWindowDimensions();
   const small = win.height <= 720;
   const W = win.width;
@@ -186,10 +194,10 @@ export const Weight = React.forwardRef(function Weight({ bw, sex, unit, still, o
   const last = useRef(bw);
   const put = (n) => {
     const s = String(clamp(n, unit));
-    if (s !== last.current) onBw(s);
+    if (s !== last.current) setBw(s);
     last.current = s;
-    return +s;
   };
+  const save = () => { if (last.current !== given) onBw(last.current); };
   const key = (k) => {
     if (k === 'ok') {
       tap();
@@ -200,47 +208,56 @@ export const Weight = React.forwardRef(function Weight({ bw, sex, unit, still, o
     const s = typeKey(bw, k, { step: 0.5, fresh: fresh.current });
     fresh.current = false;
     last.current = s;
+    setBw(s);
     onBw(s);
     if (num(s)) glide(Math.max(LIMITS[unit][0], Math.min(LIMITS[unit][1], num(s))), 320);
   };
-  const drag = useRef(null);
-  const responder = {
-    onStartShouldSetResponder: () => true,
-    onMoveShouldSetResponder: () => true,
-    onResponderTerminationRequest: () => false,
-    onResponderGrant: (e) => {
+  // Dragging: every half step it passes is said, once a frame at most.
+  const from = useSharedValue(0);
+  const live = useSharedValue(false);
+  const frame = useRef(null);
+  const heard = useRef(0);
+  useEffect(() => () => cancelAnimationFrame(frame.current), []);
+  const say = useStable((n) => {
+    heard.current = n;
+    cancelAnimationFrame(frame.current);
+    frame.current = requestAnimationFrame(() => put(heard.current));
+  });
+  useAnimatedReaction(() => (live.get() ? clamp(pos.get(), unit) : null), (n, was) => { if (n !== null && n !== was) scheduleOnRN(say, n); }, [unit]);
+  const held = useStable(() => setTyping(false));
+  const rest_ = useStable((n) => { cancelAnimationFrame(frame.current); put(n); save(); });
+  const drag = useDrag({
+    grab: () => {
+      'worklet';
       cancelAnimation(pos);
-      setTyping(false);
-      const { pageX, timestamp } = e.nativeEvent;
-      drag.current = { x: pageX, l: pageX, t: timestamp, v: pos.get(), vx: 0 };
+      from.set(pos.get());
+      scheduleOnRN(held);
     },
-    onResponderMove: (e) => {
-      const q = drag.current;
-      if (!q) return;
-      const { pageX, timestamp } = e.nativeEvent;
-      const to = Math.max(LIMITS[unit][0], Math.min(LIMITS[unit][1], q.v - (pageX - q.x) / px(unit)));
-      q.vx += ((pageX - q.l) / Math.max(1, timestamp - q.t) - q.vx) * 0.5;
-      q.l = pageX;
-      q.t = timestamp;
-      pos.set(to);
-      put(to);
+    move: (by) => {
+      'worklet';
+      live.set(true);
+      pos.set(Math.max(LIMITS[unit][0], Math.min(LIMITS[unit][1], from.get() - by / px(unit))));
     },
-    onResponderRelease: (e) => {
-      const q = drag.current;
-      drag.current = null;
-      if (!q) return;
-      const { pageX, timestamp } = e.nativeEvent;
-      const isTap = Math.abs(pageX - q.x) < 4;
-      const fling = timestamp - q.t < 80 ? q.vx * 140 : 0;
+    let_: ({ tap: tapped, v: speed, at }) => {
+      'worklet';
+      live.set(false);
       const p = pos.get();
-      glide(put(isTap ? p + (pageX - W / 2) / px(unit) : p - fling / px(unit)), isTap || fling ? 420 : 120);
+      const fling = speed * 140;
+      const to = clamp(tapped ? p + (at - W / 2) / px(unit) : p - fling / px(unit), unit);
+      pos.set(still ? to : withTiming(to, { duration: tapped || fling ? 420 : 120, easing: OUT4 }));
+      scheduleOnRN(rest_, to);
     },
-    onResponderTerminate: () => { drag.current = null; },
+  });
+  const bump = (d) => {
+    const to = clamp((v || pos.get()) + d, unit);
+    put(to);
+    save();
+    glide(to, 120);
   };
-  const bump = (d) => glide(put((v || pos.get()) + d), 120);
+  const next = useStable(onNext);
   return (
     <View style={{ flex: 1 }}>
-      <Step testID="step-weight" contentStyle={typing ? { paddingBottom: padH } : null} dock={typing ? null : <Btn label="Next" onPress={onNext} testID="setup-next" />}>
+      <Step testID="step-weight" contentStyle={typing ? { paddingBottom: padH } : null} dock={typing ? null : <Btn label="Next" onPress={next} testID="setup-next" />}>
         <H testID="setup-question">What do you weigh?</H>
         {typing ? null : <T s={16} lh={22} c={C.soft} style={{ marginTop: 8 }}>Optional</T>}
         <Pressable
@@ -255,19 +272,21 @@ export const Weight = React.forwardRef(function Weight({ bw, sex, unit, still, o
           <T s={20} w={600} c={C.soft} maxFontSizeMultiplier={1.2}>{unit}</T>
         </Pressable>
         <T s={16} lh={24} c={C.soft} center style={{ marginTop: 4, minHeight: 24 }} accessibilityLiveRegion="polite" testID="setup-class">{classLine(bw, unit, sex)}</T>
-        <View
-          {...responder}
-          accessible
-          accessibilityRole="adjustable"
-          accessibilityLabel="Bodyweight"
-          accessibilityValue={{ text: v ? `${bw} ${unit}` : 'Not set' }}
-          accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
-          onAccessibilityAction={(e) => bump(e.nativeEvent.actionName === 'increment' ? 0.5 : -0.5)}
-          testID="setup-bw-ruler"
-          style={{ height: RH, marginHorizontal: -24, marginTop: small && typing ? 8 : 24, overflow: 'hidden' }}
-        >
-          <Ruler pos={pos} on={v ? classAt(v, unit, sex) : -1} unit={unit} sex={sex} w={W} />
-        </View>
+        <GestureDetector gesture={drag}>
+          <View
+            collapsable={false}
+            accessible
+            accessibilityRole="adjustable"
+            accessibilityLabel="Bodyweight"
+            accessibilityValue={{ text: v ? `${bw} ${unit}` : 'Not set' }}
+            accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+            onAccessibilityAction={(e) => bump(e.nativeEvent.actionName === 'increment' ? 0.5 : -0.5)}
+            testID="setup-bw-ruler"
+            style={{ height: RH, marginHorizontal: -24, marginTop: small && typing ? 8 : 24, overflow: 'hidden' }}
+          >
+            <Ruler pos={pos} on={v ? classAt(v, unit, sex) : -1} unit={unit} sex={sex} w={W} />
+          </View>
+        </GestureDetector>
         {typing ? null : <Seg items={[['M', 'Male'], ['F', 'Female']]} value={sex} onPick={onSex} label="Sex" prefix="setup-sex-" h={52} style={{ marginTop: small ? 16 : 32 }} />}
       </Step>
       <Pad up={typing} step={0.5} onKey={key} onHeight={setPadH} small={small} />

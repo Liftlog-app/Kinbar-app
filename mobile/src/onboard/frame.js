@@ -62,12 +62,13 @@ export function Step({ children, dock, top = MAIN_TOP, scrollRef, contentStyle, 
 
 // Swaps screens: the old one is gone by 40% of the move, the new one comes from 25%, both
 // sliding 28 px. `move` is a shared { from, to, dir }, `t` runs 0 to 1 with the easing in it.
-export function Slide({ id, move, t, children, active, ...rest }) {
+// `out` is the old one's clock: it starts with the tap, `t` once the new screen is on the glass.
+export function Slide({ id, move, t, out, children, active, ...rest }) {
   const style = useAnimatedStyle(() => {
     const { from, to, dir, still } = move.get();
     const x = t.get();
     if (id === to) return { opacity: Math.max(0, (x - 0.25) / 0.75), transform: [{ translateX: still ? 0 : dir * SLIDE * (1 - x) }] };
-    if (id === from) return { opacity: Math.max(0, 1 - x * 2.5), transform: [{ translateX: still || from === 'login' ? 0 : -dir * SLIDE * x }] };
+    if (id === from) return { opacity: Math.max(0, 1 - out.get() * 2.5), transform: [{ translateX: still || from === 'login' ? 0 : -dir * SLIDE * out.get() }] };
     return { opacity: 0, transform: [{ translateX: 0 }] };
   });
   return (
@@ -128,7 +129,12 @@ export const Sheet = React.forwardRef(function Sheet({ children, onClosed, inMs 
       slip.set(withTiming(0, { duration: 320, easing: OUT4 }));
     },
   }), [close, still, slip]);
-  const box = useAnimatedStyle(() => ({ transform: [{ translateY: (h.get() ? h.get() * (1 - t.get()) : 2000) + slip.get() }] }));
+  const box = useAnimatedStyle(() => {
+    const up = { transform: [{ translateY: (h.get() ? h.get() * (1 - t.get()) : 2000) + slip.get() }] };
+    // Moves skip React Native's layout tree, so it still thinks the sheet is off screen and would
+    // drop taps. Any style it does own brings it up to date: set one as the sheet lands.
+    return t.get() >= 1 && !slip.get() ? { ...up, zIndex: 1 } : up;
+  });
   const dim = useAnimatedStyle(() => ({ opacity: 0.6 * t.get() }));
   return (
     <View style={[StyleSheet.absoluteFill, { zIndex: 5 }]} onLayout={(e) => setRoom(e.nativeEvent.layout.height)}>

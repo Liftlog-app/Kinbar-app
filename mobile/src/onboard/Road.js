@@ -14,10 +14,9 @@ const pt = (Y, x, w, h, s) => {
   'worklet';
   return [24 + x * (w - 48), h - s.low - at(Y, x) * (h - s.high)];
 };
-function run(Y, from, to, w, h, s, close) {
-  'worklet';
+// The line from one point to another, once per size.
+function shape(Y, from, to, w, h, s, close) {
   const b = Skia.PathBuilder.Make();
-  if (to <= from + 0.0005) return b.build();
   const n = Math.max(2, Math.ceil((to - from) * 160));
   if (close) b.moveTo(24, h);
   for (let i = 0; i <= n; i++) {
@@ -41,16 +40,20 @@ export function Road({ Y, p, cut = 1, color = C.ink, tint = 0.22, rest, restOn, 
   const { w, h } = size;
   const still = useReducedMotion();
   const s = useMemo(() => ({ low, high }), [low, high]);
-  const mine = useDerivedValue(() => run(Y, 0, Math.min(p.get(), cut), w, h, s), [Y, cut, w, h, s]);
-  const more = useDerivedValue(() => run(Y, cut, p.get(), w, h, s), [Y, cut, w, h, s]);
-  const area = useDerivedValue(() => run(Y, 0, p.get(), w, h, s, true), [Y, w, h, s]);
-  // The tint starts at the highest point drawn so far.
-  const top = useDerivedValue(() => {
+  // Nothing is rebuilt while it moves: a window opens over the finished line and its tint.
+  const kit = useMemo(() => {
+    if (!w) return null;
+    const tops = []; // the highest point drawn so far, where the tint starts
     let y = h;
-    for (let i = 0; i <= 40; i++) y = Math.min(y, pt(Y, (p.get() * i) / 40, w, h, s)[1]);
-    return vec(0, y);
-  }, [Y, w, h, s]);
-  const ahead = useMemo(() => (rest && w ? run(Y, cut, 1, w, h, s) : null), [rest, Y, cut, w, h, s]);
+    for (let i = 0; i <= 160; i++) tops.push((y = Math.min(y, pt(Y, i / 160, w, h, s)[1])));
+    return { line: shape(Y, 0, 1, w, h, s), area: shape(Y, 0, 1, w, h, s, true), ahead: rest && cut < 1 ? shape(Y, cut, 1, w, h, s) : null, tops };
+  }, [Y, cut, rest, w, h, s]);
+  const tops = kit ? kit.tops : null;
+  const X = (x) => { 'worklet'; return 24 + x * (w - 48); };
+  const mine = useDerivedValue(() => ({ x: 0, y: -40, width: p.get() > 0.0005 ? X(Math.min(p.get(), cut)) : 0, height: h + 80 }), [cut, w, h]);
+  const more = useDerivedValue(() => ({ x: X(cut), y: -40, width: Math.max(0, p.get() - cut) * (w - 48), height: h + 80 }), [cut, w, h]);
+  const under = useDerivedValue(() => ({ x: 0, y: -40, width: p.get() > 0.0005 ? X(p.get()) : 0, height: h + 80 }), [w, h]);
+  const top = useDerivedValue(() => vec(0, tops ? tops[Math.min(160, Math.max(0, Math.round(p.get() * 160)))] : 0), [tops]);
   const cx = useDerivedValue(() => 24 + p.get() * (w - 48), [w]);
   const cy = useDerivedValue(() => pt(Y, p.get(), w, h, s)[1], [Y, w, h, s]);
   const head = useDerivedValue(() => (p.get() > cut + 0.001 ? C.ink : color), [cut, color]);
@@ -71,13 +74,13 @@ export function Road({ Y, p, cut = 1, color = C.ink, tint = 0.22, rest, restOn, 
           if (onSize) onSize(width);
         }}
       >
-        {w ? (
+        {kit ? (
           <Canvas style={{ position: 'absolute', left: 0, right: 0, top: -20, bottom: -20 }}>
             <Shift>
-              {ahead ? <Path path={ahead} style="stroke" strokeWidth={3} strokeCap="round" color="#5a5a56" end={restOn}><DashPathEffect intervals={[0.1, 9]} /></Path> : null}
-              <Path path={area}><LinearGradient start={top} end={vec(0, h)} colors={[`rgba(${rgb},${tint})`, `rgba(${rgb},0)`]} /></Path>
-              <Path path={more} style="stroke" strokeWidth={4} strokeCap="round" strokeJoin="round" color={C.ink} />
-              <Path path={mine} style="stroke" strokeWidth={4} strokeCap="round" strokeJoin="round" color={color} />
+              {kit.ahead ? <Path path={kit.ahead} style="stroke" strokeWidth={3} strokeCap="round" color="#5a5a56" end={restOn}><DashPathEffect intervals={[0.1, 9]} /></Path> : null}
+              <Group clip={under}><Path path={kit.area}><LinearGradient start={top} end={vec(0, h)} colors={[`rgba(${rgb},${tint})`, `rgba(${rgb},0)`]} /></Path></Group>
+              {cut < 1 ? <Group clip={more}><Path path={kit.line} style="stroke" strokeWidth={4} strokeCap="round" strokeJoin="round" color={C.ink} /></Group> : null}
+              <Group clip={mine}><Path path={kit.line} style="stroke" strokeWidth={4} strokeCap="round" strokeJoin="round" color={color} /></Group>
               <Circle cx={cx} cy={cy} r={8} color={head} />
             </Shift>
           </Canvas>

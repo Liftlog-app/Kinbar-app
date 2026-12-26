@@ -21,6 +21,7 @@ import { Plan } from './Plan';
 import { Days, Style, Units } from './Questions';
 import { Remind, Trial } from './Sell';
 import { endsOn, remindOn, trialOn } from './trial';
+import { useFace } from './skFont';
 import { Weight } from './Weight';
 
 // Every screen in order; a move to a later one comes in from the right, to an earlier one from
@@ -59,6 +60,8 @@ export function upNext(coach, store) {
 //   onBuy(period)  starts the trial with Google Play: { ok }. Nothing starts a trial without it.
 export const Onboarding = React.forwardRef(function Onboarding({ coach, store, today, start = 'goal', account, onReady, onDone, onClose, onBuy }, ref) {
   const still = useReducedMotion();
+  useFace(600); // the rulers' and wheels' numbers, read before they are needed
+  useFace(800);
   const fresh = useCallback(() => {
     const d = defaults(coach, today);
     const pr = coach.__data().profile || {};
@@ -98,6 +101,7 @@ export const Onboarding = React.forwardRef(function Onboarding({ coach, store, t
   // ---------- from screen to screen
   const move = useSharedValue({ from: null, to: start, dir: 1, still });
   const t = useSharedValue(1);
+  const out = useSharedValue(1);
   const gone = useRef(null);
   const starting = useRef(null);
   useEffect(() => () => clearTimeout(gone.current), []);
@@ -108,15 +112,18 @@ export const Onboarding = React.forwardRef(function Onboarding({ coach, store, t
     clearTimeout(noteT.current);
     setNote(null);
     setSheet(null);
+    // The old screen starts to leave with the tap, while the new one is still being made.
+    const dir = STEPS.indexOf(to) >= STEPS.indexOf(was) ? 1 : -1;
+    move.set({ from: was, to, dir, still });
+    t.set(still ? 1 : 0);
+    out.set(still ? 1 : 0);
+    if (!still) out.set(withTiming(1, { duration: STEP_MS, easing: OUT4 }));
     setPrev(was);
     setView(to);
     now.current.view = to;
     clearTimeout(gone.current);
     starting.current = () => {
-      const dir = STEPS.indexOf(to) >= STEPS.indexOf(was) ? 1 : -1;
       const play = () => { if (to === 'made' && refs.made.current) refs.made.current.reveal(); };
-      move.set({ from: was, to, dir, still });
-      t.set(still ? 1 : 0);
       if (still) {
         setPrev(null);
         play();
@@ -124,12 +131,12 @@ export const Onboarding = React.forwardRef(function Onboarding({ coach, store, t
         return;
       }
       // Motion waits until the new screen is on the glass, or its first frames are lost.
-      requestAnimationFrame(() => requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
         if (now.current.view !== to) return;
         t.set(withTiming(1, { duration: STEP_MS, easing: OUT4 }));
         play();
         gone.current = setTimeout(() => { setPrev(null); if (then) then(); }, STEP_MS + 40);
-      }));
+      });
     };
   };
   useLayoutEffect(() => {
@@ -317,7 +324,7 @@ export const Onboarding = React.forwardRef(function Onboarding({ coach, store, t
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1, backgroundColor: C.bg }}>
       <View testID="onboarding" style={{ flex: 1, overflow: 'hidden', backgroundColor: C.bg }}>
         <View style={{ flex: 1 }} accessibilityElementsHidden={!!sheet} importantForAccessibility={sheet ? 'no-hide-descendants' : 'auto'}>
-          {shown.map((v) => <Slide key={v} id={v} move={move} t={t} active={v === view}>{screens[v]()}</Slide>)}
+          {shown.map((v) => <Slide key={v} id={v} move={move} t={t} out={out} active={v === view}>{screens[v]()}</Slide>)}
           <Bar at={place} of={at.length} hidden={NO_BAR.includes(view)} onBack={view !== 'goal' || onClose ? stepBack : null} />
         </View>
         {sheet === 'short' ? (

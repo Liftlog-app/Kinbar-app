@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { View } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { isRunningInExpoGo } from 'expo';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
@@ -42,15 +43,17 @@ export default function App({ store = getAppStore(), account = globalThis.__kinb
   }, [ready]);
   if (!ready) return <View style={{ flex: 1, backgroundColor: '#0B0C0E' }} />;
   return (
-    <SafeAreaProvider>
-      <DataProvider store={store}>
-        <AccountProvider account={account}>
-          <ThemeProvider fontsLoaded={loaded}>
-            {account ? <LoginGate><Shell /></LoginGate> : <Shell />}
-          </ThemeProvider>
-        </AccountProvider>
-      </DataProvider>
-    </SafeAreaProvider>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <SafeAreaProvider>
+        <DataProvider store={store}>
+          <AccountProvider account={account}>
+            <ThemeProvider fontsLoaded={loaded}>
+              {account ? <LoginGate><Shell /></LoginGate> : <Shell />}
+            </ThemeProvider>
+          </AccountProvider>
+        </DataProvider>
+      </SafeAreaProvider>
+    </GestureHandlerRootView>
   );
 }
 

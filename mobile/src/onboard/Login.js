@@ -22,6 +22,8 @@ const G = () => (
   </Svg>
 );
 
+const SPLASH = 350; // the splash's fade, and the first frames of a cold start
+
 export const LOGIN_COPY = {
   idle: ['Every set builds your total', 'Powerlifting plans that adjust to every set you log. Free for 14 days, then a subscription.'],
   done: ['You’re in', 'Next, tell Kinbar what you’re training for.'],
@@ -122,13 +124,13 @@ export const Login = React.forwardRef(function Login({ onLogin, onCode, onIn, on
     line.scene(b);
     const n = graphPt(NOW, b, CURVE);
     const m = graphPt(1, b, CURVE);
-    setMarks({ now: [n[0] - b.x, n[1] - b.y], meet: m[1] - b.y, right: b.w - m[0] + 16 });
+    setMarks({ now: [n[0] - b.x, n[1] - b.y], meet: m[1] - b.y, right: b.w - m[0] + 16, end: b.y + b.h + 8 });
     return b;
   };
-  const graph = (to, ms = 0) => { const b = heroBox(); if (!isGraph.current) line.graph(reach.current, b); isGraph.current = true; reach.current = to; line.graph(to, b, ms); };
+  const graph = (to, ms = 0, wait = 0) => { const b = heroBox(); if (!isGraph.current) line.graph(reach.current, b); isGraph.current = true; reach.current = to; line.graph(to, b, ms, wait); };
   const flat = (id, part, ms) => { isGraph.current = false; const P = flatPts(box(rule[id]), part); if (ms) line.flow(P, ms); else line.draw(P); };
 
-  // First seen: the line climbs to today.
+  // First seen: the line climbs to today, once the splash is off the screen.
   const began = useRef(false);
   const onHero = () => {
     if (now.current.view !== 'start') return;
@@ -142,7 +144,7 @@ export const Login = React.forwardRef(function Login({ onLogin, onCode, onIn, on
     line.ahead(true);
     reach.current = 0;
     graph(0);
-    graph(NOW, 900);
+    graph(NOW, 900, SPLASH);
   };
   const settle = () => { // the phone turned, or the text grew
     const v = now.current.view;
@@ -351,7 +353,7 @@ export const Login = React.forwardRef(function Login({ onLogin, onCode, onIn, on
           </View>
         </Fade>
       ) : null}
-      <LineCanvas line={line} />
+      <LineCanvas line={line} height={emailOn() ? 0 : marks ? marks.end : 1} />
       {asking ? (
         <Sheet ref={age} inMs={420} outMs={240} bg={C.card} padTop={32} padBottom={16} onClosed={() => setAsking(null)} label="Terms and Conditions" testID="age-sheet">
           <H ls={-0.03}>Terms and Conditions</H>
