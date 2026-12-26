@@ -1,5 +1,5 @@
 import React from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useTheme } from '../theme';
 import { Cap, Card, Text } from '../components';
@@ -16,10 +16,16 @@ const FIELDS = ['w', 'r', 'e'];
 const COLS = { set: 28, last: 64, tick: 40 };
 // The weight gets the most room: a phone cut "102.5" down to "102.." in equal columns.
 const GROW = { w: 1.6, r: 0.9, e: 0.9 };
+// Under 360 wide the headings ran into each other ("REPSRPE"), so those phones get tighter ones.
+const NARROW = { cols: { set: 28, last: 48, tick: 40 }, grow: { w: 1.36, r: 1, e: 1 } };
 
 export function FocusList({ cards, selOf, valOf, unit, lastFor, edit, onEdit, onAway, onLog, onDelete, onAddSet, onSwap, onCues, summary, bottomPad, renderNotes }) {
   const t = useTheme();
   const c = t.colors;
+  const narrow = useWindowDimensions().width < 360;
+  const cols = narrow ? NARROW.cols : COLS;
+  const grow = narrow ? NARROW.grow : GROW;
+  const tight = narrow ? { letterSpacing: 0 } : null;
   return (
     <ScrollView
       testID="focus-list-view"
@@ -30,8 +36,8 @@ export function FocusList({ cards, selOf, valOf, unit, lastFor, edit, onEdit, on
       <Pressable accessible={false} onPress={onAway || undefined} testID="focus-away" style={{ flexGrow: 1, paddingHorizontal: t.layout.edge, paddingTop: t.space.lg, paddingBottom: bottomPad, gap: t.layout.between }}>
       <View style={{ flexDirection: 'row', gap: t.layout.between }}>
         {summary.map(([label, value, id]) => (
-          <Card key={label} style={{ flex: 1 }}>
-            <Cap>{label}</Cap>
+          <Card key={label} style={[{ flex: 1 }, narrow && { paddingHorizontal: 12 }]}>
+            <Cap style={tight}>{label}</Cap>
             {typeof value === 'function' ? value() : <Text variant="stat" style={{ marginTop: t.space.xs }} testID={id} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>}
           </Card>
         ))}
@@ -65,12 +71,12 @@ export function FocusList({ cards, selOf, valOf, unit, lastFor, edit, onEdit, on
             <Text variant="caption" tone="muted" style={{ marginBottom: t.space.sm }}>{`${card.target}${card.x.orig ? ` · swapped from ${card.x.orig}` : ''}`}</Text>
             {renderNotes(card)}
             <View style={{ flexDirection: 'row', alignItems: 'center', height: 24, marginTop: t.space.xs }}>
-              <Cap style={{ width: COLS.set }}>Set</Cap>
-              <Cap style={{ width: COLS.last }}>Last</Cap>
-              <Cap style={{ flex: GROW.w, textAlign: 'right' }}>{unit}</Cap>
-              <Cap style={{ flex: GROW.r, textAlign: 'right' }}>Reps</Cap>
-              <Cap style={{ flex: GROW.e, textAlign: 'right' }}>RPE</Cap>
-              <View style={{ width: COLS.tick }} />
+              <Cap style={[{ width: cols.set }, tight]}>Set</Cap>
+              <Cap style={[{ width: cols.last }, tight]}>Last</Cap>
+              <Cap style={[{ flex: grow.w, textAlign: 'right' }, tight]}>{unit}</Cap>
+              <Cap style={[{ flex: grow.r, textAlign: 'right' }, tight]}>Reps</Cap>
+              <Cap style={[{ flex: grow.e, textAlign: 'right' }, tight]}>RPE</Cap>
+              <View style={{ width: cols.tick }} />
             </View>
             {card.rows.map((row) => {
               const now = current === card && row.k === up && !row.done;
@@ -87,12 +93,12 @@ export function FocusList({ cards, selOf, valOf, unit, lastFor, edit, onEdit, on
                   <Pressable
                     onLongPress={row.done ? () => onDelete(card, row.k) : undefined}
                     accessibilityLabel={row.done ? `Set ${row.label}, logged. Hold to delete.` : `Set ${row.label}`}
-                    style={{ width: COLS.set, minHeight: t.tap, justifyContent: 'center' }}
+                    style={{ width: cols.set, minHeight: t.tap, justifyContent: 'center' }}
                     testID={`lset-${card.i}-${row.k}`}
                   >
                     <Text variant="caption" style={{ color: row.done ? c.text : c.textMuted }}>{row.label}</Text>
                   </Pressable>
-                  <Text variant="label" tone="muted" style={{ width: COLS.last, letterSpacing: 0 }} numberOfLines={1}>{ls && +ls.r > 0 ? `${ls.w}×${ls.r}` : '—'}</Text>
+                  <Text variant="label" tone="muted" style={{ width: cols.last, letterSpacing: 0 }} numberOfLines={1}>{ls && +ls.r > 0 ? `${ls.w}×${ls.r}` : '—'}</Text>
                   {FIELDS.map((f) => {
                     const on = editing === f;
                     const raw = v[f] !== '' && v[f] != null ? String(v[f]) : '';
@@ -109,7 +115,7 @@ export function FocusList({ cards, selOf, valOf, unit, lastFor, edit, onEdit, on
                         accessibilityRole="button"
                         accessibilityLabel={`${card.x.n}, set ${row.label} ${f === 'w' ? 'weight' : f === 'r' ? 'reps' : 'RPE'}, ${val || hint || 'empty'}`}
                         testID={`cell-${f}-${card.i}-${row.k}`}
-                        style={{ flex: GROW[f], minHeight: 36, alignItems: 'flex-end', justifyContent: 'center' }}
+                        style={{ flex: grow[f], minHeight: 36, alignItems: 'flex-end', justifyContent: 'center' }}
                       >
                         <View style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, borderWidth: on ? 1.5 : 0, borderColor: c.accent, marginRight: -8 }}>
                           <Text variant="bodyStrong" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: val ? (row.done || now || on ? c.text : c.textSoft) : c.textMuted }}>{val || hint || '—'}</Text>
@@ -122,7 +128,7 @@ export function FocusList({ cards, selOf, valOf, unit, lastFor, edit, onEdit, on
                     accessibilityRole="button"
                     accessibilityLabel={row.done ? `Set ${row.label} logged. Tap to unlog, or save an edit` : `Log set ${row.label}`}
                     testID={`tick-${card.i}-${row.k}`}
-                    style={{ width: COLS.tick, height: t.tap, alignItems: 'flex-end', justifyContent: 'center' }}
+                    style={{ width: cols.tick, height: t.tap, alignItems: 'flex-end', justifyContent: 'center' }}
                   >
                     <View style={{ width: 32, height: 32, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: row.done ? c.accent : now ? c.border : c.surfaceAlt }}>
                       <Ionicons name="checkmark" size={18} color={row.done ? c.onAccent : c.textMuted} />

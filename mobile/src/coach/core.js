@@ -210,8 +210,8 @@ const readyScore=r=>r?(r.sl+r.so+r.en)/3:null;
 function readyAdj(){const __r=__hook('readyAdj');if(__r!=null)return __r;const v=readyScore(readyToday());if(v==null)return 0;return v<=2?-1:v<=3?-0.5:0}
 const rpeFor=x=>Math.max(5,Math.min(10,(x.rpe||defRpe())+(x.test?0:readyAdj())));
 const rpeFactor=e=>e>=9.5?1.5:e>=9?1.25:e<=7?0.75:1;
-function plateau(name,beforeDate){
-  const ss=Object.values(S.sessions).filter(d=>!__hook('imported',d)&&d.date<beforeDate&&d.ex&&d.ex[name]&&d.ex[name].length).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:(a.updated||0)-(b.updated||0));
+function plateau(name,beforeDate){const __n=__hook('stall',name,beforeDate);if(__n!=null)return __n;
+  const ss=Object.values(S.sessions).filter(d=>d.date<beforeDate&&d.ex&&d.ex[name]&&d.ex[name].length).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:(a.updated||0)-(b.updated||0));
   if(ss.length<4)return 0;
   const best=ss.map(d=>bestEst(d.ex[name]));let bi=0;best.forEach((v,j)=>{if(v>=best[bi]*1.005)bi=j});
   return ss.length-1-bi;
