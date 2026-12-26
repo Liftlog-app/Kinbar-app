@@ -4,6 +4,7 @@ import { Skia, useTypeface } from '@shopify/react-native-skia';
 // Plus Jakarta Sans for what is drawn on a canvas. Each weight is read once and then kept, so a
 // ruler or wheel has its numbers from its first frame. Onboarding reads both ahead of time.
 const FILES = {
+  500: require('@expo-google-fonts/plus-jakarta-sans/500Medium/PlusJakartaSans_500Medium.ttf'),
   600: require('@expo-google-fonts/plus-jakarta-sans/600SemiBold/PlusJakartaSans_600SemiBold.ttf'),
   800: require('@expo-google-fonts/plus-jakarta-sans/800ExtraBold/PlusJakartaSans_800ExtraBold.ttf'),
 };

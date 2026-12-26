@@ -108,7 +108,6 @@ describe('imported workouts', () => {
     const c = coachAt(p, imp(205, heavy));
     expect(weekModel(c).count).toBe(1); // 1 Dec only: the week started on 30 Nov
     const b = bentoModel(c);
-    expect(b.sessions30).toBe(15);
     expect(b.maxes.map((m) => m.max)).toEqual([200, 140, 240]);
     expect(b).toMatchObject({ total: 580, totalDelta: 0, since: TODAY, scores: { dotsDelta: 0, glDelta: 0 } });
     // Hevy workouts after the plan began are left out of its weights too.

@@ -165,7 +165,7 @@ describe('Bento Home screen', () => {
     const k = coachWith(DATA).nextDay();
     expect(screen.queryByTestId('orb')).toBeNull(); // no orb (Nheil, 2026-12-13)
     const go = Object.assign({}, ...[].concat(screen.getByTestId('hero-start').props.style).flat(Infinity).filter(Boolean));
-    expect(go.backgroundColor).toBe('#C6F432');
+    expect(go.backgroundColor.toUpperCase()).toBe('#C6F432');
     await fireEvent.press(screen.getByTestId('hero-start'));
     await skipFeel();
     await act(async () => {});
@@ -187,7 +187,7 @@ describe('Bento Home screen', () => {
 
   test('a workout in progress shows the clock and Continue', async () => {
     await openHome({ ...DATA, sessions: { ...DATA.sessions, ...sess('2026-12-02', 'pullA', { 'Barbell row': [set(155, 8)] }, { live: true, start: T0 - 125e3, dur: undefined }) } });
-    expect(text('hero-live')).toBe('2:05 · 1 sets logged');
+    expect(text('hero-live')).toBe('2:05 · 1 set logged');
     expect(screen.queryByTestId('end-week')).toBeNull(); // finish the workout first
     await fireEvent.press(screen.getByTestId('hero-continue'));
     await skipFeel();
@@ -199,14 +199,15 @@ describe('Bento Home screen', () => {
     await openHome(null);
     expect(screen.queryByTestId('ask-ready')).toBeNull(); // readiness is asked at Start (10a)
     expect(screen.queryByTestId('ask-card')).toBeNull();
-    expect(screen.getByTestId('ready-none')).toBeTruthy();
+    expect(screen.queryByTestId('ready-card')).toBeNull(); // nothing to say until you answered at Start
     for (const gone of ['end-week', 'tile-report', 'records-card', 'streak']) expect(screen.queryByTestId(gone)).toBeNull();
   });
 
-  test('the 30-day card: this week against the goal, today as the last pill', async () => {
+  test('the week card: weeks on plan, one bar a session, today as the next one', async () => {
     await openHome(withProfile({ ...READY, goalAsked: true }));
-    expect(text('week-count')).toMatch(/1 of 6 this week$/);
-    expect(screen.getByTestId('day30-2026-12-02')).toBeTruthy();
+    expect(screen.getByTestId('week-card').props.accessibilityLabel).toBe('2 weeks on plan. 1 of 6 sessions done this week. Open history');
+    expect(text('week-title')).toBe('2 weeks on plan');
+    expect(screen.getAllByTestId(/^week-(push|pull|legs)[AB]$/).map((x) => x.props.accessibilityState.checked)).toEqual([true, false, false, false, false, false]);
   });
 
   test('est. maxes for the comp lifts', async () => {
@@ -230,7 +231,6 @@ describe('bento Home numbers', () => {
     expect(m.maxes.map((x) => x.max)).toEqual([200, 120, 220]);
     expect(m.total).toBe(540);
     expect(m.scores).toBeNull();
-    expect(m.days).toHaveLength(30);
     const w = bentoModel(coachWith({ ...data, profile: { ...data.profile, bw: 90, sex: 'M' } }));
     expect(w.scores.dots).toBeGreaterThan(300);
     expect(w.scores.gl).toBeGreaterThan(60);

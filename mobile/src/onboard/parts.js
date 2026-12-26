@@ -77,13 +77,13 @@ export const Chevron = ({ dir = 'right', color = C.mute, w = 7, h = 12, sw = 1.8
 );
 
 // Segmented control with a sliding white thumb.
-export function Seg({ items, value, onPick, label, prefix, h = 44, r = h / 2, inner = r - 4, size = 14, weight = 600, style }) {
+export function Seg({ items, value, onPick, label, prefix, h = 44, r = h / 2, inner = r - 4, size = 14, weight = 600, bg = C.seg, idle = C.soft, ms = 250, style }) {
   const n = items.length;
   const at = Math.max(0, items.findIndex(([v]) => v === value));
   return (
-    <View accessibilityRole="radiogroup" accessibilityLabel={label} style={[{ height: h, borderRadius: r, backgroundColor: C.seg, padding: 4 }, style]}>
+    <View accessibilityRole="radiogroup" accessibilityLabel={label} style={[{ height: h, borderRadius: r, backgroundColor: bg, padding: 4 }, style]}>
       <View style={{ flex: 1, flexDirection: 'row' }}>
-        <Animated.View style={{ position: 'absolute', top: 0, bottom: 0, left: 0, width: `${100 / n}%`, borderRadius: inner, backgroundColor: C.ink, transform: [{ translateX: `${at * 100}%` }], transitionProperty: 'transform', transitionDuration: 250, transitionTimingFunction: EASE }} />
+        <Animated.View style={{ position: 'absolute', top: 0, bottom: 0, left: 0, width: `${100 / n}%`, borderRadius: inner, backgroundColor: C.ink, transform: [{ translateX: `${at * 100}%` }], transitionProperty: 'transform', transitionDuration: ms, transitionTimingFunction: EASE }} />
         {items.map(([v, lab], i) => (
           <Pressable
             key={v}
@@ -99,7 +99,7 @@ export function Seg({ items, value, onPick, label, prefix, h = 44, r = h / 2, in
             hitSlop={{ top: 4, bottom: 4 }}
             style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}
           >
-            <T s={size} w={weight} c={i === at ? '#000' : C.soft} numberOfLines={1}>{lab}</T>
+            <T s={size} w={weight} c={i === at ? '#000' : idle} numberOfLines={1}>{lab}</T>
           </Pressable>
         ))}
       </View>
