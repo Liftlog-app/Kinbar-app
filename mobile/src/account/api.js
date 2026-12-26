@@ -1,4 +1,5 @@
 import { SUPABASE_KEY, SUPABASE_URL } from './config';
+import { appNow } from '../device/clock';
 
 // The few Supabase calls the app needs, over plain fetch: log in with Google's token, refresh,
 // log out, read and write your own rows, delete the account. Errors carry a kind:
@@ -13,7 +14,7 @@ export class ApiError extends Error {
   }
 }
 
-export function createApi({ url = SUPABASE_URL, key = SUPABASE_KEY, fetch: go = (...a) => globalThis.fetch(...a), timeout = 20000, now = () => Date.now() } = {}) {
+export function createApi({ url = SUPABASE_URL, key = SUPABASE_KEY, fetch: go = (...a) => globalThis.fetch(...a), timeout = 20000, now = () => appNow() } = {}) {
   async function call(method, path, { token, body, headers } = {}) {
     const stop = new AbortController();
     const timer = setTimeout(() => stop.abort(), timeout);

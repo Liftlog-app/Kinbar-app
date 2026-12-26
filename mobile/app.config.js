@@ -6,23 +6,27 @@ const build = parseInt(process.env.KINBAR_BUILD || '1', 10);
 // CI also sets KINBAR_V2_N, the "Kinbar V2 build N" number, shown at the bottom of More.
 const buildN = process.env.KINBAR_V2_N || null;
 
+// The app ID. The debug menu is only in com.nheil.kinbar.V2 (metro.config.js); the store build
+// sets KINBAR_APP_ID=com.nheil.kinbar and gets none of it.
+const id = process.env.KINBAR_APP_ID || 'com.nheil.kinbar.V2';
+
 module.exports = {
   expo: {
     name: 'Kinbar V2',
     slug: 'kinbar',
     version: '0.1.0',
-    extra: { buildN },
+    extra: { buildN, appId: id }, // appId: src/debug checks it before it opens
     orientation: 'portrait',
     icon: './assets/icon.png',
     userInterfaceStyle: 'dark',
     backgroundColor: '#0B0C0E',
     ios: {
       supportsTablet: false,
-      bundleIdentifier: 'com.nheil.kinbar.V2',
+      bundleIdentifier: id,
       buildNumber: String(build),
     },
     android: {
-      package: 'com.nheil.kinbar.V2',
+      package: id,
       versionCode: build,
       adaptiveIcon: {
         backgroundColor: '#0B0C0E',

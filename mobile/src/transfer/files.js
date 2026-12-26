@@ -1,12 +1,15 @@
 import * as DocumentPicker from 'expo-document-picker';
 import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
+import { fakeOf } from '../device/seams';
 
 const MAX = 30 * 1024 * 1024;
 
 // Ask for a file and read it as text: { name, text }, null when cancelled, or { error }.
 // Any type is allowed, because phones label CSV files in different ways.
 export async function pickText() {
+  const fake = fakeOf('pickText');
+  if (fake) return fake();
   const r = await DocumentPicker.getDocumentAsync({ type: '*/*', copyToCacheDirectory: true });
   if (r.canceled || !r.assets || !r.assets.length) return null;
   const a = r.assets[0];

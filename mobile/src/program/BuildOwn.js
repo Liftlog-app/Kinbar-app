@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { Modal, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, TextInput, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme';
@@ -9,6 +9,7 @@ import { fmtDay, meetWeeks, setMeetDay, shiftMeet } from '../setup/model';
 import { addDays, mondayOf } from '../plan/rules';
 import { ExercisePicker } from './ExercisePicker';
 import { MAX_BLOCKS, MAX_DAYS, MAX_WEEKS, draftGap, compName, draftWeeks, edit, liftBase, liftLine, listName, renamed, setTarget, stepLift } from './own';
+import { Modal } from '../components/Modal';
 
 // Build my own program (wireframe 28, render bento-home/bento-own.png): your blocks, their
 // days, each day's lifts with sets, reps and a % or RPE target. Nothing is saved until Save

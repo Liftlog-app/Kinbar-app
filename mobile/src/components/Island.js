@@ -1,8 +1,9 @@
 import React, { useEffect, useRef } from 'react';
-import { Animated, Easing, Modal, Pressable, View } from 'react-native';
+import { Animated, Easing, Pressable, View } from 'react-native';
 import { useTheme } from '../theme';
 import { Text } from './Text';
 import { Button } from './Button';
+import { Modal } from './Modal';
 
 // Islands (Nheil picked them, 2026-12-05): one floating black pill-shaped card with a
 // hairline border, a soft shadow and a small dot in the day's plate colour. White in light

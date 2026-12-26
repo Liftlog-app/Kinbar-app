@@ -26,13 +26,14 @@ import { LiftPage } from './LiftPage';
 import { liftPage } from './lifts';
 import { part, useMoment } from './moment';
 import { homeModel } from './today';
+import { appNow } from '../device/clock';
 
 // Home, from the interactive design (artifact 37b09024): the big number, today's session, weeks on
 // plan, the three maxes (each opens its own page) and the body row. What it says is worked out in
 // today.js; what moves after a workout is one clock in moment.js. One lime button: Start.
 const TOP = 8;
 
-export function HomeScreen({ now = () => Date.now() }) {
+export function HomeScreen({ now = () => appNow() }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const tabSpace = useTabSpace();

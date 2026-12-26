@@ -38,8 +38,24 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - run: npx jest --ci
 
+  # The debug menu is only in the test app: bundle both and check the store one has none of it.
+  store-bundle:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: node scripts/check-store-bundle.js
+
   dev-apk:
-    needs: test
+    needs: [test, store-bundle]
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 60

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Modal, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme';
@@ -8,6 +8,7 @@ import { tap } from '../device/haptics';
 import { fmtDay } from '../setup/model';
 import { againPatch, resumePlanPatch } from '../program/plans';
 import { afterMeetPatch, ownMeetDone, pickUpPatch } from './life';
+import { Modal } from '../components/Modal';
 
 // The card that stands in for "Up next" when the plan needs something first or the week is
 // different (life.js lifeModel): Welcome back (19), How did the meet go (20), Recovery week

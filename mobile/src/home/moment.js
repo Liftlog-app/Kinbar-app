@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Easing, cancelAnimation, useAnimatedReaction, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
+import { Easing, cancelAnimation, useAnimatedReaction, useSharedValue, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { buzz } from '../device/haptics';
 import { DUST_MS } from '../components/Chalk';
 import { readSeen, saveSeen } from './seen';
+import { useReducedMotion } from '../device/motion';
 
 // What Home does the first time you see it after a workout. One clock, in ms, runs on the UI
 // thread; every part of the screen works out where it is from that clock, so nothing is redrawn

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Modal, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme';
 import { Cap, Card, Segmented, Text } from '../components';
@@ -8,6 +8,9 @@ import { resetRestTimer } from '../workout/appRest';
 import { ImportExport } from '../transfer/ImportExport';
 import { useAccountState, wipedData } from '../account';
 import { AccountCard } from './AccountCard';
+import { BuildLabel } from '../components/BuildLabel';
+import { appNow } from '../device/clock';
+import { Modal } from '../components/Modal';
 
 const BARS = { kg: [15, 20, 25], lb: [35, 45, 55] };
 const PLATES = { kg: [0.25, 0.5, 1.25, 2.5], lb: [0.5, 1.25, 2.5, 5] };
@@ -152,7 +155,7 @@ export function SettingsPage({ coach, store, data, error, onClose, onWiped }) {
                   {pillBtn('Delete', async () => {
                     tap();
                     resetRestTimer(null);
-                    await store.replaceAll(wipedData(store.get(), Date.now()), { quiet: false });
+                    await store.replaceAll(wipedData(store.get(), appNow()), { quiet: false });
                     onWiped();
                   }, 'wipe-confirm', true)}
                 </View>
@@ -163,6 +166,7 @@ export function SettingsPage({ coach, store, data, error, onClose, onWiped }) {
               </Pressable>
             )}
           </Card>
+          <View style={{ alignItems: 'center', opacity: 0.6 }}><BuildLabel testID="settings-build" /></View>
         </ScrollView>
         {impx ? <ImportExport coach={coach} store={store} data={data} onClose={() => setImpx(false)} /> : null}
       </View>

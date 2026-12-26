@@ -1,6 +1,7 @@
 import { mergeData, sameData } from '../data/merge';
 import { emptyData, normalize, parse } from '../data/shape';
 import { ApiError } from './api';
+import { appNow } from '../device/clock';
 
 // Accounts and cloud backup (build 22). The phone's store stays the source of truth: every
 // workout saves on the phone first and is backed up a few seconds later, or when the internet is
@@ -49,7 +50,7 @@ export function wipedData(data, now) {
   return { profile: {}, sessions: {}, del };
 }
 
-export function createAccount({ store, storage, api, google, now = () => Date.now(), auto = true }) {
+export function createAccount({ store, storage, api, google, now = () => appNow(), auto = true }) {
   let meta = { session: null, owner: null, marks: { w: {} }, cursor: null, last: 0 };
   let loaded = false;
   let syncing = false;
@@ -409,6 +410,12 @@ export function createAccount({ store, storage, api, google, now = () => Date.no
     logout,
     remove,
     sync,
+    // This account is being replaced by another one (test mode): no more backups from here.
+    stop() {
+      auto = false;
+      gen++;
+      clearTimeout(timer);
+    },
     waiting,
     snapshot: () => snap,
     subscribe(fn) {

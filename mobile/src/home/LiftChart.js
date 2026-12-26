@@ -1,7 +1,7 @@
 import React, { useCallback, useImperativeHandle, useMemo } from 'react';
 import { View } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
-import { cancelAnimation, useAnimatedReaction, useDerivedValue, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
+import { cancelAnimation, useAnimatedReaction, useDerivedValue, useSharedValue, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { Canvas, Picture, Skia, createPicture } from '@shopify/react-native-skia';
 import { buzz } from '../device/haptics';
@@ -9,6 +9,7 @@ import { OUT4 } from '../onboard/frame';
 import { useSkFont } from '../onboard/skFont';
 import { N } from './lifts';
 import { mix } from './moment';
+import { useReducedMotion } from '../device/motion';
 
 // The graph on a lift's page. One picture, drawn on the UI thread from a few shared values:
 //   a, b, p   the range it came from, the range it shows, and how far it has changed (0 to 1)

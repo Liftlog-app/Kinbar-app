@@ -1,4 +1,4 @@
-import Storage from 'expo-sqlite/kv-store';
+import Storage from '../device/storage';
 
 // The last workout Home has celebrated. It stays on the phone: it says what this screen has
 // already shown, so the backup has nothing to do with it.

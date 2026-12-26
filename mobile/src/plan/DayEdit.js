@@ -10,8 +10,8 @@ import { MAX_SETS, MIN_SETS, NEW_ACC, secondOptions } from './edits';
 import { addEdits, editsPatch } from './settings';
 import { buildSpec } from './view';
 import { targetText, targetsOf } from './targets';
-import { Modal } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Modal } from '../components/Modal';
 
 const DOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const dowOf = (iso) => DOW[(new Date(iso + 'T00:00:00Z').getUTCDay() + 6) % 7];

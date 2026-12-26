@@ -1,11 +1,12 @@
 import React, { useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
 import { scheduleOnRN } from 'react-native-worklets';
 import { tap } from '../device/haptics';
 import { C, Check, Chevron, EASE, T } from './parts';
+import { useReducedMotion } from '../device/motion';
 
 // The frame every setup screen sits in, measured from the interactive design: one bar on top that
 // fills as you go, the question in the middle, the main button at the bottom.

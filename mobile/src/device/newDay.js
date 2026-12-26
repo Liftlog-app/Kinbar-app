@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
+import { appNow } from './clock';
 
 // Android keeps the app open for days. When it comes back on another day than the one on
 // screen, draw again, so "today", the meet and a missed week are about the real today.
-export function useNewDay(now = () => Date.now()) {
+export function useNewDay(now = () => appNow()) {
   const [, redraw] = useState(0);
   const day = useRef('');
   day.current = new Date(now()).toDateString();

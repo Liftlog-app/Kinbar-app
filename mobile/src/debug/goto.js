@@ -1,0 +1,146 @@
+// Every page, pop-up and setup step, with a believable lifter for it and the presses that lead
+// there. need(data) says whether the lifter in the test profile will do; if not, `who` is loaded.
+import { openerOf } from '../device/seams';
+import { planOf } from '../plan/view';
+import { suggested } from '../onboard/model';
+import { addDays, mondayOf } from '../plan/rules';
+import { appNow } from '../device/clock';
+import { createCoach } from '../coach';
+import { ownDraft } from './lifters';
+import { pause } from './drive';
+
+const pr = (d) => d.profile || {};
+const some = (d) => Object.values(d.sessions || {}).some((x) => x && !x.live && x.ex);
+const isPlan = (kind) => (d) => { const p = planOf(pr(d)); return !!p && !(pr(d).program || {}).own && some(d) && (!kind || p.kind === kind); };
+const any = isPlan();
+const meet = isPlan('meet');
+const offs = isPlan('off');
+const own = (d) => !!(pr(d).program || {}).own;
+const two = (d) => own(d) && (pr(d).plans || []).length > 0;
+const never = () => false; // always load the lifter: the day has to be right
+
+const home = ['tab-Home'];
+const plan = ['tab-Workout', 'wk-p-edit', '…plan-screen'];
+const history = ['tab-More', 'more-History', '…screen-History'];
+const settings = ['tab-More', 'more-settings', '…settings-page'];
+// Start is a different button when the plan has something to say first (back after a break).
+const start = ['tab-Workout', 'wk-p-start', '?feel-skip', '…workout-session'];
+const allSets = async () => { await require('./acts').everySet(); };
+const inside = [...start, () => pause(2700)]; // the countdown
+
+// One step of setup, already filled in. The steps are pages of one flow, so Back goes back.
+export function setupAt(to, extra = {}) {
+  return async () => {
+    for (let i = 0; i < 100 && !openerOf('onboard'); i++) await pause(40);
+    const f = openerOf('onboard');
+    if (!f) throw new Error('Setup isn’t open.');
+    const c = createCoach({ now: appNow });
+    const today = c.iso(c.today());
+    const lb = extra.unit === 'lb';
+    const maxes = lb ? { Squat: '475', Bench: '315', Deadlift: '565' } : { Squat: '215', Bench: '142.5', Deadlift: '257.5' };
+    f({ to, answers: { kind: 'meet', meet: extra.soon ? addDays(mondayOf(today), 26) : suggested(today), unit: 'kg', maxes, maxSrc: 'tested', bw: lb ? '205' : '93', sex: 'M', days: 4, ...extra }, own: extra.kind === 'own' ? ownDraft() : undefined });
+  };
+}
+const setup = (to, extra) => ({ who: 'out', path: [setupAt(to, extra)] });
+
+// [name, { who, need, path, trial, email }]
+export const PAGES = [
+  ['Home', [
+    ['Home', { who: 'train', need: any, path: home }],
+    ['Squat page', { who: 'train', need: any, path: [...home, 'max-Squat', '…lift-page'] }],
+    ['Bench press page', { who: 'train', need: any, path: [...home, 'max-Bench', '…lift-page'] }],
+    ['Deadlift page', { who: 'train', need: any, path: [...home, 'max-Deadlift', '…lift-page'] }],
+    ['Pain check', { who: 'train', need: any, path: [...home, 'pain-row', '…pain-check'] }],
+    ['How did the meet go? (pop-up)', { who: 'after', need: never, path: [...home, '…ask-sheet'] }],
+    ['Meet day card', { who: 'meetday', need: never, path: home }],
+    ['Back after a break', { who: 'missed', need: never, path: home }],
+    ['Next block is ready', { who: 'block', need: never, path: home }],
+    ['Recovery week', { who: 'recovery', need: never, path: home }],
+    ['Your program is finished', { who: 'owndone', need: never, path: home }],
+    ['Home after a meet', { who: 'raced', need: never, path: home }],
+  ]],
+  ['Workout', [
+    ['Workout tab', { who: 'train', need: any, path: ['tab-Workout', '…wk-home'] }],
+    ['How are you today? (readiness)', { who: 'train', need: never, path: ['tab-Workout', 'wk-p-start', '…feel-sheet'] }],
+    ['Countdown', { who: 'train', need: never, path: start }],
+    ['Workout, logging sets', { who: 'train', need: never, path: inside }],
+    ['Number pad for a set', { who: 'train', need: never, path: [...inside, '~cell-w-', '…keypad'] }],
+    ['Swap a lift', { who: 'train', need: never, path: [...inside, 'lswap-0', '…swap-sheet'] }],
+    ['How to do this lift', { who: 'train', need: never, path: [...inside, 'lname-0', '…cues-sheet'] }],
+    ['Add a lift during a workout', { who: 'train', need: never, path: [...inside, 'focus-add', '…ex-picker'] }],
+    ['Workout done', { who: 'train', need: never, path: [...home, () => allSets(), 'finish', 'finish'] }],
+    ['Free session', { who: 'train', need: any, path: ['tab-Workout', 'wk-free'] }],
+  ]],
+  ['Plan', [
+    ['Your plan', { who: 'train', need: any, path: plan }],
+    ['Edit a day', { who: 'train', need: any, path: [...plan, '~plan-day-', '…day-edit'] }],
+    ['Plan settings', { who: 'train', need: any, path: [...plan, 'plan-settings', '…plan-settings-page'] }],
+    ['Advanced', { who: 'train', need: any, path: [...plan, 'plan-settings', 'ps-advanced', '…advanced-page'] }],
+    ['Move the meet', { who: 'train', need: meet, path: [...plan, 'plan-settings', 'ps-meet', '…move-page'] }],
+    ['Attempts', { who: 'train', need: meet, path: [...plan, 'plan-attempts', '…attempts-page'] }],
+    ['Meet results', { who: 'taper', need: never, path: [...plan, 'plan-results', '…results-page'] }],
+    ['Next block', { who: 'off', need: offs, path: [...plan, 'plan-settings', 'ps-end', '…next-page'] }],
+    ['Your programs (pop-up)', { who: 'train', need: any, path: [...plan, 'plan-switch', '…switch-sheet'] }],
+    ['All programs', { who: 'paused', need: two, path: [...plan, 'plan-switch', 'switch-all', '…programs-page'] }],
+    ['Build my own', { who: 'train', need: any, path: [...plan, 'plan-switch', 'switch-create', '…own-build'] }],
+    ['Resume or start over (pop-up)', { who: 'paused', need: two, path: [...plan, 'plan-switch', 'paused', '…resume-sheet'] }],
+    ['Edit your own program', { who: 'own', need: own, path: [...plan, 'plan-settings', '…own-build'] }],
+    ['New plan (setup from inside the app)', { who: 'train', need: any, path: [...plan, 'plan-switch', 'switch-rebuild', '…plan-setup'] }],
+  ]],
+  ['History', [
+    ['Calendar', { who: 'train', need: any, path: history }],
+    ['Last workout', { who: 'train', need: any, path: [...history, 'workout', '…back-History'] }],
+    ['Delete a workout (menu)', { who: 'train', need: any, path: [...history, 'workout', 'hist-menu', '…hist-menu-sheet'] }],
+    ['Records', { who: 'train', need: any, path: [...history, 'hist-records'] }],
+    ['Search', { who: 'train', need: any, path: [...history, 'hist-search', '…hist-q'] }],
+  ]],
+  ['More and Settings', [
+    ['More', { who: 'train', need: any, path: ['tab-More'] }],
+    ['Meets', { who: 'raced', need: (d) => (pr(d).meets || []).length > 0, path: ['tab-More', 'more-meets', '…meets-page'] }],
+    ['Settings', { who: 'train', need: any, path: settings }],
+    ['Import and export', { who: 'train', need: any, path: [...settings, 'settings-impx', '…import-export'] }],
+    ['Delete account (question)', { who: 'train', need: any, path: [...settings, 'delete-account', '…delete-ask'] }],
+    ['Delete all data (question)', { who: 'train', need: any, path: [...settings, 'wipe', '…wipe-ask'] }],
+  ]],
+  ['Login and setup', [
+    ['Login', { who: 'out', path: ['…login'] }],
+    ['18 and over (pop-up)', { who: 'out', path: ['login-google', '…age-sheet'], age: true }],
+    ['Email login', { who: 'out', path: ['login-email', '…email-in'], email: true }],
+    ['1 Goal', setup('goal', { kind: null })],
+    ['2 Meet date', setup('date')],
+    ['3 Units', setup('units')],
+    ['4 Your lifts', setup('lifts')],
+    ['5 Style', setup('style')],
+    ['6 Days', setup('days')],
+    ['7 Bodyweight', setup('weight')],
+    ['8 Meet-day number', setup('made')],
+    ['9 Your plan', setup('program')],
+    ['Off-season: meet-day number', setup('made', { kind: 'off' })],
+    ['Off-season: your plan', setup('program', { kind: 'off' })],
+    ['Use your own program', setup('own', { kind: 'own' })],
+    ['One day of your own program', setup('oday', { kind: 'own' })],
+    ['Import maxes (pop-up)', { who: 'out', path: [setupAt('lifts'), 'setup-import', '…import-sheet'] }],
+    ['Lift by lift (pop-up)', { who: 'out', path: [setupAt('made'), () => pause(5200), 'made-more', '…lift-sheet'] }],
+    ['Meet very soon (pop-up)', { who: 'out', path: [setupAt('date', { soon: true }), 'setup-next', '…short-sheet'] }],
+    ['Welcome back', { who: 'back', path: ['login-google', '?age-ok', '…step-back'] }],
+    ['Free trial', { ...setup('trial'), trial: true }],
+    ['Trial reminder', { ...setup('remind'), trial: true }],
+    ['Trial ended: total went up', { ended: 'up' }],
+    ['Trial ended: no gain yet', { ended: 'flat' }],
+    ['Trial ended: hardly trained', { ended: 'idle' }],
+  ]],
+];
+export const ALL_PAGES = PAGES.flatMap(([group, items]) => items.map(([title, p]) => ({ group, title, ...p })));
+
+// Presses that depend on what this lifter has.
+export function resolve(step, data, has) {
+  if (step === 'workout') {
+    const ids = has.list().filter((t) => /^hw-(?!pr-)/.test(t));
+    return ids[ids.length - 1];
+  }
+  if (step === 'paused') {
+    const q = (pr(data).plans || [])[0];
+    return q ? `switch-${q.pid}` : 'switch-all';
+  }
+  return step;
+}

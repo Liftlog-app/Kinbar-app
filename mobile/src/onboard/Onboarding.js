@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { BackHandler, Keyboard, KeyboardAvoidingView, View } from 'react-native';
-import { useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
+import { useSharedValue, withTiming } from 'react-native-reanimated';
 import { setTrialReminder } from '../device/trialReminder';
 import { RULES } from '../plan/rules';
 import { totalWeeks } from '../program/builder';
@@ -23,6 +23,8 @@ import { Remind, Trial } from './Sell';
 import { endsOn, remindOn, trialOn } from './trial';
 import { useFace } from './skFont';
 import { Weight } from './Weight';
+import { useReducedMotion } from '../device/motion';
+import { useOpener } from '../device/seams';
 
 // Every screen in order; a move to a later one comes in from the right, to an earlier one from
 // the left.
@@ -280,6 +282,13 @@ export const Onboarding = React.forwardRef(function Onboarding({ coach, store, t
     const s = BackHandler.addEventListener('hardwareBackPress', () => backRef.current());
     return () => s.remove();
   }, []);
+
+  useOpener('onboard', ({ to, answers, own: mine }) => {
+    if (answers) setA((x) => ({ ...x, ...answers }));
+    if (mine) setDraft(mine);
+    if (to === 'back') { setFound({ total: 0, dates: [] }); setNext(upNext(coach, store)); }
+    go(to);
+  });
 
   const model = useMemo(() => (['made', 'program', 'trial'].includes(view) || ['made', 'program'].includes(prev)) && !own ? aheadModel(a, today) : null, [a, today, view, prev, own]);
   const pass = () => {

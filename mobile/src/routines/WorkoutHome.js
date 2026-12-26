@@ -15,6 +15,7 @@ import { liftDays, lifeModel, prepStartsNow } from '../plan/life';
 import { LifeCard, MeetAskSheet } from '../plan/LifeCards';
 import { isBuilder, totalWeeks } from '../program/builder';
 import { addLifts, addRoutine, removeLift, removeRoutine, renameLift, routineById, routineKey, routinesModel, setLift, editRoutine, lastDone, stepReps, whenText } from './logic';
+import { appNow } from '../device/clock';
 
 // Workout tab home: Up next, your plan and Free session (PlanHome), and the list of your own
 // one-day workouts (routines).
@@ -118,7 +119,7 @@ function PlanHome({ coach, data, live, liveName, todayIso, total, wk, name, flas
   const p = coach.prog();
   let hero = { kind: 'empty' };
   try {
-    hero = heroModel(coach, Date.now());
+    hero = heroModel(coach, appNow());
   } catch {
     hero = { kind: 'empty' };
   }

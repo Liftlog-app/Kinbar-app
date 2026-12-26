@@ -14,6 +14,7 @@ import { useToast } from '../workout/LiftOrder';
 import { openWorkoutDay, openFocus } from '../workout/nav';
 import { takeHistory } from './nav';
 import { monthModel, prEvents, recordsModel, searchModel, shiftMonth, startMonth, workoutModel } from './logic';
+import { appNow } from '../device/clock';
 
 // History (S13) in the bento look (Nheil 2026-12-23, render bento-home/bento-history.png):
 // month pill, three number cards, the calendar in a card (trained days are solid chalk
@@ -429,7 +430,7 @@ function SearchView({ q, setQ, sm, onOpen, onCancel }) {
   );
 }
 
-export function HistoryScreen({ tab, now = () => Date.now() }) {
+export function HistoryScreen({ tab, now = () => appNow() }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const tabSpace = useTabSpace();

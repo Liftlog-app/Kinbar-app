@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Modal, Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme';
 import { Cap, Card, GoButton, Segmented, Text } from '../components';
@@ -7,6 +7,7 @@ import { tap } from '../device/haptics';
 import { SPOTS, active, changeLines, painPatch, spotName } from '../coach/pain';
 import { norm } from './anchors';
 import { BodyModel } from './BodyModel';
+import { Modal } from '../components/Modal';
 
 const back = (deg) => {
   const a = norm(deg);

@@ -1,5 +1,6 @@
 import { convertUnits } from './units';
 import { STORAGE_KEY, emptyData, normalize, parse, profileDefaults } from './shape';
+import { appNow } from '../device/clock';
 
 // On-device store for the saved data. Same shape and same rules as the HTML app:
 // the whole { profile, sessions, pAt, del } object is saved under one key after every
@@ -9,7 +10,7 @@ import { STORAGE_KEY, emptyData, normalize, parse, profileDefaults } from './sha
 // storage: anything with async getItem(key) and setItem(key, value). The app passes
 // SQLite key-value storage (see ./index.js); tests pass an in-memory one.
 // State is replaced, never mutated, so React can tell when it changed.
-export function createStore({ storage, now = () => Date.now(), key = STORAGE_KEY } = {}) {
+export function createStore({ storage, now = () => appNow(), key = STORAGE_KEY } = {}) {
   if (!storage) throw new Error('createStore needs a storage');
   let state = emptyData();
   let profSnap = JSON.stringify(state.profile);

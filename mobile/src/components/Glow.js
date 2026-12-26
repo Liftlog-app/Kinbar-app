@@ -1,6 +1,7 @@
 import React from 'react';
-import { AccessibilityInfo, Animated, Easing, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Animated, Easing, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Svg, { Defs, RadialGradient, Rect, Stop } from 'react-native-svg';
+import { isReduceMotionEnabled } from '../device/motion';
 
 let n = 0;
 
@@ -26,7 +27,7 @@ export function useBreath(on = true, low = 0.55) {
     };
     let p = null;
     try {
-      p = AccessibilityInfo.isReduceMotionEnabled && AccessibilityInfo.isReduceMotionEnabled();
+      p = isReduceMotionEnabled();
     } catch (e) {
       p = null;
     }

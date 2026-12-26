@@ -1,8 +1,9 @@
 import React, { useMemo, useRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Canvas, Circle, DashPathEffect, Group, Path, Skia, interpolateColors } from '@shopify/react-native-skia';
-import { Easing, useDerivedValue, useReducedMotion, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
+import { Easing, useDerivedValue, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import { CURVE, N, ease, graphAhead, graphPt, linePoints, mix } from './geo';
+import { useReducedMotion } from '../device/motion';
 
 // The line that runs through the login, drawn on the GPU and moved on the UI thread. The screen
 // only says where it goes next; a new move always starts from where the line is right now.

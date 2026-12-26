@@ -1,8 +1,10 @@
+import { appNow } from '../device/clock';
+
 // Merge two copies of the saved data (this phone and a backup). Ported unchanged from the
 // HTML app's cloudMerge so both apps agree: for each session the newer `updated` wins, a
 // deletion wins over any older copy of that session, the newer profile (by pAt) wins,
 // and deletion records older than 120 days are dropped. Nothing else is dropped.
-export function mergeData(a, b, now = Date.now()) {
+export function mergeData(a, b, now = appNow()) {
   a = a || {};
   b = b || {};
   const del = { ...(b.del || {}) };

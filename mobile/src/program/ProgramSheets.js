@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Modal, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, TextInput, View } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme';
@@ -8,6 +8,7 @@ import { tap } from '../device/haptics';
 import { Radio } from '../plan/LifeCards';
 import { switchModel, switchTo } from '../plan/settings';
 import { deletePatch, renamePatch } from './plans';
+import { Modal } from '../components/Modal';
 
 function Sheet({ onClose, children, testID }) {
   const t = useTheme();

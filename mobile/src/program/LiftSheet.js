@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, TextInput, View } from 'react-native';
-import Animated, { useReducedMotion } from 'react-native-reanimated';
+import Animated from 'react-native-reanimated';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { fonts, useTheme } from '../theme';
 import { tap } from '../device/haptics';
@@ -8,6 +8,7 @@ import { cuesFor } from '../workout/cues';
 import { ExercisePhoto } from '../workout/parts';
 import { Btn, C, EASE, T } from '../onboard/parts';
 import { COMP, GOES, GROUPS, LIB, POPULAR, groupOf, known, labelOf, liftOf, plain, search } from './liftLibrary';
+import { useReducedMotion } from '../device/motion';
 
 const X = ({ size = 14, color = C.ink }) => <Svg width={size} height={size} viewBox="0 0 14 14"><Path d="M1.5 1.5l11 11M12.5 1.5l-11 11" stroke={color} strokeWidth={2} strokeLinecap="round" /></Svg>;
 const hasPhoto = (coach, x) => !!coach.PHOTOS[x.photo || x.n];

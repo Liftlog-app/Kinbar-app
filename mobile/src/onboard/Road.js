@@ -1,8 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { Canvas, Circle, DashPathEffect, Group, LinearGradient, Path, Skia, vec } from '@shopify/react-native-skia';
-import Animated, { useDerivedValue, useReducedMotion } from 'react-native-reanimated';
+import Animated, { useDerivedValue } from 'react-native-reanimated';
 import { C } from './parts';
+import { useReducedMotion } from '../device/motion';
 
 const at = (Y, x) => {
   'worklet';

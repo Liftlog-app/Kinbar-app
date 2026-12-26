@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { restFor } from '../coach';
+import { appNow } from '../device/clock';
 
 // Rest timer (rebuild step S6), the HTML app's T object and startRest / tick / the
 // −15 / +15 / Skip buttons, as plain functions plus one small store.
@@ -78,7 +79,7 @@ export function restView(T, now) {
 // One timer for the whole app, so it keeps running when you switch tabs.
 // effects: { onChange(T, prev) } is told about every change (schedule/cancel the alert),
 // onEnd() when rest runs out while the app is open (haptics).
-export function createRestTimer({ now = () => Date.now(), onChange = () => {}, onEnd = () => {} } = {}) {
+export function createRestTimer({ now = () => appNow(), onChange = () => {}, onEnd = () => {} } = {}) {
   let T = IDLE;
   const subs = new Set();
   const emit = () => subs.forEach((fn) => fn());
