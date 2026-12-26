@@ -4,9 +4,11 @@
 // It reads three things the HTML app keeps as globals: S (saved data), view (the day being
 // shown) and the clock. Here they come from createCoach() / coach.set(), see ./index.js.
 /* eslint-disable */
+import { appNow } from '../device/clock';
+
 export function createCoach(ctx) {
   const RealDate = globalThis.Date;
-  let nowFn = () => RealDate.now();
+  let nowFn = appNow;
   // The HTML app's today() and newKey() use new Date() / Date.now(); route them to ctx.now.
   class Date extends RealDate {
     constructor(...a) {

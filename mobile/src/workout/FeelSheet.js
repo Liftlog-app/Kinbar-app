@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { Modal, Pressable, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme';
 import { Cap, Card, GoButton, Text } from '../components';
 import { tap } from '../device/haptics';
 import { isRough } from '../coach/today';
+import { Modal } from '../components/Modal';
 
 // Readiness check (wireframe 10a, bento render bento-ready.png; Nheil 2026-12-13: wellness
 // only, asked at Start). Sleep, soreness and energy, three answers each, then Start. The

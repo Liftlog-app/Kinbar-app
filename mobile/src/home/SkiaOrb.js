@@ -1,9 +1,9 @@
 import React from 'react';
-import { AccessibilityInfo } from 'react-native';
 import { Canvas, Fill, Shader, Skia } from '@shopify/react-native-skia';
 import { cancelAnimation, Easing, useDerivedValue, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
 import { useIsFocused } from '@react-navigation/native';
 import { ORB_SKSL } from './orbShader';
+import { isReduceMotionEnabled } from '../device/motion';
 
 // The GPU orb (Nheil, 2026-12-07). One SkSL shader (orbShader.js) draws the whole orb; time
 // runs on the UI thread through a Reanimated shared value, so the JS thread does nothing per
@@ -37,7 +37,7 @@ function useReduceMotion() {
     let live = true;
     let p = null;
     try {
-      p = AccessibilityInfo.isReduceMotionEnabled && AccessibilityInfo.isReduceMotionEnabled();
+      p = isReduceMotionEnabled();
     } catch {
       p = null;
     }

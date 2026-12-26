@@ -1,6 +1,7 @@
 import React from 'react';
-import { AccessibilityInfo, Animated, Easing, View } from 'react-native';
+import { Animated, Easing, View } from 'react-native';
 import Svg, { Circle, Defs, G, RadialGradient, Stop } from 'react-native-svg';
+import { isReduceMotionEnabled } from '../device/motion';
 
 // The orb (Nheil, 2026-12-04/07): a sphere of glowing particles, drawn once with SVG and
 // moved only with native-driver transforms and opacity, so it costs the JS thread nothing:
@@ -60,7 +61,7 @@ function useLoop(on, ms, make) {
     };
     let p = null;
     try {
-      p = AccessibilityInfo.isReduceMotionEnabled && AccessibilityInfo.isReduceMotionEnabled();
+      p = isReduceMotionEnabled();
     } catch {
       p = null;
     }

@@ -86,6 +86,7 @@ jest.mock('react-native-reanimated', () => {
     },
     useDerivedValue: (fn) => shared(fn()),
     useAnimatedStyle: (fn) => fn(),
+    useFrameCallback: () => ({ setActive: () => {} }),
     useReducedMotion: () => globalThis.__kinbarMotion !== true,
     withTiming: (to, o, done) => { if (done) setTimeout(() => done(true), 0); return to; },
     withDelay: (_, a) => a,

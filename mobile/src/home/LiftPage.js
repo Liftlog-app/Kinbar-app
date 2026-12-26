@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
-import { Modal, Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
+import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { buzz } from '../device/haptics';
@@ -11,6 +11,8 @@ import { LiftChart } from './LiftChart';
 import { N, dayText, half } from './lifts';
 import { Card, Label, Line, ROW_PRESS, Row, Unit, deltaInk } from './parts';
 import { num, signed } from './today';
+import { useReducedMotion } from '../device/motion';
+import { Modal } from '../components/Modal';
 
 const isoAt = (n) => new Date(n * 864e5).toISOString().slice(0, 10);
 

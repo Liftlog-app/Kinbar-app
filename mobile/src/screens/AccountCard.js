@@ -4,6 +4,7 @@ import { useTheme } from '../theme';
 import { Cap, Card, Text } from '../components';
 import { tap } from '../device/haptics';
 import { useAccount, useAccountState } from '../account';
+import { appNow } from '../device/clock';
 
 const DAY = 864e5;
 const pad = (n) => String(n).padStart(2, '0');
@@ -30,7 +31,7 @@ export function backupLine({ syncing, error, last }, waiting, now) {
 }
 
 // Settings > Account: who is logged in, the last backup, log out and delete account.
-export function AccountCard({ now = () => Date.now(), onGone }) {
+export function AccountCard({ now = () => appNow(), onGone }) {
   const t = useTheme();
   const c = t.colors;
   const account = useAccount();

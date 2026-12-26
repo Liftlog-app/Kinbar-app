@@ -12,6 +12,7 @@ import { NOW, ease, fadeIn, fadeOut, flatPts, graphPt, CURVE } from './geo';
 import { LineCanvas, useLine } from './Line';
 import { Btn, C, H, Quiet, T } from './parts';
 import { emailOn } from './trial';
+import { BuildLabel } from '../components/BuildLabel';
 
 const G = () => (
   <Svg width={20} height={20} viewBox="0 0 48 48">
@@ -353,6 +354,7 @@ export const Login = React.forwardRef(function Login({ onLogin, onCode, onIn, on
           </View>
         </Fade>
       ) : null}
+      {view === 'start' ? <View style={{ position: 'absolute', zIndex: 4, right: 16, top: insets.top + 6, opacity: 0.6 }}><BuildLabel login testID="login-build" /></View> : null}
       <LineCanvas line={line} height={emailOn() ? 0 : marks ? marks.end : 1} />
       {asking ? (
         <Sheet ref={age} inMs={420} outMs={240} bg={C.card} padTop={32} padBottom={16} onClosed={() => setAsking(null)} label="Terms and Conditions" testID="age-sheet">

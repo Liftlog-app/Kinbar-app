@@ -5,13 +5,14 @@ import { useTheme } from '../theme';
 import { Text } from '../components';
 import { tap } from '../device/haptics';
 import { restView, useRestState } from './rest';
+import { appNow } from '../device/clock';
 
 // Rest timer (launch look, Nheil 2026-12-09): after Log set, a pill takes the button's
 // place in the thumb zone: "Rest 2:26 of 2:30", −15 / +15, and a white skip circle. It shows
 // only inside focus mode; outside it the tab pill carries the rest time (Nheil, 2026-12-09). A quiet
 // fill drains behind it. Why it is longer or shorter sits just above. When rest runs out it
 // turns lime: "Rest over. Next set!" with OK for 4 seconds.
-export function RestBar({ timer, now = () => Date.now(), coach, bottomInset = 0 }) {
+export function RestBar({ timer, now = () => appNow(), coach, bottomInset = 0 }) {
   const t = useTheme();
   const c = t.colors;
   const T = useRestState(timer);

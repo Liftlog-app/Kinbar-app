@@ -12,9 +12,10 @@
 import { blockAt, isBuilder, totalWeeks } from './builder';
 import { didNow, freshRun, isDone, isOwn, rawWeek } from './own';
 import { weeksOut } from '../plan/rules';
+import { appNow } from '../device/clock';
 
 const copy = (x) => JSON.parse(JSON.stringify(x));
-const newPid = () => 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+const newPid = () => 'p' + appNow().toString(36) + Math.random().toString(36).slice(2, 5);
 
 // The plan's own week number for app week W (for display: "Week 2").
 export function planWeek(coach, W = coach.curW()) {

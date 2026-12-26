@@ -1,9 +1,10 @@
 import React from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme';
 import { Text } from './Text';
 import { Button } from './Button';
+import { Modal } from './Modal';
 
 // Bottom sheet. Closes on backdrop tap, Android back, and the Close button.
 // Content scrolls if taller than ~85% of the screen.

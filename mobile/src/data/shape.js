@@ -1,3 +1,5 @@
+import { appNow } from '../device/clock';
+
 // Saved data shape, the same as the HTML app's localStorage key `liftlog.v1`:
 //   { profile, sessions, pAt, del }
 //   profile:  settings and program (null until first use). Fields in the HTML app include
@@ -71,7 +73,7 @@ export function isoDate(d) {
   return z.toISOString().slice(0, 10);
 }
 
-export function mondayOf(now = new Date()) {
+export function mondayOf(now = new Date(appNow())) {
   const d = new Date(now);
   d.setHours(0, 0, 0, 0);
   d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
@@ -81,7 +83,7 @@ export function mondayOf(now = new Date()) {
 // Profile defaults the HTML app fills in on first save (putProfile). The program default
 // (the PPL preset) is left out until the coaching logic lands in S4; the HTML app treats a
 // missing program as the PPL preset, so both apps read this profile the same way.
-export function profileDefaults(now = new Date()) {
+export function profileDefaults(now = new Date(appNow())) {
   return {
     start: mondayOf(now),
     unit: 'lb',

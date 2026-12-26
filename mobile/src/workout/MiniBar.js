@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AccessibilityInfo, Animated, Easing, Pressable, View } from 'react-native';
+import { Animated, Easing, Pressable, View } from 'react-native';
 import { useTheme } from '../theme';
 import { Text } from '../components';
 import { tap } from '../device/haptics';
@@ -8,12 +8,14 @@ import { createCoach } from '../coach';
 import { getRestTimer } from './appRest';
 import { restView, useRestState } from './rest';
 import { openFocus, openWorkoutDay, useFocus } from './nav';
+import { appNow } from '../device/clock';
+import { isReduceMotionEnabled } from '../device/motion';
 
 // The running workout, inside the floating tab bar (Nheil, 2026-12-03, option B): a
 // pulsing lime dot, the workout clock (or "Rest m:ss" and the day while
 // resting) and a hairline of sets logged, then a thin divider before the tab icons.
 // Tap it to go back into focus mode. Nothing shows when no workout is running.
-export function MiniBar({ onOpen, now = () => Date.now(), restTimer }) {
+export function MiniBar({ onOpen, now = () => appNow(), restTimer }) {
   const t = useTheme();
   const { data } = useData();
   const focus = useFocus();
@@ -50,7 +52,7 @@ export function MiniBar({ onOpen, now = () => Date.now(), restTimer }) {
     };
     let p = null;
     try {
-      p = AccessibilityInfo.isReduceMotionEnabled && AccessibilityInfo.isReduceMotionEnabled();
+      p = isReduceMotionEnabled();
     } catch (e) {
       p = null;
     }

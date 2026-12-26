@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Modal, Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme';
 import { Cap, Card, GoButton, Num, Segmented, Text } from '../components';
@@ -7,6 +7,8 @@ import { tap } from '../device/haptics';
 import { ExercisePicker } from '../program/ExercisePicker';
 import { imported, MAX_LIFTS, maxDetails, meetsCsv, planImport, readFile, setLine, toUnit, undelete, withImport, withoutImport, workoutsCsv } from './model';
 import { pickText, shareText } from './files';
+import { appNow } from '../device/clock';
+import { Modal } from '../components/Modal';
 
 const n1 = (n) => n.toLocaleString('en-US');
 
@@ -161,7 +163,7 @@ export function ImportExport({ coach, store, data, back = 'Settings', guess, onC
                       if (!undo) return setUndo(true);
                       setUndo(false);
                       return run(async () => {
-                        await store.replaceAll(withoutImport(store.get(), Date.now()), { quiet: false });
+                        await store.replaceAll(withoutImport(store.get(), appNow()), { quiet: false });
                         setMsg('Imported workouts removed.');
                       });
                     }}

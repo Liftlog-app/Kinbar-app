@@ -6,6 +6,7 @@ import { useAccount, useAccountState } from '../account';
 import { useStore } from '../data';
 import { saveSetup } from '../setup/model';
 import { Onboarding } from './Onboarding';
+import { fakeOf } from '../device/seams';
 
 // An account is required (Nheil, 2026-12-23). Without a login the app is the login screen, and a
 // new lifter goes straight on to setup. After that it opens offline: only the first login needs
@@ -30,6 +31,7 @@ export function LoginGate({ children, now }) {
         start="login"
         account={account}
         onReady={() => setOpen(false)}
+        onBuy={fakeOf('buy')}
         onDone={async (a) => {
           coach.set({ data: store.get() });
           await saveSetup(coach, store, a, today);

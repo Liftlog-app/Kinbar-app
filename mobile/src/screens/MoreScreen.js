@@ -10,17 +10,18 @@ import { createCoach } from '../coach';
 import { moreModel } from '../home/logic';
 import { MORE_LINKS } from '../navigation/tabs';
 import { tap } from '../device/haptics';
-import Constants from 'expo-constants';
+import { BuildLabel } from '../components/BuildLabel';
 import { useTabSpace } from '../navigation/GlassTabBar';
-import { Modal } from 'react-native';
 import { meetSummary } from '../meet/model';
 import { MeetCard } from '../meet/MeetCards';
 import { SettingsPage } from './SettingsPage';
+import { appNow } from '../device/clock';
+import { Modal } from '../components/Modal';
 
 // More tab, "Simplest" (Nheil, 2026-12-03): no lines and no icon chips. A big light
 // title, History with how many workouts, Meets, then Settings (its own page, 42). Background is the
 // "Chalk mist" Nheil picked: a soft white haze from the top (faint grey in light mode).
-export function MoreScreen({ tab, now = () => Date.now() }) {
+export function MoreScreen({ tab, now = () => appNow() }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const tabSpace = useTabSpace();
@@ -65,7 +66,7 @@ export function MoreScreen({ tab, now = () => Date.now() }) {
 
         <View style={{ alignItems: 'center', marginTop: t.space.xl, gap: t.space.sm, opacity: 0.6 }}>
           <Feather size={20} color={t.colors.textMuted} />
-          <Text variant="label" tone="muted" testID="build-label">{buildLabel()}</Text>
+          <BuildLabel />
         </View>
       </ScrollView>
       {settingsOpen ? (
@@ -84,12 +85,6 @@ export function MoreScreen({ tab, now = () => Date.now() }) {
       {meetsOpen ? <MeetsPage profile={data.profile || {}} onClose={() => setMeetsOpen(false)} /> : null}
     </View>
   );
-}
-
-// "Kinbar V2 · build 7" on phones built by CI, so a tester can tell builds apart.
-export function buildLabel() {
-  const n = Constants.expoConfig && Constants.expoConfig.extra && Constants.expoConfig.extra.buildN;
-  return n ? `Kinbar V2 · build ${n}` : 'Kinbar V2 · test build';
 }
 
 const meetsLine = (pr) => {

@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { easeWeek } from '../program/plans';
-import { Animated, AppState, Easing, Modal, Pressable, ScrollView, TextInput, View, useWindowDimensions } from 'react-native';
+import { Animated, AppState, Easing, Pressable, ScrollView, TextInput, View, useWindowDimensions } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import Svg, { Circle, Line } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -34,6 +34,8 @@ import { isComp, keepEdits, planKeep } from '../plan/edits';
 import { FeelSheet, feelPatch, shouldAskFeel } from './FeelSheet';
 import { useNewDay } from '../device/newDay';
 import { useKeepAwakeWhile } from '../device/keepAwake';
+import { appNow } from '../device/clock';
+import { Modal } from '../components/Modal';
 
 const AUTOSAVE_MS = 1200; // same delay as the HTML app
 
@@ -48,7 +50,7 @@ const AUTOSAVE_MS = 1200; // same delay as the HTML app
 // The tab opens on Up next, your plan and Free session (WorkoutHome). Start opens the day's
 // workout (WorkoutSession), which is the focus view only: there is no day page behind it
 // (removed 2026-12-22). Home's Start / Continue and the tab bar timer open a day directly.
-export function WorkoutScreen({ now = () => Date.now(), restTimer }) {
+export function WorkoutScreen({ now = () => appNow(), restTimer }) {
   const store = useStore();
   const { data } = useData();
   useNewDay(now);
@@ -129,7 +131,7 @@ export function WorkoutScreen({ now = () => Date.now(), restTimer }) {
   );
 }
 
-function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, autoStart = false, onBack }) {
+function WorkoutSession({ now = () => appNow(), restTimer, startK = null, autoStart = false, onBack }) {
   const rest = restTimer || getRestTimer();
   const t = useTheme();
   const insets = useSafeAreaInsets();

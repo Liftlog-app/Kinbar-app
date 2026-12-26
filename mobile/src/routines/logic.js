@@ -1,3 +1,5 @@
+import { appNow } from '../device/clock';
+
 // Routines (Nheil, 2026-12-04): your own workouts, not in a program. Do any of them, any
 // time, in any order, as often as you like. They live in profile.routines (a new field):
 //   [{ id, name, ex: [{ n, sets, reps }], at, temp? }]
@@ -70,11 +72,11 @@ export function routinesModel(data, todayIso) {
 }
 
 let seq = 0;
-export const newId = (now = Date.now()) => now.toString(36) + (seq++ % 1296).toString(36).padStart(2, '0');
+export const newId = (now = appNow()) => now.toString(36) + (seq++ % 1296).toString(36).padStart(2, '0');
 
 const save = (data, list) => ({ routines: list });
 // Profile patches. Each returns { routines } for store.putProfile.
-export function addRoutine(data, { name, ex = [], temp = false, now = Date.now() }) {
+export function addRoutine(data, { name, ex = [], temp = false, now = appNow() }) {
   const r = { id: newId(now), name: String(name || 'Routine').slice(0, 40), ex: ex.map((n) => (typeof n === 'string' ? { n, sets: DEFAULT_SETS, reps: DEFAULT_REPS } : n)), at: now };
   if (temp) r.temp = true;
   // Only one unsaved Empty workout at a time.

@@ -1,3 +1,5 @@
+import { appNow } from '../device/clock';
+
 // lb / kg switch (Nheil, 2026-12-04: "it keeps the lb value and does not convert it").
 // Logged weights are plain numbers in whatever unit was set when they were logged (the HTML
 // app works the same way), so switching units converts every saved weight once: each
@@ -52,7 +54,7 @@ function convertProgram(p, from, to) {
 }
 
 // The whole saved data with every weight in `to`, and profile.unit set to it.
-export function convertUnits(data, to, at = Date.now()) {
+export function convertUnits(data, to, at = appNow()) {
   const from = data.profile && data.profile.unit === 'kg' ? 'kg' : 'lb';
   if (to !== 'kg' && to !== 'lb') return data;
   const profile = { ...(data.profile || {}), unit: to };

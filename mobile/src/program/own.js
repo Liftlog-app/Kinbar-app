@@ -12,9 +12,10 @@ import { compile, planMax, totalWeeks, blockAt } from './builder';
 import { stepReps } from '../routines/logic';
 import { addDays } from '../plan/rules';
 import { targetText, targetsOf } from '../plan/targets';
+import { appNow } from '../device/clock';
 
 const copy = (x) => JSON.parse(JSON.stringify(x));
-export const dayKey = () => 'o' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+export const dayKey = () => 'o' + appNow().toString(36) + Math.random().toString(36).slice(2, 7);
 export const isOwn = (p) => !!(p && p.own && Array.isArray(p.blocks) && p.blocks.length);
 
 export const MAX_BLOCKS = 12;

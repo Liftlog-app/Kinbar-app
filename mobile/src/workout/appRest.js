@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { createRestTimer } from './rest';
 import { scheduleRestAlert, cancelRestAlert } from '../device/restAlert';
 import { alarm } from '../device/haptics';
+import { appNow, clockRate } from '../device/clock';
 
 // The app's one rest timer, wired to the phone: a lock-screen notification is scheduled
 // for when rest ends (and moved or cancelled on −15 / +15 / Skip), and when rest runs out
@@ -14,7 +15,7 @@ export function getRestTimer() {
   if (!appTimer) {
     appTimer = createRestTimer({
       onChange(T) {
-        const left = (T.end - Date.now()) / 1000;
+        const left = (T.end - appNow()) / 1000 / clockRate();
         if (T.end && left > 0) scheduleRestAlert(left, { sound: soundOn() });
         else cancelRestAlert();
       },
