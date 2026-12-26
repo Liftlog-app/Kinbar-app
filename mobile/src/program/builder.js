@@ -184,6 +184,26 @@ export function planMax(coach, name, todaySets, lite, upTo) {
   return c && !c.ok ? Math.min(seed, m) : m;
 }
 
+// The same max as planMax, after every session logged here, oldest first: [{ id, date, v }].
+// Home and the lift pages draw it. Null without a setup max.
+export function maxSeries(coach, name) {
+  const seed = seedMax(coach, name);
+  if (!seed) return null;
+  const data = coach.__data();
+  const pr = data.profile || {};
+  const ids = new Map(Object.entries(data.sessions || {}).map(([id, d]) => [d, id]));
+  const ss = maxSessions(coach, name, coach.iso(coach.today()));
+  const bests = [seed, ...ss.map((d) => liteBest(d, name, sessionBest((d.ex[name] || []).filter((x) => +x.e > 0 && counts(x)))))];
+  const ups = [0, ...ss.map((d) => jumpOn(pr, d.date))];
+  const guess = pr.maxSrc === 'est';
+  let proof = 0;
+  return ss.map((d, i) => {
+    if (!(d.lite && d.lite.includes(name))) proof += d.ex[name].filter(confirms).length;
+    const m = steadyMax(bests.slice(0, i + 2), ups.slice(0, i + 2));
+    return { id: ids.get(d), date: d.date, v: guess && proof < CONFIRM_SETS ? Math.min(seed, m) : m };
+  });
+}
+
 // The sessions logged here with a lift since its max was given, oldest first.
 function maxSessions(coach, name, upTo) {
   const today = coach.iso(coach.today());

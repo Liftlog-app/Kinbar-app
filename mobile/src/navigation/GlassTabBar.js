@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { Animated, Pressable, View } from 'react-native';
+import { Animated, Pressable, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme';
 import { Feather, Text } from '../components';
@@ -16,7 +16,7 @@ import { MiniBar } from '../workout/MiniBar';
 // segment slides between tabs in step with the page swipe (native driver).
 // While a workout runs its clock sits at the left of the same pill and the tabs shrink
 // to icons, so everything still fits a 390 px phone.
-export const SLOT = 88;
+export const SLOT = 106; // the interactive Home design's bar, 336 wide; narrower on a small phone
 export const SLOT_ICON = 52;
 export const GAP = 4;
 // Room the pill takes at the bottom of a screen, on top of the safe-area inset.
@@ -41,7 +41,8 @@ export function GlassTabBar({ state, navigation, descriptors, bar, scrollX, page
   const c = t.colors;
   const insets = useSafeAreaInsets();
   const compact = useLive();
-  const slot = compact ? SLOT_ICON : SLOT;
+  const { width } = useWindowDimensions();
+  const slot = compact ? SLOT_ICON : Math.min(SLOT, Math.floor((width - 48) / 3));
   const focused = state.routes[state.index];
   const n = bar.length;
   const one = n > 1;
@@ -70,7 +71,7 @@ export function GlassTabBar({ state, navigation, descriptors, bar, scrollX, page
           <Animated.View
             pointerEvents="none"
             testID="tab-bubble"
-            style={{ position: 'absolute', left: 0, top: 0, width: slot, height: 48, borderRadius: 24, backgroundColor: c.text, transform: [{ translateX }] }}
+            style={{ position: 'absolute', left: 0, top: 0, width: slot, height: 44, borderRadius: 22, backgroundColor: c.text, transform: [{ translateX }] }}
           />
           {bar.map((r, i) => {
             const tab = tabs.find((x) => x.name === r.name) || {};
@@ -92,7 +93,7 @@ export function GlassTabBar({ state, navigation, descriptors, bar, scrollX, page
                   tap();
                   navigation.navigate(r.name);
                 }}
-                style={{ width: slot, height: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 }}
+                style={{ width: slot, height: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 }}
               >
                 {home ? <Feather size={14} color={ink} /> : compact ? <Ionicons name={ICONS[r.name] || tab.icon || 'ellipse'} size={18} color={ink} /> : null}
                 {compact ? null : <Text variant="eyebrow" style={{ color: ink }}>{label}</Text>}

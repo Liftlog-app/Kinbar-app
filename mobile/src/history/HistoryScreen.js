@@ -12,6 +12,7 @@ import { tap } from '../device/haptics';
 import { useTabSpace } from '../navigation/GlassTabBar';
 import { useToast } from '../workout/LiftOrder';
 import { openWorkoutDay, openFocus } from '../workout/nav';
+import { takeHistory } from './nav';
 import { monthModel, prEvents, recordsModel, searchModel, shiftMonth, startMonth, workoutModel } from './logic';
 
 // History (S13) in the bento look (Nheil 2026-12-23, render bento-home/bento-history.png):
@@ -439,7 +440,10 @@ export function HistoryScreen({ tab, now = () => Date.now() }) {
   coach.set({ data });
   const todayISO = coach.iso(coach.today());
   // view: { v: 'month' } | { v: 'workout', id, from } | { v: 'records' } | { v: 'search' }
-  const [view, setView] = useState({ v: 'month' });
+  // Home opens a workout or the calendar straight away; Back then goes to Home again.
+  const [asked] = useState(takeHistory);
+  const home = !!asked;
+  const [view, setView] = useState(() => (asked && asked.id && data.sessions[asked.id] ? { v: 'workout', id: asked.id, from: 'home' } : { v: 'month' }));
   const [m, setM] = useState(() => startMonth(data, todayISO));
   const [mode, setMode] = useState('best');
   const [q, setQ] = useState('');
@@ -453,13 +457,14 @@ export function HistoryScreen({ tab, now = () => Date.now() }) {
   const sm = useMemo(() => (view.v === 'search' ? searchModel(coach, data, q) : null), [view.v, coach, data, q]);
 
   const back = useCallback(() => {
-    if (view.v === 'workout' && view.from) setView({ v: view.from });
+    if (view.v === 'workout' && view.from === 'home') nav.navigate('Home');
+    else if (view.v === 'workout' && view.from) setView({ v: view.from });
     else setView({ v: 'month' });
-  }, [view]);
+  }, [view, nav]);
   const leave = () => {
     setView({ v: 'month' });
     setQ('');
-    nav.navigate('More');
+    nav.navigate(home ? 'Home' : 'More');
   };
 
   useEffect(() => {
@@ -502,7 +507,7 @@ export function HistoryScreen({ tab, now = () => Date.now() }) {
   let top = null;
   if (view.v === 'workout' && w) {
     top = (
-      <TopRow label="History" onBack={back} testID="back-History">
+      <TopRow label={view.from === 'home' ? 'Home' : 'History'} onBack={back} testID="back-History">
         <IconBtn name="ellipsis-horizontal" label="Workout options" onPress={() => setMenu(true)} testID="hist-menu" />
       </TopRow>
     );
@@ -518,7 +523,7 @@ export function HistoryScreen({ tab, now = () => Date.now() }) {
     body = <SearchView q={q} setQ={setQ} sm={sm} onOpen={(id) => open(id, 'search')} onCancel={() => { setQ(''); setView({ v: 'month' }); }} />;
   } else {
     top = (
-      <TopRow label="More" onBack={leave} testID="back-More">
+      <TopRow label={home ? 'Home' : 'More'} onBack={leave} testID="back-More">
         <LinkBtn label="Records" onPress={() => setView({ v: 'records' })} testID="hist-records" />
         <LinkBtn label="Search" onPress={() => setView({ v: 'search' })} testID="hist-search" />
       </TopRow>

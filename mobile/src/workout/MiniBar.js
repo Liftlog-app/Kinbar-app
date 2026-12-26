@@ -86,7 +86,7 @@ export function MiniBar({ onOpen, now = () => Date.now(), restTimer }) {
         accessibilityLabel={`${live.dn || 'Workout'} in progress, ${right}. Open the workout.`}
         testID="mini-bar"
         hitSlop={4}
-        style={({ pressed }) => ({ height: 48, justifyContent: 'center', paddingLeft: 12, paddingRight: 14, opacity: pressed ? 0.6 : 1 })}
+        style={({ pressed }) => ({ height: 44, justifyContent: 'center', paddingLeft: 12, paddingRight: 14, opacity: pressed ? 0.6 : 1 })}
       >
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <Animated.View

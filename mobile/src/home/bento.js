@@ -5,7 +5,6 @@
 //           saved workout
 //   total   their sum (only when all three are known), DOTS and IPF GL when the profile
 //           has a bodyweight (profile.bw, in the app's unit) and sex (profile.sex)
-//   days    the last 30 days, oldest first: trained or not, today marked
 //   ready   today's readiness answers as 0..1 bars, or null
 //   pain    how many body spots have pain logged now
 import { active, spotName } from '../coach/pain';
@@ -13,12 +12,12 @@ import { liftMax } from '../coach/maxes';
 import { maxCheck, maxSince, planMax } from '../program/builder';
 import { dots, ipfGL, toKg } from '../plan/scores';
 
-const LIFTS = [
+export const LIFTS = [
   ['Squat', /squat/i, /^(back )?squat$/i],
   ['Bench', /bench/i, /^bench( press)?$/i],
   ['Deadlift', /deadlift/i, /^(conventional |sumo )?deadlift$/i],
 ];
-const PLAN_NAME = { Squat: 'Squat', Bench: 'Bench press', Deadlift: 'Deadlift' };
+export const PLAN_NAME = { Squat: 'Squat', Bench: 'Bench press', Deadlift: 'Deadlift' };
 const half = (v) => Math.round(v * 2) / 2;
 
 function isoMinus(coach, days) {
@@ -29,7 +28,7 @@ function isoMinus(coach, days) {
 
 // The saved exercise name used for a comp lift: an exact comp name first, else the most
 // logged name that matches (so "Back squat" wins over "Pause squat").
-function liftName(sessions, loose, exact) {
+export function liftName(sessions, loose, exact) {
   const count = {};
   for (const d of Object.values(sessions)) {
     if (!d || d.live || !d.ex) continue;
@@ -84,15 +83,6 @@ export function bentoModel(coach) {
     };
   }
 
-  const trained = new Set(Object.values(sessions).filter((d) => d.ex && Object.keys(d.ex).length).map((d) => d.date));
-  const days = Array.from({ length: 30 }, (_, i) => {
-    const d = coach.today();
-    d.setDate(d.getDate() - (29 - i));
-    const date = coach.iso(d);
-    return { date, done: trained.has(date), today: date === td };
-  });
-  const sessions30 = Object.values(sessions).filter((d) => d.date > ago && d.date <= td && d.ex && Object.keys(d.ex).length).length;
-
   const r = coach.readyToday();
   const ready = r
     ? {
@@ -111,7 +101,7 @@ export function bentoModel(coach) {
   const old = sore.find((p) => p.date && daysSince(coach, p.date) >= 3);
   const painLine = old ? `${spotName(old.key)} still sore?` : pain ? sore.slice(0, 2).map((p) => `${spotName(p.key)} ${p.n}`).join(', ') + (pain > 2 ? ` +${pain - 2}` : '') : 'Nothing logged';
 
-  return { unit, maxes, rough, total, totalDelta, since, scores, days, sessions30, ready, pain, painLine };
+  return { unit, maxes, rough, total, totalDelta, since, scores, ready, pain, painLine };
 }
 
 const daysSince = (coach, iso) => Math.round((new Date(coach.iso(coach.today()) + 'T00:00:00Z') - new Date(iso + 'T00:00:00Z')) / 864e5);

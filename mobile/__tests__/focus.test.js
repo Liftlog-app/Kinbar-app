@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, act } from '@testing-library/react-native';
+import { render, screen, fireEvent, act, within } from '@testing-library/react-native';
 import App from '../App';
 import { createStore, STORAGE_KEY } from '../src/data';
 import { resetRestTimer } from '../src/workout/appRest';
@@ -179,8 +179,8 @@ describe('Home', () => {
       sessions: { [ID]: { date: '2026-12-02', W: 1, wk: 1, s: 'pushA', dn: 'Push A', ex: { 'Bench press': [{ w: 185, r: 8, e: 8 }] }, dur: 50, updated: 1 } },
     };
     await openApp(data);
-    const bg = [].concat(screen.getByTestId('day30-2026-12-02').props.style).find((x) => x && x.backgroundColor).backgroundColor;
-    expect([colors.light.text, colors.dark.text]).toContain(bg);
+    const bg = within(screen.getByTestId('week-pushA')).getByTestId('week-pushA-fill').props.style.backgroundColor;
+    expect([colors.light.text, colors.dark.text].map((x) => x.toLowerCase())).toContain(bg);
     expect(bg).not.toBe('#d8342c');
   });
 

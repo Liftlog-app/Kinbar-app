@@ -1,37 +1,44 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
+import { ScrollView, View, useWindowDimensions } from 'react-native';
+import Animated, { useAnimatedStyle, useDerivedValue } from 'react-native-reanimated';
+import { useIsFocused, useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useNavigation } from '@react-navigation/native';
 import { useTheme } from '../theme';
-import { Cap, Card, GoButton, Num, Text, Track, deltaColor, fmtDelta } from '../components';
+import { Text } from '../components';
+import { Chalk, DUST_MS, makeDust } from '../components/Chalk';
 import { useData, useStore } from '../data';
 import { createCoach } from '../coach';
 import { useNewDay } from '../device/newDay';
+import { askHistory } from '../history/nav';
 import { openFocus, openPlanPage, openWorkoutDay } from '../workout/nav';
-import { lifeModel, whereLine } from '../plan/life';
+import { lifeModel } from '../plan/life';
 import { LifeCard, MeetAskSheet } from '../plan/LifeCards';
-import { heroModel, weekModel } from './logic';
+import { heroModel } from './logic';
 import { PainCheck } from '../body/PainCheck';
-import { bentoModel } from './bento';
-import { fmtDay } from '../setup/model';
 import { recentMeet } from '../meet/model';
 import { MeetCard } from '../meet/MeetCards';
 import { useTabSpace } from '../navigation/GlassTabBar';
 import { PlanSetup } from '../setup/PlanSetup';
 import { needsSetup, saveSetup } from '../setup/model';
+import { useStable } from '../onboard/parts';
+import { BodyCards, HeroCard, LiftsCard, SessionCard, WeekCard } from './Cards';
+import { LiftPage } from './LiftPage';
+import { liftPage } from './lifts';
+import { part, useMoment } from './moment';
+import { homeModel } from './today';
 
-// Home, bento look matching wireframe 5 (Nheil, 2026-12-20: strip what the wireframe
-// doesn't have). Today's session card with the one lime Start, Est. total with DOTS /
-// IPF GL, the last 30 days, est. maxes + today's readiness, and the Body · pain check row.
-// Gains green, drops red, no change grey.
-const dayMonth = (iso) => fmtDay(iso).split(' ').slice(1).join(' '); // "22 Dec"
+// Home, from the interactive design (artifact 37b09024): the big number, today's session, weeks on
+// plan, the three maxes (each opens its own page) and the body row. What it says is worked out in
+// today.js; what moves after a workout is one clock in moment.js. One lime button: Start.
+const TOP = 8;
 
 export function HomeScreen({ now = () => Date.now() }) {
   const t = useTheme();
-  const c = t.colors;
   const insets = useSafeAreaInsets();
   const tabSpace = useTabSpace();
+  const win = useWindowDimensions();
   const nav = useNavigation();
+  const onScreen = useIsFocused();
   const store = useStore();
   const { data } = useData();
   useNewDay(now);
@@ -41,211 +48,135 @@ export function HomeScreen({ now = () => Date.now() }) {
 
   // Home is the first screen, so one unreadable part of the saved data (say, a program day
   // without exercises) must not take the whole app down: each part falls back on its own.
-  let broken = false;
-  const safe = (fn, fallback) => {
-    try {
-      return fn();
-    } catch {
-      broken = true;
-      return fallback;
+  const { m, life, meetDone, broken } = useMemo(() => {
+    let bad = false;
+    const safe = (fn, fallback) => {
+      try {
+        return fn();
+      } catch {
+        bad = true;
+        return fallback;
+      }
+    };
+    let model = safe(() => homeModel(coach, now()), null);
+    if (!model) {
+      const hero = safe(() => heroModel(coach, now()), { kind: 'empty' });
+      model = { bare: true, state: hero.kind, hero, session: { k: hero.k, name: hero.name, top: '' } };
     }
-  };
-  const hero = safe(() => heroModel(coach, now()), { kind: 'empty' });
-  const live = hero.kind === 'live';
-  // The plan needs something first, or this week is different (wireframes 14, 19, 20, 29).
-  const life = live ? null : safe(() => lifeModel(coach, td), null);
-  const where = safe(() => whereLine(coach, td), '');
+    return {
+      m: model,
+      // The plan needs something first, or this week is different (wireframes 14, 19, 20, 29).
+      life: model.state === 'live' ? null : safe(() => lifeModel(coach, td), null),
+      // Home after a meet (wireframe 30): the meet's result for 4 weeks.
+      meetDone: safe(() => recentMeet(data.profile || {}, td), null),
+      broken: bad,
+    };
+  }, [coach, data, now, td]);
+
   const [askOff, setAskOff] = useState(false); // the meet question was closed for now
-  const week = safe(() => weekModel(coach), { W: 1, label: 'This week', count: 0, planned: 0, days: [], streak: 0, vol: 0, mins: 0 });
-  const goal = (data.profile && data.profile.weekGoal) || week.planned;
-  const b = safe(() => bentoModel(coach), null);
   const [painOpen, setPainOpen] = useState(false);
-  // Setup 1-4 (wireframes 01-04): on its own until a plan is made; again from Build your plan.
+  // Setup: on its own until a plan is made; again from Build your plan.
   const [setupOpen, setSetupOpen] = useState(false);
   const firstRun = needsSetup(data);
-  // Home after a meet (wireframe 30): the meet's result on top for 4 weeks.
-  const meetDone = safe(() => recentMeet(data.profile || {}, coach.iso(coach.today())), null);
-  // Wireframe 5: Home asks nothing. Readiness is asked at Start (10a); the pain check (10e)
-  // opens from the Body row.
+  const [lift, setLift] = useState(null);
 
-  const [, bump] = useState(0);
+  // ---------- the first look after a workout ----------
+  const top = m.top;
+  const kind = !m.done ? null : m.state === 'record' || m.state === 'week' ? m.state : top.kind === 'gain' ? 'gain' : 'bar';
+  const root = useRef(null);
+  const number = useRef(null);
+  const [dust, setDust] = useState(null);
+  const { moment, skip } = useMoment({
+    id: m.done ? m.done.id : null,
+    kind,
+    amount: kind === 'record' ? top.to - top.from : kind === 'gain' ? top.to : 0,
+    onScreen,
+    onPlay: () => {
+      if (kind !== 'record') return;
+      let box = { x: 40, y: insets.top + 60, w: 160, h: 72 };
+      try {
+        const a = number.current.getBoundingClientRect();
+        const b = root.current.getBoundingClientRect();
+        if (a.width) box = { x: a.left - b.left, y: a.top - b.top, w: a.width, h: a.height };
+      } catch { /* tests have no layout */ }
+      setDust(makeDust(box.x + box.w / 2, box.y + box.h * 0.7, box.w / 2, 'home'));
+    },
+  });
+  const { t: clock, tl } = moment;
+  const dustT = useDerivedValue(() => part(clock.get(), tl.hit, tl.hit + DUST_MS), [tl]);
+  const jolt = useAnimatedStyle(() => {
+    const z = tl.kind === 'record' ? part(clock.get(), tl.hit, tl.hit + 420) : 1;
+    const s = z > 0 && z < 1 ? 9 * (1 - z) * (1 - z) : 0;
+    return { transform: [{ translateX: s * 0.5 * Math.sin(z * 46) }, { translateY: s * Math.cos(z * 36) }] };
+  }, [tl]);
 
-  // Live clock while a workout runs.
-  useEffect(() => {
-    if (!live) return undefined;
-    const h = setInterval(() => bump((n) => n + 1), 1000);
-    return () => clearInterval(h);
-  }, [live]);
-
-  function openDay(k, focus, start = false) {
+  // ---------- where things lead ----------
+  const openDay = useStable((k, focus, start = false) => {
     openWorkoutDay(k, start);
     if (focus) openFocus();
     nav.navigate('Workout');
-  }
-  const openPage = (page) => {
+  });
+  const openPage = useStable((page) => {
     openPlanPage(page);
     nav.navigate('Workout');
-  };
-  const u = b ? b.unit : coach.unit();
+  });
+  const openHistory = useStable((what) => {
+    askHistory(what);
+    nav.navigate('History');
+  });
+  const seeMonth = useCallback(() => openHistory({}), [openHistory]);
+  const openLift = useStable((label) => {
+    const page = liftPage(coach, label, td);
+    if (page) setLift(page);
+  });
+
+  const session = life ? (
+    <LifeCard key="session" life={life} coach={coach} store={store} today={td} hero={m.hero} onStart={() => openDay(m.hero.k, false, true)} onPage={openPage} onAsk={() => setAskOff(false)} testID="hero-card" />
+  ) : (
+    <SessionCard
+      key="session"
+      m={m}
+      moment={moment}
+      now={now}
+      mmss={coach.mmss}
+      onStart={(k) => openDay(k, false, true)}
+      onContinue={() => openDay(m.hero.k, true)}
+      onBuild={() => setSetupOpen(true)}
+      onSee={(id) => openHistory({ id })}
+      onNext={() => nav.navigate('Workout')}
+      onPain={() => setPainOpen(true)}
+    />
+  );
+  const inner = win.width - 48 - 32;
+  const meet = meetDone ? <MeetCard key="meet" m={meetDone} home testID="home-meet" /> : null;
+  const hero = m.bare ? null : <HeroCard key="hero" top={top} unit={m.unit} moment={moment} width={inner} tall={win.height} numRef={number} />;
+  const week = m.bare || !m.week.days.length ? null : <WeekCard key="week" weeks={m.weeks} week={m.week} moment={moment} width={inner} onPress={seeMonth} />;
+  // What matters most comes first: something to act on, a closed week, else the number.
+  const first = life || m.state === 'rest' || m.state === 'live' || m.state === 'empty';
+  const cards = m.state === 'week' && !life ? [week, session, meet, hero] : first ? [session, meet, hero, week] : [hero, session, meet, week];
 
   return (
-    <View style={{ flex: 1, backgroundColor: c.bg }}>
+    <View ref={root} collapsable={false} style={{ flex: 1, backgroundColor: '#000' }} onTouchStart={skip}>
       <ScrollView
         testID="screen-Home"
         style={{ flex: 1 }}
-        contentContainerStyle={{ paddingTop: insets.top + t.space.lg, paddingHorizontal: t.layout.edge, paddingBottom: t.space.xxl + tabSpace, gap: t.layout.between }}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ paddingTop: insets.top + TOP, paddingHorizontal: 24, paddingBottom: 16 + tabSpace }}
       >
         <Text variant="hero" accessibilityRole="header" style={{ position: 'absolute', opacity: 0, height: 1 }}>Home</Text>
-        {broken ? (
-          <Text tone="danger" testID="home-broken">
-            Part of your saved program couldn't be read, so some of Home is hidden. Your workouts are safe.
-          </Text>
-        ) : null}
-
-        {/* Today: the one lime button on Home. */}
-        {life ? (
-          <LifeCard life={life} coach={coach} store={store} today={td} hero={hero} onStart={() => openDay(hero.k, false, true)} onPage={openPage} onAsk={() => setAskOff(false)} testID="hero-card" />
-        ) : (
-          <Card testID="hero-card">
-            {live ? (
-              <>
-                <Cap>In progress</Cap>
-                <Text variant="title" style={{ marginTop: t.space.sm }} testID="orb-title">{hero.name}</Text>
-                <Text variant="caption" tone="muted" style={{ marginTop: t.space.xs }} testID="hero-live">
-                  {coach.mmss(hero.age / 1000)} · {hero.sets} sets logged
-                </Text>
-                <GoButton label="Continue workout" onPress={() => openDay(hero.k, true)} testID="hero-continue" style={{ marginTop: t.space.lg }} />
-              </>
-            ) : hero.kind === 'today' ? (
-              <>
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
-                  <Cap testID="hero-eyebrow">{hero.eyebrow}</Cap>
-                  {where ? <Text variant="caption" style={{ color: c.textSoft }} testID="hero-where">{where}</Text> : null}
-                </View>
-                <Text variant="title" style={{ marginTop: t.space.sm }} testID="orb-title">{hero.name}</Text>
-                <Text variant="caption" tone="muted" style={{ marginTop: t.space.xs }} testID="hero-meta">{hero.meta}</Text>
-                {hero.doneLine ? <Text variant="caption" tone="muted" style={{ marginTop: t.space.xs }}>{hero.doneLine}</Text> : null}
-                <GoButton label="Start session" onPress={() => openDay(hero.k, false, true)} testID="hero-start" accessibilityHint="Starts today's workout" style={{ marginTop: t.space.lg }} />
-              </>
-            ) : (
-              <>
-                <Cap>Get started</Cap>
-                <Text variant="title" style={{ marginTop: t.space.sm }} testID="orb-title">Set up your plan</Text>
-                <Text variant="caption" tone="muted" style={{ marginTop: t.space.xs }}>Pick a program and Kinbar plans every session.</Text>
-                <GoButton label="Build your plan" icon={null} onPress={() => setSetupOpen(true)} testID="hero-build" style={{ marginTop: t.space.lg }} />
-              </>
-            )}
-          </Card>
-        )}
-
-        {meetDone ? <MeetCard m={meetDone} home testID="home-meet" /> : null}
-        {b ? (
-          <>
-            {/* One big card, then a stacked half card (alignment rules, 2026-12-19). */}
-            <View style={{ flexDirection: 'row', gap: t.layout.between }}>
-              <Card style={{ flex: 1.6, justifyContent: 'space-between' }} testID="total-card">
-                <Cap testID="total-cap">{b.rough ? 'Est. total · rough' : 'Est. total'}</Cap>
-                <View style={{ marginTop: t.space.md }}>
-                  <Num value={b.total != null ? `${b.rough ? '~' : ''}${b.total}` : '—'} tone={b.rough ? c.textMuted : null} unit={b.total != null ? u : null} testID="total" />
-                  <Text variant="label" style={{ marginTop: t.space.sm, textTransform: 'none', letterSpacing: 0, color: b.total != null ? deltaColor(t, b.totalDelta) : c.textMuted }} testID="total-delta">
-                    {b.total != null ? b.rough && !b.totalDelta ? 'From your gym guesses. Firms up as you log heavy sets.' : b.since && !b.totalDelta ? 'From your setup maxes' : `${fmtDelta(b.totalDelta, u)} ${b.since ? `since ${dayMonth(b.since)}` : 'in 30 days'}` : 'Log squat, bench and deadlift'}
-                  </Text>
-                </View>
-              </Card>
-              <Card style={{ flex: 1, gap: t.space.md }} testID="scores-card">
-                <View>
-                  <Cap>DOTS</Cap>
-                  <Num size="stat" value={b.scores ? `${b.rough ? '~' : ''}${b.scores.dots}` : '—'} tone={b.rough ? c.textMuted : null} delta={b.scores && b.scores.dotsDelta ? b.scores.dotsDelta : null} style={{ marginTop: t.space.xs }} testID="dots" />
-                </View>
-                <View style={{ borderTopWidth: 1, borderColor: c.border, paddingTop: t.space.md }}>
-                  <Cap>IPF GL</Cap>
-                  <Num size="stat" value={b.scores ? `${b.rough ? '~' : ''}${b.scores.gl}` : '—'} tone={b.rough ? c.textMuted : null} delta={b.scores && b.scores.glDelta ? b.scores.glDelta : null} style={{ marginTop: t.space.xs }} testID="gl" />
-                </View>
-                {!b.scores ? <Text variant="label" tone="muted" style={{ textTransform: 'none', letterSpacing: 0 }}>Needs your bodyweight</Text> : null}
-              </Card>
-            </View>
-
-            {/* Last 30 days + This week (End week lives here). */}
-            <Card testID="week-card">
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                <Cap>Last 30 days</Cap>
-                <Text variant="caption" style={{ color: c.textSoft }} testID="week-count">
-                  {b.sessions30} session{b.sessions30 === 1 ? '' : 's'} · {week.count}{goal ? ' of ' + goal : ''} this week
-                </Text>
-              </View>
-              <View style={{ gap: t.space.sm, marginTop: t.space.md }} accessibilityRole="summary" accessibilityLabel={`${b.sessions30} sessions in the last 30 days`}>
-                {[0, 1, 2].map((row) => (
-                  <View key={row} style={{ flexDirection: 'row', gap: t.space.sm }}>
-                    {b.days.slice(row * 10, row * 10 + 10).map((d) => (
-                      <View
-                        key={d.date}
-                        testID={`day30-${d.date}`}
-                        style={{
-                          flex: 1,
-                          height: 16,
-                          borderRadius: 8,
-                          backgroundColor: d.done ? c.text : d.today ? c.bg : c.border,
-                          borderWidth: d.today ? 2 : 0,
-                          borderColor: c.accent,
-                        }}
-                      />
-                    ))}
-                  </View>
-                ))}
-              </View>
-            </Card>
-
-            {/* Rough maxes need the full width: "~152.5 · 1 of 2 sets" (wireframe 21). */}
-            <View style={{ flexDirection: b.rough ? 'column' : 'row', gap: t.layout.between }}>
-              <Card style={b.rough ? null : { flex: 1 }} testID="lifts-card">
-                <Cap>Est. maxes · {u}</Cap>
-                <View style={{ marginTop: t.space.xs }}>
-                  {b.maxes.map((m) => (
-                    <View
-                      key={m.label}
-                      testID={`max-${m.label}`}
-                      accessible
-                      accessibilityLabel={m.max ? `${m.label}, ${m.check && !m.check.ok ? 'about ' : ''}${m.max} ${u}${b.rough && m.check ? (m.check.ok ? ', confirmed' : `, ${m.check.n} of ${m.check.of} heavy sets`) : ''}, ${m.delta > 0 ? 'up' : m.delta < 0 ? 'down' : 'no change'} ${Math.abs(m.delta || 0)} in 30 days` : `${m.label}, not logged yet`}
-                      style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginTop: t.space.sm }}
-                    >
-                      <Text variant="caption">{m.label}</Text>
-                      <View style={{ flexDirection: 'row', alignItems: 'baseline' }}>
-                        <Text variant="stat" style={b.rough && m.check && !m.check.ok ? { color: c.textMuted } : null} testID={`max-${m.label}-v`}>{m.max ? `${b.rough && m.check && !m.check.ok ? '~' : ''}${m.max}` : '—'}</Text>
-                        {m.max && m.delta ? <Text variant="unit" style={{ color: deltaColor(t, m.delta), marginLeft: 4 }}>{fmtDelta(m.delta)}</Text> : null}
-                        {b.rough && m.check ? <Text variant="caption" tone="muted" style={{ marginLeft: 8, ...(m.check.ok ? { color: c.text } : null) }} testID={`max-${m.label}-check`}>{m.check.ok ? 'Confirmed ✓' : `${m.check.n} of ${m.check.of} sets`}</Text> : null}
-                      </View>
-                    </View>
-                  ))}
-                </View>
-                {b.rough ? <Text variant="caption" tone="muted" style={{ marginTop: t.space.md }} testID="rough-note">A lift is confirmed after 2 heavy sets (RPE 7+, 5 reps or fewer). Until then its max won’t go up and attempts stay cautious.</Text> : null}
-              </Card>
-              {/* Readiness never changes a program you built, so it isn't asked or shown (PRD). */}
-              {(coach.prog() || {}).own ? null : <Card style={b.rough ? null : { flex: 1 }} testID="ready-card">
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <Cap>Readiness</Cap>
-                  {b.ready ? <Text variant="caption" style={{ color: b.ready.word === 'Low' ? c.drop : c.text }}>{b.ready.word}</Text> : null}
-                </View>
-                {b.ready ? (
-                  [['Sleep', b.ready.sl], ['Soreness', b.ready.so], ['Energy', b.ready.en]].map(([label, v]) => (
-                    <View key={label} style={{ marginTop: t.space.sm }}>
-                      <Text variant="label" style={{ color: c.textSoft, textTransform: 'none', letterSpacing: 0 }}>{label}</Text>
-                      <Track value={v} style={{ marginTop: t.space.xs }} />
-                    </View>
-                  ))
-                ) : (
-                  <Text variant="caption" tone="muted" style={{ marginTop: t.space.sm }} testID="ready-none">Checked when you start a session</Text>
-                )}
-              </Card>}
-            </View>
-
-            <Card onPress={() => setPainOpen(true)} accessibilityLabel={`Body, pain check. ${b.painLine}`} testID="pain-row" style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
-              <Text variant="body">Body · pain check</Text>
-              <Text variant="caption" tone="muted" numberOfLines={1} style={{ flexShrink: 1 }} testID="pain-row-text">{b.painLine} ›</Text>
-            </Card>
-          </>
-        ) : null}
-
+        <Animated.View style={[{ gap: 12 }, jolt]}>
+          {broken ? (
+            <Text tone="danger" testID="home-broken" style={{ color: t.colors.drop }}>
+              Part of your saved program couldn't be read, so some of Home is hidden. Your workouts are safe.
+            </Text>
+          ) : null}
+          {cards}
+          {m.bare ? null : <LiftsCard lifts={m.lifts} unit={m.unit} gains={m.done && m.done.gains} moment={moment} onOpen={openLift} isNew={m.state === 'new'} />}
+          {m.bare ? null : <BodyCards ready={m.ready} painLine={m.painLine} onPain={() => setPainOpen(true)} />}
+        </Animated.View>
       </ScrollView>
+      {dust ? <Chalk dust={dust} t={dustT} w={win.width} h={win.height} /> : null}
+      {lift ? <LiftPage page={lift} onClosed={() => setLift(null)} /> : null}
       {painOpen ? <PainCheck coach={coach} store={store} onClose={() => setPainOpen(false)} /> : null}
       {life && life.kind === 'ask' && !askOff && !firstRun ? <MeetAskSheet coach={coach} store={store} today={td} meet={life.meet} own={!!life.own} onPage={openPage} onClose={() => setAskOff(true)} /> : null}
       {firstRun || setupOpen ? (

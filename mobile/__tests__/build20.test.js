@@ -87,9 +87,11 @@ describe('rough maxes (21)', () => {
   test('Home marks the total and each unconfirmed lift', async () => {
     await openApp('2026-12-10', setUp({ bw: '92' }), two);
     expect(screen.getByTestId('total').props.children).toMatch(/^~/);
+    await fireEvent.press(screen.getByTestId('total-card')); // DOTS and IPF GL fold out
     expect(screen.getByTestId('dots').props.children).toMatch(/^~/);
-    expect(screen.getByTestId('max-Squat-check').props.children).toBe('Confirmed ✓');
-    expect(screen.getByTestId('max-Bench-check').props.children).toBe('0 of 2 sets');
+    expect(screen.queryByTestId('max-Squat-check')).toBeNull(); // confirmed: it reads like any other max
+    expect(screen.getByTestId('max-Squat-v').props.children).not.toMatch(/~/);
+    expect(screen.getByTestId('max-Bench-check').props.children).toBe('0 of 2');
     expect(screen.getByTestId('max-Bench-v').props.children).toBe('~140');
     expect(bentoModel(coachAt('2026-12-10', { ...setUp(), maxSrc: 'tested' })).rough).toBe(false);
   });
