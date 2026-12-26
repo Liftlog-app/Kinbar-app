@@ -1,22 +1,25 @@
 import React, { useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { Pressable, View, useWindowDimensions } from 'react-native';
 import Animated, { Easing, cancelAnimation, useAnimatedReaction, useAnimatedStyle, useDerivedValue, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
-import { Canvas, Picture, Skia, createPicture, useFont } from '@shopify/react-native-skia';
+import { Canvas, Picture, Skia, createPicture } from '@shopify/react-native-skia';
+import { GestureDetector } from 'react-native-gesture-handler';
 import Svg, { Path } from 'react-native-svg';
 import { scheduleOnRN } from 'react-native-worklets';
 import { buzz, tap } from '../device/haptics';
 import { setLine, toUnit } from '../transfer/model';
 import { LIFTS, PLATES, fmtN, num } from './model';
+import { useDrag } from './drag';
 import { OUT4, OwnRow, Step } from './frame';
-import { Btn, C, Count, EASE, H, Seg, T } from './parts';
+import { Btn, C, Count, EASE, H, Seg, T, useStable } from './parts';
+import { useSkFont } from './skFont';
 
 // Best lifts, one at a time on a curved ruler. Every number here is the design's own.
 const TICK = 14; // px between steps
 const RAD = 440; // how curved the ruler is
 export const BEGIN = { kg: { Squat: 100, Bench: 60, Deadlift: 120 }, lb: { Squat: 225, Bench: 135, Deadlift: 275 } };
-export const stepOf = (unit) => (unit === 'lb' ? 5 : 2.5);
-export const topOf = (unit) => (unit === 'lb' ? 1200 : 550);
-export const snapTo = (v, unit) => Math.max(stepOf(unit), Math.min(topOf(unit), Math.round(v / stepOf(unit)) * stepOf(unit)));
+export const stepOf = (unit) => { 'worklet'; return unit === 'lb' ? 5 : 2.5; };
+export const topOf = (unit) => { 'worklet'; return unit === 'lb' ? 1200 : 550; };
+export const snapTo = (v, unit) => { 'worklet'; return Math.max(stepOf(unit), Math.min(topOf(unit), Math.round(v / stepOf(unit)) * stepOf(unit))); };
 export const platesIn = (v, unit) => PLATES[unit].filter((p) => p <= v).length;
 // The next lift with no number, looking past the one you're on, or -1.
 export const nextEmpty = (v, cur) => [1, 2].map((d) => (cur + d) % 3).find((i) => !v[i]) ?? -1;
@@ -24,7 +27,7 @@ const LIN = { easing: Easing.linear };
 
 // The ruler itself, redrawn on the UI thread as `pos` moves.
 const Ruler = React.memo(function Ruler({ pos, sway, set, unit, w, h }) {
-  const font = useFont(require('@expo-google-fonts/plus-jakarta-sans/600SemiBold/PlusJakartaSans_600SemiBold.ttf'), 12);
+  const font = useSkFont(600, 12);
   const st = stepOf(unit);
   const top = topOf(unit);
   const big = unit === 'lb' ? 5 : 4;
@@ -79,7 +82,7 @@ const Ruler = React.memo(function Ruler({ pos, sway, set, unit, w, h }) {
   return <Canvas style={{ width: w, height: h }} pointerEvents="none"><Picture picture={picture} /></Canvas>;
 });
 
-const Round = ({ d, label, onPress, testID, size }) => {
+const Round = React.memo(function Round({ d, label, onPress, testID, size }) {
   const [down, setDown] = useState(false);
   return (
     <Animated.View style={{ width: size, height: size, borderRadius: 24, backgroundColor: down ? '#3a3a37' : C.key, transform: [{ scale: down ? 0.9 : 1 }], transitionProperty: ['transform', 'backgroundColor'], transitionDuration: [120, 200], transitionTimingFunction: EASE }}>
@@ -88,9 +91,9 @@ const Round = ({ d, label, onPress, testID, size }) => {
       </Pressable>
     </Animated.View>
   );
-};
+});
 
-const Tile = React.forwardRef(function Tile({ k, value, on, hidden, onPress, small, bump }, ref) {
+const Tile = React.memo(React.forwardRef(function Tile({ i, k, value, on, hidden, onPress, small, bump }, ref) {
   const [down, setDown] = useState(false);
   const pop = useAnimatedStyle(() => {
     const t = bump.get();
@@ -99,7 +102,7 @@ const Tile = React.forwardRef(function Tile({ k, value, on, hidden, onPress, sma
   return (
     <Animated.View style={[{ flex: 1 }, pop]}>
       <Animated.View style={{ borderRadius: 20, backgroundColor: on ? '#1f1f1e' : C.card, borderWidth: 2, borderColor: on ? C.ink : C.card, transform: [{ scale: down ? 0.97 : 1 }], transitionProperty: ['transform', 'backgroundColor', 'borderColor'], transitionDuration: [120, 250, 250], transitionTimingFunction: EASE }}>
-        <Pressable onPressIn={() => setDown(true)} onPressOut={() => setDown(false)} onPress={onPress} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`${k}, ${value ? fmtN(value) : 'not set'}`} testID={`setup-tile-${k}`} style={{ paddingVertical: small ? 2 : 8, paddingHorizontal: 10 }}>
+        <Pressable onPressIn={() => setDown(true)} onPressOut={() => setDown(false)} onPress={() => onPress(i)} accessibilityRole="button" accessibilityState={{ selected: on }} accessibilityLabel={`${k}, ${value ? fmtN(value) : 'not set'}`} testID={`setup-tile-${k}`} style={{ paddingVertical: small ? 2 : 8, paddingHorizontal: 10 }}>
           <T lh={20} c={C.soft} numberOfLines={1}>{k}</T>
           <View ref={ref} collapsable={false} style={{ height: 28, justifyContent: 'center' }}>
             {value ? <T s={20} w={800} lh={28} ls={-0.03} numberOfLines={1} style={{ opacity: hidden ? 0 : 1 }} testID={`setup-max-${k}`}>{fmtN(value)}</T> : <View style={{ width: 16, height: 4, borderRadius: 2, backgroundColor: '#3a3a37' }} />}
@@ -108,7 +111,7 @@ const Tile = React.forwardRef(function Tile({ k, value, on, hidden, onPress, sma
       </Animated.View>
     </Animated.View>
   );
-});
+}));
 
 // maxes: { Squat: '180', … } as saved. from: the last import, { app, u, m }.
 //   ref.back()       steps back a lift; false on the first one
@@ -119,7 +122,9 @@ export const Lifts = React.forwardRef(function Lifts({ maxes, unit, maxSrc, from
   const W = win.width;
   const RH = small ? 120 : 160;
   const st = stepOf(unit);
-  const values = LIFTS.map((k) => num(maxes[k]));
+  // The numbers live here while a ruler moves; the rest of setup hears about them once it rests.
+  const [values, setValues] = useState(() => LIFTS.map((k) => num(maxes[k])));
+  const saved = useRef(values);
   const [cur, setCur] = useState(() => { const e = values.findIndex((v) => !v); return e < 0 ? 2 : e; });
   const k = LIFTS[cur];
   const v = values[cur];
@@ -148,9 +153,11 @@ export const Lifts = React.forwardRef(function Lifts({ maxes, unit, maxSrc, from
   const big = useRef(null);
   const slots = [useRef(null), useRef(null), useRef(null)];
   const now = useRef({});
-  now.current = { values, cur, unit, k, maxes };
+  now.current = { values, cur, unit };
   const timers = useRef(new Set());
   const busy = useRef(false);
+  const lock = useSharedValue(false); // the same, for the finger
+  const hold = (on) => { busy.current = on; lock.set(on); };
   const later = (ms, f) => {
     if (still) return f();
     const id = setTimeout(() => { timers.current.delete(id); f(); }, ms);
@@ -173,8 +180,9 @@ export const Lifts = React.forwardRef(function Lifts({ maxes, unit, maxSrc, from
     const old = all[i];
     if (n === old) return;
     set.set(true);
-    all[i] = n;
-    onMax(LIFTS[i], String(n));
+    const next = all.map((x, j) => (j === i ? n : x));
+    now.current.values = next;
+    setValues(next);
     const was = platesIn(old, u);
     const is = platesIn(n, u);
     if (is > was && old) {
@@ -186,12 +194,27 @@ export const Lifts = React.forwardRef(function Lifts({ maxes, unit, maxSrc, from
       run(plateT, 360);
     }
   };
-  const live = useRef(null);
-  live.current = (n, w) => {
-    if (w) write(n);
-    else setShown(n);
+  const save = () => {
+    const { values: all } = now.current;
+    all.forEach((n, i) => { if (n !== saved.current[i]) onMax(LIFTS[i], String(n)); });
+    saved.current = all;
   };
-  const say = useMemo(() => (n, w) => live.current(n, w), []);
+  // The ruler reports every step it passes; the words follow once a frame, with the last one.
+  const heard = useRef(null);
+  const frame = useRef(null);
+  const quiet = () => { cancelAnimationFrame(frame.current); heard.current = null; };
+  useEffect(() => quiet, []);
+  const say = useStable((n, w) => {
+    if (!heard.current) {
+      frame.current = requestAnimationFrame(() => {
+        const [to, answer] = heard.current;
+        heard.current = null;
+        if (answer) write(to);
+        else setShown(to);
+      });
+    }
+    heard.current = [n, w];
+  });
   const top = topOf(unit);
   useAnimatedReaction(
     () => Math.max(st, Math.min(top, Math.round((pos.get() + sway.get()) / st) * st)),
@@ -200,34 +223,51 @@ export const Lifts = React.forwardRef(function Lifts({ maxes, unit, maxSrc, from
   );
   useAnimatedReaction(() => swayT.get(), (x) => { sway.set(x < 1 ? Math.sin(x * Math.PI * 3) * (1 - x) * 3 * st : 0); }, [st]);
 
-  const stop = () => { cancelAnimation(pos); cancelAnimation(swayT); swayT.set(1); };
+  const stop = () => { quiet(); cancelAnimation(pos); cancelAnimation(swayT); swayT.set(1); };
+  // Leaving a lift while its ruler still rolls: the answer is where it was going.
+  const settle = () => {
+    if (aim.current) write(aim.current);
+    aim.current = 0;
+  };
   const settleT = useRef(null);
+  const aim = useRef(0); // where a roll will end, so quick taps on + add up
+  const finger = useRef(false);
+  const rest = useStable((to, asAnswer) => {
+    quiet();
+    aim.current = 0;
+    finger.current = false;
+    writing.set(false);
+    if (!asAnswer) {
+      setShown(to);
+      return;
+    }
+    write(to);
+    save();
+  });
   // Spins to a number. `asAnswer` also makes it the answer, the last step for certain.
   const roll = (to, ms, asAnswer, wait = 0) => {
     clearTimeout(settleT.current);
     writing.set(!!asAnswer);
+    aim.current = asAnswer ? to : 0;
     const go = withTiming(to, { duration: ms, easing: OUT4 });
     pos.set(still ? to : wait ? withDelay(wait, go) : go);
-    const end = () => {
-      writing.set(false);
-      if (asAnswer) write(to);
-      else setShown(to);
-    };
-    if (still) end();
-    else settleT.current = setTimeout(end, ms + wait + 20);
+    if (still) rest(to, asAnswer);
+    else settleT.current = setTimeout(() => rest(to, asAnswer), ms + wait + 20);
   };
   useEffect(() => () => clearTimeout(settleT.current), []);
   // Nothing set yet: the ruler sways once to show it moves.
   const nudge = () => {
-    if (still) return;
+    if (still || finger.current || now.current.values[now.current.cur]) return;
     swayT.set(0);
     swayT.set(withDelay(500, withTiming(1, { duration: 1500, ...LIN })));
   };
   // Brings a lift up: its name slides in and the ruler spins to its number.
   const pick = (i, animate = true) => {
+    settle();
     const { values: all, cur: was, unit: u } = now.current;
     const d = i >= was ? 1 : -1;
     stop();
+    save();
     now.current.cur = i;
     setCur(i);
     set.set(!!all[i]);
@@ -290,6 +330,7 @@ export const Lifts = React.forwardRef(function Lifts({ maxes, unit, maxSrc, from
   };
   const next = () => {
     if (busy.current) return;
+    settle();
     const { values: all, cur: i } = now.current;
     if (!all[i]) {
       onToast(`Drag to your ${LIFTS[i].toLowerCase()} first`);
@@ -299,18 +340,19 @@ export const Lifts = React.forwardRef(function Lifts({ maxes, unit, maxSrc, from
     stop();
     clearTimeout(settleT.current);
     pos.set(all[i]);
-    busy.current = true;
+    save();
+    hold(true);
     const n = nextEmpty(all, i);
     fly(() => {
       if (n >= 0) {
-        busy.current = false;
+        hold(false);
         pick(n);
         return;
       }
       sumT.set(0);
       run(sumT, 420);
       later(420, () => {
-        busy.current = false;
+        hold(false);
         numOn.set(1);
         onNext();
       });
@@ -319,13 +361,19 @@ export const Lifts = React.forwardRef(function Lifts({ maxes, unit, maxSrc, from
   const bump = (d) => {
     const { values: all, cur: i, unit: u } = now.current;
     stop();
-    const old = all[i];
+    const old = aim.current || all[i];
     roll(snapTo((old || snapTo(pos.get(), u)) + (old ? d * stepOf(u) : 0), u), 180, true);
   };
 
   useImperativeHandle(ref, () => ({
     back: () => {
-      if (now.current.cur === 0) return false;
+      if (now.current.cur === 0) {
+        settle();
+        stop();
+        clearTimeout(settleT.current);
+        save();
+        return false;
+      }
       pick(now.current.cur - 1);
       return true;
     },
@@ -333,10 +381,10 @@ export const Lifts = React.forwardRef(function Lifts({ maxes, unit, maxSrc, from
     fill: (got, done) => {
       const { unit: u, values: all } = now.current;
       const todo = LIFTS.map((_, i) => i).filter((i) => got.m[LIFTS[i]] && !all[i]);
-      busy.current = true;
+      hold(true);
       const go = (n) => {
         if (n === todo.length) {
-          busy.current = false;
+          hold(false);
           const e = now.current.values.findIndex((x) => !x);
           if (e >= 0) later(500, () => pick(e));
           if (done) done();
@@ -358,51 +406,50 @@ export const Lifts = React.forwardRef(function Lifts({ maxes, unit, maxSrc, from
   }));
 
   // ---------- dragging: it follows the finger, flings, and settles on a real step
-  const drag = useRef(null);
-  const responder = {
-    onStartShouldSetResponder: () => !busy.current,
-    onMoveShouldSetResponder: () => !busy.current,
-    onResponderTerminationRequest: () => false,
-    onResponderGrant: (e) => {
-      stop();
-      clearTimeout(settleT.current);
-      const { pageX, locationX, timestamp } = e.nativeEvent;
-      drag.current = { x: pageX, at: locationX, l: pageX, t: timestamp, v: pos.get(), vx: 0, moved: false };
+  const from0 = useSharedValue(0);
+  const held = useStable(() => { quiet(); clearTimeout(settleT.current); aim.current = 0; finger.current = true; });
+  const flung = useStable((to) => { aim.current = to; });
+  const drag = useDrag({
+    grab: () => {
+      'worklet';
+      if (lock.get()) return;
+      cancelAnimation(pos);
+      cancelAnimation(swayT);
+      swayT.set(1);
+      from0.set(pos.get());
+      scheduleOnRN(held);
     },
-    onResponderMove: (e) => {
-      const q = drag.current;
-      if (!q) return;
-      const { pageX, timestamp } = e.nativeEvent;
-      const dt = Math.max(1, timestamp - q.t);
-      q.vx += ((pageX - q.l) / dt - q.vx) * 0.5;
-      q.l = pageX;
-      q.t = timestamp;
-      if (Math.abs(pageX - q.x) < 3 && !q.moved) return;
-      q.moved = true;
-      const to = Math.max(0, Math.min(topOf(now.current.unit), q.v - ((pageX - q.x) / TICK) * st));
+    move: (by, v) => {
+      'worklet';
+      if (lock.get()) return;
       writing.set(true);
-      pos.set(to);
-      write(snapTo(to, now.current.unit));
-      if (!still) lean.set(Math.max(-9, Math.min(9, q.vx * 5)));
+      pos.set(Math.max(0, Math.min(top, from0.get() - (by / TICK) * st)));
+      if (!still) lean.set(Math.max(-9, Math.min(9, v * 5)));
     },
-    onResponderRelease: (e) => {
-      const q = drag.current;
-      drag.current = null;
-      if (!q) return;
+    let_: ({ tap: tapped, v, at }) => {
+      'worklet';
+      if (lock.get()) return;
       const p = pos.get();
-      const t = !q.moved || Math.abs(e.nativeEvent.pageX - q.x) < 4;
-      const fling = e.nativeEvent.timestamp - q.t < 80 ? q.vx * 320 : 0;
-      const off = Math.max(-1, Math.min(1, (q.at - W / 2) / RAD));
-      const to = snapTo(t ? p + ((RAD * Math.asin(off)) / TICK) * st : p - (fling / TICK) * st, now.current.unit);
-      run(lean, 380, 0);
-      roll(to, Math.min(1300, 160 + (Math.abs(to - p) / st) * 32), true);
+      const off = Math.max(-1, Math.min(1, (at - W / 2) / RAD));
+      const to = snapTo(tapped ? p + ((RAD * Math.asin(off)) / TICK) * st : p - ((v * 320) / TICK) * st, unit);
+      lean.set(still ? 0 : withTiming(0, { duration: 380, easing: OUT4 }));
+      writing.set(true);
+      if (still) {
+        pos.set(to);
+        scheduleOnRN(rest, to, true);
+        return;
+      }
+      scheduleOnRN(flung, to);
+      pos.set(withTiming(to, { duration: Math.min(1300, 160 + (Math.abs(to - p) / st) * 32), easing: OUT4 }, (ok) => {
+        'worklet';
+        if (ok) scheduleOnRN(rest, to, true);
+      }));
     },
-    onResponderTerminate: () => {
-      drag.current = null;
-      run(lean, 380, 0);
-      if (now.current.values[now.current.cur]) roll(snapTo(pos.get(), now.current.unit), 160, true);
-    },
-  };
+  });
+  const less = useStable(() => bump(-1));
+  const more = useStable(() => bump(1));
+  const onward = useStable(next);
+  const tile = useStable((i) => { if (i !== cur && !busy.current) { tap(); pick(i); } });
 
   const title = useAnimatedStyle(() => ({ opacity: inT.get(), transform: [{ translateX: inDir.get() * 40 * (1 - inT.get()) }] }));
   const number = useAnimatedStyle(() => {
@@ -440,37 +487,39 @@ export const Lifts = React.forwardRef(function Lifts({ maxes, unit, maxSrc, from
               <Animated.View style={[{ transformOrigin: 'left' }, sumUp]}><Count value={total} reset={unit} ms={320} still={still} text={(n) => (n ? `${fmtN(n)} ${unit}` : 'Your total')} s={20} w={800} lh={24} ls={-0.03} testID="setup-total" /></Animated.View>
               <T c={C.soft}>{total ? `${maxSrc === 'tested' ? 'Tested total' : 'Est. total'}${all ? '' : ' so far'}` : ''}</T>
             </View>
-            <Btn label={nx < 0 ? 'Next' : `Next: ${LIFTS[nx].toLowerCase()}`} off={!v} onPress={next} testID="setup-next" />
+            <Btn label={nx < 0 ? 'Next' : `Next: ${LIFTS[nx].toLowerCase()}`} off={!v} onPress={onward} testID="setup-next" />
           </>
         }
       >
         <Animated.View style={title}><H testID="setup-question">{`Your best ${k.toLowerCase()}`}</H></Animated.View>
         {small ? null : <T s={16} lh={22} c={C.soft} style={{ marginTop: 8 }}>A guess is fine</T>}
         <View accessibilityLabel="Your lifts" style={{ flexDirection: 'row', gap: 8, marginTop: small ? 8 : 20 }}>
-          {LIFTS.map((x, i) => <Tile key={x} ref={slots[i]} k={x} value={values[i]} on={i === cur} hidden={flying && flying.i === i} small={small} bump={bumps[i]} onPress={() => { if (i !== cur && !busy.current) { tap(); pick(i); } }} />)}
+          {LIFTS.map((x, i) => <Tile key={x} ref={slots[i]} i={i} k={x} value={values[i]} on={i === cur} hidden={flying && flying.i === i} small={small} bump={bumps[i]} onPress={tile} />)}
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: small ? 8 : 28 }}>
-          <Round d="M2 8h12" label="Less" onPress={() => bump(-1)} testID="setup-less" size={small ? 44 : 48} />
+          <Round d="M2 8h12" label="Less" onPress={less} testID="setup-less" size={small ? 44 : 48} />
           <Animated.View style={[{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }, number]}>
             <View ref={big} collapsable={false}><T s={size} w={800} lh={small ? 60 : 76} ls={-0.05} c={v ? C.ink : '#4a4a47'} num="tabular" maxFontSizeMultiplier={1} testID="setup-number">{fmtN(v || snapTo(shown, unit))}</T></View>
             <T s={20} w={600} c={C.soft} maxFontSizeMultiplier={1.2}>{unit}</T>
           </Animated.View>
-          <Round d="M2 8h12M8 2v12" label="More" onPress={() => bump(1)} testID="setup-more" size={small ? 44 : 48} />
+          <Round d="M2 8h12M8 2v12" label="More" onPress={more} testID="setup-more" size={small ? 44 : 48} />
         </View>
         <Animated.View style={[{ minHeight: small ? 20 : 24 }, plate]}><T s={16} w={600} lh={small ? 20 : 24} c={p ? C.ink : C.soft} center testID="setup-plate">{line}</T></Animated.View>
-        <View
-          {...responder}
-          accessible
-          accessibilityRole="adjustable"
-          accessibilityLabel={`Best ${k.toLowerCase()}`}
-          accessibilityValue={{ text: v ? `${fmtN(v)} ${unit}` : 'Not set' }}
-          accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
-          onAccessibilityAction={(e) => bump(e.nativeEvent.actionName === 'increment' ? 1 : -1)}
-          testID="setup-ruler"
-          style={{ height: RH, marginTop: small ? 0 : 8, marginHorizontal: -24 }}
-        >
-          <Ruler pos={pos} sway={sway} set={set} unit={unit} w={W} h={RH} />
-        </View>
+        <GestureDetector gesture={drag}>
+          <View
+            collapsable={false}
+            accessible
+            accessibilityRole="adjustable"
+            accessibilityLabel={`Best ${k.toLowerCase()}`}
+            accessibilityValue={{ text: v ? `${fmtN(v)} ${unit}` : 'Not set' }}
+            accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+            onAccessibilityAction={(e) => bump(e.nativeEvent.actionName === 'increment' ? 1 : -1)}
+            testID="setup-ruler"
+            style={{ height: RH, marginTop: small ? 0 : 8, marginHorizontal: -24 }}
+          >
+            <Ruler pos={pos} sway={sway} set={set} unit={unit} w={W} h={RH} />
+          </View>
+        </GestureDetector>
         {from ? (
           <Pressable disabled={!got || v === use} onPress={() => { tap(); roll(use, 700, true); }} accessibilityRole={got && v !== use ? 'button' : 'text'} testID={`setup-from-${k}`} style={{ minHeight: got && v !== use ? 44 : 20, justifyContent: 'center', marginBottom: 4 }}>
             <T c={C.soft} center>{src}{got && v !== use ? <T w={600}>{`. Use ${fmtN(use)}`}</T> : null}</T>

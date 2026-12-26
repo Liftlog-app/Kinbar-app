@@ -63,8 +63,9 @@ export function linePoints(s, t) {
   return out;
 }
 
-// ---------- lines the screens hand over, on the JS thread
+// ---------- lines the screens hand over
 export const graphAhead = (b) => {
+  'worklet';
   const out = [];
   for (let u = NOW; u <= 1.001; u += 0.02) out.push(...graphPt(Math.min(1, u), b, CURVE));
   return out;

@@ -79,9 +79,11 @@ const Column = React.memo(function Column({ c, i, cols, size, p }) {
   }, [size, c, n, i]);
   return (
     <Animated.View style={[{ position: 'absolute', left: '50%', marginLeft: -size / 2, top: 0, width: size, height: size * (c.pt ? 1.25 : 1.02), overflow: 'hidden' }, place]}>
-      <Animated.View style={roll}>
+      {/* The strip needs its real height: left to itself, Android measures it as one row and cuts
+          every digit after the first. */}
+      <Animated.View style={[{ height: size * c.list.length }, roll]}>
         {/* One text for the whole strip: forty separate ones would make the screen slow to open. */}
-        <T s={size} w={800} lh={size} c={C.ink} center maxFontSizeMultiplier={1} style={{ width: size }}>{c.list.map((x) => x || ' ').join('\n')}</T>
+        <T s={size} w={800} lh={size} c={C.ink} center maxFontSizeMultiplier={1} style={{ width: size, height: size * c.list.length }}>{c.list.map((x) => x || ' ').join('\n')}</T>
       </Animated.View>
     </Animated.View>
   );
@@ -98,8 +100,8 @@ function makeDust(cx, cy, hw) {
   const specks = Array.from({ length: 420 }, () => {
     const a = rnd() * Math.PI * 2;
     const v = 120 + rnd() ** 2 * 760;
-    return { x: cx + Math.cos(a) * hw * rnd(), y: cy + Math.sin(a) * 30, vx: Math.cos(a) * v * 1.1, vy: Math.sin(a) * v * 0.8 - 130, r: 0.4 + rnd() ** 3 * 1.5, life: 0.9 + rnd() * 1.7, o: 0.5 + rnd() * 0.5 };
-  });
+    return { x: cx + Math.cos(a) * hw * rnd(), y: cy + Math.sin(a) * 30, vx: Math.cos(a) * v * 1.1, vy: Math.sin(a) * v * 0.8 - 130, r: 0.4 + Math.round(rnd() ** 3 * 5) * 0.3, life: 0.9 + rnd() * 1.7, o: 0.5 + rnd() * 0.5 };
+  }).sort((a, b) => a.r - b.r); // by width, so the pen changes six times a frame and not 420
   return { puffs, specks };
 }
 const DUST_MS = 2600;
@@ -119,28 +121,32 @@ const Chalk = React.memo(function Chalk({ dust, t, w, h }) {
     const s = (t.get() * DUST_MS) / 1000;
     return createPicture((c) => {
       if (s <= 0 || t.get() >= 1) return;
+      const f = Math.exp(-2.2 * s);
       for (const d of dust.puffs) {
         if (s >= d.life) continue;
-        const e = Math.exp(-2.2 * s);
         const z = 1 - s / d.life;
         const r = d.r + d.gr * (s - (s * s) / (2 * d.life));
         c.save();
-        c.translate(d.x + (d.vx * (1 - e)) / 2.2, d.y + ((d.vy + 6 / 2.2) * (1 - e)) / 2.2 - (6 / 2.2) * s);
+        c.translate(d.x + (d.vx * (1 - f)) / 2.2, d.y + ((d.vy + 6 / 2.2) * (1 - f)) / 2.2 - (6 / 2.2) * s);
         c.scale(r, r);
         kit.soft.setAlphaf(d.o * z);
         c.drawCircle(0, 0, 1, kit.soft);
         c.restore();
       }
+      const e = Math.exp(-3 * s);
+      let pen = 0;
       for (const d of dust.specks) {
         if (s >= d.life) continue;
-        const e = Math.exp(-3 * s);
         const z = 1 - s / d.life;
         const vx = d.vx * e;
         const vy = (d.vy - 70) * e + 70;
         const x = d.x + (d.vx * (1 - e)) / 3;
         const y = d.y + ((d.vy - 70) * (1 - e)) / 3 + 70 * s;
         kit.line.setAlphaf(d.o * Math.min(1, z * 2));
-        kit.line.setStrokeWidth(d.r * 2);
+        if (d.r !== pen) {
+          pen = d.r;
+          kit.line.setStrokeWidth(pen * 2);
+        }
         c.drawLine(x, y, x - vx * 0.022 - 0.01, y - vy * 0.022, kit.line);
       }
     }, { width: w, height: h });

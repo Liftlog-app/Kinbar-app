@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef } from 'react';
 import { Pressable, View } from 'react-native';
 import Animated, { cubicBezier } from 'react-native-reanimated';
 import Svg, { Circle, Path } from 'react-native-svg';
@@ -9,6 +9,13 @@ import { tap } from '../device/haptics';
 // The onboarding's own pieces, measured from the interactive design (sizes, colours, motion).
 export const C = { ink: '#f2f2ee', mute: '#969691', soft: '#b3b3ae', lime: '#c6f432', onLime: '#0b1200', gain: '#3ecf6e', drop: '#ff5a52', key: '#262626', card: '#141414', seg: '#242424', chip: '#2b2b2b', rule: '#242424', bg: '#000' };
 export const EASE = cubicBezier(0.16, 1, 0.3, 1);
+// A function that never changes but always runs the latest version, so a memoised button or tile
+// doesn't redraw while a number next to it spins.
+export function useStable(fn) {
+  const last = useRef(fn);
+  last.current = fn;
+  return useCallback((...a) => last.current(...a), []);
+}
 const FAMILY = { 500: fonts.medium, 600: fonts.semibold, 700: fonts.bold, 800: fonts.extrabold };
 
 // Text in the design's own terms: size, weight, colour, line height, tracking (em).
@@ -27,7 +34,7 @@ export const Card = ({ style, ...p }) => <View style={[{ backgroundColor: C.card
 
 // 50 px pill that gives a little under the thumb. A lime one that isn't ready stays tappable,
 // so it can say what's missing.
-export function Btn({ label, onPress, kind = 'lime', off = false, disabled = false, icon, style, testID, buzz = true }) {
+export const Btn = React.memo(function Btn({ label, onPress, kind = 'lime', off = false, disabled = false, icon, style, testID, buzz = true }) {
   const [down, setDown] = React.useState(false);
   const bg = kind === 'google' ? (disabled ? '#d9d9d6' : '#fff') : off || kind !== 'lime' ? C.key : C.lime;
   const fg = kind === 'google' ? '#1f1f1f' : off ? C.mute : kind === 'lime' ? C.onLime : C.ink;
@@ -52,7 +59,7 @@ export function Btn({ label, onPress, kind = 'lime', off = false, disabled = fal
       </Pressable>
     </Animated.View>
   );
-}
+});
 
 // Text you can tap, 44 px tall.
 export function Quiet({ label, onPress, testID, style }) {
