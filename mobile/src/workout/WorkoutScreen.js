@@ -12,7 +12,7 @@ import { LiftOrder, useToast } from './LiftOrder';
 import { tap, logged as hapticLogged } from '../device/haptics';
 import { useData, useStore } from '../data';
 import { createCoach } from '../coach';
-import { cardModel, collectEx, endDoc, liveText, painKey, raceTotals, startWorkout, swapPatch, todayWeek, weekDoneModel } from './logic';
+import { cardModel, collectEx, endDoc, liveText, painKey, raceTotals, startWorkout, swapPatch, todayWeek, weekDoneModel, workoutDate } from './logic';
 import { CardNote } from './coachParts';
 import { GhostLine, SwapSheet, WarmUp } from './parts';
 import { getRestTimer } from './appRest';
@@ -136,7 +136,6 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
   const store = useStore();
   const { data } = useData();
   const coach = useMemo(() => createCoach({ now }), [now]);
-  const todayIso = coach.iso(coach.today());
 
   // The day this workout is for (default: the next day due).
   const [pickedK] = useState(startK);
@@ -144,12 +143,15 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
   const [deloadNow, setDeloadNow] = useState({});
   const [backoff, setBackoff] = useState({});
   const [painOver, setPainOver] = useState({});
-  coach.set({ data, deloadNow, backoff, painOver, view: { tab: 'today', date: todayIso, k: null, W: null } });
+  coach.set({ data, deloadNow, backoff, painOver, view: { tab: 'today', date: coach.iso(coach.today()), k: null, W: null } });
   const days = coach.prog().days;
   // A routine ("r-<id>") has no weeks: its sessions are just dated.
   const routine = isRoutineKey(pickedK) ? routineFor(data, pickedK) : null;
   const k = routine ? pickedK : pickedK && days.some((d) => d.k === pickedK) ? pickedK : coach.nextDay();
-  coach.set({ view: { k, W: routine ? null : todayWeek(coach, todayIso, k) } });
+  // The day the workout was started, also after midnight: one workout, not two.
+  const onScreen = useRef(null);
+  const todayIso = workoutDate(coach, k, coach.iso(coach.today()), now(), onScreen.current);
+  coach.set({ view: { k, date: todayIso, W: routine ? null : todayWeek(coach, todayIso, k) } });
   // Ease back in (plan switching, 2026-12-04): in the chosen week every lift starts deloaded
   // (about 60% weight, half the sets); each lift's Undo deload still works.
   const ease = !routine && easeWeek(coach, coach.vW());
@@ -157,6 +159,7 @@ function WorkoutSession({ now = () => Date.now(), restTimer, startK = null, auto
   if (ease) coach.set({ deloadNow: dlMap });
 
   const id = coach.vid();
+  onScreen.current = id;
   const saved = data.sessions[id];
   // Today's edits in a live workout (swaps, added lifts, a new order) sit on the session
   // until End asks to keep them (build 2, src/workout/edits.js).

@@ -5,6 +5,7 @@ import { isRoutineKey, routineFor, routinePlan } from '../routines/logic';
 import { e1 as chartE1, weightFor } from './rpeChart';
 import { liftMax } from './maxes';
 import { fixNote } from './notes';
+import { stalledFor } from './stall';
 import { active, painLift } from './pain';
 import { BACK, isRough, trimLift } from './today';
 import { easeToday } from '../plan/life';
@@ -60,7 +61,8 @@ export function createCoach(ctx = {}) {
   const readyAdj = (p) => (own(p) || mine(p) ? 0 : null);
   // A workout from before week 1 (an import, an earlier plan) belongs to no week of this one.
   const sW = (p, d) => (!ctx.html && d && !(d.pw > 0) && d.date < core.startISO() ? 0 : null);
-  const imported = (p, d) => !ctx.html && !!(d && d.src);
+  // "Stalled for N workouts" counts only workouts that could have raised the max (stall.js).
+  const stall = (p, name, before) => (ctx.html ? null : stalledFor(core.__data().sessions, name, before));
   // Kinbar's plan skips days with nothing planned this week (after a midweek meet, or the
   // recovery days outside recovery week); otherwise the same order as the HTML app.
   const nextDay = (p, todayIso) => {
@@ -76,7 +78,7 @@ export function createCoach(ctx = {}) {
     const order = days.map((_, j) => days[(i0 + j) % days.length].k).filter((k) => core.planFor(k, core.wkOf(W)).length);
     return order.find((k) => !core.doneThisWeek(k, W)) || order[0] || null;
   };
-  core = createCore({ ...ctx, hooks: { ...hooks, nextDay, planFor, sidFor, e1, w1, est, pain, readyAdj, sW, imported } });
+  core = createCore({ ...ctx, hooks: { ...hooks, nextDay, planFor, sidFor, e1, w1, est, pain, readyAdj, sW, stall } });
   // Which lifts are deloaded now ("<session id>|<lift>"), to mark them on the saved session.
   let deloaded = ctx.deloadNow || {};
   const setCore = core.set;

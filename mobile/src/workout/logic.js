@@ -214,6 +214,18 @@ export function todayWeek(coach, todayIso, k) {
   }) ? W : null;
 }
 
+// The date a workout belongs to: the day it was started, so one that runs past midnight stays
+// one workout. id is the workout already on screen, which also stays put once it's finished.
+// After 12 hours with nothing logged it was forgotten, and the day starts fresh.
+const FORGOTTEN = 12 * 36e5;
+export function workoutDate(coach, k, todayIso, now, id = null) {
+  const ss = coach.__data().sessions || {};
+  const on = (d) => !!(d && d.s === k && d.date <= todayIso && now - (d.end || Math.max(d.act || 0, d.updated || 0, d.start || 0)) < FORGOTTEN);
+  const live = Object.values(ss).find((d) => d && d.live === true && on(d));
+  if (live) return live.date;
+  return id && on(ss[id]) ? ss[id].date : todayIso;
+}
+
 // Day chips: only the days with lifting in the week shown (the picked day always stays).
 export function weekDays(coach, k) {
   const wk = coach.wkOf(coach.vW());
