@@ -11,7 +11,7 @@ import { tabModel, weekModel } from './tab';
 
 // The Workout tab, from the interactive Workout design: your plan, the week (or the card the plan
 // needs first), and Free session. What it says is worked out in tab.js.
-export const TabHome = React.memo(function TabHome({ coach, data, store, now, front, flash, fresh, onFresh, onSession, onLive, onPage, onSee, onFree }) {
+export const TabHome = React.memo(function TabHome({ coach, data, store, now, front, flash, fresh, onFresh, onSession, onLive, onPage, onSee, onGoOn, onFree }) {
   const insets = useSafeAreaInsets();
   const tabSpace = useTabSpace();
   const { height } = useWindowDimensions();
@@ -54,7 +54,7 @@ export const TabHome = React.memo(function TabHome({ coach, data, store, now, fr
   ) : null;
   const main = m.free ? <FreeLive key="free" free={m.free} onLive={onLive} />
     : m.life && !m.week ? <LifeCard key={`life-${m.life.kind}`} life={m.life} coach={coach} store={store} today={m.today} front={front} onStart={onSession} onPage={page} onWeek={setWeek} say={(text, undo) => toast.show(text, 'Undo', () => { toast.hide(); undo(); })} />
-    : shown ? <WeekCard key="week" week={shown} coach={coach} now={now} fresh={isFresh && front ? fresh : null} onMoved={onFresh} onStart={(k, at) => onSession(k, true, at)} onLive={onLive} onSee={onSee} main={press} onMain={setLabel} onSize={(e) => { place.current.card = e.nativeEvent.layout.y + e.nativeEvent.layout.height; check(); }} />
+    : shown ? <WeekCard key="week" week={shown} coach={coach} now={now} fresh={isFresh && front ? fresh : null} onMoved={onFresh} onStart={(k, at) => onSession(k, true, at)} onLive={onLive} onSee={onSee} onGoOn={onGoOn} main={press} onMain={setLabel} onSize={(e) => { place.current.card = e.nativeEvent.layout.y + e.nativeEvent.layout.height; check(); }} />
     : (
       <Card key="none" testID="wk-up-next">
         <Label>{broken ? 'Workout' : 'No plan yet'}</Label>

@@ -55,9 +55,9 @@ describe('S6 rest timer logic (same rules as the HTML app)', () => {
   test('main lift rests 3:00, others 1:30; hard sets longer, easy sets shorter', () => {
     expect(restAfterSet(coach, 0, 0, '', T0)).toMatchObject({ dur: 180, end: T0 + 180e3, why: '' });
     expect(restAfterSet(coach, 2, 1, '8', T0)).toMatchObject({ dur: 90, why: '' });
-    expect(restAfterSet(coach, 2, 1, '9', T0)).toMatchObject({ dur: 113, why: 'longer: RPE 9 set' });
+    expect(restAfterSet(coach, 2, 1, '9', T0)).toMatchObject({ dur: 113, why: 'Longer rest after an RPE 9 set.' });
     expect(restAfterSet(coach, 2, 1, '10', T0)).toMatchObject({ dur: 135 });
-    expect(restAfterSet(coach, 2, 1, '7', T0)).toMatchObject({ dur: 68, why: 'shorter: RPE 7 set' });
+    expect(restAfterSet(coach, 2, 1, '7', T0)).toMatchObject({ dur: 68, why: 'Shorter rest after an RPE 7 set.' });
   });
 
   test('the lifter\'s own timer settings are used, and adapt can be turned off', () => {
@@ -77,7 +77,7 @@ describe('S6 rest timer logic (same rules as the HTML app)', () => {
 
   test('RPE typed within a minute redoes the length for that set only', () => {
     const T = restAfterSet(coach, 1, 2, '', T0);
-    expect(readaptRest(coach, T, 1, 2, '9.5', T0 + 10e3)).toMatchObject({ dur: 135, end: T0 + 135e3, why: 'longer: RPE 9.5 set' });
+    expect(readaptRest(coach, T, 1, 2, '9.5', T0 + 10e3)).toMatchObject({ dur: 135, end: T0 + 135e3, why: 'Longer rest after an RPE 9.5 set.' });
     expect(readaptRest(coach, T, 1, 1, '9.5', T0 + 10e3)).toBe(T); // another set
     expect(readaptRest(coach, T, 1, 2, '9.5', T0 + 61e3)).toBe(T); // too late
   });
@@ -151,7 +151,7 @@ describe('S6 Workout screen', () => {
     await type('e-0-0', '9');
     await leave('e-0-0', '9');
     expect(screen.getByTestId('rest-left').props.children).toBe('3:45');
-    expect(screen.getByTestId('rest-why').props.children).toBe('longer: RPE 9 set');
+    expect(screen.getByTestId('rest-why').props.children).toBe('Longer rest after an RPE 9 set.');
 
     await advance(10e3);
     expect(screen.getByTestId('rest-left').props.children).toBe('3:35');

@@ -2,7 +2,7 @@ import { render, screen, fireEvent, act } from '@testing-library/react-native';
 import App from '../App';
 import { createStore, STORAGE_KEY } from '../src/data';
 import { getRestTimer, resetRestTimer } from '../src/workout/appRest';
-import { fitField, keyInto, rpeOk, stepField } from '../src/workout/FocusList';
+import { fitField, keyInto, rpeOk, stepField } from '../src/workout/pad';
 import { startDay } from '../test-utils/day';
 
 // Focus as one list of set tables (bento, Nheil 2026-12-19: whole workout visible).
@@ -70,8 +70,8 @@ test('every lift shows as a card with a set table; type on the keypad and log wi
   });
   expect(screen.queryByTestId('keypad')).toBeNull();
   const set = store.get().sessions[ID].ex['Bench press'][0];
-  expect(set).toMatchObject({ w: 100, r: 8, e: 8.5 });
-  expect(screen.getByTestId('list-sets').props.children).toMatch(/^1\/\d+$/);
+  expect(set).toMatchObject({ w: 100, r: 8, e: 7.5 }); // half a point over the RPE it asked for
+  expect(screen.getByTestId('list-sets').props.children).toMatch(/^1 of \d+ sets$/);
 });
 
 test('the row tick logs the suggested set; End reads Finish', async () => {
@@ -122,17 +122,17 @@ test('the keypad shows what you type; RPE stays after logging; the green ✓ unl
   await fireEvent.press(screen.getByTestId('key-9'));
   await fireEvent.press(screen.getByTestId('key-9'));
   expect(txt('keypad-value')).toBe('9');
-  expect(txt('cell-e-0-0')).toBe('9');
+  expect(txt('val-e-0-0')).toBe('9');
   await fireEvent.press(screen.getByTestId('tick-0-0'));
   await act(async () => {
     jest.advanceTimersByTime(5000);
   });
-  expect(txt('cell-e-0-0')).toBe('9');
+  expect(txt('val-e-0-0')).toBe('9');
   expect(store.get().sessions[ID].ex['Bench press'][0]).toMatchObject({ w: 1000, e: 9 });
   // edit the logged set's RPE: shown while typing, saved by ✓
   await fireEvent.press(screen.getByTestId('cell-e-0-0'));
   await fireEvent.press(screen.getByTestId('key-8'));
-  expect(txt('cell-e-0-0')).toBe('8');
+  expect(txt('val-e-0-0')).toBe('8');
   await fireEvent.press(screen.getByTestId('key-done'));
   await act(async () => {
     jest.advanceTimersByTime(5000);
@@ -147,8 +147,8 @@ test('the keypad shows what you type; RPE stays after logging; the green ✓ unl
   const sets = (store.get().sessions[ID].ex['Bench press'] || []).filter((x) => +x.r > 0);
   expect(sets).toHaveLength(0);
   expect(getRestTimer().get().end).toBe(0); // its rest stops too
-  expect(txt('cell-w-0-0')).toBe('1000');
-  expect(txt('cell-e-0-0')).toBe('8');
+  expect(txt('val-w-0-0')).toBe('1000');
+  expect(txt('val-e-0-0')).toBe('8');
   // and log it again
   await fireEvent.press(screen.getByTestId('tick-0-0'));
   await act(async () => {
@@ -157,50 +157,49 @@ test('the keypad shows what you type; RPE stays after logging; the green ✓ unl
   expect(store.get().sessions[ID].ex['Bench press'][0]).toMatchObject({ w: 1000, e: 8 });
 });
 
-test('a blank RPE logs the recommended one; logged and unlogged messages replace each other', async () => {
+test('a blank RPE logs the recommended one; the dock says what was logged, a note what was unlogged', async () => {
   const store = await startPushA();
   await fireEvent.press(screen.getByTestId('cell-w-0-0'));
   for (const k of ['1', '0', '0']) await fireEvent.press(screen.getByTestId(`key-${k}`));
   await fireEvent.press(screen.getByTestId('cell-e-0-0'));
   await fireEvent.press(screen.getByTestId('key-1')); // not an RPE on its own
   await fireEvent.press(screen.getByTestId('tick-0-0'));
-  const hint = txt('cell-e-0-0');
+  const hint = txt('val-e-0-0');
   expect(+hint).toBeGreaterThanOrEqual(6);
-  expect(screen.getByText(/^Set 1 logged/)).toBeTruthy();
+  expect(txt('log-said')).toMatch(/^Set 1/);
   await fireEvent.press(screen.getByTestId('tick-0-0'));
-  expect(screen.queryByText(/^Set 1 logged/)).toBeNull();
+  expect(screen.queryByTestId('log-said')).toBeNull();
+  expect(screen.getByTestId('toast')).toBeTruthy();
   expect(screen.getByText('Set 1 unlogged')).toBeTruthy();
   await fireEvent.press(screen.getByTestId('tick-0-0'));
+  expect(screen.queryByTestId('toast')).toBeNull();
+  await act(async () => { jest.advanceTimersByTime(5000); });
   expect(screen.queryByText('Set 1 unlogged')).toBeNull();
-  expect(screen.getByText(/^Set 1 logged/)).toBeTruthy();
-  await act(async () => {
-    jest.advanceTimersByTime(1000);
-  });
-  expect(screen.queryByText(/^Set 1 logged/)).toBeNull();
-  await act(async () => {
-    jest.advanceTimersByTime(5000);
-  });
   expect(store.get().sessions[ID].ex['Bench press'][0]).toMatchObject({ w: 100, e: +hint });
 });
 
 // Nheil 2026-12-27: a missed lift must never count as a rep, or move a max.
-test('0 reps is never saved as a rep, also when you correct a logged set', async () => {
+test('0 reps is a missed set, never a rep, also when you correct a logged set', async () => {
   const store = await startPushA();
   const sets = () => ((store.get().sessions[ID] || {}).ex || {})['Bench press'] || [];
+  const missed = () => ((store.get().sessions[ID] || {}).miss || {})['Bench press'] || [];
   const settle = () => act(async () => { jest.advanceTimersByTime(5000); });
   await fireEvent.press(screen.getByTestId('cell-w-0-0'));
   for (const k of ['1', '0', '0', 'next', '0', 'done']) await fireEvent.press(screen.getByTestId(`key-${k}`));
   await settle();
   expect(sets()).toEqual([]);
+  expect(missed()).toEqual([{ k: 0, w: 100 }]);
+  expect(screen.getByTestId('list-sets').props.children).toMatch(/^1 of \d+ sets$/); // tried is done
   await fireEvent.press(screen.getByTestId('cell-r-0-0'));
   for (const k of ['1', 'done']) await fireEvent.press(screen.getByTestId(`key-${k}`));
   await settle();
   expect(sets()).toHaveLength(1);
+  expect(missed()).toEqual([]);
   // The single was a miss after all.
   await fireEvent.press(screen.getByTestId('cell-r-0-0'));
   for (const k of ['0', 'done']) await fireEvent.press(screen.getByTestId(`key-${k}`));
   await settle();
-  expect(txt('cell-r-0-0')).toBe('0');
+  expect(txt('val-r-0-0')).toBe('0');
   expect(sets()).toEqual([]);
-  expect(screen.getByTestId('list-sets').props.children).toMatch(/^0\/\d+$/);
+  expect(missed()).toEqual([{ k: 0, w: 100 }]);
 });

@@ -36,7 +36,22 @@ function convertSession(s, from, to, at) {
       return { ...st, w: convertWeight(st.w, from, to) };
     });
   }
-  return changed ? { ...s, ex, updated: at } : s;
+  // Missed sets and today's own weights (src/workout/logCard.js).
+  const out = { ...s, ex };
+  const w = (o, f = 'w') => (isObj(o) && +o[f] ? { ...o, [f]: typeof o[f] === 'string' ? String(convertWeight(o[f], from, to)) : convertWeight(o[f], from, to) } : o);
+  if (isObj(s.miss)) {
+    changed = true;
+    out.miss = Object.fromEntries(Object.entries(s.miss).map(([n, l]) => [n, Array.isArray(l) ? l.map((x) => w(x)) : l]));
+  }
+  if (isObj(s.fx)) {
+    changed = true;
+    out.fx = Object.fromEntries(Object.entries(s.fx).map(([n, f]) => {
+      if (!isObj(f)) return [n, f];
+      const g = w(f, 'up');
+      return [n, { ...g, ...(g.pr ? { pr: w(g.pr) } : {}), ...(g.bo ? { bo: w(g.bo) } : {}), ...(isObj(g.typed) ? { typed: Object.fromEntries(Object.entries(g.typed).map(([k, t]) => [k, w(t)])) } : {}) }];
+    }));
+  }
+  return changed ? { ...out, updated: at } : s;
 }
 
 function convertProgram(p, from, to) {

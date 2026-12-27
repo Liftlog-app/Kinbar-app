@@ -2,7 +2,9 @@
 // bar, the week's days with the lifts of whichever one you look at, a card when the plan needs
 // something first (life.js), and a free session when one is running. Plain data, no drawing.
 import { cardModel } from './logic';
-import { applyEdits } from './edits';
+import { logModel } from './logModel';
+import { canGoOn } from './end';
+import { missesOf } from './logCard';
 import { trimLift } from '../coach/today';
 import { DAYS, LIFTS_OF, dayText, dow, gainOf, liftPoints, logged } from '../home/lifts';
 import { addDays, dayNum, mondayOf, weeksOut } from '../plan/rules';
@@ -32,7 +34,8 @@ function rowsOf(coach, x, c, live) {
     return { n, sets, of: rows.length, done, ...right(rows.find((r) => !r.done) || rows[0]) };
   };
   const top = c.rows.length && c.rows[0].label === 'Top' ? c.rows[0] : null;
-  const rest = top ? c.rows.slice(1) : c.rows;
+  // The PR single and back-off set you added today aren't part of what the plan asked for.
+  const rest = (top ? c.rows.slice(1) : c.rows).filter((r) => r.tag !== 'PR' && !(c.fx && c.fx.bo && c.fx.bo.k === r.k));
   const out = [];
   if (top) out.push(line([top], x.n, `1 × ${top.phR || top.r}${top.phE ? ` @ ${top.phE}` : ''}`));
   if (rest.length) {
@@ -69,7 +72,10 @@ function minsFor(coach, k, sets) {
 // A finished workout's lifts, from what was logged.
 function doneRows(coach, id, d) {
   const u = coach.unit();
-  return Object.entries(d.ex).filter(([, st]) => Array.isArray(st) && st.length).flatMap(([n, st]) => {
+  return Object.entries(d.ex).filter(([, st]) => Array.isArray(st)).flatMap(([n, st]) => {
+    const missed = missesOf(d, n);
+    const lost = missed.length ? [{ sets: `${missed.length} missed`, kg: +missed[0].w > 0 ? `${num(+missed[0].w)} ${u}` : '', w: +missed[0].w, soft: true }] : [];
+    if (!st.length) return lost.map((r) => ({ n, gain: 0, ...r }));
     const groups = [];
     for (const s of st) {
       const g = groups[groups.length - 1];
@@ -81,7 +87,7 @@ function doneRows(coach, id, d) {
     const kg = (w) => (w > 0 ? { kg: `${num(w)} ${u}`, w } : { kg: 'Bodyweight', soft: true });
     // Sets that all differ say less than how many there were and the heaviest one.
     const rows = groups.length <= 2 ? groups.map((g) => ({ sets: `${g.n} × ${g.r}`, ...kg(g.w) })) : [{ sets: `${st.length} sets`, ...kg(Math.max(...st.map((s) => +s.w || 0))) }];
-    return rows.map((r, i) => ({ n: i ? '' : n, ...(i ? null : { gain }), ...r }));
+    return rows.concat(lost).map((r, i) => ({ n: i ? '' : n, ...(i ? null : { gain }), ...r }));
   });
 }
 
@@ -150,6 +156,15 @@ export function weekModel(coach, today, now, W = coach.curW()) {
     body: (i) => dayBody(coach, today, now, { W, days, found, live, up, rest, recovery, own, long }, i),
   };
 }
+// The session after the one you just did: { k, name, date, when, rows }, in the week you're on or in
+// week W. Null when nothing is left.
+export function coming(coach, today, now, W) {
+  const w = weekModel(coach, today, now, W);
+  if (!w || (w.up < 0 && (W == null || w.full))) return null;
+  const i = Math.max(0, w.up);
+  const { date, k, name } = w.days[i];
+  return { k, name, date, when: !date ? '' : date <= today ? 'Today' : whenText(today, date), rows: w.body(i).rows };
+}
 const firstLift = (coach, k, W) => {
   const L = coach.planFor(k, coach.wkOf(W));
   return L.length ? L[0].n : '';
@@ -169,7 +184,7 @@ function dayBody(coach, today, now, w, i) {
   const base = { k: d.k, title: d.name };
   if (i === w.live) return { ...base, ...liveBody(coach, id, s), cap: 'In progress', act: 'live', label: `Back to ${nice(d.name, w.own)}` };
   if (s) {
-    const sets = Object.values(s.ex).reduce((a, st) => a + (Array.isArray(st) ? st.length : 0), 0);
+    const sets = Object.values(s.ex).reduce((a, st) => a + (Array.isArray(st) ? st.length : 0), 0) + missesOf(s).length;
     const ago = dayNum(today) - dayNum(s.date);
     return {
       ...base,
@@ -179,6 +194,7 @@ function dayBody(coach, today, now, w, i) {
       meta: `${sets} set${sets === 1 ? '' : 's'}${s.dur ? ` in ${s.dur} min` : ''}`,
       rows: doneRows(coach, id, s),
       act: 'see',
+      more: canGoOn(coach, id, now), // sets were left: "Keep going"
     };
   }
   const up = i === w.up;
@@ -200,9 +216,11 @@ function dayBody(coach, today, now, w, i) {
 
 function liveBody(coach, id, s) {
   return onDay(coach, s.date, s.s, coach.sW(s), () => {
-    const list = applyEdits(coach.curPlan(), s.ed).map((x, i) => ({ x, c: x.skip ? null : cardModel(coach, x, i, id, s) }));
-    const of = setCount(list);
-    const sets = list.reduce((a, l) => a + (l.c ? l.c.rows.filter((r) => r.done).length : 0), 0);
+    const m = logModel(coach, id);
+    const list = m.cards.map((c) => ({ x: c.x, c: c.skipped ? null : c }));
+    const of = m.sets;
+    const sets = m.done;
+    coach.set({ deloadNow: {}, painOver: {} }); // the tab looks at other days too
     const light = !isRoutineKey(s.s) && coach.roughToday();
     return { rows: linesOf(coach, list, true), sets, of, start: s.start, meta: `${sets} of ${of} set${of === 1 ? '' : 's'}${light ? ' · lighter day' : ''}` };
   });

@@ -80,6 +80,17 @@ export function useFocus() {
     () => focus,
   );
 }
+// Only whether it is open: for pages that needn't hear about every set.
+export function useFocusOpen() {
+  return useSyncExternalStore(
+    (fn) => {
+      fsubs.add(fn);
+      return () => fsubs.delete(fn);
+    },
+    () => focus.open,
+    () => focus.open,
+  );
+}
 // Tests start each app from a closed focus view.
 export function resetFocus() {
   focus = { open: false, page: 0, prog: null };

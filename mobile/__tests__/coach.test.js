@@ -286,8 +286,8 @@ describe('S4 hand-checked rules', () => {
 
   test('rest after a set, and the PR test', () => {
     const c = createCoach({ data: { profile: { timer: { adapt: true } }, sessions: {} } });
-    expect(restFor(c, 0, '9.5')).toEqual({ sec: 270, why: 'longer: RPE 9.5 set' });
-    expect(restFor(c, 2, '7')).toEqual({ sec: 68, why: 'shorter: RPE 7 set' });
+    expect(restFor(c, 0, '9.5')).toEqual({ sec: 270, why: 'Longer rest after an RPE 9.5 set.' });
+    expect(restFor(c, 2, '7')).toEqual({ sec: 68, why: 'Shorter rest after an RPE 7 set.' });
     expect(restFor(c, 1, '')).toEqual({ sec: 90, why: '' });
     expect(isPR(c, { w: 205, r: 5 }, 233.333)).toBe(true);
     expect(isPR(c, { w: 200, r: 5 }, 233.333)).toBe(false);

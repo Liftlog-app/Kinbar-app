@@ -187,13 +187,19 @@ describe('on the screen', () => {
     globalThis.__kinbarMotion = true;
     const id = `${TODAY}_A`;
     const { r, store } = await open(TODAY, trained(TODAY, DONE));
-    expect(await Storage.getItem(SEEN_KEY)).toBe(id);
+    // Ended again after "Keep going" it is a new moment, so the time it ended is part of it.
+    expect(await Storage.getItem(SEEN_KEY)).toBe(`${id}@${store.get().sessions[id].end || ''}`);
     expect(buzz).toHaveBeenCalled();
     // The test stand-in for the UI thread only looks at a moved value when the screen draws again.
     for (let i = 0; i < 2; i++) await act(async () => { await store.putProfile({ ...store.get().profile, nudge: i }); });
     expect(text('total')).toMatch(/^\+[1-9]/);
     await r.unmount();
     buzz.mockClear();
+    await open(TODAY, trained(TODAY, DONE));
+    expect(buzz).not.toHaveBeenCalled();
+    // Older builds kept only the workout's own name: seen is seen.
+    await screen.unmount();
+    await Storage.setItem(SEEN_KEY, id);
     await open(TODAY, trained(TODAY, DONE));
     expect(buzz).not.toHaveBeenCalled();
   });
@@ -207,9 +213,9 @@ describe('on the screen', () => {
     await open(TODAY, trained(TODAY, DONE));
     expect(screen.queryByTestId('hero-start')).toBeNull();
     await press('hero-see');
-    expect(screen.getByTestId('back-History').props.accessibilityLabel).toBe('Back to Home');
+    expect(screen.getByTestId('finish-title')).toBeTruthy();
     expect(screen.getAllByText(/212\.5/).length).toBeGreaterThan(0);
-    await press('back-History');
+    await press('finish-done');
     expect(screen.getByTestId('screen-Home')).toBeTruthy();
     await press('week-card');
     expect(screen.getByTestId('back-More').props.accessibilityLabel).toBe('Back to Home');

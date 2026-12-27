@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { restFor } from '../coach';
+import { restFor, restWhy } from '../coach';
 import { appNow } from '../device/clock';
 
 // Rest timer (rebuild step S6), the HTML app's T object and startRest / tick / the
@@ -49,7 +49,7 @@ export function readaptRest(coach, T, i, k, rpe, now) {
   if (!coach.tm().adapt || !(T.end > now) || T.i !== i || T.k !== k || now - T.start >= READAPT_MS || !(ev > 0)) return T;
   const f = coach.rpeFactor(ev);
   const dur = Math.round(T.base * f);
-  return { ...T, dur, end: T.start + dur * 1000, why: f > 1 ? `longer: RPE ${ev} set` : f < 1 ? `shorter: RPE ${ev} set` : '' };
+  return { ...T, dur, end: T.start + dur * 1000, why: restWhy(f, ev) };
 }
 
 export function stopRest() {
@@ -100,6 +100,8 @@ export function createRestTimer({ now = () => appNow(), onChange = () => {}, onE
     afterSet: (coach, i, k, rpe, x) => set(restAfterSet(coach, i, k, rpe, now(), x)),
     adjust: (d) => set(adjustRest(T, d, now())),
     readapt: (coach, i, k, rpe) => set(readaptRest(coach, T, i, k, rpe, now())),
+    // Small changes while it runs: why it is this long, or which set it belongs to now.
+    patch: (p) => T.end > now() && set({ ...T, ...p }),
     stop: () => set(stopRest()),
     tick() {
       const r = tickRest(T, now());

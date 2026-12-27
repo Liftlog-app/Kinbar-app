@@ -21,8 +21,8 @@ export const dow = (iso) => new Date(`${iso}T00:00:00Z`).getUTCDay();
 // "Thu, Dec 17" and, for the long ranges, "Thu, Dec 17, 2026".
 export const dayText = (iso, year) => `${DOW[dow(iso)]}, ${MON[+iso.slice(5, 7) - 1]} ${+iso.slice(8, 10)}${year ? `, ${iso.slice(0, 4)}` : ''}`;
 
-// A finished workout with sets in it.
-export const logged = (d) => !!(d && !d.live && d.date && d.ex && Object.values(d.ex).some((st) => Array.isArray(st) && st.length));
+// A finished workout with sets in it (a set you missed was still a set).
+export const logged = (d) => !!(d && !d.live && d.date && d.ex && (Object.values(d.ex).some((st) => Array.isArray(st) && st.length) || Object.keys(d.miss || {}).length));
 const real = (x) => !!x && +x.w > 0 && +x.r > 0;
 
 // The day "this block" is counted from: when the plan running now began. An off-season plan goes

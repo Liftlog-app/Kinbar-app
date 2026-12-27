@@ -19,6 +19,8 @@ import { ratingOf } from '../coach/pain';
 // the "add weight" hint and the PR-chance line. opts.dl / opts.bo: this lift is deloaded /
 // has a back-off set today. They must match the deloadNow / backoff maps given to
 // coach.set(), because the copied phWeights reads those for the placeholders.
+// opts.list (the log, logCard.js): the weights are the ones you came in with, from before today's
+// sets; logCard moves later sets itself. opts.out: rows that aren't the day's own sets.
 export function cardModel(coach, x0, i, id, saved, draft = [], extra = 0, opts = {}) {
   const dl = !!opts.dl;
   const bo = !!opts.bo;
@@ -36,11 +38,13 @@ export function cardModel(coach, x0, i, id, saved, draft = [], extra = 0, opts =
   for (let k = 0; k < n; k++) {
     const w = val(k, 'w');
     const r = val(k, 'r');
-    if (w !== '' && +r > 0) todaySets.push({ w, r, e: val(k, 'e'), t: coach.rpeFor(x) });
+    if (w !== '' && +r > 0 && !(opts.out && opts.out.includes(k))) todaySets.push({ w, r, e: val(k, 'e'), t: coach.rpeFor(x) });
   }
   // Sets logged in a deload say nothing about the full weight, so they are left out of it.
   const light = !!(saved && saved.dl && saved.dl.includes(x.n));
-  const sg = coach.suggest(x0, dl || light ? [] : todaySets, last);
+  // A lift's first time ever has only today's first set to go by.
+  const basis = opts.list ? (last ? [] : todaySets.slice(0, 1)) : todaySets;
+  const sg = coach.suggest(x0, dl || light ? [] : basis, last);
   // Builder 2.0 progression rules (% of max, weekly add, rep range) set the weight for every
   // set; Kinbar's RPE coaching (the default) stays the HTML app's phWeights.
   const full = ruleWeight(coach, x0, last);
@@ -58,7 +62,7 @@ export function cardModel(coach, x0, i, id, saved, draft = [], extra = 0, opts =
   const picked = targetsOf(coach.__data().profile);
   const mode = picked === 'pct' && coach.prog().kinbar ? 'both' : picked;
   // Ghost: the same lift last time (or last cycle), set by set.
-  const g = coach.ghostFor(x.n, id);
+  const g = opts.list ? null : coach.ghostFor(x.n, id);
   const rows = [];
   for (let k = 0; k < n; k++) {
     const isB = bo && k === n - 1; // the back-off set: last row, "B", reps "max"

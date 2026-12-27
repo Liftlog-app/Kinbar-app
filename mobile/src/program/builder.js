@@ -223,6 +223,21 @@ export function maxCheck(coach, name, todaySets, upTo) {
   return { n, of: CONFIRM_SETS, ok: n >= CONFIRM_SETS };
 }
 
+// The same count right after one workout, for its summary: { n, ok, before: confirmed already }.
+export function maxProof(coach, name, id) {
+  const data = coach.__data();
+  const me = data.sessions[id];
+  if ((data.profile || {}).maxSrc !== 'est' || !seedMax(coach, name)) return { n: CONFIRM_SETS, ok: true, before: true };
+  let n = 0;
+  let before = null;
+  for (const d of maxSessions(coach, name, me.date)) {
+    if (d === me) before = n;
+    if (!(d.lite && d.lite.includes(name))) n += d.ex[name].filter(confirms).length;
+    if (d === me) break;
+  }
+  return { n: Math.min(CONFIRM_SETS, n), ok: n >= CONFIRM_SETS, before: (before == null ? n : before) >= CONFIRM_SETS };
+}
+
 // The day the setup max was given: profile.maxAt, else the first start of this plan.
 export function maxSince(pr) {
   if (pr.maxAt) return pr.maxAt;

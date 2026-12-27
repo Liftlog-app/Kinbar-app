@@ -10,7 +10,10 @@ import { useData, useStore } from '../data';
 import { createCoach } from '../coach';
 import { useNewDay } from '../device/newDay';
 import { askHistory } from '../history/nav';
-import { openFocus, openPlanPage, openWorkoutDay, workoutReady } from '../workout/nav';
+import { canGoOn, goOn } from '../workout/end';
+import { SummaryModal } from '../workout/Summary';
+import { sumModel } from '../workout/sumModel';
+import { openFocus, openPlanPage, openWorkoutDay, useFocusOpen, workoutReady } from '../workout/nav';
 import { lifeModel } from '../plan/life';
 import { LifeCard, MeetAskSheet } from '../plan/LifeCards';
 import { Toast } from '../workout/TabCards';
@@ -53,7 +56,13 @@ export function HomeScreen({ now = appNow }) {
 
   // Home is the first screen, so one unreadable part of the saved data (say, a program day
   // without exercises) must not take the whole app down: each part falls back on its own.
+  // Under an open workout nobody sees Home: it waits, so logging a set stays quick.
+  const away = useFocusOpen();
+  const shown = useRef(data);
+  if (!away) shown.current = data;
+  const seen = shown.current;
   const { m, life, meetDone, broken } = useMemo(() => {
+    coach.set({ data: seen });
     let bad = false;
     const safe = (fn, fallback) => {
       try {
@@ -73,10 +82,10 @@ export function HomeScreen({ now = appNow }) {
       // The plan needs something first, or this week is different (wireframes 14, 19, 20, 29).
       life: model.state === 'live' ? null : safe(() => lifeModel(coach, td), null),
       // Home after a meet (wireframe 30): the meet's result for 4 weeks.
-      meetDone: safe(() => recentMeet(data.profile || {}, td), null),
+      meetDone: safe(() => recentMeet(seen.profile || {}, td), null),
       broken: bad,
     };
-  }, [coach, data, now, td, hour]);
+  }, [coach, seen, now, td, hour]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [askOff, setAskOff] = useState(false); // the meet question was closed for now
   const toast = useToast(5000);
@@ -94,6 +103,7 @@ export function HomeScreen({ now = appNow }) {
   const [dust, setDust] = useState(null);
   const { moment, skip } = useMoment({
     id: m.done ? m.done.id : null,
+    at: m.done ? m.done.end : 0,
     kind,
     amount: kind === 'record' ? top.to - top.from : kind === 'gain' ? top.to : 0,
     onScreen,
@@ -137,6 +147,21 @@ export function HomeScreen({ now = appNow }) {
     askHistory(what);
     nav.navigate('History');
   });
+  // A finished workout's summary, and going on with it when sets were left.
+  const [see, setSee] = useState(null);
+  const openSee = useStable((id) => {
+    const sm = sumModel(coach, id, now());
+    if (sm) setSee({ id, m: sm });
+  });
+  const goOnWith = useStable(async (id) => {
+    const day = await goOn(store, id, now());
+    // The tabs are made a moment after Home: until then it opens the plain way.
+    if (workoutReady()) openWorkoutDay(day, false, { at: {}, onGo: () => { setSee(null); nav.navigate('Workout'); } });
+    else {
+      setSee(null);
+      openDay(day, false);
+    }
+  });
   const seeMonth = useCallback(() => openHistory({}), [openHistory]);
   const openLift = useStable((label) => {
     const page = liftPage(coach, label, td);
@@ -155,7 +180,7 @@ export function HomeScreen({ now = appNow }) {
       onStart={(k, at) => openDay(k, true, at)}
       onContinue={(at) => openDay(m.hero.k, false, at)}
       onBuild={() => setSetupOpen(true)}
-      onSee={(id) => openHistory({ id })}
+      onSee={openSee}
       onNext={() => nav.navigate('Workout')}
       onPain={() => setPainOpen(true)}
     />
@@ -191,6 +216,7 @@ export function HomeScreen({ now = appNow }) {
       <Toast toast={toast.toast} bottom={tabSpace} />
       {dust ? <Chalk dust={dust} t={dustT} w={win.width} h={win.height} /> : null}
       {lift ? <LiftPage page={lift} onClosed={() => setLift(null)} /> : null}
+      {see ? <SummaryModal m={see.m} onGoOn={canGoOn(coach, see.id, now()) ? () => goOnWith(see.id) : null} onClosed={() => setSee(null)} /> : null}
       {painOpen ? <PainCheck coach={coach} store={store} onClose={() => setPainOpen(false)} /> : null}
       {life && life.kind === 'ask' && !askOff && !firstRun ? <MeetAskSheet coach={coach} store={store} today={td} meet={life.meet} own={!!life.own} onPage={openPage} onClose={() => setAskOff(true)} /> : null}
       {firstRun || setupOpen ? (

@@ -1,12 +1,14 @@
 // Auto-train: does what a lifter does, through the app's own code. It starts the day with
-// startWorkout, reads each set's suggested weight and target from cardModel, logs the set with
-// collectEx + sessionDoc and ends with endDoc, exactly like the Workout tab. Nothing here
-// writes a max, a gain or a record: those only ever come from the coaching code.
+// startWorkout, reads each set's suggested weight and target from the log's own cards (so later
+// sets follow the ones before them), logs or misses the set and ends it, exactly like the log.
+// Nothing here writes a max, a gain or a record: those only ever come from the coaching code.
 import { createCoach } from '../coach';
 import { pctOfMax } from '../coach/rpeChart';
 import { planMax, seedMax } from '../program/builder';
-import { applyEdits } from '../workout/edits';
-import { cardModel, collectEx, endDoc, startWorkout, todayWeek } from '../workout/logic';
+import { endWorkout } from '../workout/end';
+import { logCard, readRows, writeRows } from '../workout/logCard';
+import { logModel, saveLog } from '../workout/logModel';
+import { startWorkout, todayWeek } from '../workout/logic';
 import { heaviest } from '../home/lifts';
 import { weekOf } from '../home/today';
 import { feelPatch } from '../workout/FeelSheet';
@@ -76,9 +78,8 @@ export function liftSet(coach, x, row, { how = 'plan', rnd = Math.random, lastSe
     }
   } else e += h.off > 0.03 ? -1 : h.off < -0.02 ? 1 : 0;
   if (h.miss && lastSet) {
-    // One rep short, or a single that had to come down.
-    if (reps > 1) return { w: String(w), r: String(reps - 1), e: '10' };
-    return { w: String(coach.roundW(w * 0.95, x.n)), r: '1', e: '10' };
+    // One rep short, or a missed single.
+    return reps > 1 ? { w: String(w), r: String(reps - 1), e: '10' } : { w: String(w), r: '0', e: '' };
   }
   // RPE is felt in half points: in between, sometimes one and sometimes the other.
   const lo = Math.floor(e * 2) / 2;
@@ -86,7 +87,7 @@ export function liftSet(coach, x, row, { how = 'plan', rnd = Math.random, lastSe
   return { w: String(w), r: String(reps), e: String(Math.min(10, Math.max(5, said))) };
 }
 
-// The day's cards as the Workout tab shows them, for the live workout or for day k.
+// The day's cards as the log shows them, for the live workout or for day k.
 export function cardsNow(coach, k) {
   const live = coach.liveSess();
   const key = k || (live && live[1].s) || coach.nextDay();
@@ -94,67 +95,54 @@ export function cardsNow(coach, k) {
   const today = live && live[1].s === key ? live[1].date : coach.iso(coach.today());
   coach.set({ view: { tab: 'today', date: today, k: null, W: null } });
   coach.set({ view: { k: key, W: todayWeek(coach, today, key) } });
-  const id = coach.vid();
-  const saved = coach.__data().sessions[id];
-  const plan = applyEdits(coach.curPlan(), saved && saved.ed);
-  return { id, k: key, saved, cards: plan.map((x, i) => (x.skip ? { i, x, skipped: true, rows: [] } : cardModel(coach, x, i, id, saved))) };
+  const m = logModel(coach, coach.vid());
+  return { id: m.id, k: key, saved: m.doc, m, cards: m.cards.map((c) => (c.skipped ? { ...c, rows: [] } : c)) };
 }
 
 const open = (c) => c.rows.filter((r) => !r.done);
-// Log one set and save, as Log set does. Returns the card and set, or null when nothing is left.
-export async function logNext(store, coach, { how, rnd, only, now } = {}) {
+const LAST = (c) => open(c).length === 1;
+// The set as the log saves it: 0 reps is a miss.
+const asSet = (coach, x, row, v) => (+v.r === 0
+  ? { w: +v.w, r: 0, miss: true }
+  : { w: +v.w, r: +v.r, ...(+v.e ? { e: +v.e } : {}), ...(coach.repsFor(x, 0) ? { t: +row.phE || coach.rpeFor(x) } : {}) });
+function add(coach, doc, c, row, v) {
+  const rows = readRows(doc, c.x.n);
+  rows[row.k] = asSet(coach, c.x, row, v);
+  return writeRows(doc, c.x.n, rows);
+}
+// Log one set and save, as the log does. Returns the card and set, or null when nothing is left.
+export async function logNext(store, coach, { how, rnd, only, now, miss } = {}) {
   coach.set({ data: store.get() });
-  const { id, cards } = cardsNow(coach);
+  const { id, cards, saved } = cardsNow(coach);
   const c = cards.find((x) => !x.skipped && open(x).length && (only == null || x.i === only));
   if (!c) return null;
   const row = open(c)[0];
-  const comp = LIFT.test(c.x.n);
   const h = HOW[how] || {};
-  const anyRecord = cards.some((x) => LIFT.test(x.x.n));
-  const isLast = open(c).length === 1;
-  const first = cards.find((x) => LIFT.test(x.x.n));
-  const v = liftSet(coach, c.x, row, { how, rnd, lastSet: isLast && (comp || c.i === 0), record: !!h.record && anyRecord && isLast && first === c });
-  Object.assign(row, v);
-  const ex = collectEx(coach, cards);
-  const [sid, doc] = coach.sessionDoc(ex);
-  if (now) { doc.updated = now; doc.act = now; }
-  await store.putSession(sid, doc);
-  coach.set({ data: store.get() });
+  const first = cards.find((x) => !x.skipped && LIFT.test(x.x.n));
+  const v = liftSet(coach, c.x, row, { how, rnd, lastSet: LAST(c) && (LIFT.test(c.x.n) || c.i === 0), record: !!h.record && LAST(c) && first === c });
+  if (miss) Object.assign(v, { r: '0', e: '' });
+  await saveLog(store, coach, id, add(coach, saved, c, row, v), true, now);
   return { id, i: c.i, k: row.k, x: c.x, set: v };
 }
 
 // The rest of a workout in one save, for weeks and years of training: the same calls as logNext,
-// but each lift is only worked out while it is being done.
+// but only the lift being done is worked out again after each set.
 async function logAll(store, coach, key, { how, rnd, t, minutes }) {
   coach.set({ data: store.get() });
-  const id = coach.vid();
-  const saved = coach.__data().sessions[id];
-  const plan = applyEdits(coach.curPlan(), saved && saved.ed);
+  const { id, m, saved } = cardsNow(coach, key);
   const h = HOW[how] || {};
-  const first = plan.findIndex((x) => !x.skip && LIFT.test(x.n));
-  const ex = {};
-  plan.forEach((x, i) => {
-    if (x.skip) return;
-    const comp = LIFT.test(x.n);
-    const draft = [];
-    let card = cardModel(coach, x, i, id, saved, draft);
-    const n = card.rows.length;
-    for (let k = 0; k < n; k++) {
-      const row = card.rows[k];
-      if (!row.done) {
-        draft[k] = liftSet(coach, x, row, { how, rnd, lastSet: k === n - 1 && (comp || i === 0), record: !!h.record && i === first && k === n - 1 });
-        t += minutes * MIN;
-        // Kinbar changes the next set by how this one went; a plan's % sets are fixed.
-        if (k < n - 1 && !card.planned) card = cardModel(coach, x, i, id, saved, draft);
-        else Object.assign(row, draft[k]);
-      }
+  const first = m.on.find((c) => LIFT.test(c.x.n));
+  let doc = saved;
+  for (const c0 of m.on) {
+    let c = c0;
+    for (let row = open(c)[0]; row; row = open(c)[0]) {
+      const v = liftSet(coach, c.x, row, { how, rnd, lastSet: LAST(c) && (LIFT.test(c.x.n) || c.i === 0), record: !!h.record && c0 === first && LAST(c) });
+      t += minutes * MIN;
+      doc = add(coach, doc, c, row, v);
+      c = logCard(coach, m.plan[c.i], c.i, id, doc, { ease: m.ease, light: m.light });
     }
-    Object.assign(ex, collectEx(coach, [card]));
-  });
-  const [sid, doc] = coach.sessionDoc(ex);
-  doc.updated = t;
-  doc.act = t;
-  await store.putSession(sid, doc);
+  }
+  await saveLog(store, coach, id, doc, true, t);
   return t;
 }
 
@@ -185,12 +173,9 @@ export async function trainDay(store, at, { k, how = 'plan', rnd = Math.random, 
   } else t = await logAll(store, coach, key, { how, rnd, t, minutes });
   t += MIN;
   coach.set({ data: store.get() });
-  const { id, saved } = cardsNow(coach, key);
-  if (!saved) return null;
-  const done = endDoc(saved, t);
-  if (done) await store.putSession(id, done);
-  else await store.delSession(id);
-  return { t, id };
+  const { id } = cardsNow(coach, key);
+  const done = await endWorkout(store, coach, id, t);
+  return { t, id: done ? done.id : null };
 }
 
 // The next day this lifter should train on or after `iso`: { date, k }.
