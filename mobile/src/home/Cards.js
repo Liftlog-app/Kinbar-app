@@ -1,7 +1,8 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import Animated, { useAnimatedReaction, useAnimatedStyle } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
+import { boxOf } from '../device/box';
 import { C, EASE, T } from '../onboard/parts';
 import { HeroLine } from './HeroLine';
 import { half } from './lifts';
@@ -176,6 +177,10 @@ function Tick({ moment }) {
 
 export function SessionCard({ m, moment, now, mmss, onStart, onContinue, onBuild, onSee, onNext, onPain }) {
   const { state, session: s, done, hero } = m;
+  const card = useRef(null);
+  const { width } = useWindowDimensions();
+  // The next page opens out of this card.
+  const at = (button) => ({ card: boxOf(card, width), button });
   if (done) {
     return (
       <Card style={{ overflow: 'hidden', paddingBottom: 0 }} testID="hero-card">
@@ -208,13 +213,13 @@ export function SessionCard({ m, moment, now, mmss, onStart, onContinue, onBuild
     );
   }
   return (
-    <Card testID="hero-card" style={{ overflow: 'hidden' }}>
+    <Card ref={card} collapsable={false} testID="hero-card" style={{ overflow: 'hidden' }}>
       <Row><Label testID="hero-eyebrow">{live ? 'In progress' : 'Today'}</Label>{m.where && !live ? <Where>{m.where}</Where> : null}</Row>
       <Title style={{ marginTop: 8 }}>{live ? hero.name : rest ? 'Rest day' : s.name}</Title>
       {live ? <Clock start={hero.start} sets={hero.sets} now={now} mmss={mmss} /> : null}
       {rest ? <Top testID="hero-rest">{`${s.name} ${s.when}`}</Top> : null}
       {!live && s.top ? rest ? <T c={C.mute} style={{ marginTop: 4 }} testID="hero-meta">{s.top}</T> : <Top>{s.top}</Top> : null}
-      {live ? <Push label="Continue workout" onPress={onContinue} testID="hero-continue" /> : rest ? <Push label="Train today instead" lime={false} onPress={() => onStart(s.k)} testID="hero-early" /> : <Push label="Start session" play onPress={() => onStart(s.k)} testID="hero-start" hint="Starts today's workout" />}
+      {live ? <Push label="Continue workout" onPress={(b) => onContinue(at(b))} testID="hero-continue" /> : rest ? <Push label="Train today instead" lime={false} onPress={(b) => onStart(s.k, at(b))} testID="hero-early" /> : <Push label="Start session" play onPress={(b) => onStart(s.k, at(b))} testID="hero-start" hint="Starts today's workout" />}
       {!live && s.pain ? (
         <TapRow h={44} line={false} onPress={onPain} testID="hero-pain" style={{ marginTop: 12, marginBottom: -12 }}><T w={600} c="#d5d5d0" style={{ flexShrink: 1 }}>{s.pain}</T><Go /></TapRow>
       ) : null}

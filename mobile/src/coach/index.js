@@ -74,7 +74,10 @@ export function createCoach(ctx = {}) {
     const td = tds.find((d) => d.live === true) || tds[0];
     if (td && (td.live || core.sW(td) >= W)) return td.s;
     const last = all.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : (b.updated || 0) - (a.updated || 0)))[0];
-    const i0 = last ? days.findIndex((x) => x.k === last.s) + 1 : 0;
+    // A new week begins with its first day: one missed last week is skipped, not carried over
+    // (a missed Saturday made Monday look like a rest day).
+    const fresh = own(p) && last && core.sW(last) < W;
+    const i0 = last && !fresh ? days.findIndex((x) => x.k === last.s) + 1 : 0;
     const order = days.map((_, j) => days[(i0 + j) % days.length].k).filter((k) => core.planFor(k, core.wkOf(W)).length);
     return order.find((k) => !core.doneThisWeek(k, W)) || order[0] || null;
   };

@@ -110,7 +110,7 @@ describe('Readiness check at Start (wireframe 10a)', () => {
     await openDay();
     await startDay();
     expect(screen.getByTestId('feel-sheet')).toBeTruthy();
-    expect(screen.queryByTestId('countdown')).toBeNull(); // not started yet
+    expect(screen.queryByTestId('focus')).toBeNull(); // not started yet
     await press('feel-sl-2');
     await press('feel-so-2');
     await press('feel-en-2');
@@ -119,7 +119,7 @@ describe('Readiness check at Start (wireframe 10a)', () => {
     expect(store.get().profile.ready).toEqual({ date: '2026-12-02', sl: 2, so: 2, en: 2 });
     expect(store.get().sessions[ID].live).toBe(true);
     expect(store.get().sessions[ID].rd).toEqual({ sl: 2, so: 2, en: 2 }); // the coach used it
-    expect(screen.getByTestId('countdown')).toBeTruthy();
+    expect(screen.getByTestId('focus')).toBeTruthy();
   });
 
   test('Skip starts too and is remembered for today', async () => {
@@ -129,7 +129,7 @@ describe('Readiness check at Start (wireframe 10a)', () => {
     await press('feel-skip');
     expect(store.get().profile.feelSkip).toBe('2026-12-02');
     expect(store.get().profile.ready).toBeFalsy();
-    expect(screen.getByTestId('countdown')).toBeTruthy();
+    expect(screen.getByTestId('focus')).toBeTruthy();
     const coach = createCoach({ now: () => T0, data: store.get() });
     const { shouldAskFeel } = require('../src/workout/FeelSheet');
     expect(shouldAskFeel(coach, store.get().profile, '2026-12-02')).toBe(false);
@@ -143,7 +143,7 @@ describe('one-tap logging in focus', () => {
     await openDay();
     await startDay();
     await press('feel-skip');
-    await advance(2500); // countdown
+    await advance(2500);
     // Set 1 is pre-filled with the coach's suggestion; reps from the plan.
     const w0 = screen.getByTestId('big-w-0').props.accessibilityLabel;
     expect(w0).toMatch(/^\d+(\.\d+)? lb\. Tap to type a weight$/);

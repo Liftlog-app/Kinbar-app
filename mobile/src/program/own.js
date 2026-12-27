@@ -183,7 +183,7 @@ export function didNow(coach) {
 }
 
 const COMPS = ['Squat', 'Bench press', 'Deadlift'];
-const totalAt = (coach, day) => {
+export const totalAt = (coach, day) => {
   const m = COMPS.map((n) => planMax(coach, n, null, false, day));
   return m.every((v) => v > 0) ? half(m.reduce((a, v) => a + v, 0)) : null;
 };

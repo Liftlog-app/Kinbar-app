@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import React, { useRef, useState } from 'react';
+import { Pressable, View, useWindowDimensions } from 'react-native';
 import Animated from 'react-native-reanimated';
 import Svg, { Circle, Path } from 'react-native-svg';
+import { boxOf } from '../device/box';
 import { buzz } from '../device/haptics';
 import { C, Chevron, EASE, T } from '../onboard/parts';
 
@@ -40,15 +41,18 @@ export function TapRow({ onPress, h = 52, line = true, style, children, ...p }) 
   );
 }
 
-// The 50 px button. Heavy: it goes down under the thumb.
-export function Push({ label, onPress, lime = true, play, testID, hint }) {
+// The 50 px button. Heavy: it goes down under the thumb. onPress gets the button's place on the
+// screen, for what opens out of it.
+export function Push({ label, onPress, lime = true, play, testID, hint, top = 16 }) {
   const [down, setDown] = useState(false);
+  const box = useRef(null);
+  const { width } = useWindowDimensions();
   return (
-    <Animated.View style={{ height: 50, marginTop: 16, borderRadius: 25, backgroundColor: lime ? C.lime : C.key, transform: [{ translateY: down ? 2 : 0 }, { scale: down ? 0.965 : 1 }], transitionProperty: 'transform', transitionDuration: 90, transitionTimingFunction: 'ease-out' }}>
+    <Animated.View ref={box} collapsable={false} style={{ height: 50, marginTop: top, borderRadius: 25, backgroundColor: lime ? C.lime : C.key, transform: [{ translateY: down ? 2 : 0 }, { scale: down ? 0.965 : 1 }], transitionProperty: 'transform', transitionDuration: 90, transitionTimingFunction: 'ease-out' }}>
       <Pressable
         onPressIn={() => setDown(true)}
         onPressOut={() => setDown(false)}
-        onPress={() => { buzz(lime ? 30 : 10); onPress(); }}
+        onPress={() => { buzz(lime ? 30 : 10); onPress(boxOf(box, width)); }}
         accessibilityRole="button"
         accessibilityLabel={label}
         accessibilityHint={hint}

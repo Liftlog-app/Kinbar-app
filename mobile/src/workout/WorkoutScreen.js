@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { easeWeek } from '../program/plans';
 import { Animated, AppState, Easing, Pressable, ScrollView, TextInput, View, useWindowDimensions } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import Svg, { Circle, Line } from 'react-native-svg';
+import { useIsFocused, useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme';
 import { Button, CircleButton, GoButton, KeepIsland, OutlinePill, Sheet, Text, TipIsland, ToastIsland } from '../components';
@@ -16,9 +16,20 @@ import { cardModel, collectEx, endDoc, liveText, painKey, raceTotals, startWorko
 import { CardNote } from './coachParts';
 import { GhostLine, SwapSheet, WarmUp } from './parts';
 import { getRestTimer } from './appRest';
-import { closeFocus, countdownPlayed, focusNow, openFocus, setFocusProgress, useFocus, useWorkoutDayRequest } from './nav';
+import { closeFocus, focusNow, openFocus, setFocusProgress, useFocus, useWorkoutDayRequest } from './nav';
 import { isRoutineKey, keepRoutine, removeRoutine, renameLift, routineFor, routineKey } from '../routines/logic';
-import { RoutinePage, WorkoutHome } from '../routines/WorkoutHome';
+import { RoutinePage, RoutinesHome, makeRoutine } from '../routines/RoutinesHome';
+import { TabHome } from './TabHome';
+import { useStill } from './TabCards';
+import { readyModel } from './tab';
+import { Grow } from './Grow';
+import { StartFx, useIntro } from './StartFx';
+import { LogDock } from './LogDock';
+import { useLand } from './land';
+import { useStable } from '../onboard/parts';
+import { logged } from '../home/lifts';
+import { askHistory } from '../history/nav';
+import { boxOf } from '../device/box';
 import { PlanFlow } from '../plan/PlanFlow';
 import { restView, useRestState } from './rest';
 import { RestBar } from './RestBar';
@@ -26,12 +37,12 @@ import { LiftDone, LoggedCard, SetChips, SetLogger } from './FocusPage';
 import { FocusList, KeyPad, fitField, keyInto, rpeOk, stepField } from './FocusList';
 import { afterToday, finishModel, whyChanged, lastSameDay, liftSummary, nextSet, prefill, setBest, vsLast, vsTarget, weightStep } from './focusLog';
 import { FinishView } from './FinishView';
-import { roughLines } from '../coach/today';
-import { isBuilder, ruleWeight } from '../program/builder';
+import { isRough } from '../coach/today';
+import { isBuilder } from '../program/builder';
 import { CuesSheet } from './CuesSheet';
 import { addEdits, weekNow } from '../plan/settings';
 import { isComp, keepEdits, planKeep } from '../plan/edits';
-import { FeelSheet, feelPatch, shouldAskFeel } from './FeelSheet';
+import { ReadyPage, feelPatch, shouldAskFeel } from './FeelSheet';
 import { useNewDay } from '../device/newDay';
 import { useKeepAwakeWhile } from '../device/keepAwake';
 import { appNow } from '../device/clock';
@@ -47,91 +58,101 @@ const AUTOSAVE_MS = 1200; // same delay as the HTML app
 // PR set on a great one), plateau fixes (small jumps, back-off set, swap, deload) and
 // pain-aware swaps with "Do it anyway". Deload, back-off and pain overrides last for this
 // workout only and are not saved, as in the HTML app.
-// The tab opens on Up next, your plan and Free session (WorkoutHome). Start opens the day's
-// workout (WorkoutSession), which is the focus view only: there is no day page behind it
-// (removed 2026-12-22). Home's Start / Continue and the tab bar timer open a day directly.
-export function WorkoutScreen({ now = () => appNow(), restTimer }) {
+// The tab opens on your plan, the week and Free session (TabHome). Start asks how you are
+// (readiness), then the workout opens over everything (WorkoutSession); there is no day page behind
+// it. Home's Start / Continue and the tab bar timer open a day directly.
+export function WorkoutScreen({ now = appNow, restTimer }) {
   const store = useStore();
   const { data } = useData();
+  const nav = useNavigation();
+  const onScreen = useIsFocused();
   useNewDay(now);
   const coach = useMemo(() => createCoach({ now }), [now]);
   coach.set({ data });
   const todayIso = coach.iso(coach.today());
   const focus = useFocus();
-  // null = the list; { k, auto, n } = a workout (auto: start it now); { routine, add } = a routine page.
+  // null = the tab itself; { plan, page } or { routine, add } = a page of it; { k, auto, at, under }
+  // = a workout over the page it was opened from (auto: start it now, at: where the tap was).
   const [mode, setMode] = useState(null);
-  const [seg, setSeg] = useState(null);
+  const [covered, setCovered] = useState(false); // the workout hides the tab: nothing under it is drawn
+  const [free, setFree] = useState(false); // the list of routines
   const n = useRef(0);
-  const open = (k, auto = false) => {
+  const [flash, setFlash] = useState(''); // the last workout's result, on the tab's home
+  const open = useStable((k, auto = false, at = null, onGo = null) => {
     setFlash('');
-    setMode({ k, auto, n: ++n.current });
-  };
+    setCovered(false);
+    setMode((m) => ({ k, auto, at, onGo, n: ++n.current, under: m && m.k ? m.under : m }));
+  });
   // Back into the workout that's running.
-  const openLive = (k) => {
-    open(k);
+  const openLive = useStable((k, at = null, onGo = null) => {
+    open(k, false, at, onGo);
     openFocus();
-  };
-  const openPage = (page) => {
+  });
+  const openPage = useStable((page) => {
     setFlash('');
     setMode({ plan: true, page, n: ++n.current });
-  };
-  useWorkoutDayRequest((k, start) => open(k, start), openPage);
+  });
+  useWorkoutDayRequest((k, start, at, onGo) => (start || !at ? open(k, start, at, onGo) : openLive(k, at, onGo)), openPage);
   const live = coach.liveSess();
-  const [flash, setFlash] = useState(''); // the last workout's result, on the tab's home
   useEffect(() => {
     if (!flash) return undefined;
     const h = setTimeout(() => setFlash(''), 8000);
     return () => clearTimeout(h);
   }, [flash]);
-  // Wireframe 7 (Nheil 2026-12-20): the tab opens on Up next + your plan + Free session.
-  const segNow = seg || 'plan';
-  const back = (msg) => {
+  // The workout that just ended: its day gets its tick on the tab before the week moves on.
+  const [fresh, setFresh] = useState(null);
+  const lastLive = useRef(null);
+  if (live) lastLive.current = live[0];
+  const back = useStable((msg) => {
     setMode(null);
+    setCovered(false);
     setFlash(typeof msg === 'string' ? msg : '');
-  };
+    const d = lastLive.current && store.get().sessions[lastLive.current];
+    if (d && !d.live && logged(d)) setFresh(lastLive.current);
+    lastLive.current = null;
+  });
+  // Closed before it started: the page you were on is still there.
+  const cancel = useStable(() => setMode((m) => (m ? m.under : null)));
+  const cover = useStable(() => {
+    setCovered(true);
+    if (mode && mode.onGo) mode.onGo();
+  });
+  // The workout is on its way out: the tab goes under it first.
+  const reveal = useStable(() => {
+    setMode((m) => (m ? { ...m, under: null } : m));
+    setCovered(false);
+  });
+  const onFresh = useStable(() => setFresh(null));
+  const onSee = useStable((id) => {
+    askHistory({ id });
+    nav.navigate('History');
+  });
+  const onFree = useStable(async () => {
+    if (((data.profile || {}).routines || []).length) setFree(true);
+    else setMode({ routine: await makeRoutine(data, store, true), add: true });
+  });
+  const onLive = useStable((_, at) => openLive(live[1].s, at));
 
-  // Meet plan (08) / Block plan (32) from "Your plan"; with your own program running, Your
-  // programs (34).
-  if (mode && mode.plan) return <PlanFlow key={mode.n || 'plan'} start={mode.page} coach={coach} store={store} today={todayIso} onBack={back} onDay={(k) => (live && live[1].s === k ? openLive(k) : open(k, true))} />;
-  if (mode && mode.routine) {
-    return (
-      <RoutinePage
-        key={mode.routine}
-        coach={coach}
-        data={data}
-        store={store}
-        id={mode.routine}
-        addFirst={mode.add}
-        todayIso={todayIso}
-        onBack={back}
-        onStart={() => open(routineKey(mode.routine), true)}
-      />
-    );
-  }
   const k = mode && mode.k ? mode.k : focus.open && live ? live[1].s : null;
-  if (k) {
-    return <WorkoutSession key={(mode && mode.n) || 'live'} now={now} restTimer={restTimer} startK={k} autoStart={!!(mode && mode.auto)} onBack={back} />;
-  }
+  const page = mode && mode.k ? mode.under : mode;
+  const tab = () => {
+    // Meet plan / Block plan from your plan; with your own program running, Your programs.
+    if (page && page.plan) return <PlanFlow key={page.n || 'plan'} start={page.page} coach={coach} store={store} today={todayIso} onBack={back} onDay={(d) => (live && live[1].s === d ? openLive(d) : open(d, true))} />;
+    if (page && page.routine) return <RoutinePage key={page.routine} coach={coach} data={data} store={store} id={page.routine} addFirst={page.add} todayIso={todayIso} onBack={back} onStart={(at) => open(routineKey(page.routine), true, at)} />;
+    if (free) return <RoutinesHome data={data} store={store} todayIso={todayIso} live={live} onBack={() => setFree(false)} onSession={open} onRoutine={(id, add) => setMode({ routine: id, add: !!add })} onLive={() => openLive(live[1].s)} />;
+    return <TabHome coach={coach} data={data} store={store} now={now} front={onScreen && !k} flash={flash} fresh={fresh} onFresh={onFresh} onSession={open} onLive={onLive} onPage={openPage} onSee={onSee} onFree={onFree} />;
+  };
   return (
-    <WorkoutHome
-      coach={coach}
-      data={data}
-      store={store}
-      todayIso={todayIso}
-      live={live}
-      seg={segNow}
-      onSeg={setSeg}
-      onSession={open}
-      onRoutine={(id, add) => setMode({ routine: id, add: !!add })}
-      flash={flash}
-      onEditProgram={() => openPage()}
-      onPlan={openPage}
-      onLive={() => openLive(live[1].s)}
-    />
+    <View style={{ flex: 1, backgroundColor: '#000' }}>
+      {k && covered ? null : (
+        <View style={{ flex: 1 }} accessibilityElementsHidden={!!k} importantForAccessibility={k ? 'no-hide-descendants' : 'auto'}>{tab()}</View>
+      )}
+      {k ? <WorkoutSession key={(mode && mode.n) || 'live'} now={now} restTimer={restTimer} startK={k} autoStart={!!(mode && mode.auto)} at={(mode && mode.at) || null} covered={covered} onCover={cover} onReveal={reveal} onCancel={cancel} onBack={back} /> : null}
+    </View>
   );
 }
 
-function WorkoutSession({ now = () => appNow(), restTimer, startK = null, autoStart = false, onBack }) {
+function WorkoutSession({ now = appNow, restTimer, startK = null, autoStart = false, at = null, covered, onCover, onReveal, onCancel, onBack }) {
   const rest = restTimer || getRestTimer();
   const t = useTheme();
   const insets = useSafeAreaInsets();
@@ -468,7 +489,8 @@ function WorkoutSession({ now = () => appNow(), restTimer, startK = null, autoSt
   // Focus ("lock") mode: only this workout's exercises, one per page. Closing it never
   // ends the workout; the mini bar above the tab bar keeps the clock in view.
   const focus = useFocus();
-  const focusShown = focus.open && plan.length > 0;
+  const [up, setUp] = useState(false); // stays on while the workout fades away
+  const focusShown = (focus.open || up) && plan.length > 0;
   const { width: pageW } = useWindowDimensions();
   const [page, setPage] = useState(0);
   const pager = useRef(null);
@@ -525,94 +547,88 @@ function WorkoutSession({ now = () => appNow(), restTimer, startK = null, autoSt
     setFocusProgress(live ? { id, done: setsDone, total: setsTotal } : null);
   }, [live, id, setsDone, setsTotal]);
 
-  // Start → a 2-second countdown over the focus view, then the exercises fade and rise in.
-  const [cd, setCd] = useState(0); // 2, 1, then 0 (done)
-  const [cdShown, setCdShown] = useState(false);
-  // Fresh animation values each time focus opens, so nothing from a closed view lingers.
-  const { cdBar, cdFade, enter, cdSweep, cdPop, cdIn } = useMemo(
-    () => ({ cdBar: new Animated.Value(1), cdFade: new Animated.Value(0), enter: new Animated.Value(1), cdSweep: new Animated.Value(0), cdPop: new Animated.Value(1), cdIn: new Animated.Value(1) }),
-    [focus.open], // eslint-disable-line react-hooks/exhaustive-deps
-  );
-  useEffect(() => {
-    if (!focus.open) return undefined;
-    if (focus.cd <= countdownPlayed()) {
-      // Opened without a countdown (Continue, an exercise, the mini bar): just rise in.
-      enter.setValue(0);
-      Animated.timing(enter, { toValue: 1, duration: 520, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
-      return () => enter.stopAnimation();
-    }
-    const cdNow = focus.cd;
-    setCd(2);
-    setCdShown(true);
-    cdFade.setValue(1);
-    cdBar.setValue(1);
-    cdSweep.setValue(0);
-    cdIn.setValue(0);
-    enter.setValue(0);
-    tap();
-    // A moving meter (Nheil, 2026-12-09): the ring eases in, a lime arc with a bright head
-    // sweeps round once over the 2 seconds, and each number pops in.
-    const pop = () => {
-      cdPop.setValue(0);
-      Animated.spring(cdPop, { toValue: 1, friction: 6, tension: 140, useNativeDriver: true }).start();
-    };
-    pop();
-    Animated.timing(cdIn, { toValue: 1, duration: 420, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
-    Animated.timing(cdBar, { toValue: 0, duration: 2000, easing: Easing.inOut(Easing.sin), useNativeDriver: true }).start();
-    Animated.timing(cdSweep, { toValue: 1, duration: 2000, easing: Easing.inOut(Easing.sin), useNativeDriver: false }).start();
-    const h1 = setTimeout(() => {
-      setCd(1);
-      pop();
-      tap();
-    }, 1000);
-    const h2 = setTimeout(() => {
-      countdownPlayed(cdNow);
-      setCd(0);
-      pop();
-      tap();
-      Animated.parallel([
-        Animated.timing(cdFade, { toValue: 0, duration: 520, easing: Easing.inOut(Easing.quad), useNativeDriver: true }),
-        Animated.timing(enter, { toValue: 1, duration: 620, easing: Easing.out(Easing.cubic), useNativeDriver: true }),
-      ]).start(({ finished }) => finished && setCdShown(false));
-    }, 2000);
-    return () => {
-      // Leaving focus mid-countdown (Android back, ✕) must not leave it frozen: the
-      // workout has already started, so drop the countdown and show the exercises next time.
-      // A remount while focus stays open (Home's Start opening the day) plays it again.
-      if (!focusNow().open) countdownPlayed(cdNow);
-      clearTimeout(h1);
-      clearTimeout(h2);
-      cdBar.stopAnimation();
-      cdSweep.stopAnimation();
-      cdFade.stopAnimation();
-      enter.stopAnimation();
-      setCd(0);
-      setCdShown(false);
-    };
-  }, [focus.open, focus.cd]); // eslint-disable-line react-hooks/exhaustive-deps
-
   // The one-time tip (first workout only): the ☰ chip glows and an island explains it.
-  const tipShown = !LIST_MODE() && focusShown && live && !cdShown && !listOpen && !addOpen && plan.length > 1 && !tipDone && !(data.profile && data.profile.tipReorder);
+  const tipShown = !LIST_MODE() && focusShown && live && !listOpen && !addOpen && plan.length > 1 && !tipDone && !(data.profile && data.profile.tipReorder);
 
-  async function startFocus() {
-    openFocus({ countdown: true, page: 0 });
+  // ---------- starting ----------
+  // Start asks how you are once a day, then lime floods the screen from the button, the workout is
+  // made under it, and the first weight flies into its box (StartFx). Nothing is saved before the
+  // lime covers the screen; closing the questions starts nothing.
+  const still = useStill();
+  const [feelOpen, setFeelOpen] = useState(false);
+  const [flood, setFlood] = useState(null); // { from, kg, lift }
+  const entered = useRef(false); // the workout came in under the lime
+  const answer = useRef(null);
+  const readyRef = useRef(null);
+  const logRef = useRef(null);
+  const fx = useRef(null);
+  const dockRef = useRef(null);
+  const cellRef = useRef(null);
+  const intro = useIntro();
+  const { land, thing: landing } = useLand({ up: 1.15, lift: 60, knock: 16 });
+  const ready = useMemo(() => (feelOpen ? readyModel(coach, k, todayIso, coach.__view().W) : null), [feelOpen]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function enter() {
+    entered.current = true;
+    if (answer.current) {
+      await store.putProfile(answer.current);
+      answer.current = null;
+      // The coach reads readiness for today's targets from the saved profile.
+      coach.set({ data: store.get() });
+    }
+    openFocus({ page: 0 });
+    setFeelOpen(false);
+    onCover();
     await start();
   }
-  // Start asks "How do you feel today?" once a day (launch look, 2026-12-09), then goes.
-  const [feelOpen, setFeelOpen] = useState(false);
+  // up: the first set, { n, w }.
+  function go(from, first) {
+    if (flood || entered.current) return;
+    if (still) {
+      enter();
+      return;
+    }
+    setFlood({ from, kg: first && first.w > 0 ? String(first.w) : '', lift: (first && first.n) || dn });
+  }
+  useEffect(() => {
+    if (!flood || !fx.current) return;
+    fx.current.run({
+      ...flood,
+      unit: u,
+      onFull: enter,
+      target: () => {
+        const dock = boxOf(dockRef, pageW);
+        if (!dock) return null;
+        const c = boxOf(cellRef, pageW);
+        return { dock, cell: c && c.y + c.h < dock.y ? { ...c, font: 16 } : null };
+      },
+      onEnd: (landed) => {
+        setFlood(null);
+        if (landed) land();
+      },
+    });
+  }, [flood]); // eslint-disable-line react-hooks/exhaustive-deps
   function beginStart() {
-    flush();
-    if (!focusNow().open && shouldAskFeel(coach, data.profile, todayIso, !!routine)) setFeelOpen(true);
-    else startFocus();
+    if (!focusNow().open && shouldAskFeel(coach, data.profile, todayIso, !!routine)) {
+      setFeelOpen(true);
+      return;
+    }
+    const c = cards.find((x) => !x.skipped);
+    go(at && (at.button || at.card), c && { n: c.x.n, w: +(c.rows[0].w !== '' ? c.rows[0].w : c.rows[0].phW) });
   }
-  async function feelAnswer(v) {
-    setFeelOpen(false);
-    await store.putProfile(v ? feelPatch(todayIso, v) : { feelSkip: todayIso });
-    // The coach reads readiness for today's targets from the saved profile.
-    coach.set({ data: store.get() });
-    await startFocus();
+  function feelAnswer(v, lite, from) {
+    answer.current = v ? feelPatch(todayIso, v) : { feelSkip: todayIso };
+    const R = ready.rows;
+    const r = R.find((x) => !(lite && x.off));
+    // On a program Kinbar doesn't plan, a rough day changes the weight in its own way.
+    const known = r && (ready.trims || !v || !isRough(v));
+    go(from, r && { n: r.n || R[0].n, w: known ? (lite ? r.lite.w : r.w) : 0 });
   }
-  // Play on a routine or Start on the Workout home: begin right away.
+  const closeReady = () => {
+    if (flood) return;
+    if (readyRef.current) readyRef.current.leave(onCancel);
+    else onCancel();
+  };
   useEffect(() => {
     if (focusNow().open) return;
     if (live) openFocus();
@@ -622,11 +638,25 @@ function WorkoutSession({ now = () => appNow(), restTimer, startK = null, autoSt
 
   // There is no day page behind the workout: closing it (or ending it, once its questions are
   // answered) goes back to the Workout tab. The workout keeps running until you finish it.
+  const asked = finish || keep || keepOpen;
+  useEffect(() => {
+    if (focus.open) {
+      setUp(true);
+      return;
+    }
+    if (!up) return;
+    if (asked || !logRef.current) {
+      setUp(false);
+      return;
+    }
+    onReveal();
+    logRef.current.leave(() => onBack(flash));
+  }, [focus.open]); // eslint-disable-line react-hooks/exhaustive-deps
   const wasShown = useRef(false);
   useEffect(() => {
     if (focusShown) wasShown.current = true;
-    else if (wasShown.current && !finish && !keep && !keepOpen && onBack) onBack(flash);
-  }, [focusShown, finish, keep, keepOpen]); // eslint-disable-line react-hooks/exhaustive-deps
+    else if (wasShown.current && !asked && onBack) onBack(flash);
+  }, [focusShown, asked]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function keepAsRoutine(yes) {
     setKeepOpen(false);
@@ -954,11 +984,14 @@ function WorkoutSession({ now = () => appNow(), restTimer, startK = null, autoSt
   const curCard = cards[page];
   const curK = curCard && !curCard.skipped ? selOf(curCard) : -1;
   let action = null;
+  let dock = null; // the set up next, with Log
   if (focusShown && LIST_MODE() && !listOpen) {
     // Focus list: the ticks and the keypad log sets; the lime Finish shows once every set is in.
     if (live && !edit && setsTotal && setsDone >= setsTotal) {
       action = <GoButton size="lg" icon={null} label={armed === 'end' ? 'Tap again to finish' : 'Finish workout'} onPress={endFocus} testID="finish" />;
     }
+    const c = cards.find((x) => !x.skipped && nextSet(x) >= 0);
+    if (live && !edit && !resting && !action && c) dock = { c, row: c.rows[nextSet(c)] };
   } else if (focusShown && curCard && !resting && !listOpen) {
     const nextCard = cards[page + 1];
     if (curK >= 0) {
@@ -1056,21 +1089,19 @@ function WorkoutSession({ now = () => appNow(), restTimer, startK = null, autoSt
         ['Volume', Math.round(volume).toLocaleString('en-US'), 'list-volume'],
         ['Sets', `${setsDone}/${setsTotal}`, 'list-sets'],
       ]}
+      intro={intro}
+      landing={landing}
+      cellRef={cellRef}
       bottomPad={insets.bottom + (edit ? 380 : 140)}
       renderNotes={(cd) => <ExerciseCard card={cd} part="notes" onPlateau={() => plateauAction(cd)} onPainOverride={() => painOverride(cd.x)} />}
     />
   ) : null;
 
-  // Entering the workout: the exercises fade in and slide up. Only translate and opacity
-  // are animated, on the native driver, so it stays smooth on any phone (no live blur, no
-  // scaling, which makes text soft).
-  const enterStyle = {
-    opacity: enter.interpolate({ inputRange: [0, 0.4, 1], outputRange: [0, 1, 1] }),
-    transform: [{ translateY: enter.interpolate({ inputRange: [0, 1], outputRange: [56, 0] }) }],
-  };
+  // Where this page opens from: the card you tapped, or a button on its own (lime at first).
+  const grown = at && (at.card ? { ...at.card } : at.button ? { ...at.button, lime: true } : null);
 
   const focusView = focusShown ? (
-    <Modal visible transparent={false} animationType="fade" onRequestClose={edit ? closePad : listOpen ? () => closeList() : closeFocus} statusBarTranslucent supportedOrientations={['portrait']}>
+    <Grow key="log" ref={logRef} from={grown} now={entered.current} onOpen={entered.current ? undefined : onCover}>
       <View testID="focus" style={{ flex: 1, backgroundColor: t.colors.bg }}>
         {glow(0.55, 'glow-focus')}
         {/* Top bar: get out (the workout keeps going), the day and its clock, End. Rare and
@@ -1144,7 +1175,7 @@ function WorkoutSession({ now = () => appNow(), restTimer, startK = null, autoSt
           <View testID="focus-progress" style={{ height: 3, borderTopRightRadius: 2, borderBottomRightRadius: 2, width: `${setsTotal ? Math.round((setsDone / setsTotal) * 100) : 0}%`, backgroundColor: color }} />
         </View>
 
-        <Animated.View style={[{ flex: 1 }, enterStyle]}>
+        <View style={{ flex: 1 }}>
           {listView || (
           <ScrollView
             ref={pager}
@@ -1205,11 +1236,22 @@ function WorkoutSession({ now = () => appNow(), restTimer, startK = null, autoSt
             })}
           </ScrollView>
           )}
-        </Animated.View>
+        </View>
 
         {/* A black strip behind the thumb-zone button so the page never shows through. */}
         {action || resting ? <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: insets.bottom + 104, backgroundColor: t.colors.bg }} /> : null}
         {action ? <View style={{ position: 'absolute', left: 16, right: 16, bottom: insets.bottom + 16 }}>{action}</View> : null}
+        {dock ? (
+          <LogDock
+            ref={dockRef}
+            card={dock.c}
+            row={dock.row}
+            val={valOf(dock.c, dock.row)}
+            coach={coach}
+            bottom={insets.bottom}
+            onLog={(ok) => (ok ? logSet(dock.c, dock.row.k) : setEdit({ i: dock.c.i, k: dock.row.k, f: 'w', fresh: true }))}
+          />
+        ) : null}
         {edit && editRow ? (
           <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0 }}>
             <KeyPad
@@ -1232,7 +1274,7 @@ function WorkoutSession({ now = () => appNow(), restTimer, startK = null, autoSt
         {(() => {
           const lc = LIST_MODE() && logged ? cards.find((x) => x.x.n === logged.n) : curCard;
           return loggedVis && logged && lc && !edit && logged.n === lc.x.n && lc.rows[logged.k] && !listOpen ? (
-          <View pointerEvents="none" style={{ position: 'absolute', left: 16, right: 16, bottom: insets.bottom + 16 + 72 + 12 + (resting && restView(restT, now()).why ? 22 : 0) }}>
+          <View pointerEvents="none" style={{ position: 'absolute', left: 16, right: 16, bottom: insets.bottom + (dock ? 134 : 16 + 72 + 12) + (resting && restView(restT, now()).why ? 22 : 0) }}>
             <LoggedCard card={lc} k={logged.k} w={logged.w} r={logged.r} vs={logged.vs} unit={u} rpe={logged.e} best={logged.best} style={{ marginTop: 0 }} />
           </View>
         ) : null;
@@ -1290,7 +1332,7 @@ function WorkoutSession({ now = () => appNow(), restTimer, startK = null, autoSt
           </Animated.View>
         ) : null}
 
-        <ToastIsland text={toast.toast && toast.toast.text} action={toast.toast && toast.toast.action} onAction={toast.toast && toast.toast.onAction} color={color} bottom={insets.bottom + (resting ? 112 : action ? 100 : 28)} />
+        <ToastIsland text={toast.toast && toast.toast.text} action={toast.toast && toast.toast.action} onAction={toast.toast && toast.toast.onAction} color={color} bottom={insets.bottom + (resting ? 112 : dock ? 134 : action ? 100 : 28)} />
         <TipIsland
           visible={tipShown}
           color={color}
@@ -1308,68 +1350,16 @@ function WorkoutSession({ now = () => appNow(), restTimer, startK = null, autoSt
           onPick={addLifts}
         />
 
-        {cdShown ? (
-          <Animated.View testID="countdown" accessibilityLiveRegion="assertive" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: t.colors.bg, alignItems: 'center', justifyContent: 'center', opacity: cdFade }}>
-            <Animated.View
-              style={{
-                width: 300, height: 300, alignItems: 'center', justifyContent: 'center',
-                opacity: cdIn,
-                // In: grows from 0.86. Out: keeps growing as it fades (cdFade 1 → 0).
-                transform: [
-                  { scale: cdIn.interpolate({ inputRange: [0, 1], outputRange: [0.86, 1] }) },
-                  { scale: cdFade.interpolate({ inputRange: [0, 1], outputRange: [1.14, 1] }) },
-                ],
-              }}
-            >
-              <TickRing size={300} />
-              <Svg width={300} height={300} style={{ position: 'absolute', transform: [{ rotate: '-90deg' }] }}>
-                <AnimatedCircle
-                  cx={150}
-                  cy={150}
-                  r={CD_R}
-                  fill="none"
-                  stroke={t.colors.accent}
-                  strokeWidth={3}
-                  strokeLinecap="round"
-                  strokeDasharray={`${CD_LEN} ${CD_LEN}`}
-                  strokeDashoffset={cdSweep.interpolate({ inputRange: [0, 1], outputRange: [CD_LEN, 0] })}
-                />
-              </Svg>
-              {/* The meter's head: a lime dot riding the ring (native driver). */}
-              <Animated.View
-                pointerEvents="none"
-                style={{ position: 'absolute', width: 300, height: 300, transform: [{ rotate: cdBar.interpolate({ inputRange: [0, 1], outputRange: ['360deg', '0deg'] }) }] }}
-              >
-                <View style={{ position: 'absolute', left: 150 - 7, top: 150 - CD_R - 7, width: 14, height: 14, borderRadius: 7, backgroundColor: t.colors.accent, boxShadow: '0 0 12px rgba(198,244,50,0.7)' }} />
-              </Animated.View>
-              <Animated.Text
-                testID="countdown-n"
-                style={{
-                  position: 'absolute', ...t.type('big'), fontSize: 200, lineHeight: 220, color: t.colors.text,
-                  opacity: cdPop.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0, 1, 1], extrapolate: 'clamp' }),
-                  transform: [{ scale: cdPop.interpolate({ inputRange: [0, 1], outputRange: [1.35, 1] }) }],
-                }}
-              >
-                {cd > 0 ? String(cd) : 'Go'}
-              </Animated.Text>
-            </Animated.View>
-            <Text variant="eyebrow" tone="muted" style={{ marginTop: 48 }}>Starting</Text>
-            <Text variant="hero" style={{ marginTop: 6 }}>{dn}</Text>
-            {cards[0] && !cards[0].skipped ? (
-              <Text tone="muted" style={{ fontSize: 14, marginTop: 8 }}>{`First up · ${cards[0].x.n}${cards[0].x.reps ? ` · ${cards[0].x.top ? 'top single, then ' : ''}${cards[0].x.sets} × ${cards[0].x.reps}` : ''}`}</Text>
-            ) : null}
-          </Animated.View>
-        ) : null}
         {swapSheet}
       </View>
-    </Modal>
+    </Grow>
   ) : null;
 
   const upNext = routine ? null : coach.nextDay();
   const upNextName = upNext ? (days.find((d) => d.k === upNext) || {}).n : '';
 
   return (
-    <View style={{ flex: 1, backgroundColor: t.colors.bg }} testID="workout-session">
+    <View pointerEvents={covered ? 'auto' : 'box-none'} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: covered ? t.colors.bg : 'transparent' }} testID="workout-session">
       <KeepIsland visible={!!keep && !focusShown} title={keep ? keep.title : ''} rows={keep ? keep.rows : []} color={color} onKeep={() => keepChanges(true)} onToday={() => keepChanges(false)} />
       <Sheet visible={keepOpen && !focusShown && !finish} onClose={() => keepAsRoutine(false)} title="Save as a routine?" testID="wk-save-sheet">
         <Text tone="muted">Do this workout again any time from Routines. Kinbar remembers your weights.</Text>
@@ -1401,8 +1391,24 @@ function WorkoutSession({ now = () => appNow(), restTimer, startK = null, autoSt
           onDone={() => setFinish(null)}
         />
       ) : null}
-      <FeelSheet visible={feelOpen && !focusShown} dayName={dn} onAnswer={feelAnswer} onSkip={() => feelAnswer(null)} lines={onPlan() ? () => roughLines(coach.fullPlan().filter((x) => !x.skip && !x.extra), (x) => (ruleWeight(coach, x) || {}).w, u) : null} />
-      {focusView}
+      {feelOpen || flood || focusShown ? (
+        <Modal
+          visible
+          transparent
+          animationType="none"
+          onRequestClose={flood ? () => fx.current && fx.current.skip() : feelOpen ? closeReady : edit ? closePad : listOpen ? () => closeList() : closeFocus}
+          statusBarTranslucent
+          supportedOrientations={['portrait']}
+        >
+          {feelOpen && ready ? (
+            <Grow key="ready" ref={readyRef} from={grown}>
+              <ReadyPage model={ready} dayName={dn} onStart={feelAnswer} onSkip={(from) => feelAnswer(null, false, from)} onClose={closeReady} />
+            </Grow>
+          ) : null}
+          {focusView}
+          {still ? null : <StartFx ref={fx} intro={intro} />}
+        </Modal>
+      ) : null}
     </View>
   );
 }
@@ -1447,38 +1453,6 @@ function againId(sessions, id) {
   while (sessions[`${id}_${n}`]) n++;
   return `${id}_${n}`;
 }
-
-// The countdown's ring of 60 quiet ticks (every 5th one longer), drawn once; the lime
-// arc and its head sweep over it.
-const CD_R = 150 - 26;
-const CD_LEN = 2 * Math.PI * CD_R;
-const AnimatedCircle = Animated.createAnimatedComponent(Circle);
-const TickRing = React.memo(function TickRing({ size }) {
-  const t = useTheme();
-  const c = size / 2;
-  const r1 = c - 4;
-  return (
-    <Svg width={size} height={size} style={{ position: 'absolute' }}>
-      {Array.from({ length: 60 }, (_, i) => {
-        const a = -Math.PI / 2 + (i / 60) * Math.PI * 2;
-        const big = i % 5 === 0;
-        const r2 = r1 - (big ? 16 : 9);
-        return (
-          <Line
-            key={i}
-            x1={c + Math.cos(a) * r1}
-            y1={c + Math.sin(a) * r1}
-            x2={c + Math.cos(a) * r2}
-            y2={c + Math.sin(a) * r2}
-            stroke="rgba(255,255,255,0.2)"
-            strokeWidth={big ? 2 : 1.3}
-            strokeLinecap="round"
-          />
-        );
-      })}
-    </Svg>
-  );
-});
 
 // "Routine · last done Tuesday" under a routine's name.
 function LiveClock({ coach, start, now, children }) {

@@ -236,7 +236,8 @@ describe('a missed week (19)', () => {
   test('meet prep only stays on schedule; the card goes once answered', async () => {
     const store = await openApp('2026-12-14', meet, last);
     await press('tab-Workout');
-    expect(has('life-stay')).toBe(true);
+    expect(has('life-missed')).toBe(true);
+    expect(has('life-stay')).toBe(false); // nothing to choose: the meet date is fixed
     expect(has('life-up')).toBe(false);
     await press('life-back');
     expect(store.get().profile.backAt).toBe('2026-12-04');
@@ -316,7 +317,7 @@ describe('the meet has passed (20, 29)', () => {
     expect(pr.meets[0].date).toBe('2026-12-26');
     expect(pr.plan).toMatchObject({ kind: 'off', rec: 1 });
     expect(has('plan-setup')).toBe(false);
-    expect(has('life-recovery-title')).toBe(true);
+    expect(has('life-after')).toBe(true);
   });
 });
 

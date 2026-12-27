@@ -49,26 +49,21 @@ afterEach(() => {
 });
 
 
-describe('Start → countdown → focus mode', () => {
-  test('a 2-second countdown, then the exercises; the workout is live from the tap', async () => {
+describe('Start → focus mode', () => {
+  test('Start goes straight to the exercises, no countdown; the workout is live from the tap', async () => {
     const store = await openApp();
     await openWorkoutTab();
     await startDay();
     await skipFeel();
     expect(store.get().sessions[ID].live).toBe(true);
     expect(screen.getByTestId('focus')).toBeTruthy();
-    expect(screen.getByTestId('countdown-n').props.children).toBe('2');
     // The day's corner bloom shows only now that the workout is live.
     // Launch look (2026-12-09): no colour bloom behind focus or the day.
     expect(screen.queryByTestId('glow-focus')).toBeNull();
     expect(screen.queryByTestId('glow-day')).toBeNull();
     // Focus shows only the exercises: no day strip, no readiness inside it.
     expect(screen.getByTestId('page-0').props.accessibilityLabel).toMatch(/^Exercise 1 of \d+\. Show all lifts$/);
-    await advance(1000);
-    expect(screen.getByTestId('countdown-n').props.children).toBe('1');
-    await advance(1000);
-    await advance(600);
-    expect(screen.queryByTestId('countdown')).toBeNull();
+    await advance(2600);
     expect(screen.getByTestId('live-clock').props.children).toBe('0:02');
   });
 
@@ -85,7 +80,6 @@ describe('Start → countdown → focus mode', () => {
     expect(screen.queryByTestId('resume')).toBeNull(); // no Back to workout button: the tab pill timer does it
     await fireEvent.press(screen.getByTestId('mini-bar'));
     expect(screen.getByTestId('focus')).toBeTruthy();
-    expect(screen.queryByTestId('countdown')).toBeNull(); // no second countdown
     expect(screen.getByTestId('live-clock').props.children).toBe('1:02');
   });
 
@@ -126,7 +120,6 @@ describe('Mini bar', () => {
     await fireEvent.press(screen.getByTestId('mini-bar'));
     expect(await screen.findByTestId('focus')).toBeTruthy();
     expect(screen.getByTestId('live-clock')).toBeTruthy();
-    expect(screen.queryByTestId('countdown')).toBeNull(); // straight back in, no countdown
   });
 
   test('tapping the timer goes straight back into the workout: no second countdown (Nheil, 2026-12-06)', async () => {
@@ -141,7 +134,6 @@ describe('Mini bar', () => {
       await go();
       await fireEvent.press(screen.getByTestId('mini-bar'));
       expect(await screen.findByTestId('focus')).toBeTruthy();
-      expect(screen.queryByTestId('countdown')).toBeNull();
       await fireEvent.press(screen.getByTestId('focus-exit'));
     }
   });
@@ -168,7 +160,6 @@ describe('Done day', () => {
     const s = store.get().sessions[ID];
     expect(s.live).toBe(true);
     expect(s.ex['Bench press']).toHaveLength(1);
-    expect(screen.getByTestId('countdown')).toBeTruthy();
   });
 });
 
@@ -184,32 +175,29 @@ describe('Home', () => {
     expect(bg).not.toBe('#d8342c');
   });
 
-  test('Home Start session starts the day: readiness (10a), then the countdown (2026-12-20)', async () => {
+  test('Home Start session starts the day: readiness (10a), then the exercises (2026-12-20)', async () => {
     await openApp();
     await fireEvent.press(screen.getByTestId('hero-start'));
     expect(screen.getByTestId('feel-sheet')).toBeTruthy();
     await skipFeel();
     await act(async () => {});
     expect(await screen.findByTestId('focus')).toBeTruthy();
-    expect(screen.getByTestId('countdown')).toBeTruthy();
   });
 });
 
 describe('Workout v3 (Nheil, 2026-12-03)', () => {
-  test('back during the countdown never leaves it frozen: coming back shows the exercises', async () => {
+  test('going back and forth right after Start never leaves it frozen: coming back shows the exercises', async () => {
     const store = await openApp();
     await openWorkoutTab();
     await startDay();
     await skipFeel();
     await advance(600);
-    expect(screen.getByTestId('countdown-n').props.children).toBe('2');
-    // Spam back (Android back closes focus) mid-countdown.
+    // Spam back (Android back closes focus) right after Start.
     await fireEvent.press(screen.getByTestId('focus-exit'));
     await fireEvent.press(screen.getByTestId('mini-bar'));
     await fireEvent.press(screen.getByTestId('focus-exit'));
     await advance(5000);
     await fireEvent.press(screen.getByTestId('mini-bar'));
-    expect(screen.queryByTestId('countdown')).toBeNull();
     expect(screen.getByTestId('w-0-0')).toBeTruthy();
     expect(store.get().sessions[ID].live).toBe(true);
   });
