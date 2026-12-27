@@ -120,6 +120,17 @@ const lerpAt = (P, day) => {
   return P[P.length - 1].v;
 };
 
+// The max once that day is over. lerpAt gives a day's first value, what it began with, so two on one
+// day (the max you typed and a workout, or two workouts) would hide the last one.
+const endOf = (P, day) => {
+  let i = -1;
+  while (i + 1 < P.length && P[i + 1].d <= day) i++;
+  if (i < 0) return P[0].v;
+  const a = P[i];
+  const b = P[i + 1];
+  return b ? a.v + ((b.v - a.v) * (day - a.d)) / (b.d - a.d) : a.v;
+};
+
 function ticksOf(first, last, block) {
   const D = last - first;
   const isoAt = (n) => new Date(n * 864e5).toISOString().slice(0, 10);
@@ -186,7 +197,8 @@ export function liftPage(coach, label, today) {
   const ranges = RANGE.map(([name, days, words], i) => {
     const want = i ? now - days : start;
     const from = Math.min(now - 1, Math.max(born, want));
-    const vals = Array.from({ length: N }, (_, j) => lerpAt(P, from + ((now - from) * j) / (N - 1)));
+    // It starts where the first day began and ends on the last max.
+    const vals = Array.from({ length: N }, (_, j) => (j === 0 ? lerpAt(P, from) : endOf(P, j === N - 1 ? now : from + ((now - from) * j) / (N - 1))));
     const d = half(half(vals[N - 1]) - half(vals[0]));
     // Reading the graph ticks at each session it passes, and marks the days that were a new best.
     let best = 0;

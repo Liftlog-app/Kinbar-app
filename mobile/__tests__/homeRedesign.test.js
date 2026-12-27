@@ -258,3 +258,28 @@ describe('on the screen', () => {
     expect(screen.getByTestId('screen-Home')).toBeTruthy();
   });
 });
+
+describe('a new max on a day that already has one', () => {
+  // The graph and its number must end on the max in Home's row, whatever else happened that day.
+  const agrees = (d, sessions, p, label = 'Bench') => {
+    const row = model(d, sessions, p).lifts.find((l) => l.label === label);
+    const page = liftPage(coachAt(d, { profile: p, sessions }), label, d);
+    for (const r of page.ranges) expect(r.vals[N - 1]).toBeCloseTo(row.points[row.points.length - 1].v, 5);
+    expect(page.ranges[0].delta).toBe(row.delta);
+    expect(row.delta).toBeGreaterThan(0);
+    return page.ranges[0];
+  };
+  const BIG = { 'Bench press': [{ w: '140', r: '1', e: 7.5 }] };
+
+  test('the day the max was given', () => {
+    const r = agrees(START, session(START, 'A', BIG), P);
+    expect(r.vals[0]).toBe(142.5);
+  });
+  test('the first day of the block, looked at weeks later', () => {
+    agrees(addDays(START, 9), session(START, 'A', BIG), P);
+  });
+  test('two workouts with the lift on one day', () => {
+    const d = addDays(START, 8);
+    agrees(d, { ...session(d, 'B', { 'Bench press': [{ w: '130', r: '1', e: 7 }] }), ...session(d, 'C', BIG) }, P);
+  });
+});
