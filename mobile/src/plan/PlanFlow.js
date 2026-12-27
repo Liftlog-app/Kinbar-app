@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme';
@@ -37,6 +37,15 @@ export function PlanFlow({ coach, store, today, start, onBack, onDay }) {
   const [build, setBuild] = useState(start === 'edit' && own ? { pid: pr.program.pid, draft: draftOf(pr.program) } : null);
   const meet = own ? pr.program.meet : (pr.plan || {}).meet;
   const planName = own ? pr.program.name : 'Meet plan';
+  // The plan can change on Home while a page here is still open behind it ("I didn't compete"
+  // after opening the results): a page about a meet or a day that is gone gives way to the plan.
+  const plan = page === 'day' && !own && !none ? planOf(pr) : null;
+  const gone = ((page === 'results' || page === 'attempts') && !meet) || (page === 'day' && !(plan && day && plan.weeks[day.week - 1] && plan.weeks[day.week - 1].days.some((d) => d.k === day.k)));
+  useEffect(() => {
+    if (!gone) return;
+    if (start === page) onBack();
+    else setPage('plan');
+  }, [gone]); // eslint-disable-line react-hooks/exhaustive-deps
   const put = (patch) => store.putProfile(patch);
 
   // Opened straight on a page (from Home or a card): Back leaves the plan.
@@ -68,7 +77,7 @@ export function PlanFlow({ coach, store, today, start, onBack, onDay }) {
   let body;
   if (page === 'programs') {
     body = <AllPrograms coach={coach} store={store} today={today} Page={Page} back={start === 'programs' ? 'Workout' : none ? 'Back' : own ? 'Program' : 'Plan'} onBack={() => up('plan')} onSwitch={setTo} onEdit={change} onCreate={create} />;
-  } else if (none || (start === 'setup' && page === 'setup') || (start === 'edit' && page === 'edit')) body = <View style={{ flex: 1 }} />;
+  } else if (gone || none || (start === 'setup' && page === 'setup') || (start === 'edit' && page === 'edit')) body = <View style={{ flex: 1 }} />;
   else if (page === 'settings') body = <PlanSettings coach={coach} today={today} onBack={() => setPage('plan')} onMove={() => setPage('move')} onEnd={() => setPage('next')} onAdvanced={() => setPage('advanced')} onChange={(ch) => put(changePatch(coach, ch, today))} />;
   else if (page === 'advanced') body = <Advanced coach={coach} today={today} Page={Page} onBack={() => setPage('settings')} onChange={(ch) => put(changePatch(coach, ch, today))} onProfile={put} />;
   else if (page === 'next') {

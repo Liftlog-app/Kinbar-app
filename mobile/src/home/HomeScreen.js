@@ -33,7 +33,8 @@ import { appNow } from '../device/clock';
 // today.js; what moves after a workout is one clock in moment.js. One lime button: Start.
 const TOP = 8;
 
-export function HomeScreen({ now = () => appNow() }) {
+// One function for good: a new one each time would work out all of Home again on every draw.
+export function HomeScreen({ now = appNow }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const tabSpace = useTabSpace();
@@ -45,6 +46,7 @@ export function HomeScreen({ now = () => appNow() }) {
   useNewDay(now);
   const coach = useMemo(() => createCoach({ now }), [now]);
   const td = coach.iso(coach.today());
+  const hour = Math.floor(now() / 36e5); // a late workout's result goes after a few hours
   coach.set({ data, view: { tab: 'home', date: td, k: null, W: null } });
 
   // Home is the first screen, so one unreadable part of the saved data (say, a program day
@@ -72,7 +74,7 @@ export function HomeScreen({ now = () => appNow() }) {
       meetDone: safe(() => recentMeet(data.profile || {}, td), null),
       broken: bad,
     };
-  }, [coach, data, now, td]);
+  }, [coach, data, now, td, hour]);
 
   const [askOff, setAskOff] = useState(false); // the meet question was closed for now
   const [painOpen, setPainOpen] = useState(false);

@@ -186,9 +186,11 @@ describe('on the screen', () => {
   test('the first look after a workout plays once', async () => {
     globalThis.__kinbarMotion = true;
     const id = `${TODAY}_A`;
-    const { r } = await open(TODAY, trained(TODAY, DONE));
+    const { r, store } = await open(TODAY, trained(TODAY, DONE));
     expect(await Storage.getItem(SEEN_KEY)).toBe(id);
     expect(buzz).toHaveBeenCalled();
+    // The test stand-in for the UI thread only looks at a moved value when the screen draws again.
+    for (let i = 0; i < 2; i++) await act(async () => { await store.putProfile({ ...store.get().profile, nudge: i }); });
     expect(text('total')).toMatch(/^\+[1-9]/);
     await r.unmount();
     buzz.mockClear();

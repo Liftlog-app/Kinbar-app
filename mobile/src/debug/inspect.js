@@ -4,7 +4,7 @@ import { at } from './lifters';
 import { coachNow } from './acts';
 import { world } from './world';
 import { maxCheck, maxSeries, planMax, seedMax } from '../program/builder';
-import { jumpOn, liteBest, sessionBest } from '../coach/maxes';
+import { counts, jumpOn, liteBest, sessionBest } from '../coach/maxes';
 
 const n1 = (v) => String(Math.round(v * 10) / 10);
 
@@ -37,6 +37,15 @@ export function todayPlan() {
   };
 }
 
+// Why a workout left the max where it was.
+const why = (sets, strong, d, n) => {
+  if (!sets.length) return '';
+  if (!strong.length) return ` (${sets.every((x) => +x.r > 6) ? 'over 6 reps' : sets.every((x) => +x.e < 7) ? 'under RPE 7' : 'under RPE 7 or over 6 reps'}, doesn’t count)`;
+  if (d.lite && d.lite.includes(n)) return ' (a lighter day never lowers it)';
+  const c = maxCheck(coachNow(), n);
+  return c && !c.ok ? ' (waiting for 2 heavy sets)' : ' (matches your max)';
+};
+
 export function maxes() {
   const c = coachNow();
   const p = world.store().get().profile || {};
@@ -49,9 +58,11 @@ export function maxes() {
     let last = seed;
     const steps = series.map((s) => {
       const d = world.store().get().sessions[s.id];
-      const best = d ? sessionBest(((d.ex || {})[n] || []).filter((x) => +x.e > 0)) : 0;
+      const sets = d ? ((d.ex || {})[n] || []).filter((x) => +x.e > 0) : [];
+      const strong = sets.filter(counts);
+      const best = sessionBest(strong.length ? strong : sets);
       const moved = Math.abs(s.v - last) > 0.05;
-      const line = `${s.date}: ${best ? `best set says ${n1(liteBest(d, n, best).v || best)}` : 'no set to go by'}, ${moved ? `max ${n1(last)} to ${n1(s.v)}` : 'max stays'}`;
+      const line = `${s.date}: ${best ? `best set says ${n1(liteBest(d, n, best).v || best)}` : 'no set to go by'}, ${moved ? `max ${n1(last)} to ${n1(s.v)}` : `max stays${why(sets, strong, d, n)}`}`;
       last = s.v;
       return line;
     });

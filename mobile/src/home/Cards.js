@@ -102,9 +102,10 @@ function TotalCard({ top, unit, moment, width, tall }) {
 }
 
 // ---------- the three lifts ----------
-const Pips = ({ check, label }) => (
+// `bars` off: only the words, to leave room for a change beside the max.
+const Pips = ({ check, label, bars = true }) => (
   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-    {[0, 1].map((i) => <View key={i} style={{ width: 16, height: 6, borderRadius: 3, backgroundColor: i < check.n ? C.ink : '#4a4a4a', marginRight: i ? 4 : 0 }} />)}
+    {bars && [0, 1].map((i) => <View key={i} style={{ width: 16, height: 6, borderRadius: 3, backgroundColor: i < check.n ? C.ink : '#4a4a4a', marginRight: i ? 4 : 0 }} />)}
     <T s={12} lh={17} c={C.mute} testID={`max-${label}-check`}>{`${check.n} of ${check.of}`}</T>
   </View>
 );
@@ -120,16 +121,16 @@ export const LiftsCard = React.memo(function LiftsCard({ lifts, unit, gains, mom
       {lifts.map((l, i) => {
         const d = (gains && gains[l.label]) || 0;
         const about = l.check ? 'about ' : '';
-        const say = l.max ? `${l.label}, ${about}${num(l.max)} ${unit}${l.check ? `, ${l.check.n} of ${l.check.of} heavy sets` : `, ${signed(l.delta)} this block`}` : `${l.label}, not logged yet`;
+        const say = l.max ? `${l.label}, ${about}${num(l.max)} ${unit}${l.check ? `, ${l.check.n} of ${l.check.of} heavy sets` : ''}${l.check && !l.delta ? '' : `, ${signed(l.delta)} this block`}` : `${l.label}, not logged yet`;
         const inside = (
           <>
             <T s={16} w={600} lh={22} numberOfLines={1} style={{ flex: 1 }}>{l.label}</T>
-            {l.check ? <Pips check={l.check} label={l.label} /> : null}
-            {l.check || !l.max || isNew ? (
+            {l.check ? <Pips check={l.check} label={l.label} bars={!l.delta} /> : null}
+            {(l.check && !l.delta) || !l.max || isNew ? (
               <T s={16} w={800} lh={22} ls={-0.02} c={l.check || !l.max ? C.mute : C.ink} style={{ minWidth: 64, textAlign: 'right' }} testID={`max-${l.label}-v`}>{l.max ? `${l.check ? '~' : ''}${num(l.max)}` : '—'}</T>
             ) : (
               <>
-                <Climb moment={moment} s={16} w={800} lh={22} ls={-0.02} testID={`max-${l.label}-v`} text={(k) => num(half(l.max - d * (1 - k)))} />
+                <Climb moment={moment} s={16} w={800} lh={22} ls={-0.02} c={l.check ? C.mute : C.ink} testID={`max-${l.label}-v`} text={(k) => (l.check ? '~' : '') + num(half(l.max - d * (1 - k)))} />
                 <Climb moment={moment} w={600} num="proportional" c={deltaInk(l.delta)} style={{ width: 48, textAlign: 'right' }} testID={`max-${l.label}-d`} text={(k) => signed(half(l.delta - d * (1 - k)))} />
               </>
             )}
@@ -178,8 +179,8 @@ export function SessionCard({ m, moment, now, mmss, onStart, onContinue, onBuild
   if (done) {
     return (
       <Card style={{ overflow: 'hidden', paddingBottom: 0 }} testID="hero-card">
-        <TapRow h={0} line={false} onPress={() => onSee(done.id)} accessibilityLabel={`Done today, ${done.name}. ${done.top}. See the workout`} testID="hero-see" style={{ marginTop: -16, padding: 16, display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: 0 }}>
-          <Row><Label testID="hero-eyebrow">Done today</Label><Go /></Row>
+        <TapRow h={0} line={false} onPress={() => onSee(done.id)} accessibilityLabel={`${done.late ? 'Just finished' : 'Done today'}, ${done.name}. ${done.top}. See the workout`} testID="hero-see" style={{ marginTop: -16, padding: 16, display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: 0 }}>
+          <Row><Label testID="hero-eyebrow">{done.late ? 'Just finished' : 'Done today'}</Label><Go /></Row>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 }}>
             <Title style={{ flexShrink: 1 }}>{done.name}</Title>
             <Tick moment={moment} />
