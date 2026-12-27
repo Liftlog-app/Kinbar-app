@@ -24,9 +24,12 @@ const plan = ['tab-Workout', 'wk-p-edit', '…plan-screen'];
 const history = ['tab-More', 'more-History', '…screen-History'];
 const settings = ['tab-More', 'more-settings', '…settings-page'];
 // Start is a different button when the plan has something to say first (back after a break).
-const start = ['tab-Workout', 'wk-p-start', '?feel-skip', '…workout-session'];
+const start = ['tab-Workout', 'wk-p-start', '?feel-start', '…workout-session'];
+const work = ['tab-Workout', '…wk-home'];
+const rough = ['tab-Workout', 'wk-p-start', '…feel-sheet', 'feel-sl-2', 'feel-so-4', 'feel-en-2'];
 const allSets = async () => { await require('./acts').everySet(); };
-const inside = [...start, () => pause(2700)]; // the countdown
+const oneDone = async () => { await require('./acts').autoWorkout('plan'); };
+const inside = [...start, () => pause(1600)]; // the lime that starts it
 
 // One step of setup, already filled in. The steps are pages of one flow, so Back goes back.
 export function setupAt(to, extra = {}) {
@@ -62,7 +65,10 @@ export const PAGES = [
   ['Workout', [
     ['Workout tab', { who: 'train', need: any, path: ['tab-Workout', '…wk-home'] }],
     ['How are you today? (readiness)', { who: 'train', need: never, path: ['tab-Workout', 'wk-p-start', '…feel-sheet'] }],
-    ['Countdown', { who: 'train', need: never, path: start }],
+    ['Readiness, lighter day', { who: 'train', need: never, path: rough }],
+    ['Start, from readiness', { who: 'train', need: never, path: start }],
+    ['Start a lighter day', { who: 'train', need: never, path: [...rough, 'feel-start', '…workout-session'] }],
+    ['Start, from Home', { who: 'train', need: never, path: [...home, 'hero-start', '?feel-start', '…workout-session'] }],
     ['Workout, logging sets', { who: 'train', need: never, path: inside }],
     ['Number pad for a set', { who: 'train', need: never, path: [...inside, '~cell-w-', '…keypad'] }],
     ['Swap a lift', { who: 'train', need: never, path: [...inside, 'lswap-0', '…swap-sheet'] }],
@@ -70,6 +76,24 @@ export const PAGES = [
     ['Add a lift during a workout', { who: 'train', need: never, path: [...inside, 'focus-add', '…ex-picker'] }],
     ['Workout done', { who: 'train', need: never, path: [...home, () => allSets(), 'finish', 'finish'] }],
     ['Free session', { who: 'train', need: any, path: ['tab-Workout', 'wk-free'] }],
+  ]],
+  // What the Workout tab shows on particular days.
+  ['Workout tab, day by day', [
+    ['First day of a new plan', { who: 'new', need: never, path: work }],
+    ['Session in progress', { who: 'train', need: never, path: [...inside, '~tick-0-', 'focus-exit', '…wk-home'] }],
+    ['Session done today', { who: 'train', need: never, path: [() => oneDone(), ...work] }],
+    ['Rest day, next one up', { who: 'rest', need: never, path: work }],
+    ['Your own program', { who: 'own', need: never, path: work }],
+    ['Missed days, no meet', { who: 'missed', need: never, path: work }],
+    ['Missed days, meet coming', { who: 'missedmeet', need: never, path: work }],
+    ['Meet week, training done', { who: 'ready', need: never, path: work }],
+    ['Meet day', { who: 'meetday', need: never, path: work }],
+    ['Day after the meet', { who: 'after', need: never, path: ['?ask-dim', ...work] }],
+    ['Rest up after the meet', { who: 'raced', need: never, path: work }],
+    ['Recovery week sessions', { who: 'recovery', need: never, path: work }],
+    ['Recovery done', { who: 'recdone', need: never, path: work }],
+    ['Block done', { who: 'block', need: never, path: work }],
+    ['Program done', { who: 'owndone', need: never, path: work }],
   ]],
   ['Plan', [
     ['Your plan', { who: 'train', need: any, path: plan }],

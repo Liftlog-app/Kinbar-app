@@ -9,6 +9,8 @@ import { maxCheck, maxSeries, maxSince, seedMax } from '../program/builder';
 import { LIFTS, PLAN_NAME, liftName } from './bento';
 
 export const half = (v) => Math.round(v * 2) / 2;
+// The plan's own name of each comp lift, back to its label.
+export const LIFTS_OF = Object.fromEntries(LIFTS.map(([l]) => [PLAN_NAME[l], l]));
 const LAST = 6; // sessions a steady max reads (coach/maxes.js)
 
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];

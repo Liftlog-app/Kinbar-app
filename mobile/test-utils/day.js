@@ -17,13 +17,13 @@ export async function openDay(k = 'pushA') {
   });
   await screen.findByTestId('workout-session');
 }
-// Start day k (or the one opened last): readiness is asked, then the countdown.
+// Start day k (or the one opened last): readiness is asked, then the exercises.
 export async function startDay(k = last) {
   last = k;
   await leave();
   await act(async () => openWorkoutDay(k, true));
 }
 export const skipFeel = async () => {
-  const s = screen.queryByTestId('feel-skip');
+  const s = screen.queryByTestId('feel-start');
   if (s) await fireEvent.press(s);
 };

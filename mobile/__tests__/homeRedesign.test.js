@@ -220,7 +220,7 @@ describe('on the screen', () => {
     const { store } = await open('2026-12-23', trained('2026-12-23'));
     expect(text('hero-rest')).toMatch(/ tomorrow$/);
     await press('hero-early');
-    if (screen.queryByTestId('feel-skip')) await press('feel-skip');
+    if (screen.queryByTestId('feel-start')) await press('feel-start');
     expect(Object.values(store.get().sessions).find((s) => s.live)).toMatchObject({ s: 'C', date: '2026-12-23' });
   });
   test('a lift page: ranges, reading the graph, a top set, and back', async () => {

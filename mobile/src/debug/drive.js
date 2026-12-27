@@ -68,7 +68,7 @@ export async function follow(path) {
 }
 
 // Which pages are up, for the bug report: the last screen-like names, topmost last.
-const PAGES = /^(screen-\w+|step-\w+|login|onboarding|workout-session|[\w-]+-(page|sheet|screen|view|check|edit|list-view)|import-export|keypad|countdown|hist-menu-sheet)$/;
+const PAGES = /^(screen-\w+|step-\w+|login|onboarding|workout-session|[\w-]+-(page|sheet|screen|view|check|edit|list-view)|import-export|keypad|hist-menu-sheet)$/;
 export const pagesUp = () => [...new Set(testIDs().filter((t) => PAGES.test(t)))];
 export const tabNow = () => {
   for (const t of ['Home', 'Workout', 'More']) if (findAll(`tab-${t}`).some((p) => p.accessibilityState && p.accessibilityState.selected)) return t;

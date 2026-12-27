@@ -1,40 +1,36 @@
-import React, { useState } from 'react';
-import { Pressable, ScrollView, TextInput, View } from 'react-native';
+import React, { useRef, useState } from 'react';
+import { Pressable, ScrollView, TextInput, View, useWindowDimensions } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme';
-import { Cap, Card, CircleButton, GoButton, OutlinePill, Sheet, Text, ToastIsland, Track } from '../components';
-import { heroModel } from '../home/logic';
+import { CircleButton, GoButton, OutlinePill, Sheet, Text, ToastIsland } from '../components';
 import { LiftOrder, useToast } from '../workout/LiftOrder';
 import { ordinal } from '../workout/edits';
+import { boxAt, boxOf } from '../device/box';
 import { tap } from '../device/haptics';
 import { useTabSpace } from '../navigation/GlassTabBar';
 import { ExercisePicker } from '../program/ExercisePicker';
-import { nameOf, planWeek } from '../program/plans';
-import { liftDays, lifeModel, prepStartsNow } from '../plan/life';
-import { LifeCard, MeetAskSheet } from '../plan/LifeCards';
-import { isBuilder, totalWeeks } from '../program/builder';
 import { addLifts, addRoutine, removeLift, removeRoutine, renameLift, routineById, routineKey, routinesModel, setLift, editRoutine, lastDone, stepReps, whenText } from './logic';
-import { appNow } from '../device/clock';
 
-// Workout tab home: Up next, your plan and Free session (PlanHome), and the list of your own
-// one-day workouts (routines).
-export function WorkoutHome({ coach, data, store, todayIso, live, seg, flash, onSeg, onSession, onRoutine, onEditProgram, onPlan, onLive }) {
+// A new routine, or an empty workout that goes away if it's never started. Gives its id.
+export async function makeRoutine(data, store, temp) {
+  const { patch, routine } = addRoutine(data, temp ? { name: 'Quick workout', temp: true } : { name: `Routine ${routinesModel(data).length + 1}` });
+  await store.putProfile(patch);
+  return routine.id;
+}
+
+// Free session: the list of your own one-day workouts (routines). The Workout tab itself is
+// workout/TabHome.js.
+export function RoutinesHome({ data, store, todayIso, live, onBack, onSession, onRoutine, onLive }) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const tabSpace = useTabSpace();
+  const { width } = useWindowDimensions();
+  const heroAt = useRef(null);
   const rs = routinesModel(data, todayIso);
   const liveName = live ? live[1].dn || 'Workout' : '';
 
-  const newRoutine = async (temp) => {
-    const n = rs.length + 1;
-    const { patch, routine } = addRoutine(data, temp ? { name: 'Quick workout', temp: true } : { name: `Routine ${n}` });
-    await store.putProfile(patch);
-    onRoutine(routine.id, true);
-  };
-  const p = coach.prog();
-  const total = isBuilder(p) ? totalWeeks(p) : 0;
-  const wk = total ? coach.wkOf(coach.curW()) : planWeek(coach);
+  const newRoutine = (temp) => makeRoutine(data, store, temp).then((id) => onRoutine(id, true));
 
   // Routines: the one you haven't done longest is the hero, the rest are a quiet list.
   const hero = rs.find((r) => r.suggested) || (rs.length === 1 && rs[0].n ? rs[0] : null);
@@ -52,9 +48,6 @@ export function WorkoutHome({ coach, data, store, todayIso, live, seg, flash, on
     </View>
   );
 
-  if (seg === 'plan') {
-    return <PlanHome coach={coach} data={data} live={live} liveName={liveName} todayIso={todayIso} total={total} wk={wk} name={nameOf(p)} flash={flash} store={store} onSession={onSession} onLive={onLive} onEditProgram={onEditProgram} onPlan={onPlan} onFree={() => (rs.length ? onSeg('routines') : newRoutine(true))} />;
-  }
 
   return (
     <View style={{ flex: 1, backgroundColor: t.colors.bg }} testID="wk-home">
@@ -64,7 +57,7 @@ export function WorkoutHome({ coach, data, store, todayIso, live, seg, flash, on
         {live ? (
           <GoButton label={`Back to ${liveName}`} onPress={onLive} testID="wk-live" style={{ marginTop: 18 }} />
         ) : null}
-        <Pressable onPress={() => onSeg('plan')} accessibilityRole="button" accessibilityLabel="Back to Workout" testID="wk-back" style={{ minHeight: 44, justifyContent: 'center', marginTop: 12 }}>
+        <Pressable onPress={onBack} accessibilityRole="button" accessibilityLabel="Back to Workout" testID="wk-back" style={{ minHeight: 44, justifyContent: 'center', marginTop: 12 }}>
           <Text variant="caption" tone="muted">‹ Back</Text>
         </Pressable>
         <View style={{ marginTop: 36 }} testID="wk-routines">
@@ -78,7 +71,9 @@ export function WorkoutHome({ coach, data, store, todayIso, live, seg, flash, on
               {live ? (
                 <OutlinePill label={`Start ${hero.name}`} onPress={() => onSession(hero.k, true)} testID={`wk-r-play-${hero.id}`} height={52} style={{ marginTop: 22 }} />
               ) : (
-                <GoButton label={`Start ${hero.name}`} onPress={() => onSession(hero.k, true)} testID={`wk-r-play-${hero.id}`} style={{ marginTop: 22 }} />
+                <View ref={heroAt} collapsable={false} style={{ marginTop: 22 }}>
+                  <GoButton label={`Start ${hero.name}`} onPress={() => onSession(hero.k, true, { button: boxOf(heroAt, width) })} testID={`wk-r-play-${hero.id}`} />
+                </View>
               )}
             </View>
           ) : null}
@@ -93,7 +88,7 @@ export function WorkoutHome({ coach, data, store, todayIso, live, seg, flash, on
                   label={`${r.name}, ${r.meta}. Open`}
                   testID={`wk-r-${r.id}`}
                   onPress={() => { tap(); onRoutine(r.id); }}
-                  right={r.n ? <CircleButton icon="play" iconSize={14} label={`Start ${r.name}`} onPress={() => { tap(); onSession(r.k, true); }} testID={`wk-r-play-${r.id}`} /> : null}
+                  right={r.n ? <CircleButton icon="play" iconSize={14} label={`Start ${r.name}`} onPress={(e) => { tap(); onSession(r.k, true, { button: boxAt(e) }); }} testID={`wk-r-play-${r.id}`} /> : null}
                 />
               ))}
             </View>
@@ -105,104 +100,6 @@ export function WorkoutHome({ coach, data, store, todayIso, live, seg, flash, on
           </View>
         </View>
       </ScrollView>
-    </View>
-  );
-}
-
-// Workout tab (wireframe 7, bento render bento-workout.png): Up next with the one lime
-// Start, your plan with its week bar and this week's days, and Free session.
-function PlanHome({ coach, data, live, liveName, todayIso, total, wk, name, flash, store, onSession, onLive, onEditProgram, onPlan, onFree }) {
-  const t = useTheme();
-  const c = t.colors;
-  const insets = useSafeAreaInsets();
-  const tabSpace = useTabSpace();
-  const p = coach.prog();
-  let hero = { kind: 'empty' };
-  try {
-    hero = heroModel(coach, appNow());
-  } catch {
-    hero = { kind: 'empty' };
-  }
-  const next = hero.kind === 'today' ? hero.k : null;
-  const [ask, setAsk] = useState(false);
-  let life = null;
-  let week = p.days;
-  let prep = false;
-  try {
-    life = live ? null : lifeModel(coach, todayIso);
-    prep = prepStartsNow(coach, todayIso);
-    week = liftDays(coach);
-  } catch {
-    life = null;
-  }
-  const W = coach.curW();
-  const doneK = new Set(Object.values(data.sessions || {}).filter((d) => d && !d.live && d.ex && Object.keys(d.ex).length && coach.sW(d) === W).map((d) => d.s));
-  return (
-    <View style={{ flex: 1, backgroundColor: c.bg }} testID="wk-home">
-      <ScrollView testID="screen-Workout" contentContainerStyle={{ paddingHorizontal: t.layout.edge, paddingTop: insets.top + t.space.lg, paddingBottom: t.space.xxl + tabSpace, gap: t.layout.between }}>
-        <View style={{ marginBottom: t.space.xs }}>
-          <Cap>{dateWord(todayIso)}</Cap>
-          <Text variant="hero" style={{ marginTop: t.space.xs }} accessibilityRole="header">Workout</Text>
-        </View>
-        {flash ? <Text variant="caption" tone="muted" testID="save-note" accessibilityLiveRegion="polite">{flash}</Text> : null}
-        {life ? (
-          <LifeCard life={life} coach={coach} store={store} today={todayIso} hero={hero} onStart={() => onSession(next, true)} onPage={onPlan} onAsk={() => setAsk(true)} />
-        ) : (
-          <Card testID="wk-up-next">
-            {live ? (
-              <>
-                <Cap>In progress</Cap>
-                <Text variant="title" style={{ marginTop: t.space.sm }}>{liveName}</Text>
-                <GoButton label={`Back to ${liveName}`} onPress={onLive} testID="wk-live" style={{ marginTop: t.space.lg }} />
-              </>
-            ) : next ? (
-              <>
-                <Cap testID="wk-up-cap">{hero.eyebrow.replace(/^Today/, 'Up next')}</Cap>
-                <Text variant="title" style={{ marginTop: t.space.sm }} testID="wk-p-next-name">{hero.name}</Text>
-                <Text variant="caption" tone="muted" style={{ marginTop: t.space.xs }}>{hero.meta}</Text>
-                {hero.names ? <Text variant="caption" style={{ marginTop: t.space.xs, color: c.textSoft }} numberOfLines={2}>{hero.names}</Text> : null}
-                <GoButton label="Start" onPress={() => onSession(next, true)} testID="wk-p-start" style={{ marginTop: t.space.lg }} />
-              </>
-            ) : (
-              <>
-                <Cap>No plan yet</Cap>
-                <Text variant="caption" tone="muted" style={{ marginTop: t.space.sm }}>Set up your plan and the next session shows here.</Text>
-              </>
-            )}
-          </Card>
-        )}
-        {p.days.length && !(life && life.kind === 'done') ? (
-          <Card onPress={onEditProgram} accessibilityLabel={`${name}. Open the plan`} testID="wk-p-edit">
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-              <Cap>Your plan</Cap>
-              <Text variant="caption" tone="muted" testID="wk-p-week">{total ? `Week ${wk} of ${total}` : `Week ${wk}`}</Text>
-            </View>
-            <Text variant="heading" style={{ marginTop: t.space.sm }} numberOfLines={1} testID="wk-p-name">{name}</Text>
-            {total > 1 ? <Track value={wk / total} color={c.accent} style={{ marginTop: t.space.md }} /> : null}
-            {prep ? <Text variant="caption" style={{ marginTop: t.space.sm }} testID="wk-prep">Meet prep starts this week.</Text> : null}
-            {week.length ? <Cap style={{ marginTop: t.space.lg }}>This week</Cap> : null}
-            <View style={{ flexDirection: 'row', gap: t.space.sm, marginTop: t.space.sm }}>
-              {week.map((d) => {
-                const done = doneK.has(d.k);
-                const up = d.k === next;
-                return (
-                  <View key={d.k} testID={`wk-day-${d.k}`} accessibilityLabel={`${d.n}${done ? ', done' : up ? ', up next' : ''}`} style={{ flex: 1, minHeight: 44, borderRadius: 12, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2, backgroundColor: done ? c.text : c.surfaceAlt, borderWidth: up ? 1.5 : 0, borderColor: c.accent }}>
-                    <Text variant="label" numberOfLines={1} style={{ letterSpacing: 0, textTransform: 'none', color: done ? c.bg : up ? c.text : c.textMuted }}>{p.own ? d.n.split(' · ')[0] : d.n}</Text>
-                  </View>
-                );
-              })}
-            </View>
-          </Card>
-        ) : null}
-        <Card onPress={onFree} accessibilityLabel="Free session. A one-day workout, your plan stays" testID="wk-free" style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <View>
-            <Text variant="body">Free session</Text>
-            <Text variant="caption" tone="muted">One-day workout · your plan stays</Text>
-          </View>
-          <Ionicons name="chevron-forward" size={16} color={c.textMuted} />
-        </Card>
-      </ScrollView>
-      {ask && life && life.kind === 'ask' ? <MeetAskSheet coach={coach} store={store} today={todayIso} meet={life.meet} own={!!life.own} onPage={onPlan} onClose={() => setAsk(false)} /> : null}
     </View>
   );
 }
@@ -238,6 +135,8 @@ export function RoutinePage({ coach, data, store, id, addFirst, todayIso, onBack
   const [name, setName] = useState(r ? r.name : '');
   const [dragging, setDragging] = useState(false);
   const toast = useToast();
+  const startAt = useRef(null);
+  const { width } = useWindowDimensions();
   if (!r) return null;
   const L = lift != null ? r.ex[lift] : null;
   const sets = r.ex.reduce((a, e) => a + (+e.sets || 0), 0);
@@ -319,7 +218,9 @@ export function RoutinePage({ coach, data, store, id, addFirst, todayIso, onBack
           <Text variant="eyebrow" tone="muted">+ Add lifts</Text>
         </Pressable>
         {r.ex.length ? (
-          <GoButton label={`Start ${r.name}`} onPress={onStart} testID="wk-r-start" style={{ marginTop: 22 }} />
+          <View ref={startAt} collapsable={false} style={{ marginTop: 22 }}>
+            <GoButton label={`Start ${r.name}`} onPress={() => onStart({ button: boxOf(startAt, width) })} testID="wk-r-start" />
+          </View>
         ) : (
           <OutlinePill label="Add lifts to start" accessibilityLabel="Add lifts first" onPress={() => setPicker('add')} testID="wk-r-start" height={52} style={{ marginTop: 22 }} />
         )}

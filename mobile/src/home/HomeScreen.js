@@ -10,9 +10,11 @@ import { useData, useStore } from '../data';
 import { createCoach } from '../coach';
 import { useNewDay } from '../device/newDay';
 import { askHistory } from '../history/nav';
-import { openFocus, openPlanPage, openWorkoutDay } from '../workout/nav';
+import { openFocus, openPlanPage, openWorkoutDay, workoutReady } from '../workout/nav';
 import { lifeModel } from '../plan/life';
 import { LifeCard, MeetAskSheet } from '../plan/LifeCards';
+import { Toast } from '../workout/TabCards';
+import { useToast } from '../workout/LiftOrder';
 import { heroModel } from './logic';
 import { PainCheck } from '../body/PainCheck';
 import { recentMeet } from '../meet/model';
@@ -77,6 +79,7 @@ export function HomeScreen({ now = appNow }) {
   }, [coach, data, now, td, hour]);
 
   const [askOff, setAskOff] = useState(false); // the meet question was closed for now
+  const toast = useToast(5000);
   const [painOpen, setPainOpen] = useState(false);
   // Setup: on its own until a plan is made; again from Build your plan.
   const [setupOpen, setSetupOpen] = useState(false);
@@ -114,10 +117,17 @@ export function HomeScreen({ now = appNow }) {
   }, [tl]);
 
   // ---------- where things lead ----------
-  const openDay = useStable((k, focus, start = false) => {
+  // The next page opens out of the card, over Home; the tab changes under it. Closing readiness
+  // leaves you here.
+  const openDay = useStable((k, start, at) => {
+    const go = () => nav.navigate('Workout');
+    if (at && workoutReady()) {
+      openWorkoutDay(k, start, { at, onGo: go });
+      return;
+    }
     openWorkoutDay(k, start);
-    if (focus) openFocus();
-    nav.navigate('Workout');
+    if (!start) openFocus();
+    go();
   });
   const openPage = useStable((page) => {
     openPlanPage(page);
@@ -134,7 +144,7 @@ export function HomeScreen({ now = appNow }) {
   });
 
   const session = life ? (
-    <LifeCard key="session" life={life} coach={coach} store={store} today={td} hero={m.hero} onStart={() => openDay(m.hero.k, false, true)} onPage={openPage} onAsk={() => setAskOff(false)} testID="hero-card" />
+    <LifeCard key="session" life={life} coach={coach} store={store} today={td} hero={m.hero} front={onScreen} onStart={(at) => openDay(m.hero.k, true, at)} onPage={openPage} say={(text, undo) => toast.show(text, 'Undo', () => { toast.hide(); undo(); })} testID="hero-card" />
   ) : (
     <SessionCard
       key="session"
@@ -142,8 +152,8 @@ export function HomeScreen({ now = appNow }) {
       moment={moment}
       now={now}
       mmss={coach.mmss}
-      onStart={(k) => openDay(k, false, true)}
-      onContinue={() => openDay(m.hero.k, true)}
+      onStart={(k, at) => openDay(k, true, at)}
+      onContinue={(at) => openDay(m.hero.k, false, at)}
       onBuild={() => setSetupOpen(true)}
       onSee={(id) => openHistory({ id })}
       onNext={() => nav.navigate('Workout')}
@@ -178,6 +188,7 @@ export function HomeScreen({ now = appNow }) {
           {m.bare ? null : <BodyCards ready={m.ready} painLine={m.painLine} onPain={() => setPainOpen(true)} />}
         </Animated.View>
       </ScrollView>
+      <Toast toast={toast.toast} bottom={tabSpace} />
       {dust ? <Chalk dust={dust} t={dustT} w={win.width} h={win.height} /> : null}
       {lift ? <LiftPage page={lift} onClosed={() => setLift(null)} /> : null}
       {painOpen ? <PainCheck coach={coach} store={store} onClose={() => setPainOpen(false)} /> : null}

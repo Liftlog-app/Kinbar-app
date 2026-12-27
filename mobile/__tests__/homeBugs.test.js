@@ -31,9 +31,10 @@ test.each([
   await D.run('l-after');
   await wait(300);
   await leave();
-  if (!s.queryByTestId('ask-sheet')) await press('life-ask');
-  await press('ask-none');
-  await press('ask-go');
+  if (s.queryByTestId('ask-sheet')) {
+    await press('ask-none');
+    await press('ask-go');
+  } else await press('life-none');
   expect(s.queryByTestId('debug-broken')).toBeNull();
   expect(D.log.errors()).toEqual([]);
   expect(words('life-recovery-title')).toBe('Rest up');

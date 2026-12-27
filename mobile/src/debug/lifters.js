@@ -151,6 +151,15 @@ export const MORE_LIFTERS = [
   ['block', 'A block just ended', 'Off-season week 6: pick the next block', ({ today, ...o }) => grow({ ...o, start: addDays(dow(today, 0), -35), date: dow(today, 0), answers: { kind: 'off' } })],
   ['raced', 'Meet logged yesterday', 'Resting before the recovery week', (o) => raced(o, addDays(mondayOf(o.today), -1))],
   ['recovery', 'Recovery week', 'The week after a meet', (o) => raced(o, dow(o.today, 1))],
+  ['recdone', 'Recovery done', 'All 3 easy sessions in, next block on Monday', async (o) => {
+    const g = await raced(o, dow(o.today, 0));
+    const from = dow(o.today, 0);
+    const { c, store } = await bench(g.data, at(from, 8));
+    await trainUntil(store, at(from, 8), dow(o.today, sat), { rnd: rng(3), onStep: async (d) => { c.t = at(d, 19); await breathe(); } });
+    return { data: store.get(), at: at(dow(o.today, sat)) };
+  }],
+  ['missedmeet', 'Missed 7+ days before a meet', 'The meet date stays', ({ today, ...o }) => grow({ ...o, start: addDays(dow(today, 0), -35), date: dow(today, 1), stop: addDays(dow(today, 1), -11), answers: { kind: 'meet', meet: addDays(dow(today, 0), 61) } })],
+  ['ready', 'Meet week, training done', 'Meet on Saturday', ({ today, ...o }) => grow({ ...o, start: addDays(dow(today, 0), -56), date: dow(today, 4), answers: { kind: 'meet', meet: dow(today, sat) } })],
   ['owndone', 'Own program finished', '8 weeks done, what next?', ({ today, ...o }) => grow({ ...o, start: addDays(dow(today, 0), -56), date: dow(today, 1), answers: { kind: 'own', own: ownDraft() } })],
   ['paused', 'Own program, Kinbar plan paused', 'Switched over this week', async ({ today, ...o }) => {
     const g = await grow({ ...o, start: addDays(dow(today, 0), -21), date: dow(today, 1), answers: { kind: 'off' } });

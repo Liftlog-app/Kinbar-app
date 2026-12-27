@@ -5,6 +5,7 @@ import { useTheme } from '../theme';
 import { Cap, Card, Text } from '../components';
 import { tap } from '../device/haptics';
 import { stepWeight } from './focusLog';
+import { IntroItem, IntroNumber } from './StartFx';
 
 // Focus mode as one list (bento, Nheil 2026-12-19: "whole workout visible like Hevy";
 // renders bento-home/bento-focus-list.png + bento-focus-keypad.png). Time / volume / sets
@@ -19,13 +20,18 @@ const GROW = { w: 1.6, r: 0.9, e: 0.9 };
 // Under 360 wide the headings ran into each other ("REPSRPE"), so those phones get tighter ones.
 const NARROW = { cols: { set: 28, last: 48, tick: 40 }, grow: { w: 1.36, r: 1, e: 1 } };
 
-export function FocusList({ cards, selOf, valOf, unit, lastFor, edit, onEdit, onAway, onLog, onDelete, onAddSet, onSwap, onCues, summary, bottomPad, renderNotes }) {
+export function FocusList({ cards, selOf, valOf, unit, lastFor, edit, onEdit, onAway, onLog, onDelete, onAddSet, onSwap, onCues, summary, bottomPad, renderNotes, intro, landing, cellRef }) {
   const t = useTheme();
   const c = t.colors;
   const narrow = useWindowDimensions().width < 360;
   const cols = narrow ? NARROW.cols : COLS;
   const grow = narrow ? NARROW.grow : GROW;
   const tight = narrow ? { letterSpacing: 0 } : null;
+  // The number in a box. The first weight of a new workout lands in its box from the start animation.
+  const number = (val, hint, on, row, now, first) => {
+    const text = <Text variant="bodyStrong" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: val ? (row.done || now || on ? c.text : c.textSoft) : c.textMuted }}>{val || hint || '—'}</Text>;
+    return first && intro ? <IntroNumber ref={cellRef} intro={intro} landing={landing}>{text}</IntroNumber> : text;
+  };
   return (
     <ScrollView
       testID="focus-list-view"
@@ -34,29 +40,33 @@ export function FocusList({ cards, selOf, valOf, unit, lastFor, edit, onEdit, on
     >
       {/* A tap anywhere that isn't a button or a box closes the number pad. */}
       <Pressable accessible={false} onPress={onAway || undefined} testID="focus-away" style={{ flexGrow: 1, paddingHorizontal: t.layout.edge, paddingTop: t.space.lg, paddingBottom: bottomPad, gap: t.layout.between }}>
-      <View style={{ flexDirection: 'row', gap: t.layout.between }}>
+      <IntroItem intro={intro} i={0} style={{ flexDirection: 'row', gap: t.layout.between }}>
         {summary.map(([label, value, id]) => (
           <Card key={label} style={[{ flex: 1 }, narrow && { paddingHorizontal: 12 }]}>
             <Cap style={tight}>{label}</Cap>
             {typeof value === 'function' ? value() : <Text variant="stat" style={{ marginTop: t.space.xs }} testID={id} numberOfLines={1} adjustsFontSizeToFit>{value}</Text>}
           </Card>
         ))}
-      </View>
-      {cards.map((card) => {
+      </IntroItem>
+      {cards.map((card, at) => {
         // Only the lift being worked on gets its next row highlighted.
         const current = cards.find((x) => !x.skipped && x.rows.some((r) => !r.done));
+        const slide = Math.max(0, at - cards.indexOf(current)); // the lift you start with is there from the first frame
         if (card.skipped) {
           return (
-            <Card key={card.i + '|' + card.x.n} testID={`lcard-${card.i}`}>
-              <Text variant="heading" tone="muted">{card.x.n}</Text>
-              {renderNotes(card)}
-            </Card>
+            <IntroItem key={card.i + '|' + card.x.n} intro={intro} i={slide}>
+              <Card testID={`lcard-${card.i}`}>
+                <Text variant="heading" tone="muted">{card.x.n}</Text>
+                {renderNotes(card)}
+              </Card>
+            </IntroItem>
           );
         }
         const up = selOf(card);
         const last = lastFor(card.x.n);
         return (
-          <Card key={card.i + '|' + card.x.n} testID={`lcard-${card.i}`} style={{ paddingBottom: t.space.sm }}>
+          <IntroItem key={card.i + '|' + card.x.n} intro={intro} i={slide}>
+          <Card testID={`lcard-${card.i}`} style={{ paddingBottom: t.space.sm }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
               <Pressable onPress={() => onCues && onCues(card)} accessibilityRole="button" accessibilityLabel={`${card.x.n}, how to`} testID={`lname-${card.i}`} style={{ flexShrink: 1, minHeight: t.tap, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <Text variant="heading" numberOfLines={1} style={{ flexShrink: 1 }}>{card.x.n}</Text>
@@ -118,7 +128,7 @@ export function FocusList({ cards, selOf, valOf, unit, lastFor, edit, onEdit, on
                         style={{ flex: grow[f], minHeight: 36, alignItems: 'flex-end', justifyContent: 'center' }}
                       >
                         <View style={{ paddingHorizontal: 8, paddingVertical: 4, borderRadius: 8, borderWidth: on ? 1.5 : 0, borderColor: c.accent, marginRight: -8 }}>
-                          <Text variant="bodyStrong" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ color: val ? (row.done || now || on ? c.text : c.textSoft) : c.textMuted }}>{val || hint || '—'}</Text>
+                          {number(val, hint, on, row, now, now && f === 'w')}
                         </View>
                       </Pressable>
                     );
@@ -150,6 +160,7 @@ export function FocusList({ cards, selOf, valOf, unit, lastFor, edit, onEdit, on
               <Text variant="caption" tone="muted">+ Add set</Text>
             </Pressable>
           </Card>
+          </IntroItem>
         );
       })}
       </Pressable>

@@ -134,7 +134,7 @@ const anim = [
   { id: 'm-up', title: 'Total gain', run: () => A.celebrate('up') },
   { id: 'm-record', title: 'Record', run: () => A.celebrate('record') },
   { id: 'm-week', title: 'Week done', run: () => A.celebrate('week') },
-  { id: 'm-start', title: 'Workout start', run: go('Countdown') },
+  { id: 'm-start', title: 'Workout start', run: go('Start, from readiness') },
   { id: 'm-made', title: 'Meet-day number', run: go('8 Meet-day number') },
   { id: 'm-line', title: 'Your plan drawing itself', run: go('9 Your plan') },
   { id: 'm-back', title: 'Welcome back', run: go('Welcome back') },

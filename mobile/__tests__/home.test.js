@@ -8,7 +8,7 @@ import { liftsModel, orbAnswer, orbAsk, orbChips, orbModel, sorePatch } from '..
 
 // "How do you feel today?" opens at Start once a day (launch look): skip it.
 const skipFeel = async () => {
-  const s = screen.queryByTestId('feel-skip');
+  const s = screen.queryByTestId('feel-start');
   if (s) await fireEvent.press(s);
 };
 

@@ -157,7 +157,7 @@ test('setup: imported and typed maxes both follow the kg / lb switch', async () 
 test('deload button on a % lift: a typed weight doesn’t hide it, and off / on gives the same numbers', async () => {
   await open(started(), here(imp(6, { Squat: [{ w: 150, r: 5, e: 8 }] })));
   await fireEvent.press(screen.getByTestId('hero-start'));
-  await fireEvent.press(screen.getByTestId('feel-skip'));
+  await fireEvent.press(screen.getByTestId('feel-start'));
   await act(async () => { jest.advanceTimersByTime(4000); });
   const w = (k = 0) => +screen.getByTestId(`cell-w-0-${k}`).props.accessibilityLabel.match(/([0-9.]+)$/)[1];
   const full = w();
@@ -178,7 +178,7 @@ test('deload button on a % lift: a typed weight doesn’t hide it, and off / on 
 test('number pad: a tap outside closes it, nothing is logged and the number stays', async () => {
   const store = await open(started());
   await fireEvent.press(screen.getByTestId('hero-start'));
-  await fireEvent.press(screen.getByTestId('feel-skip'));
+  await fireEvent.press(screen.getByTestId('feel-start'));
   await act(async () => { jest.advanceTimersByTime(4000); });
   for (const away of ['focus-away', 'key-close']) {
     await fireEvent.press(screen.getByTestId('cell-w-0-0'));
