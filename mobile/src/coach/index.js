@@ -61,6 +61,23 @@ export function createCoach(ctx = {}) {
   const readyAdj = (p) => (own(p) || mine(p) ? 0 : null);
   // A workout from before week 1 (an import, an earlier plan) belongs to no week of this one.
   const sW = (p, d) => (!ctx.html && d && !(d.pw > 0) && d.date < core.startISO() ? 0 : null);
+  // Which week a date is in, worked out once per date (core's own sum: weeks count from 1).
+  let weeks = new Map();
+  let from = null;
+  const wOf = (p, date) => {
+    if (ctx.html) return null;
+    const start = core.startISO();
+    if (start !== from) {
+      from = start;
+      weeks = new Map();
+    }
+    let w = weeks.get(date);
+    if (!w) {
+      w = Math.max(1, Math.floor((new Date(`${date}T00:00`) - new Date(`${start}T00:00`)) / 6048e5) + 1);
+      weeks.set(date, w);
+    }
+    return w;
+  };
   // "Stalled for N workouts" counts only workouts that could have raised the max (stall.js).
   const stall = (p, name, before) => (ctx.html ? null : stalledFor(core.__data().sessions, name, before));
   // Kinbar's plan skips days with nothing planned this week (after a midweek meet, or the
@@ -81,7 +98,7 @@ export function createCoach(ctx = {}) {
     const order = days.map((_, j) => days[(i0 + j) % days.length].k).filter((k) => core.planFor(k, core.wkOf(W)).length);
     return order.find((k) => !core.doneThisWeek(k, W)) || order[0] || null;
   };
-  core = createCore({ ...ctx, hooks: { ...hooks, nextDay, planFor, sidFor, e1, w1, est, pain, readyAdj, sW, stall } });
+  core = createCore({ ...ctx, hooks: { ...hooks, nextDay, planFor, sidFor, e1, w1, est, pain, readyAdj, sW, wOf, stall } });
   // Which lifts are deloaded now ("<session id>|<lift>"), to mark them on the saved session.
   let deloaded = ctx.deloadNow || {};
   const setCore = core.set;

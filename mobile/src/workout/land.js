@@ -9,9 +9,10 @@ const REST = 1e9; // the clock's place when nothing moves
 
 // Lifted for a beat, then set down hard; the card under it takes the hit (the design's `land`).
 // Returns { land, thing, card }: styles for what lands and for the card it sits on.
-export function useLand({ up = 1.08, lift = 120, knock = 48 } = {}) {
+// lift and drop of 0: it only takes the hit, at once.
+export function useLand({ up = 1.08, lift = 120, drop = DROP, knock = 48 } = {}) {
   const t = useSharedValue(REST);
-  const hit = lift + DROP;
+  const hit = lift + drop;
   const end = hit + SETTLE;
   const h = useRef(null);
   useEffect(() => () => clearTimeout(h.current), []);

@@ -1,7 +1,15 @@
 import { likePhone, phone, start, stop } from '../test-utils/debug';
+import { isOver } from '../test-utils/layers';
 
 jest.mock('expo-sqlite/kv-store', () => require('../test-utils/debug').mockStorage());
 jest.mock('expo', () => ({ ...jest.requireActual('expo'), reloadAppAsync: jest.fn(async () => {}) }));
+// Every buzz, with how many sets were saved when it came.
+jest.mock('../src/device/haptics', () => ({ ...jest.requireActual('../src/device/haptics'), buzz: (n) => { (globalThis.__buzz = globalThis.__buzz || []).push([n, globalThis.__saved ? globalThis.__saved() : 0]); } }));
+// How often the day is worked out: the slow part of a tap.
+jest.mock('../src/workout/logModel', () => {
+  const real = jest.requireActual('../src/workout/logModel');
+  return { ...real, logModel: (...a) => { globalThis.__models = (globalThis.__models || 0) + 1; return real.logModel(...a); } };
+});
 jest.setTimeout(120000);
 
 // Part 2 of the redesign (2026-12-27), in the whole app: logging, every button of the log, ending,
@@ -37,6 +45,7 @@ const begin = async (who = 'train') => {
   if (!has('focus')) throw new Error('The log did not open');
 };
 const openApp = async () => { D = await start(); s = D.T.screen; };
+const page = () => { let n = last('focus'); while (n && !n.props.onRequestClose) n = n.parent; return n; };
 
 beforeAll(async () => {
   likePhone();
@@ -78,6 +87,25 @@ describe('logging', () => {
     await press('rest-skip');
     expect(has('rest-bar')).toBe(false);
     expect(has('log-next')).toBe(true);
+  });
+  test('a logged set buzzes once, with the tap, and the day is worked out once', async () => {
+    const n = () => Object.values(live().ex || {}).flat().length;
+    globalThis.__saved = n;
+    const had = n();
+    const k = had; // the next set of the first lift
+    globalThis.__buzz = [];
+    globalThis.__models = 0;
+    await press(`tick-0-${k}`, 400);
+    expect(n()).toBe(had + 1);
+    // Before anything is saved or drawn, and nothing comes after it.
+    expect(globalThis.__buzz).toEqual([[30, had]]);
+    expect(globalThis.__models).toBe(1);
+    globalThis.__models = 0;
+    await press(`tick-0-${k}`, 400);
+    expect(n()).toBe(had);
+    expect(globalThis.__models).toBeLessThanOrEqual(2);
+    globalThis.__saved = null;
+    if (has('rest-skip')) await press('rest-skip');
   });
   test('typing: a harder set lowers the next ones by 10% at most, an easy one adds 2.5% at most', async () => {
     const w = +val('w', 0, 1);
@@ -195,6 +223,9 @@ describe('ending', () => {
     expect(has('finish-view')).toBe(true);
     expect(words('finish-facts')).toMatch(/4 of 13 sets/);
     expect(has('keep-going')).toBe(true);
+    // On the phone the log's dock once lay over the summary: Keep going and Done were under it.
+    expect(isOver(page(), 'keep-going', 'log-dock')).toBe(true);
+    expect(isOver(page(), 'finish-done', 'log-dock')).toBe(true);
   });
   test('Keep going: the same sets, the clock goes on, and the max is worked out again at the end', async () => {
     const d = Object.values(store().get().sessions).sort((a, b) => b.end - a.end)[0];
@@ -233,6 +264,12 @@ describe('ending', () => {
     }
     for (let i = 0; i < 4 && !has('finish'); i++) if (has('rest-skip')) await press('rest-skip', 20);
     expect(words('list-sets')).toBe('13 of 13 sets');
+    // Finished lifts stay open. The arrow folds one away by hand, and opens it again.
+    for (const i of [0, 1, 2]) expect(words(`ltag-${i}`)).not.toMatch(/best/);
+    await press('lfold-0');
+    expect(words('ltag-0')).toMatch(/^\d sets · best/);
+    await press('lfold-0');
+    expect(words('ltag-0')).not.toMatch(/best/);
     await press('finish', 400);
     expect(words('finish-facts')).toMatch(/· 13 sets ·/);
     expect(has('keep-going')).toBe(false);

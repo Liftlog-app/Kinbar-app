@@ -43,16 +43,17 @@ export function TapRow({ onPress, h = 52, line = true, style, children, ...p }) 
 
 // The 50 px button. Heavy: it goes down under the thumb. onPress gets the button's place on the
 // screen, for what opens out of it.
-export function Push({ label, onPress, lime = true, play, testID, hint, top = 16 }) {
+// It buzzes as it goes down, with the dip. quiet: what it does has a buzz of its own.
+export function Push({ label, onPress, lime = true, play, testID, hint, top = 16, quiet }) {
   const [down, setDown] = useState(false);
   const box = useRef(null);
   const { width } = useWindowDimensions();
   return (
     <Animated.View ref={box} collapsable={false} style={{ height: 50, marginTop: top, borderRadius: 25, backgroundColor: lime ? C.lime : C.key, transform: [{ translateY: down ? 2 : 0 }, { scale: down ? 0.965 : 1 }], transitionProperty: 'transform', transitionDuration: 90, transitionTimingFunction: 'ease-out' }}>
       <Pressable
-        onPressIn={() => setDown(true)}
+        onPressIn={() => { if (!quiet) buzz(lime ? 30 : 10); setDown(true); }}
         onPressOut={() => setDown(false)}
-        onPress={() => { buzz(lime ? 30 : 10); onPress(boxOf(box, width)); }}
+        onPress={() => onPress(boxOf(box, width))}
         accessibilityRole="button"
         accessibilityLabel={label}
         accessibilityHint={hint}

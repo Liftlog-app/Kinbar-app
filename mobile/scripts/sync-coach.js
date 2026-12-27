@@ -89,6 +89,9 @@ const HOOKS = [
   // Kinbar (2026-12-22): weeks start at 1, so every workout from before the start date
   // (205 imported ones) counted as week 1. They get week 0. null = HTML app.
   ['const sW=d=>', "const sW=d=>__hook('sW',d)===0?0:"],
+  // Kinbar (2026-12-27): the same answer, remembered. A year of workouts asked for its weeks
+  // hundreds of times per logged set, which made the log answer a tap late. null = HTML app.
+  ['const wOf=date=>', "const wOf=date=>__hook('wOf',date)||"],
   // Kinbar (2026-12-26): "Stalled for N workouts" has its own count (src/coach/stall.js).
   ['function plateau(name,beforeDate){', "function plateau(name,beforeDate){const __n=__hook('stall',name,beforeDate);if(__n!=null)return __n;"],
 ];

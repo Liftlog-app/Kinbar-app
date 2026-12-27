@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Animated, { Easing, LinearTransition, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import Svg, { Circle, Path } from 'react-native-svg';
@@ -54,28 +54,39 @@ function Lands({ at, up = 1.12, lift = 80, children }) {
   return <Animated.View style={thing}>{children}</Animated.View>;
 }
 
+const MISS = '#3a1d1c';
 // The check of a set. When a set is logged the box jumps once and the check is drawn, left to right.
+// It starts with the tap itself, in its new colour: `hits` lets the log reach it without waiting
+// for the set to be saved and drawn.
 const POP = 320;
-function Check({ row, now, still, pop }) {
-  const t = useSharedValue(POP);
-  const was = useRef(pop);
+const useHit = (hits, key, fn) => {
   useEffect(() => {
-    if (was.current === pop) return;
-    was.current = pop;
-    if (!pop || still) return;
+    const all = hits.current;
+    all[key] = fn;
+    return () => { if (all[key] === fn) delete all[key]; };
+  }, [hits, key, fn]);
+};
+function Check({ row, now, still, hits, at }) {
+  const t = useSharedValue(POP);
+  const tint = useSharedValue('');
+  const pop = useCallback((miss) => {
+    if (still) return;
+    tint.set(miss ? MISS : C.ink);
     t.set(0);
     t.set(withTiming(POP, { duration: POP, easing: Easing.linear }));
-  }, [pop, still, t]);
+  }, [still, t, tint]);
+  useHit(hits, at, pop);
+  const fill = row.miss ? MISS : row.done ? C.ink : now ? '#3a3a3a' : '#212121';
   const box = useAnimatedStyle(() => {
     const p = t.get() / POP;
     const s = p >= 1 ? 1 : p < 0.38 ? mix(1, 1.18, part(p, 0, 0.38)) : p < 0.62 ? mix(1.18, 1, part(p, 0.38, 0.62) ** 2) : p < 0.78 ? mix(1, 0.95, part(p, 0.62, 0.78)) : mix(0.95, 1, part(p, 0.78, 1));
-    return { transform: [{ scale: s }] };
+    return { backgroundColor: p < 1 && tint.get() ? tint.get() : fill, transform: [{ scale: s }] };
   });
   const win = useAnimatedStyle(() => ({ transform: [{ translateX: -18 * (1 - t.get() / POP) ** 4 }] }));
   const back = useAnimatedStyle(() => ({ transform: [{ translateX: 18 * (1 - t.get() / POP) ** 4 }] }));
   const ink = row.miss ? C.drop : row.done ? '#000' : now ? C.ink : C.mute;
   return (
-    <Animated.View style={[{ width: 36, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: row.miss ? '#3a1d1c' : row.done ? C.ink : now ? '#3a3a3a' : '#212121' }, box]}>
+    <Animated.View style={[{ width: 36, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center' }, box]}>
       <Animated.View style={[{ width: 18, height: 18, overflow: 'hidden' }, win]}>
         <Animated.View style={back}>
           <Svg width={18} height={18} viewBox="0 0 20 20"><Path d={row.miss ? 'M5.5 5.5l9 9M14.5 5.5l-9 9' : 'M4.5 10.5l3.8 3.8 7.2-8.3'} fill="none" stroke={ink} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" /></Svg>
@@ -95,7 +106,7 @@ export function boxText(row, pad, f) {
   return { v: f === 'w' && +v === 0 ? 'BW' : v };
 }
 
-const LiftRow = React.memo(function LiftRow({ i, name, row, now, last, pad, cols, still, land, pop, on, intro, landing, cellRef, rowRef, held }) {
+const LiftRow = React.memo(function LiftRow({ i, name, row, now, last, pad, cols, still, land, hits, on, intro, landing, cellRef, rowRef, held }) {
   const [down, setDown] = useState('');
   const lit = now || !!pad;
   const label = row.tag || row.label;
@@ -126,7 +137,7 @@ const LiftRow = React.memo(function LiftRow({ i, name, row, now, last, pad, cols
         );
       })}
       <Pressable {...hold} onPress={() => on.tick(i, row.k)} accessibilityRole="button" accessibilityLabel={row.miss ? `${say} missed. Tap to unlog` : row.done && !pad ? `${say} logged. Tap to unlog` : `Log ${say.toLowerCase()}`} accessibilityState={{ checked: row.done }} hitSlop={{ right: 8 }} testID={`tick-${i}-${row.k}`} style={{ width: 36, height: 44, justifyContent: 'center' }}>
-        <Check row={row} now={lit} still={still} pop={pop} />
+        <Check row={row} now={lit} still={still} hits={hits} at={`${i}|${row.k}`} />
       </Pressable>
     </Animated.View>
   );
@@ -151,18 +162,14 @@ export function NoteRow({ note, onPress, testID }) {
   );
 }
 
-const LiftCard = React.memo(function LiftCard({ card, unit, note, folded, all, up, pad, last, cols, still, marks, on, intro, landing, cellRef, rows, held }) {
+const LiftCard = React.memo(function LiftCard({ card, unit, note, folded, all, up, pad, last, cols, still, marks, hits, on, intro, landing, cellRef, rows, held }) {
   const { i, x } = card;
   // The last note stays while its row closes.
   const kept = useRef(note);
   if (note) kept.current = note;
-  const { land: dip, card: hit } = useLand({ up: 1, lift: 120, knock: 0 });
-  const was = useRef(marks.dip);
-  useEffect(() => {
-    if (marks.dip === was.current) return;
-    was.current = marks.dip;
-    if (marks.dip && !still) dip();
-  }, [marks.dip, still, dip]);
+  // Its last set: the card takes the hit, with the buzz.
+  const { land: dip, card: hit } = useLand({ up: 1, lift: 0, drop: 0, knock: 0 });
+  useHit(hits, `card|${i}`, dip);
   return (
     <Animated.View layout={still ? undefined : MOVE}>
       <Animated.View style={hit}>
@@ -189,7 +196,7 @@ const LiftCard = React.memo(function LiftCard({ card, unit, note, folded, all, u
             {card.rows.map((r) => {
               const now = !!up && up.k === r.k;
               const mine = pad && pad.k === r.k ? pad : null;
-              const mark = { land: marks.land && marks.land.ks.includes(r.k) ? { ...marks.land, knock: marks.land.ks[0] === r.k ? marks.land.knock : 0 } : null, pop: marks.pop && marks.pop.k === r.k ? marks.pop.id : 0 };
+              const mark = { land: marks.land && marks.land.ks.includes(r.k) ? { ...marks.land, knock: marks.land.ks[0] === r.k ? marks.land.knock : 0 } : null };
               const here = now && intro;
               return (
                 <LiftRow
@@ -204,7 +211,7 @@ const LiftCard = React.memo(function LiftCard({ card, unit, note, folded, all, u
                   cols={cols}
                   still={still}
                   land={mark.land}
-                  pop={mark.pop}
+                  hits={hits}
                   on={on}
                   held={held === r.k}
                   intro={here ? intro : null}
@@ -227,7 +234,7 @@ const LiftCard = React.memo(function LiftCard({ card, unit, note, folded, all, u
 }, (a, b) => a.sig === b.sig);
 
 // cards: { card, note, folded, all, last } in order; skipped: lifts the pain check took out.
-export function FocusList({ cards, skipped, unit, up, pad, marks, held, still, on, onAway, intro, landing, cellRef, scrollRef, rows, liftRef, bottomPad, onScroll }) {
+export function FocusList({ cards, skipped, unit, up, pad, marks, held, still, on, onAway, intro, landing, cellRef, scrollRef, rows, liftRef, bottomPad, onScroll, hits }) {
   const narrow = useWindowDimensions().width <= 380;
   const cols = narrow ? NARROW : COLS;
   const first = up ? cards.findIndex((c) => c.card.i === up.i) : 0;
@@ -256,6 +263,7 @@ export function FocusList({ cards, skipped, unit, up, pad, marks, held, still, o
                   pad={mine}
                   held={h}
                   marks={m}
+                  hits={hits}
                   cols={cols}
                   still={still}
                   on={on}

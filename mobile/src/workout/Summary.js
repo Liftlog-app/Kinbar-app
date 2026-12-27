@@ -259,7 +259,7 @@ export const Fade = React.forwardRef(function Fade({ children }, ref) {
     },
   }), [o, still]);
   const look = useAnimatedStyle(() => ({ opacity: o.get() }));
-  return <Animated.View style={[StyleSheet.absoluteFill, look]}>{children}</Animated.View>;
+  return <Animated.View collapsable={false} testID="summary-page" style={[StyleSheet.absoluteFill, { zIndex: 3 }, look]}>{children}</Animated.View>;
 });
 
 // The summary opened again from Home or the Workout tab. onGoOn(k): carry on with it.
