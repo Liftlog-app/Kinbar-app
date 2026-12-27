@@ -24,7 +24,7 @@ const plan = ['tab-Workout', 'wk-p-edit', '…plan-screen'];
 const history = ['tab-More', 'more-History', '…screen-History'];
 const settings = ['tab-More', 'more-settings', '…settings-page'];
 // Start is a different button when the plan has something to say first (back after a break).
-const start = ['tab-Workout', 'wk-p-start', '?feel-skip', '…workout-session'];
+const start = ['tab-Workout', 'wk-p-start', '?feel-start', '…workout-session'];
 const work = ['tab-Workout', '…wk-home'];
 const rough = ['tab-Workout', 'wk-p-start', '…feel-sheet', 'feel-sl-2', 'feel-so-4', 'feel-en-2'];
 const allSets = async () => { await require('./acts').everySet(); };
@@ -68,7 +68,7 @@ export const PAGES = [
     ['Readiness, lighter day', { who: 'train', need: never, path: rough }],
     ['Start, from readiness', { who: 'train', need: never, path: start }],
     ['Start a lighter day', { who: 'train', need: never, path: [...rough, 'feel-start', '…workout-session'] }],
-    ['Start, from Home', { who: 'train', need: never, path: [...home, 'hero-start', '?feel-skip', '…workout-session'] }],
+    ['Start, from Home', { who: 'train', need: never, path: [...home, 'hero-start', '?feel-start', '…workout-session'] }],
     ['Workout, logging sets', { who: 'train', need: never, path: inside }],
     ['Number pad for a set', { who: 'train', need: never, path: [...inside, '~cell-w-', '…keypad'] }],
     ['Swap a lift', { who: 'train', need: never, path: [...inside, 'lswap-0', '…swap-sheet'] }],

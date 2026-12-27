@@ -126,6 +126,7 @@ describe('Readiness check at Start (wireframe 10a)', () => {
     const store = await openApp();
     await openDay();
     await startDay();
+    for (const id of ['feel-sl-2', 'feel-so-2', 'feel-en-2']) await press(id); // offered on a rough day only
     await press('feel-skip');
     expect(store.get().profile.feelSkip).toBe('2026-12-02');
     expect(store.get().profile.ready).toBeFalsy();
@@ -142,7 +143,7 @@ describe('one-tap logging in focus', () => {
     const store = await openApp(LAST);
     await openDay();
     await startDay();
-    await press('feel-skip');
+    await press('feel-start');
     await advance(2500);
     // Set 1 is pre-filled with the coach's suggestion; reps from the plan.
     const w0 = screen.getByTestId('big-w-0').props.accessibilityLabel;
@@ -192,7 +193,7 @@ describe('one-tap logging in focus', () => {
     const store = await openApp(LAST);
     await openDay();
     await startDay();
-    await press('feel-skip');
+    await press('feel-start');
     await advance(2500);
     // Log four sets of 200 × 8, well over last week's 185 × 8.
     for (let k = 0; k < 4; k++) {
@@ -224,7 +225,7 @@ describe('one-tap logging in focus', () => {
     await openApp(LAST);
     await openDay();
     await startDay();
-    await press('feel-skip');
+    await press('feel-start');
     await advance(2500);
     await press('log-set');
     const left = () => screen.getByTestId('rest-left').props.children;

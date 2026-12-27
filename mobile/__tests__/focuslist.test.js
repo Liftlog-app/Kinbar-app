@@ -9,7 +9,7 @@ import { startDay } from '../test-utils/day';
 const T0 = new Date(2026, 11, 2, 18, 0).getTime();
 const ID = '2026-12-02_pushA';
 const skipFeel = async () => {
-  const s = screen.queryByTestId('feel-skip');
+  const s = screen.queryByTestId('feel-start');
   if (s) await fireEvent.press(s);
 };
 function memStorage(initial = {}) {

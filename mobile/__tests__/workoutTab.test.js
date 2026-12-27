@@ -70,7 +70,7 @@ describe('the week', () => {
     expect(words('wk-up-cap')).toMatch(/^Up next · /);
     expect(has('wk-p-start')).toBe(false);
     await press('wk-early');
-    await press('feel-skip');
+    await press('feel-start');
     expect(live()).toHaveLength(1);
     expect(live()[0].date).toBe(D.drive ? require('../src/coach').createCoach({ now: D.clock.appNow }).iso(new Date(D.clock.appNow())) : '');
   });
@@ -123,7 +123,7 @@ describe('readiness', () => {
     expect(D.drive.tabNow()).toBe('Home');
     expect(live()).toEqual([]);
     await press('hero-start');
-    await press('feel-skip', 600);
+    await press('feel-start', 600);
     expect(live()).toHaveLength(1);
     expect(D.drive.tabNow()).toBe('Workout');
     expect(has('focus')).toBe(true);
@@ -143,11 +143,22 @@ describe('readiness', () => {
     expect(words('wk-meta')).toBe(`0 of ${planned} sets`);
   });
 
+  test('a rough day, but the full session anyway', async () => {
+    await on('train');
+    await press('wk-p-start');
+    const planned = parseInt(words('feel-sets'), 10);
+    for (const id of ['feel-sl-2', 'feel-so-2', 'feel-en-2']) await press(id, 60);
+    await press('feel-skip', 600);
+    await press('focus-exit');
+    expect(words('wk-meta')).toBe(`0 of ${planned} sets`);
+  });
+
   test('a rough day shows what comes off, and that is what you get', async () => {
     await on('train');
     await press('wk-p-start');
     const sets = parseInt(words('feel-sets'), 10);
     expect(words('feel-head')).toBe('Today: as planned');
+    expect(find('feel-skip')).toHaveLength(0); // nothing to skip on a normal day
     for (const id of ['feel-sl-2', 'feel-so-4', 'feel-en-2']) await press(id, 60);
     expect(words('feel-head')).toBe('Today: lighter day');
     expect(parseInt(words('feel-sets'), 10)).toBeLessThan(sets);
@@ -163,7 +174,7 @@ describe('starting', () => {
   test('left halfway and opened again after the app was closed, the workout goes on', async () => {
     await on('train');
     await press('wk-p-start');
-    await press('feel-skip', 600);
+    await press('feel-start', 600);
     await press('tick-0-0');
     const was = live()[0];
     await press('focus-exit');
@@ -188,7 +199,7 @@ describe('starting', () => {
     globalThis.__kinbarMotion = true;
     await press('wk-p-start', 600);
     await D.T.act(async () => {
-      const go = last('feel-skip');
+      const go = last('feel-start');
       D.T.fireEvent.press(go);
       D.T.fireEvent.press(go);
       await wait(20);

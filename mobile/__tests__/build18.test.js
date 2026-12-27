@@ -113,7 +113,7 @@ describe('the old Push Pull Legs plan is gone', () => {
     const store = await openApp(START, setUp());
     await press('tab-Workout');
     await press('wk-p-start');
-    await press('feel-skip');
+    await press('feel-start');
     await act(async () => jest.advanceTimersByTime(4000));
     expect(has('focus')).toBe(true);
     await press('focus-exit');

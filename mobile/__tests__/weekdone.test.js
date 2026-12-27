@@ -33,7 +33,7 @@ async function openApp(sessions) {
 }
 async function startAndLog(w, k = 'pushA') {
   await startDay(k);
-  await press('feel-skip');
+  await press('feel-start');
   await advance(2500);
   await fireEvent.press(screen.getByTestId('big-w-0'));
   await fireEvent.changeText(screen.getByTestId('big-w-in-0'), String(w));

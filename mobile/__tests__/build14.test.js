@@ -188,7 +188,7 @@ test('Block plan → a day → add a set, swap, undo; the workout uses it', asyn
 test('in a workout: a lift name opens its cues, and the note stays', async () => {
   const store = await open(started('off'));
   await fireEvent.press(screen.getByTestId('hero-start'));
-  if (screen.queryByTestId('feel-skip')) await fireEvent.press(screen.getByTestId('feel-skip'));
+  if (screen.queryByTestId('feel-start')) await fireEvent.press(screen.getByTestId('feel-start'));
   await act(async () => {
     jest.advanceTimersByTime(4000);
   });

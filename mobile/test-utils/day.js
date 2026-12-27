@@ -24,6 +24,6 @@ export async function startDay(k = last) {
   await act(async () => openWorkoutDay(k, true));
 }
 export const skipFeel = async () => {
-  const s = screen.queryByTestId('feel-skip');
+  const s = screen.queryByTestId('feel-start');
   if (s) await fireEvent.press(s);
 };

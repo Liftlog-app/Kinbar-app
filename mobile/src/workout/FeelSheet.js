@@ -181,9 +181,14 @@ export function ReadyPage({ model, dayName, onStart, onSkip, onClose }) {
             <T s={16} w={600} lh={22} c={C.onLime}>{label}</T>
           </Pressable>
         </Animated.View>
-        <Pressable onPress={() => { buzz(10); onSkip(boxOf(btn, width)); }} accessibilityRole="button" testID="feel-skip" style={{ height: 44, marginTop: 4, alignItems: 'center', justifyContent: 'center' }}>
-          {({ pressed }) => <T w={600} num="proportional" c={pressed ? C.ink : C.soft}>Do the full session anyway</T>}
-        </Pressable>
+        {/* Only a lighter day has anything to skip. Its space stays, so Start never moves. */}
+        <View style={{ height: 44, marginTop: 4 }}>
+          {light ? (
+            <Pressable onPress={() => { buzz(10); onSkip(boxOf(btn, width)); }} accessibilityRole="button" testID="feel-skip" style={{ height: 44, alignItems: 'center', justifyContent: 'center' }}>
+              {({ pressed }) => <T w={600} num="proportional" c={pressed ? C.ink : C.soft}>Do the full session anyway</T>}
+            </Pressable>
+          ) : null}
+        </View>
       </View>
     </View>
   );
