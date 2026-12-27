@@ -1,4 +1,4 @@
-import React, { useCallback, useImperativeHandle, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, useWindowDimensions } from 'react-native';
 import Animated, { Easing, cancelAnimation, useAnimatedReaction, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
@@ -12,7 +12,7 @@ import { Shape } from './Grow';
 // flies into its box. One clock, in ms, on the UI thread. A tap anywhere skips it.
 export const FX = { flood: 300, drop: 220, hit: 430, hold: 860, end: 1300 };
 const SIZE = 128;
-const EDGE = 25; // how far the flood goes past the screen, so its round corners are never seen
+const ROUND = 25; // the button's corners, square once the lime fills the screen
 const WAIT_MS = 1500; // the longest the lime holds for a slow phone
 const LIME = 'rgb(198, 244, 50)';
 
@@ -35,6 +35,8 @@ export const StartFx = React.forwardRef(function StartFx({ intro }, ref) {
   const feel = useSharedValue(false);
   const job = useRef(null);
   const raf = useRef(0);
+
+  useEffect(() => () => { job.current = null; cancelAnimationFrame(raf.current); }, []);
 
   const finish = useCallback((landed) => {
     const j = job.current;
@@ -117,19 +119,19 @@ export const StartFx = React.forwardRef(function StartFx({ intro }, ref) {
     if (is.o > 0) intro.o.set(is.o);
   });
 
-  const back = useCallback(() => {
+  const back = useCallback((ms) => {
     'worklet';
-    const o = part(t.get(), FX.hold, FX.end);
+    const o = part(ms, FX.hold, FX.end);
     return o < 0.5 ? 8 * o ** 4 : 1 - (-2 * o + 2) ** 4 / 2;
-  }, [t]);
+  }, []);
+  const by = useMemo(() => [t, from, dock], [t, from, dock]);
   const box = useCallback(() => {
     'worklet';
-    const e = back();
+    const e = back(t.get());
     const d = dock.get();
     const a = e > 0 && d ? d : from.get() || { x: 0, y: 0, w: W, h: H };
     const i = e > 0 && d ? e : (1 - part(t.get(), 0, FX.flood)) ** 3;
-    const r = Math.min(EDGE, a.h / 2, a.w / 2);
-    return { x: mix(-EDGE, a.x, i), y: mix(-EDGE, a.y, i), w: mix(W + EDGE * 2, a.w, i), h: mix(H + EDGE * 2, a.h, i), r };
+    return { x: a.x * i, y: a.y * i, w: mix(W, a.w, i), h: mix(H, a.h, i), r: Math.min(ROUND, a.h / 2, a.w / 2) * Math.min(1, i * 3) };
   }, [back, dock, from, t, W, H]);
   const ink = useCallback(() => {
     'worklet';
@@ -149,7 +151,7 @@ export const StartFx = React.forwardRef(function StartFx({ intro }, ref) {
     const o = part(ms, FX.hold, FX.end);
     const c = cell.get();
     if (o > 0 && c) {
-      const e = back();
+      const e = back(ms);
       const m = mix(1, c.font / size, e);
       return { opacity: 1, transform: [{ translateX: (c.x + c.w / 2 - W / 2) * e }, { translateY: (c.y + c.h / 2 - (block.top + block.h / 2)) * e }, { scale: m }] };
     }
@@ -161,8 +163,8 @@ export const StartFx = React.forwardRef(function StartFx({ intro }, ref) {
     const sy = q * (1 - 0.1 * b);
     return { opacity: o > 0 ? Math.max(0, 1 - o * 3) : Math.min(1, k * 2.5), transform: [{ translateX: 0 }, { translateY: -90 * (1 - k * k) - (block.h / 2) * (sy - 1) }, { scaleX: q * (1 + 0.05 * b) }, { scaleY: sy }] };
   }, [size, block, W]);
-  const light = useAnimatedStyle(() => ({ opacity: cell.get() ? part(back(), 0.38, 0.52) : 0 }));
-  const dark = useAnimatedStyle(() => ({ opacity: cell.get() ? 1 - part(back(), 0.38, 0.52) : 1 }));
+  const light = useAnimatedStyle(() => ({ opacity: cell.get() ? part(back(t.get()), 0.38, 0.52) : 0 }));
+  const dark = useAnimatedStyle(() => ({ opacity: cell.get() ? 1 - part(back(t.get()), 0.38, 0.52) : 1 }));
   const words = useAnimatedStyle(() => {
     const o = part(t.get(), FX.hold, FX.end);
     return { opacity: o > 0 ? Math.max(0, 1 - o * 5) : part(t.get(), FX.hit, FX.hit + 200) };
@@ -179,7 +181,7 @@ export const StartFx = React.forwardRef(function StartFx({ intro }, ref) {
       testID="start-fx"
       style={StyleSheet.absoluteFill}
     >
-      <Shape box={box} ink={ink} style={lime} needsOffscreenAlphaCompositing />
+      <Shape by={by} box={box} ink={ink} style={lime} needsOffscreenAlphaCompositing />
       <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: 24, right: 24, top: block.top }, shake]}>
         <Animated.View style={[{ height: block.h, justifyContent: 'center' }, number]}>
           <Animated.View style={dark}><T {...n} c={C.onLime} numberOfLines={on.kg ? 1 : 2} textBreakStrategy="balanced">{text}</T></Animated.View>

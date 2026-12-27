@@ -219,7 +219,8 @@ export function planCard(coach, today, life) {
     const i = plan.kind === 'off' ? ((raw % N) + N) % N : Math.max(0, Math.min(N - 1, raw));
     const w = plan.weeks[i];
     const rec = w.block === 'Recovery';
-    const at = i + (life && life.kind === 'ready' ? 0.25 : life && life.kind === 'block' ? 0.1 : life && life.kind === 'recovery' && life.done ? 0.9 : 0.5);
+    const over = life && (life.kind === 'meetday' || life.kind === 'ask'); // the plan is full on meet day
+    const at = over ? N : i + (life && life.kind === 'ready' ? 0.25 : life && life.kind === 'block' ? 0.1 : life && life.kind === 'recovery' && life.done ? 0.9 : 0.5);
     return {
       name: plan.kind === 'meet' ? `Meet plan · ${monthDay(plan.meet)}` : rec ? 'After the meet' : 'Off-season',
       right: rec ? (w.days.length ? 'Recovery week' : 'Rest week') : `Week ${i + 1} of ${N}`,

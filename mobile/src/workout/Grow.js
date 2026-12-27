@@ -15,10 +15,12 @@ const piece = { position: 'absolute', left: 0, top: 0, transformOrigin: ORIGIN }
 
 // A filled, rounded box that can be any size without a layout pass or a clip path: four discs and
 // two bars, only moved and stretched. box() is a worklet: { x, y, w, h, r }; ink() its colour.
-export function Shape({ box, ink, style, ...rest }) {
+// by: every shared value box and ink read. Reanimated only looks for them in the style's own
+// variables, not inside a function it calls, so without this the shape never moves.
+export function Shape({ by, box, ink, style, ...rest }) {
   const disc = (right, low) => () => {
     'worklet';
-    const b = box();
+    const b = box(by);
     const s = (b.r * 2) / D;
     return { backgroundColor: ink(), transform: [{ translateX: right ? b.x + b.w - b.r * 2 : b.x }, { translateY: low ? b.y + b.h - b.r * 2 : b.y }, { scale: Math.max(0.001, s) }] };
   };
@@ -27,11 +29,11 @@ export function Shape({ box, ink, style, ...rest }) {
   const c = useAnimatedStyle(disc(false, true));
   const d = useAnimatedStyle(disc(true, true));
   const tall = useAnimatedStyle(() => {
-    const q = box();
+    const q = box(by);
     return { backgroundColor: ink(), transform: [{ translateX: q.x + q.r }, { translateY: q.y }, { scaleX: Math.max(0.001, (q.w - q.r * 2) / B) }, { scaleY: Math.max(0.001, q.h / B) }] };
   });
   const wide = useAnimatedStyle(() => {
-    const q = box();
+    const q = box(by);
     return { backgroundColor: ink(), transform: [{ translateX: q.x }, { translateY: q.y + q.r }, { scaleX: Math.max(0.001, q.w / B) }, { scaleY: Math.max(0.001, (q.h - q.r * 2) / B) }] };
   });
   const round = [piece, { width: D, height: D, borderRadius: D / 2 }];
@@ -104,6 +106,7 @@ export const Grow = React.forwardRef(function Grow({ from, onOpen, children, now
     const c = f.lime ? Math.max(0, 1 - p / 0.16) : 0;
     return `rgb(${Math.round(mix(g, 198, c))}, ${Math.round(mix(g, 244, c))}, ${Math.round(mix(g, 50, c))})`;
   }, [f, t]);
+  const by = useMemo(() => [t], [t]);
   const page = useAnimatedStyle(() => ({ opacity: (f ? 1 : t.get()) * (1 - out.get()) }));
   // What's on the page is cut off at the box's edges: two windows that move, with the page inside
   // moved back by as much. Both rest at 0, and own a style there, so taps land where things are.
@@ -121,7 +124,7 @@ export const Grow = React.forwardRef(function Grow({ from, onOpen, children, now
   const cut = { position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, overflow: 'hidden' };
   return (
     <Animated.View style={[StyleSheet.absoluteFill, page]}>
-      {skip ? <View style={[StyleSheet.absoluteFill, { backgroundColor: '#000' }]} /> : <Shape box={box} ink={ink} />}
+      {skip ? <View style={[StyleSheet.absoluteFill, { backgroundColor: '#000' }]} /> : <Shape by={by} box={box} ink={ink} />}
       <Animated.View style={[cut, c1]}>
         <Animated.View style={[cut, c2]}>
           <Animated.View style={[cut, inner]}>{children}</Animated.View>

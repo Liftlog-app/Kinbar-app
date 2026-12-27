@@ -12,7 +12,7 @@ const skipFeel = async () => {
 };
 
 
-// Workout v2 (Nheil, 2026-12-03): a cleaner overview, Start → 2 s countdown → focus mode
+// Workout v2 (Nheil, 2026-12-03): a cleaner overview, Start → focus mode (the 2 s countdown went with the redesign)
 // with only the exercises, ✕ leaves focus without ending the workout, a one-line mini bar
 // above the tab bar on other tabs, "Start workout again" on a done day, and Home's
 // today-dot in the text colour.

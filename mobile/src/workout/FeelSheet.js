@@ -9,7 +9,7 @@ import { boxOf } from '../device/box';
 import { buzz } from '../device/haptics';
 import { OUT4 } from '../onboard/frame';
 import { C, EASE, T, useStable, useTween } from '../onboard/parts';
-import { Title, useStill } from './TabCards';
+import { rowName, Title, useStill } from './TabCards';
 
 // Readiness check, from the interactive Workout design (#readiness): asked at Start. Sleep,
 // soreness and energy, three answers each, with today's lifts under them, so you see what a rough
@@ -105,7 +105,7 @@ function Lift({ r, lite, unit, still, first }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: more ? 24 : 32, marginTop: more ? -4 : 0, paddingBottom: more ? 4 : 0 }}>
       {first || more ? null : <Line />}
-      <T w={600} num="proportional" numberOfLines={1} style={{ flex: 1 }}>{r.n}</T>
+      <T w={600} num="proportional" numberOfLines={1} style={{ flex: 1 }}>{rowName(r.n)}</T>
       <View style={{ width: 80, alignItems: 'flex-end' }}>
         <View>
           <T w={less ? 600 : 500} c={off ? C.mute : less ? C.ink : C.soft} numberOfLines={1}>{less ? r.lite.sets : r.sets}</T>

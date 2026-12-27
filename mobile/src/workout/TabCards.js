@@ -9,10 +9,13 @@ import { OUT4 } from '../onboard/frame';
 import { C, Chevron, EASE, T } from '../onboard/parts';
 import { Card, Label, Line, PRESS, Push, Row, TapCard } from '../home/parts';
 import { signed } from '../home/today';
+import { showName } from '../program/liftLibrary';
 
 // The cards of the Workout tab, measured from the interactive Workout design: your plan with its
 // bar, the week with a page for each day, and Free session.
 export const Title = ({ style, ...p }) => <T s={28} w={800} lh={31} ls={-0.04} accessibilityRole="header" textBreakStrategy="balanced" style={[{ marginTop: 4 }, style]} {...p} />;
+// The design's short names; the bench is just "Bench" here, as on Home.
+export const rowName = (n) => (n === 'Bench press' ? 'Bench' : showName(n));
 export const useStill = () => useReducedMotion() || globalThis.__kinbarMotion === false;
 
 // ---------- your plan ----------
@@ -23,8 +26,13 @@ const Piece = React.memo(function Piece({ from, len, w, at, last }) {
     'worklet';
     return Math.max(0, Math.min(1, (v - from) / len));
   };
-  const ink = useAnimatedStyle(() => ({ transform: [{ translateX: -w * (1 - fill(last == null ? at.get() : Math.min(last, at.get()))) }] }));
-  const away = useAnimatedStyle(() => ({ transform: [{ translateX: -w * (1 - fill(at.get())) }] }));
+  // Off at nothing: a bar pushed just out of its box still shows a hair of its edge.
+  const at0 = (f) => {
+    'worklet';
+    return { opacity: f > 0 ? 1 : 0, transform: [{ translateX: -w * (1 - f) }] };
+  };
+  const ink = useAnimatedStyle(() => at0(fill(last == null ? at.get() : Math.min(last, at.get()))));
+  const away = useAnimatedStyle(() => at0(fill(at.get())));
   const bar = { position: 'absolute', left: 0, top: 0, width: w, height: 6, borderRadius: 3 };
   return (
     <View style={{ width: w, height: 6, borderRadius: 3, backgroundColor: '#333331', overflow: 'hidden' }}>
@@ -122,7 +130,7 @@ export function Lifts({ rows, live, min, unit }) {
         return (
           <View key={i} accessible accessibilityLabel={`${r.n ? `${r.n}, ` : ''}${r.sets} ${r.kg}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: more ? 24 : 36, marginTop: more ? -8 : 0, paddingBottom: more ? 4 : 0 }}>
             {i && !more ? <Line /> : null}
-            <T w={600} num="proportional" c={ink || C.ink} numberOfLines={1} style={{ flex: 1 }}>{r.n}</T>
+            <T w={600} num="proportional" c={ink || C.ink} numberOfLines={1} style={{ flex: 1 }}>{rowName(r.n)}</T>
             {r.gain ? <T w={700} c={mark(r.gain)} testID="wk-gain">{`Max ${signed(r.gain)} ${unit}`}</T> : null}
             <T c={ink || C.soft}>{part ? `${r.done} of ${r.of} done` : r.sets}</T>
             <T w={r.soft ? 500 : 700} num="tabular" c={ink || (r.soft ? C.soft : C.ink)} numberOfLines={1} style={{ width: 84, textAlign: 'right' }}>{r.kg}</T>
@@ -203,7 +211,9 @@ function Days({ days, sel, up, fresh, onPick }) {
 
 // fresh: the workout you just finished. Its day stands there first, gets its tick, and 700 ms
 // later the week moves on to the next one (onMoved: also to the next week).
-export function WeekCard({ week, coach, now, fresh, onMoved, onStart, onLive, onSee, children }) {
+// main: a ref that gets the lime button (what it says and does) and onMain is told when it changes,
+// for the copy TabHome keeps on the screen of a short phone. onSize: the card's place on the page.
+export function WeekCard({ week, coach, now, fresh, onMoved, onStart, onLive, onSee, main, onMain, onSize, children }) {
   const still = useStill();
   const card = useRef(null);
   const { width } = useWindowDimensions();
@@ -238,8 +248,11 @@ export function WeekCard({ week, coach, now, fresh, onMoved, onStart, onLive, on
     const box = boxOf(card, width);
     fn(b.k, { card: box, button: btn, lime });
   }, [b.k, width]);
+  const lime = b.act === 'start' ? 'Start session' : b.act === 'live' ? b.label : '';
+  if (main) main.current = lime ? go(b.act === 'live' ? onLive : onStart, true) : null;
+  useEffect(() => { if (onMain) onMain(lime); }, [lime, onMain]);
   return (
-    <Card ref={card} collapsable={false} testID="wk-up-next">
+    <Card ref={card} collapsable={false} onLayout={onSize} testID="wk-up-next">
       <Row style={{ minHeight: 20 }}>
         <Label>{week.cap}</Label>
         <T testID="wk-count">{week.count}</T>

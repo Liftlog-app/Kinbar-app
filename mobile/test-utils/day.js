@@ -17,7 +17,7 @@ export async function openDay(k = 'pushA') {
   });
   await screen.findByTestId('workout-session');
 }
-// Start day k (or the one opened last): readiness is asked, then the countdown.
+// Start day k (or the one opened last): readiness is asked, then the exercises.
 export async function startDay(k = last) {
   last = k;
   await leave();

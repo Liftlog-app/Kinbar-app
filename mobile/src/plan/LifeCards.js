@@ -28,7 +28,7 @@ import { Modal } from '../components/Modal';
 const P = (p) => <T c={C.soft} style={{ marginTop: 4 }} {...p} />;
 const Top = ({ cap, side, title, text, testID, titleID }) => (
   <>
-    <Row style={{ minHeight: 20 }}>
+    <Row style={side ? { minHeight: 20 } : null}>
       <Label numberOfLines={1} style={{ flexShrink: 1 }}>{cap}</Label>
       {side ? <T testID={testID}>{side}</T> : null}
     </Row>
@@ -188,13 +188,13 @@ export function LifeCard({ life: L, coach, store, today, hero, front = true, onS
         <Wrap {...w}>
           <Top cap="After the meet" title="Rest up" titleID="life-recovery-title" text="No sessions for now." />
           {r ? (
-            <View style={{ marginTop: 12 }}>
+            <View style={{ marginTop: 16 }}>
               <Row style={{ minHeight: 20 }}><Label>Meet total</Label><T>{`${r.good} of 9 good`}</T></Row>
               <View style={{ flexDirection: 'row', alignItems: 'baseline', marginTop: 8 }}>
                 <T s={40} w={800} lh={44} ls={-0.04} testID="life-meet-total">{r.total ? num(r.total) : 'No total'}</T>
                 {r.total ? <T s={12} w={600} lh={17} c={C.mute} num="proportional" style={{ marginLeft: 4 }}>{r.unit || u}</T> : null}
               </View>
-              {r.pr > 0 ? <T w={700} num="proportional" c={C.gain} style={{ marginTop: 4 }}>{`+${num(r.pr)} ${r.unit || u} meet PR`}</T> : null}
+              {r.pr > 0 ? <T w={600} num="proportional" c={C.gain} style={{ marginTop: 8 }}>{`+${num(r.pr)} ${r.unit || u} meet PR`}</T> : null}
             </View>
           ) : null}
           <Facts rows={[['Recovery week starts', dayText(life.from), 'life-from'], ['Your next block', dayText(life.then), 'life-then']]} />
@@ -286,7 +286,8 @@ export function LifeCard({ life: L, coach, store, today, hero, front = true, onS
 
 // Openers, seconds and thirds for meet day.
 function Attempts({ list, unit }) {
-  const cell = { width: 64, textAlign: 'right' };
+  const { width } = useWindowDimensions();
+  const cell = { width: width < 350 ? 56 : 64, textAlign: 'right' };
   return (
     <View style={{ marginTop: 12 }} testID="life-attempt-table">
       <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 24 }}>

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Easing, Pressable, View } from 'react-native';
+import { Animated, Easing, Pressable, View, useWindowDimensions } from 'react-native';
 import { useTheme } from '../theme';
 import { Text } from '../components';
 import { tap } from '../device/haptics';
@@ -17,6 +17,7 @@ import { isReduceMotionEnabled } from '../device/motion';
 // Tap it to go back into focus mode. Nothing shows when no workout is running.
 export function MiniBar({ onOpen, now = () => appNow(), restTimer }) {
   const t = useTheme();
+  const { width } = useWindowDimensions();
   const { data } = useData();
   const focus = useFocus();
   const rest = restTimer || getRestTimer();
@@ -110,7 +111,7 @@ export function MiniBar({ onOpen, now = () => appNow(), restTimer }) {
           >
             {right}
           </Text>
-          {resting ? (
+          {resting && width >= 390 ? (
             <Text variant="caption" numberOfLines={1} style={{ color: t.colors.hint, fontSize: 12, maxWidth: 80 }}>{live.dn || ''}</Text>
           ) : null}
         </View>
