@@ -113,6 +113,9 @@ export function createCoach(ctx = {}) {
     // Today's workout edits (src/workout/edits.js) stay on the session as you log.
     const old = core.__data().sessions[out[0]];
     if (old && old.ed) out[1].ed = old.ed;
+    // Misses and today's changes per lift (src/workout/logCard.js).
+    if (old && old.miss) out[1].miss = old.miss;
+    if (old && old.fx) out[1].fx = old.fx;
     // Lifts made lighter today (pain check or a rough day): they can't lower your max.
     if (own(core.prog())) {
       const rough = core.roughToday() || core.backToday();
@@ -137,6 +140,7 @@ export function createCoach(ctx = {}) {
 // Rest after a set: main lift (first exercise) uses the main timer, others the normal
 // one, scaled by rpeFactor when "adapt" is on. Same as the HTML app's change handler.
 // A Builder 2.0 exercise with its own rest (x.rest, seconds) uses that as the base.
+export const restWhy = (f, e) => (f > 1 ? `Longer rest after an RPE ${e} set.` : f < 1 ? `Shorter rest after an RPE ${e} set.` : '');
 export function restFor(coach, exIndex, rpe, x) {
   const t = coach.tm();
   const base = x && x.rest > 0 ? x.rest : exIndex === 0 ? t.main : t.rest;
@@ -144,7 +148,7 @@ export function restFor(coach, exIndex, rpe, x) {
   const f = t.adapt && ev > 0 ? coach.rpeFactor(ev) : 1;
   return {
     sec: Math.round(base * f),
-    why: f > 1 ? `longer: RPE ${ev} set` : f < 1 ? `shorter: RPE ${ev} set` : '',
+    why: restWhy(f, ev),
   };
 }
 

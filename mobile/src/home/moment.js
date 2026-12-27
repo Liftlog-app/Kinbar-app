@@ -52,8 +52,10 @@ const HIT = { gain: 48, record: [70, 40, 35] };
 
 // id: the workout to celebrate, or null. onScreen: Home is the tab in front.
 // Returns { moment: { t, tl, owed }, skip }; t stands at the end whenever nothing is playing.
-export function useMoment({ id, kind, amount, onScreen, onPlay }) {
+export function useMoment({ id: sid, at = 0, kind, amount, onScreen, onPlay }) {
   const still = useReducedMotion() || globalThis.__kinbarMotion === false;
+  // A workout you went on with and ended again counts as new.
+  const id = sid && at ? `${sid}@${at}` : sid;
   const [seen, setSeen] = useState(null); // null until the phone has told us
   useEffect(() => {
     let on = true;
@@ -61,7 +63,7 @@ export function useMoment({ id, kind, amount, onScreen, onPlay }) {
     return () => { on = false; };
   }, []);
   const tl = useMemo(() => timeline(kind, amount), [kind, amount]);
-  const owed = !!(id && kind && seen && seen !== id);
+  const owed = !!(id && kind && seen && seen !== id && seen !== sid);
   // Until the phone has said, keep the old numbers up, so the new ones never flash by first.
   const hold = !still && !!(id && kind) && (owed || seen === null);
   const t = useSharedValue(1e9);

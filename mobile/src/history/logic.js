@@ -8,12 +8,15 @@ const pad2 = (n) => String(n).padStart(2, '0');
 const ymOf = (iso) => iso.slice(0, 7);
 const dateOf = (iso) => new Date(iso + 'T00:00');
 const setsOf = (d) => Object.values(d.ex || {}).filter(Array.isArray).flat();
+// Missed sets (0 reps) are kept apart, so they never count as sets, volume or a best.
+const missOf = (d, n) => (d.miss && Array.isArray(d.miss[n]) ? d.miss[n] : []);
+const missed = (d) => Object.keys(d.miss || {}).some((n) => missOf(d, n).length);
 const volOf = (d) => setsOf(d).reduce((a, x) => a + (+x.w || 0) * (+x.r || 0), 0);
 
-// Saved workouts worth showing (a date and at least one set, or live), newest first.
+// Saved workouts worth showing (a date and at least one set or miss, or live), newest first.
 export function histRows(data) {
   return Object.entries((data && data.sessions) || {})
-    .filter(([, d]) => d && d.date && (d.live || setsOf(d).length))
+    .filter(([, d]) => d && d.date && (d.live || setsOf(d).length || missed(d)))
     .sort((a, b) => (a[1].date < b[1].date ? 1 : a[1].date > b[1].date ? -1 : (b[1].updated || 0) - (a[1].updated || 0)));
 }
 
@@ -160,6 +163,13 @@ function changeVs(coach, cur, prev) {
 }
 
 // One workout: every lift with its sets, PR sets marked, and the change since last time.
+// A lift's sets in the order they were done, each miss back in its place with 0 reps.
+function withMisses(st, misses) {
+  const out = [...st];
+  for (const m of [...misses].sort((a, b) => a.k - b.k)) out.splice(m.k, 0, { w: m.w, r: 0 });
+  return out;
+}
+
 export function workoutModel(coach, data, id, prs = prEvents(coach, data)) {
   const d = data.sessions[id];
   if (!d) return null;
@@ -168,7 +178,7 @@ export function workoutModel(coach, data, id, prs = prEvents(coach, data)) {
     .filter(([oid, o]) => oid !== id && !o.live && (o.date < d.date || (o.date === d.date && (o.updated || 0) < (d.updated || 0))))
     .map(([, o]) => o);
   const lifts = Object.entries(d.ex || {})
-    .filter(([, st]) => Array.isArray(st) && st.length)
+    .filter(([n, st]) => Array.isArray(st) && (st.length || missOf(d, n).length))
     .map(([n, st]) => {
       const p = pr[n];
       const last = earlier.find((o) => o.ex && Array.isArray(o.ex[n]) && o.ex[n].length);
@@ -178,7 +188,7 @@ export function workoutModel(coach, data, id, prs = prEvents(coach, data)) {
         n,
         pr: !!p,
         change: p ? { text: `PR · ${ch.text}`.replace(' · First time', ''), dir: 'up' } : ch,
-        sets: st.map((x) => ({ text: setText(x), w: +x.w ? String(x.w) : 'BW', r: String(x.r || 0), rpe: +x.e ? String(x.e) : '', pr: !!p && coach.estSet(x) > p * 1.005 && +x.w > 0 && +x.r > 0 })),
+        sets: withMisses(st, missOf(d, n)).map((x) => ({ text: setText(x), w: +x.w ? String(x.w) : 'BW', r: String(x.r || 0), rpe: +x.e ? String(x.e) : '', pr: !!p && coach.estSet(x) > p * 1.005 && +x.w > 0 && +x.r > 0 })),
       };
     });
   const sets = setsOf(d);

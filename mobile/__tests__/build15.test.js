@@ -139,7 +139,9 @@ describe('rough day', () => {
     await fireEvent.press(screen.getByTestId('feel-start'));
     await act(async () => { jest.advanceTimersByTime(4000); });
     expect(screen.getByTestId('lname-0')).toBeTruthy();
-    expect(screen.getAllByText(/60% of max/).length).toBeGreaterThan(0); // 62.5 % on a normal day
+    expect(screen.getByTestId('list-title').props.children).toMatch(/ · lighter$/);
+    const kg = +/([0-9.]+)$/.exec(screen.getByTestId('cell-w-0-0').props.accessibilityLabel)[1];
+    expect(kg).toBe(120); // 60% of 200; 62.5% on a normal day
   });
 });
 

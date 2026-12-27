@@ -159,12 +159,13 @@ export function homeModel(coach, now) {
       const n = names.find((q) => LIFTS.some(([, , exact]) => exact.test(q))) || names[0];
       const s = n && topSet(coach, d.ex[n]);
       const name = d.dn || (progDays.find((x) => x.k === d.s) || {}).n || 'Workout';
-      const text = s ? `${+s.w ? `${num(+s.w)} ${u}` : 'Bodyweight'} × ${s.r}${+s.e ? ` at RPE ${num(+s.e)}` : ''}` : '';
+      const lost = !s && Object.entries(d.miss || {})[0];
+      const text = lost ? `${+lost[1][0].w ? `${num(+lost[1][0].w)} ${u} ` : ''}missed` : s ? `${+s.w ? `${num(+s.w)} ${u}` : 'Bodyweight'} × ${s.r}${+s.e ? ` at RPE ${num(+s.e)}` : ''}` : '';
       const gains = Object.fromEntries(lifts.map((l) => [l.label, gainOf(l.points, id)]));
       const rec = recordIn(coach, id);
       const wk = ks.has(d.s) ? weekDoneModel(coach, coach.sW(d)) : null;
       state = rec ? 'record' : wk ? 'week' : 'done';
-      done = { id, name, top: text && withLift(name, n, text), gains, rec, late: !!late, next: late && next && next.date === today ? { ...next, when: 'Today' } : next };
+      done = { id, end: d.end || 0, name, top: text && withLift(name, lost ? lost[0] : n, text), gains, rec, late: !!late, next: late && next && next.date === today ? { ...next, when: 'Today' } : next };
     } else {
       const k = next ? next.k : hero.k;
       const name = next ? next.name : hero.name;

@@ -213,7 +213,7 @@ function Days({ days, sel, up, fresh, onPick }) {
 // later the week moves on to the next one (onMoved: also to the next week).
 // main: a ref that gets the lime button (what it says and does) and onMain is told when it changes,
 // for the copy TabHome keeps on the screen of a short phone. onSize: the card's place on the page.
-export function WeekCard({ week, coach, now, fresh, onMoved, onStart, onLive, onSee, main, onMain, onSize, children }) {
+export function WeekCard({ week, coach, now, fresh, onMoved, onStart, onLive, onSee, onGoOn, main, onMain, onSize, children }) {
   const still = useStill();
   const card = useRef(null);
   const { width } = useWindowDimensions();
@@ -269,6 +269,12 @@ export function WeekCard({ week, coach, now, fresh, onMoved, onStart, onLive, on
         <Lifts rows={b.rows} unit={coach.unit()} live={b.act === 'live'} min={week.recovery ? 108 : 164} />
         {b.act === 'start' ? <Push top={12} play label="Start session" onPress={go(onStart, true)} testID="wk-p-start" />
           : b.act === 'live' ? <Push top={12} label={b.label} onPress={go(onLive, true)} testID="wk-live" />
+          : b.act === 'see' && b.more ? (
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <View style={{ flex: 1 }}><Push top={12} lime={false} label="See the session" onPress={() => onSee(b.id)} testID="wk-see" /></View>
+              <View style={{ flex: 1 }}><Push top={12} lime={false} label="Keep going" onPress={go((_, at) => onGoOn(b.id, at), false)} testID="wk-keep-going" /></View>
+            </View>
+          )
           : b.act === 'see' ? <Push top={12} lime={false} label="See the session" onPress={() => onSee(b.id)} testID="wk-see" />
           : b.act === 'early' ? <Push top={12} lime={false} label="Train today instead" onPress={go(onStart, false)} testID="wk-early" />
           : <Push top={12} lime={false} label={week.back || 'Back to today'} onPress={() => setPick({ of, i: week.up >= 0 ? week.up : at })} testID="wk-back-day" />}

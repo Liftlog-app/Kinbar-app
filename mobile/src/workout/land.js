@@ -15,10 +15,11 @@ export function useLand({ up = 1.08, lift = 120, knock = 48 } = {}) {
   const end = hit + SETTLE;
   const h = useRef(null);
   useEffect(() => () => clearTimeout(h.current), []);
-  const land = useCallback(() => {
+  const land = useCallback((k = knock) => {
     t.set(0);
     t.set(withTiming(end, { duration: end, easing: Easing.linear }));
-    h.current = setTimeout(() => buzz(knock), hit);
+    clearTimeout(h.current);
+    if (k) h.current = setTimeout(() => buzz(k), hit);
   }, [end, hit, knock, t]);
   const thing = useAnimatedStyle(() => {
     const ms = t.get();

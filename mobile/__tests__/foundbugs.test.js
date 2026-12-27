@@ -55,7 +55,7 @@ describe('a workout that runs past midnight', () => {
     const store = await startLate();
     jest.setSystemTime(LATE + HOUR);
     await log(2, 60, 5);
-    expect(setsShown()).toMatch(/^3\//);
+    expect(setsShown()).toMatch(/^3 of /);
     expect(Object.keys(store.get().sessions)).toEqual([ID]);
     expect(store.get().sessions[ID].ex['Bench press'].map((x) => x.r)).toEqual([6, 6, 5]);
   });
@@ -64,7 +64,7 @@ describe('a workout that runs past midnight', () => {
     const store = await startLate();
     jest.setSystemTime(LATE + HOUR);
     await openDay('pushA');
-    expect(setsShown()).toMatch(/^2\//);
+    expect(setsShown()).toMatch(/^2 of /);
     await log(2, 60, 5);
     await fireEvent.press(screen.getByTestId('end-top'));
     await fireEvent.press(screen.getByTestId('end-top')); // Sure?
@@ -110,10 +110,11 @@ describe('"Stalled for N workouts"', () => {
   });
 });
 
-test.each([[320, 0], [390, 1]])('set headings at %i px wide', async (width, spaced) => {
+test.each([320, 390])('set headings stay on one line at %i px wide', async (width) => {
   const window = { width, height: 700, scale: 2, fontScale: 1 };
   Dimensions.set({ window, screen: window });
   await startLate();
-  const style = StyleSheet.flatten(screen.getAllByText('Reps')[0].props.style);
-  expect(style.letterSpacing).toBe(spaced);
+  const { style, numberOfLines } = screen.getAllByText('Reps')[0].props;
+  expect(numberOfLines).toBe(1);
+  expect(StyleSheet.flatten(style).letterSpacing).toBe(0); // spaced capitals used to wrap here
 });

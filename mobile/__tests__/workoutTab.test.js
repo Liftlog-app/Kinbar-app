@@ -85,7 +85,7 @@ describe('the week', () => {
     expect(live()[0].date).toBe(D.drive ? require('../src/coach').createCoach({ now: D.clock.appNow }).iso(new Date(D.clock.appNow())) : '');
   });
 
-  test('a finished day has its tick and opens in History', async () => {
+  test('a finished day has its tick and opens its summary', async () => {
     await on('train');
     await D.run('a-workout');
     await press('tab-Workout', 500);
@@ -94,7 +94,9 @@ describe('the week', () => {
     await press('wk-day-B');
     expect(words('wk-up-cap')).toMatch(/^Done/);
     await press('wk-see', 600);
-    expect(D.drive.pagesUp().join()).toMatch(/History/);
+    expect(has('finish-title')).toBe(true);
+    await press('finish-done', 600);
+    expect(has('finish-title')).toBe(false);
   });
 
   test('your own program shows its days without dates', async () => {
@@ -175,7 +177,8 @@ describe('readiness', () => {
     const ready = all(last('feel-lifts'));
     for (const x of home) expect(ready).toContain(x);
     await press('feel-start', 600);
-    expect(all(last('focus')).filter((x) => /% of max · RPE [\d.]+/.test(x)).length).toBeGreaterThan(0);
+    const logged = [0, 1].map((i) => words(`ltag-${i}`));
+    for (const t of logged) expect(t).toMatch(/@ [\d.]+/);
   });
 
   test('readiness is asked at every start, from both tabs, and remembers today', async () => {

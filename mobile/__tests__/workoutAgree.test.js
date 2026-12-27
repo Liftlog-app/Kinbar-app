@@ -6,6 +6,7 @@ import { planMax } from '../src/program/builder';
 import { defaults, setupPatch } from '../src/setup/model';
 import { changePatch, nextBlockModel } from '../src/plan/settings';
 import { afterMeetPatch, lifeModel } from '../src/plan/life';
+import { sumModel } from '../src/workout/sumModel';
 import { readyModel, tabModel } from '../src/workout/tab';
 import { at, bench } from '../src/debug/lifters';
 import { nextSession, rng, trainDay } from '../src/debug/sim';
@@ -78,6 +79,10 @@ async function run({ start, days, answers }) {
           if (t2.week && t2.week.W === w.W) expect([day, all.find((d) => d.k === b.k).done]).toEqual([day, true]);
           // Home's maxes and the lift pages end on the max the plan uses from here on.
           const h2 = homeModel(coach, c.t);
+          // The summary says the same as Home.
+          const sum = sumModel(coach, end.id, c.t);
+          if (sum.maxes) expect([day, sum.maxes.total]).toEqual([day, h2.lifts.reduce((a, l) => a + half(l.max), 0)]);
+          for (const r of sum.maxes ? sum.maxes.rows : []) expect([day, r.label, r.d]).toEqual([day, r.label, (h2.done && h2.done.gains[r.label]) || 0]);
           for (const [label, n] of [['Squat', 'Squat'], ['Bench', 'Bench press'], ['Deadlift', 'Deadlift']]) {
             const p = liftPoints(coach, label);
             const next2 = createCoach({ now: () => at(addDays(day, 1)), data: store.get(), view: { date: addDays(day, 1), k: null } });

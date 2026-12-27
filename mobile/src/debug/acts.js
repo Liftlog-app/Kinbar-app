@@ -243,6 +243,15 @@ export async function autoSets(how, whole) {
   if (!n) throw new Say('Every set is logged. Finish the workout.');
   return whole ? `${name}: ${n} ${n === 1 ? 'set' : 'sets'} logged.` : `One set of ${name.toLowerCase()} logged.`;
 }
+// The next set, tried and missed: the ones after it get lighter.
+export async function missSet() {
+  await undoPoint('Miss the set');
+  let r = null;
+  await W.edit(async (store) => { if (coachNow().liveSess()) r = await logNext(store, coachNow(), { how: 'plan', rnd: seed(), miss: true, now: appNow() }); });
+  if (!r) throw new Say('Start a workout first, or log the sets that are left.');
+  await reopen();
+  return `One set of ${r.x.n.toLowerCase()} missed.`;
+}
 // Everything logged, not finished yet: the Finish button is next.
 export async function everySet() {
   await W.edit(async (store) => {
@@ -335,8 +344,8 @@ const patch = async (name, fn, path, kind = 'any') => {
   await W.edit(async (store) => { await store.putProfile(await fn(coachNow(), store)); });
   if (path) await walk(path);
 };
-export async function pain(n) {
-  await patch(`Pain ${n} of 5`, (c) => painPatch(c, { 'knee-R': n }), ['tab-Home', 'pain-row', '…pain-check'], 'kinbar');
+export async function pain(n, spot = 'knee-R') {
+  await patch(`Pain ${n} of 5`, (c) => painPatch(c, { [spot]: n }), ['tab-Home', 'pain-row', '…pain-check'], 'kinbar');
   return null;
 }
 export async function feel(n) {

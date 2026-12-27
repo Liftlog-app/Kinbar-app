@@ -77,7 +77,7 @@ jest.mock('react-native-reanimated', () => {
         }
       }); // after every draw: the number may have moved between the draw and this
     },
-    LinearTransition: { duration: () => undefined },
+    LinearTransition: { duration: () => ({ easing: () => undefined }) },
     FadeInDown: { duration: () => undefined },
     useSharedValue: (v) => {
       const r = useRef(null);
@@ -93,7 +93,8 @@ jest.mock('react-native-reanimated', () => {
     withRepeat: (a) => a,
     cancelAnimation: () => {},
     cubicBezier: () => 'ease',
-    Easing: { linear: (x) => x, quad: (x) => x, out: (f) => f, inOut: (f) => f, poly: () => (x) => x },
+    ReduceMotion: { System: 'system', Always: 'always', Never: 'never' },
+    Easing: { linear: (x) => x, quad: (x) => x, out: (f) => f, inOut: (f) => f, poly: () => (x) => x, bezier: () => (x) => x },
   };
 });
 jest.mock('react-native-worklets', () => ({ __esModule: true, scheduleOnRN: (f, ...a) => f(...a) }));

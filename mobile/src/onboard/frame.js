@@ -11,6 +11,7 @@ import { useReducedMotion } from '../device/motion';
 // The frame every setup screen sits in, measured from the interactive design: one bar on top that
 // fills as you go, the question in the middle, the main button at the bottom.
 export const OUT4 = Easing.out(Easing.poly(4)); // the design's tween: 1 - (1 - t)^4
+const FALL = Easing.bezier(0.4, 0, 1, 1); // a sheet that drops away
 export const BAR_TOP = 10; // under the status bar (the design's 56 px, less its 46 px status bar)
 export const MAIN_TOP = 66; // the design's 112 px, less the same 46
 export const STEP_MS = 380;
@@ -86,8 +87,8 @@ export function Slide({ id, move, t, out, children, active, ...rest }) {
 }
 
 // A sheet that slides up over the screen. It mounts first and moves once it has been measured.
-// ref.close(then) slides it away. inMs / outMs are the design's own for each sheet.
-export const Sheet = React.forwardRef(function Sheet({ children, onClosed, inMs = 420, outMs = 320, bg = C.bg, pad = 24, padTop = pad, padBottom = pad, height, label, testID = 'sheet' }, ref) {
+// ref.close(then) slides it away. inMs / outMs are the design's own for each sheet; exit: it speeds up as it leaves.
+export const Sheet = React.forwardRef(function Sheet({ children, onClosed, inMs = 420, outMs = 320, bg = C.bg, pad = 24, padTop = pad, padBottom = pad, height, label, dim: dark = 0.6, exit, testID = 'sheet' }, ref) {
   const insets = useSafeAreaInsets();
   const still = useReducedMotion();
   const [room, setRoom] = useState(0);
@@ -109,11 +110,11 @@ export const Sheet = React.forwardRef(function Sheet({ children, onClosed, inMs 
       ended();
       return;
     }
-    t.set(withTiming(0, { duration: outMs, easing: OUT4 }, (ok) => {
+    t.set(withTiming(0, { duration: outMs, easing: exit ? FALL : OUT4 }, (ok) => {
       'worklet';
       if (ok) scheduleOnRN(ended);
     }));
-  }, [ended, outMs, still, t]);
+  }, [ended, exit, outMs, still, t]);
   // When what's inside is swapped for something taller or shorter, the sheet slides by the
   // difference: hold() before the change, slide() once the new content is laid out.
   const view = useRef(null);
@@ -136,7 +137,7 @@ export const Sheet = React.forwardRef(function Sheet({ children, onClosed, inMs 
     // drop taps. Any style it does own brings it up to date: set one as the sheet lands.
     return t.get() >= 1 && !slip.get() ? { ...up, zIndex: 1 } : up;
   });
-  const dim = useAnimatedStyle(() => ({ opacity: 0.6 * t.get() }));
+  const dim = useAnimatedStyle(() => ({ opacity: dark * t.get() }));
   return (
     <View style={[StyleSheet.absoluteFill, { zIndex: 5 }]} onLayout={(e) => setRoom(e.nativeEvent.layout.height)}>
       <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: '#000' }, dim]}>

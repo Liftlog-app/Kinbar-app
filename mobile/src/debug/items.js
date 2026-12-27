@@ -60,9 +60,10 @@ const lifters = [
 
 const train = [
   { group: 'How it goes' },
-  ...Object.entries(HOW).map(([k, h]) => ({ id: `how-${k}`, title: h.label, sub: { record: 'A heavy single above every earlier one, in the last workout', missed: 'One rep short on the last set', strong: 'The last set is heavier than the plan, in the last workout', easy: 'Sets under RPE 7 don’t move a max in Kinbar' }[k], on: () => how() === k, run: () => W.setState({ how: k }), keep: true })),
+  ...Object.entries(HOW).map(([k, h]) => ({ id: `how-${k}`, title: h.label, sub: { record: 'A heavy single above every earlier one, in the last workout', missed: 'One rep short on the last set, or a missed single', strong: 'The last set is heavier than the plan, in the last workout', easy: 'Sets under RPE 7 don’t move a max in Kinbar' }[k], on: () => how() === k, run: () => W.setState({ how: k }), keep: true })),
   { group: 'Do it' },
   { id: 'a-set', title: 'Finish the current set', run: () => A.autoSets(how(), false) },
+  { id: 'a-miss', title: 'Miss the current set', run: A.missSet },
   { id: 'a-lift', title: 'Finish the current lift', run: () => A.autoSets(how(), true) },
   { id: 'a-workout', title: 'Finish the whole workout', sub: 'Or trains the next one, if none is running', run: () => A.autoWorkout(how()) },
   ...[1, 4, 12].map((n) => ({ id: `a-w${n}`, title: `Train ${n} ${n === 1 ? 'week' : 'weeks'}`, sub: 'Moves the pretend date along', run: () => A.autoWeeks(how(), n) })),

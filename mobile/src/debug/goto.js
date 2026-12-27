@@ -28,8 +28,15 @@ const start = ['tab-Workout', 'wk-p-start', '?feel-start', '…workout-session']
 const work = ['tab-Workout', '…wk-home'];
 const rough = ['tab-Workout', 'wk-p-start', '…feel-sheet', 'feel-sl-2', 'feel-so-4', 'feel-en-2'];
 const allSets = async () => { await require('./acts').everySet(); };
-const oneDone = async () => { await require('./acts').autoWorkout('plan'); };
+const oneDone = async (how = 'plan') => { await require('./acts').autoWorkout(how); };
+const sore = async () => { await require('./acts').pain(3, 'lowback'); };
+const half = async () => { await require('./acts').early(); };
 const inside = [...start, () => pause(1600)]; // the lime that starts it
+const summary = (how) => [() => oneDone(how), ...home, 'hero-see', '…finish-view'];
+const great = ['tab-Workout', 'wk-p-start', '…feel-sheet', 'feel-sl-5', 'feel-so-5', 'feel-en-5', 'feel-start', '…workout-session', () => pause(1600)];
+// Hold the first set, as you would to remove it.
+const holdRow = async () => { const { findAll, pause: rest } = require('./drive'); findAll('cell-w-0-0').find((p) => p.onLongPress).onLongPress(); await rest(60); };
+const missOne = ['cell-r-0-0', '…keypad', 'key-0', 'key-done'];
 
 // One step of setup, already filled in. The steps are pages of one flow, so Back goes back.
 export function setupAt(to, extra = {}) {
@@ -71,10 +78,23 @@ export const PAGES = [
     ['Start, from Home', { who: 'train', need: never, path: [...home, 'hero-start', '?feel-start', '…workout-session'] }],
     ['Workout, logging sets', { who: 'train', need: never, path: inside }],
     ['Number pad for a set', { who: 'train', need: never, path: [...inside, '~cell-w-', '…keypad'] }],
+    ['Rest running', { who: 'train', need: never, path: [...inside, 'log-next', '…rest-bar'] }],
+    ['A missed set', { who: 'train', need: never, path: [...inside, ...missOne, '…log-verdict'] }],
+    ['Remove a set (pop-up)', { who: 'train', need: never, path: [...inside, () => holdRow(), '…remove-sheet'] }],
+    ['A sore spot in the log', { who: 'train', need: never, path: [() => sore(), ...inside, '…lnote-0'] }],
+    ['A stalled lift in the log', { who: 'off', need: never, path: [...inside, '…lnote-3-btn'] }],
+    ['A great day: chance at a PR', { who: 'train', need: never, path: [...great, '…lnote-0-btn'] }],
+    ['Every set in, not finished', { who: 'train', need: never, path: [...home, () => allSets(), '…finish'] }],
     ['Swap a lift', { who: 'train', need: never, path: [...inside, 'lswap-0', '…swap-sheet'] }],
     ['How to do this lift', { who: 'train', need: never, path: [...inside, 'lname-0', '…cues-sheet'] }],
     ['Add a lift during a workout', { who: 'train', need: never, path: [...inside, 'focus-add', '…ex-picker'] }],
-    ['Workout done', { who: 'train', need: never, path: [...home, () => allSets(), 'finish', 'finish'] }],
+    ['Workout done', { who: 'train', need: never, path: [...home, () => allSets(), 'finish', '…finish-view'] }],
+    ['Summary, harder than planned', { who: 'train', need: never, path: summary('hard') }],
+    ['Summary, week done', { who: 'last', need: never, path: summary() }],
+    ['Summary, first workout', { who: 'new', need: never, path: summary() }],
+    ['Summary, ended early', { who: 'train', need: never, path: [() => half(), ...home, 'hero-see', '…keep-going'] }],
+    ['Keep going after the end', { who: 'train', need: never, path: [() => half(), ...home, 'hero-see', 'keep-going', '…workout-session', '…log-next'] }],
+    ['Summary of a free session', { who: 'train', need: never, path: ['tab-Workout', 'wk-free', '…ex-picker', 'pick-search=Leg curl', '~pick-ex-', 'pick-add', 'wk-r-start', '…workout-session', () => pause(1600), 'cell-w-0-0', 'key-4', 'key-0', 'key-done', 'end-top', '?end-top', '…finish-view'] }],
     ['Free session', { who: 'train', need: any, path: ['tab-Workout', 'wk-free'] }],
   ]],
   // What the Workout tab shows on particular days.

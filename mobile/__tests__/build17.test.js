@@ -164,14 +164,16 @@ test('deload button on a % lift: a typed weight doesn’t hide it, and off / on 
   await fireEvent.press(screen.getByTestId('cell-w-0-0'));
   await fireEvent.press(screen.getByTestId('key-plus'));
   expect(w()).toBeGreaterThan(full);
-  await fireEvent.press(screen.getByTestId('plat-0-btn'));
+  await fireEvent.press(screen.getByTestId('lnote-0-btn')); // Deload today
   const low = w();
   expect(low / full).toBeCloseTo(0.6, 1);
   await fireEvent.press(screen.getByTestId('tick-0-0'));
   await act(async () => { jest.advanceTimersByTime(2000); });
-  await fireEvent.press(screen.getByTestId('plat-0-btn'));
+  await fireEvent.press(screen.getByTestId('lname-0')); // off again in the lift's how-to
+  await fireEvent.press(screen.getByTestId('undo-deload'));
+  await act(async () => { jest.advanceTimersByTime(500); });
   expect(w(1)).toBe(full);
-  await fireEvent.press(screen.getByTestId('plat-0-btn'));
+  await fireEvent.press(screen.getByTestId('toast-action')); // Undo
   expect(w(1)).toBe(low);
 });
 

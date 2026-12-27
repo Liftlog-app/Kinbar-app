@@ -1,8 +1,8 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { easeWeek } from '../program/plans';
 import { Animated, AppState, Easing, Pressable, ScrollView, TextInput, View, useWindowDimensions } from 'react-native';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useIsFocused, useNavigation } from '@react-navigation/native';
+import { useIsFocused } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme';
 import { Button, CircleButton, GoButton, KeepIsland, OutlinePill, Sheet, Text, TipIsland, ToastIsland } from '../components';
@@ -24,17 +24,18 @@ import { useStill } from './TabCards';
 import { readyModel } from './tab';
 import { Grow } from './Grow';
 import { StartFx, useIntro } from './StartFx';
-import { LogDock } from './LogDock';
+import { Log } from './Log';
+import { againId, canGoOn, dropRoutine, endWorkout, goOn, keepChanges as keepToday, saveRoutine } from './end';
+import { sumModel } from './sumModel';
+import { Fade, Summary, SummaryModal } from './Summary';
 import { useLand } from './land';
 import { useStable } from '../onboard/parts';
 import { logged } from '../home/lifts';
-import { askHistory } from '../history/nav';
 import { boxOf } from '../device/box';
 import { PlanFlow } from '../plan/PlanFlow';
 import { restView, useRestState } from './rest';
 import { RestBar } from './RestBar';
 import { LiftDone, LoggedCard, SetChips, SetLogger } from './FocusPage';
-import { FocusList, KeyPad, fitField, keyInto, rpeOk, stepField } from './FocusList';
 import { afterToday, finishModel, whyChanged, lastSameDay, liftSummary, nextSet, prefill, setBest, vsLast, vsTarget, weightStep } from './focusLog';
 import { FinishView } from './FinishView';
 import { isRough } from '../coach/today';
@@ -65,7 +66,6 @@ const AUTOSAVE_MS = 1200; // same delay as the HTML app
 export function WorkoutScreen({ now = appNow, restTimer }) {
   const store = useStore();
   const { data } = useData();
-  const nav = useNavigation();
   const onScreen = useIsFocused();
   useNewDay(now);
   const coach = useMemo(() => createCoach({ now }), [now]);
@@ -124,9 +124,16 @@ export function WorkoutScreen({ now = appNow, restTimer }) {
     setCovered(false);
   });
   const onFresh = useStable(() => setFresh(null));
+  // A finished workout's summary again, and going on with it when sets were left.
+  const [see, setSee] = useState(null);
   const onSee = useStable((id) => {
-    askHistory({ id });
-    nav.navigate('History');
+    const m = sumModel(coach, id, now());
+    if (m) setSee({ id, m });
+  });
+  const onGoOn = useStable(async (id, at) => {
+    if (!canGoOn(coach, id, now())) return;
+    const day = await goOn(store, id, now());
+    openLive(day, at || null, () => setSee(null)); // the summary goes once the log covers it
   });
   const onFree = useStable(async () => {
     if (((data.profile || {}).routines || []).length) setFree(true);
@@ -134,20 +141,25 @@ export function WorkoutScreen({ now = appNow, restTimer }) {
   });
   const onLive = useStable((_, at) => openLive(live[1].s, at));
 
-  const k = mode && mode.k ? mode.k : focus.open && live ? live[1].s : null;
+  const k = mode && mode.k ? mode.k : null;
+  // Opened from the clock in the tab bar or from History: the same as going back into it from here,
+  // so it is still there for the summary once the workout has ended.
+  const asked = focus.open && !k && live ? live[1].s : null;
+  useLayoutEffect(() => { if (asked) open(asked); }, [asked, open]);
   const page = mode && mode.k ? mode.under : mode;
   const tab = () => {
     // Meet plan / Block plan from your plan; with your own program running, Your programs.
     if (page && page.plan) return <PlanFlow key={page.n || 'plan'} start={page.page} coach={coach} store={store} today={todayIso} onBack={back} onDay={(d) => (live && live[1].s === d ? openLive(d) : open(d, true))} />;
     if (page && page.routine) return <RoutinePage key={page.routine} coach={coach} data={data} store={store} id={page.routine} addFirst={page.add} todayIso={todayIso} onBack={back} onStart={(at) => open(routineKey(page.routine), true, at)} />;
     if (free) return <RoutinesHome data={data} store={store} todayIso={todayIso} live={live} onBack={() => setFree(false)} onSession={open} onRoutine={(id, add) => setMode({ routine: id, add: !!add })} onLive={() => openLive(live[1].s)} />;
-    return <TabHome coach={coach} data={data} store={store} now={now} front={onScreen && !k} flash={flash} fresh={fresh} onFresh={onFresh} onSession={open} onLive={onLive} onPage={openPage} onSee={onSee} onFree={onFree} />;
+    return <TabHome coach={coach} data={data} store={store} now={now} front={onScreen && !k} flash={flash} fresh={fresh} onFresh={onFresh} onSession={open} onLive={onLive} onPage={openPage} onSee={onSee} onGoOn={onGoOn} onFree={onFree} />;
   };
   return (
     <View style={{ flex: 1, backgroundColor: '#000' }}>
       {k && covered ? null : (
         <View style={{ flex: 1 }} accessibilityElementsHidden={!!k} importantForAccessibility={k ? 'no-hide-descendants' : 'auto'}>{tab()}</View>
       )}
+      {see ? <SummaryModal m={see.m} onGoOn={canGoOn(coach, see.id, now()) ? () => onGoOn(see.id) : null} onClosed={() => setSee(null)} /> : null}
       {k ? <WorkoutSession key={(mode && mode.n) || 'live'} now={now} restTimer={restTimer} startK={k} autoStart={!!(mode && mode.auto)} at={(mode && mode.at) || null} covered={covered} onCover={cover} onReveal={reveal} onCancel={cancel} onBack={back} /> : null}
     </View>
   );
@@ -215,9 +227,12 @@ function WorkoutSession({ now = appNow, restTimer, startK = null, autoStart = fa
   const draft = drafts[id] || {};
   const extra = extras[id] || {};
 
+  // The log works out its own cards. Here only the first lift counts: its weight lands at the start.
+  const one = LIST_MODE() ? (live ? -1 : plan.findIndex((x) => !x.skip)) : null;
   const cards = plan.map((x, i) =>
     x.skip
       ? { i, x, skipped: true }
+      : one != null && i !== one ? { i, x, rows: [] }
       : cardModel(coach, x, i, id, saved, draft[x.n], extra[x.n] || 0, { ease: ease && !(id + '|' + x.n in deloadNow), dl: !!dlMap[id + '|' + x.n], bo: !!backoff[id + '|' + x.n] }),
   );
 
@@ -352,7 +367,6 @@ function WorkoutSession({ now = appNow, restTimer, startK = null, autoStart = fa
         while (rows.length && !rows[rows.length - 1]) rows.pop();
         return { ...all, [id]: { ...(all[id] || {}), [n]: rows } };
       });
-      setEdit(null);
       setDeloadNow((m) => ({ ...m, [key]: !dlMap[key] }));
     }
     else if (a === 'swap') {
@@ -545,11 +559,12 @@ function WorkoutSession({ now = appNow, restTimer, startK = null, autoStart = fa
 
   // The mini bar draws its progress line from this.
   useEffect(() => {
+    if (LIST_MODE()) return; // the log says so itself
     setFocusProgress(live ? { id, done: setsDone, total: setsTotal } : null);
   }, [live, id, setsDone, setsTotal]);
 
   // The one-time tip (first workout only): the ☰ chip glows and an island explains it.
-  const tipShown = !LIST_MODE() && focusShown && live && !listOpen && !addOpen && plan.length > 1 && !tipDone && !(data.profile && data.profile.tipReorder);
+  const tipShown = focusShown && live && !listOpen && !addOpen && plan.length > 1 && !tipDone && !(data.profile && data.profile.tipReorder);
 
   // ---------- starting ----------
   // Start asks how you are, then lime floods the screen from the button, the workout is
@@ -652,7 +667,10 @@ function WorkoutSession({ now = appNow, restTimer, startK = null, autoStart = fa
       return;
     }
     onReveal();
-    logRef.current.leave(() => onBack(flash));
+    logRef.current.leave(() => {
+      onBack(flash);
+      if (drop.current) dropRoutine(store, drop.current);
+    });
   }, [focus.open]); // eslint-disable-line react-hooks/exhaustive-deps
   const wasShown = useRef(false);
   useEffect(() => {
@@ -696,6 +714,43 @@ function WorkoutSession({ now = appNow, restTimer, startK = null, autoStart = fa
     if (wasArmed) closeFocus();
   }
 
+  // ---------- the log's Finish, and what comes after it ----------
+  const [over, setOver] = useState(false); // ended: the log stands still under the summary
+  const [run, setRun] = useState(0);
+  const [sum, setSum] = useState(null); // { id, m, changes }: the summary
+  const logView = useRef(null);
+  const sumRef = useRef(null);
+  const drop = useRef(null); // a one-off session's lifts, not saved as a routine
+  const busy = useRef(false);
+  async function finishLog() {
+    if (busy.current) return;
+    busy.current = true;
+    rest.stop(); // the rest timer ends with the workout (Nheil, 2026-12-09)
+    setOver(true);
+    const r = await endWorkout(store, coach, id, now());
+    coach.set({ data: store.get() });
+    const m = r && sumModel(coach, r.id, now());
+    if (m) setSum({ id: r.id, m, changes: r.changes });
+    else closeFocus();
+  }
+  function doneSum() {
+    if (sum.m.routine && sum.m.routine.temp && !sum.saved) drop.current = sum.m.routine.id;
+    closeFocus();
+  }
+  // Keep going: the log is made again under the summary, which then fades.
+  async function backToLog() {
+    if (!busy.current) return;
+    busy.current = false;
+    await goOn(store, sum.id, now());
+    setOver(false);
+    setRun((n) => n + 1);
+    sumRef.current.leave(() => setSum(null));
+  }
+  const backKey = () => {
+    if (sum) doneSum();
+    else if (!over && !(logView.current && logView.current.back())) closeFocus();
+  };
+
   // The day's plate colour as a soft field behind the header (SVG, so phones and web agree).
   // Corner bloom (Nheil, 2026-12-03): the day's plate colour lights the screen from the
   // top-right corner and fades out across it. A square box centred on that corner.
@@ -732,12 +787,11 @@ function WorkoutSession({ now = appNow, restTimer, startK = null, autoStart = fa
   };
   const [tableOpen, setTableOpen] = useState({}); // lift name -> set details unfolded
   const [dialHold, setDialHold] = useState(false);
-  const [edit, setEdit] = useState(null); // focus list: { i, k, f, fresh } the cell on the keypad
   const [loggedVis, setLoggedVis] = useState(false); // the floating set-logged card
   useEffect(() => {
     if (!logged) return undefined;
     setLoggedVis(true);
-    const h = setTimeout(() => setLoggedVis(false), LIST_MODE() ? NOTE_MS : logged.best ? 6000 : 4000);
+    const h = setTimeout(() => setLoggedVis(false), logged.best ? 6000 : 4000);
     return () => clearTimeout(h);
   }, [logged]); // a finger on the weight dial: no paging
   const selOf = (c) => {
@@ -821,8 +875,7 @@ function WorkoutSession({ now = appNow, restTimer, startK = null, autoStart = fa
     const row = c.rows[k];
     if (!row) return;
     const typed = valOf(c, row);
-    // A blank (or half-typed) RPE is logged as the recommended one shown in grey.
-    const v = LIST_MODE() ? { ...typed, e: rpeOk(typed.e) || rpeOk(row.phE) } : typed;
+    const v = typed;
     if (!(+v.r > 0)) {
       // A missed lift is not a rep. A set already logged is taken out, so its old reps can't
       // stay behind the 0 and count toward a max.
@@ -837,7 +890,7 @@ function WorkoutSession({ now = appNow, restTimer, startK = null, autoStart = fa
     const w = v.w !== '' ? v.w : row.phW;
     // NEW BEST on this set, against every earlier workout and today's earlier sets.
     const earlier = c.rows.filter((r2) => r2.done && r2.k !== k).map((r2) => ({ w: r2.w !== '' ? r2.w : r2.phW, r: r2.r, e: r2.e }));
-    const best = setBest(coach, data, id, c.x.n, todayIso, { w, r: v.r, e: LIST_MODE() ? rpeOk(typed.e) : v.e }, earlier); // a filled-in RPE never makes a best
+    const best = setBest(coach, data, id, c.x.n, todayIso, { w, r: v.r, e: v.e }, earlier);
     hapticLogged(!!best);
     onType(c.x.n, k, 'w', w);
     onType(c.x.n, k, 'r', v.r);
@@ -845,8 +898,7 @@ function WorkoutSession({ now = appNow, restTimer, startK = null, autoStart = fa
     // RPE (optional) after the reps, so the rest length adapts to it like the HTML app.
     if ((v.e || '') !== (row.e || '')) {
       onType(c.x.n, k, 'e', v.e || '');
-      // Only an RPE you typed changes the rest length.
-      if (v.e && (!LIST_MODE() || rpeOk(typed.e))) onSetDone(c.i, k, 'e', v.e);
+      if (v.e) onSetDone(c.i, k, 'e', v.e);
     }
     setPend((m) => {
       const nm = { ...m };
@@ -990,15 +1042,7 @@ function WorkoutSession({ now = appNow, restTimer, startK = null, autoStart = fa
   const curCard = cards[page];
   const curK = curCard && !curCard.skipped ? selOf(curCard) : -1;
   let action = null;
-  let dock = null; // the set up next, with Log
-  if (focusShown && LIST_MODE() && !listOpen) {
-    // Focus list: the ticks and the keypad log sets; the lime Finish shows once every set is in.
-    if (live && !edit && setsTotal && setsDone >= setsTotal) {
-      action = <GoButton size="lg" icon={null} label={armed === 'end' ? 'Tap again to finish' : 'Finish workout'} onPress={endFocus} testID="finish" />;
-    }
-    const c = cards.find((x) => !x.skipped && nextSet(x) >= 0);
-    if (live && !edit && !resting && !action && c) dock = { c, row: c.rows[nextSet(c)] };
-  } else if (focusShown && curCard && !resting && !listOpen) {
+  if (focusShown && curCard && !resting && !listOpen) {
     const nextCard = cards[page + 1];
     if (curK >= 0) {
       const row = curCard.rows[curK];
@@ -1022,91 +1066,19 @@ function WorkoutSession({ now = appNow, restTimer, startK = null, autoStart = fa
     }
   }
 
-  // Focus list (bento): keypad typing into the cell being edited.
-  const editCard = edit ? cards.find((x) => x.i === edit.i) : null;
-  const editRow = editCard ? editCard.rows[edit.k] : null;
-  function editPatch(fn) {
-    if (!editRow) return;
-    const v = valOf(editCard, editRow);
-    const want = fn(v[edit.f], v);
-    const got = fitField(edit.f, want, v[edit.f]);
-    if (got === v[edit.f] && got !== want) return; // a key that doesn't fit changes nothing
-    setVal(editCard, edit.k, { ...v, [edit.f]: got });
-    setEdit((e) => (e ? { ...e, fresh: false } : e));
-  }
-  // Close the number pad without logging. What you typed stays in the box.
-  const closePad = () => setEdit(null);
-  function editNext() {
-    if (!editRow) return;
-    const fi = ['w', 'r', 'e'].indexOf(edit.f);
-    if (fi < 2) setEdit({ ...edit, f: ['w', 'r', 'e'][fi + 1], fresh: true });
-    else if (editCard.rows[edit.k + 1]) setEdit({ i: edit.i, k: edit.k + 1, f: 'w', fresh: true });
-    else setEdit(null);
-  }
-  function editDone() {
-    if (editCard && editRow) logSet(editCard, edit.k);
-    setEdit(null);
-  }
-  const volume = shown.reduce((n, cd) => n + cd.rows.filter((r) => r.done).reduce((a, r) => a + (+(r.w !== '' ? r.w : r.phW) || 0) * (+r.r || 0), 0), 0);
-  const listView = focusShown && LIST_MODE() ? (
-    <FocusList
-      cards={cards}
-      selOf={selOf}
-      valOf={valOf}
-      unit={u}
-      lastFor={lastOf}
-      onCues={(cd) => {
-        tap();
-        flush();
-        setEdit(null);
-        setCuesFor(cd.x.n);
-      }}
-      edit={edit}
-      onAway={edit ? closePad : null}
-      onEdit={(e) => {
-        flush();
-        setEdit(e);
-      }}
-      onLog={(cd, k) => {
-        setEdit(null);
-        // A logged set's green ✓ unlogs it, unless you've just edited it (then it saves the edit).
-        if (cd.rows[k] && cd.rows[k].done && !pend[pendKey(cd, k)]) unlogSet(cd, k);
-        else logSet(cd, k);
-      }}
-      onDelete={(cd, k) => deleteSet(cd, k)}
-      onAddSet={(cd) =>
-        setExtras((all) => {
-          const e = { ...(all[id] || {}) };
-          e[cd.x.n] = (e[cd.x.n] || 0) + 1;
-          return { ...all, [id]: e };
-        })
-      }
-      onSwap={(cd) => {
-        tap();
-        flush();
-        setSwapI(cd.i);
-      }}
-      summary={[
-        ['Time', live ? () => (
-          <LiveClock coach={coach} start={saved.start} now={now}>
-            {(clock) => <Text variant="stat" style={{ marginTop: t.space.xs }} testID="list-clock">{clock}</Text>}
-          </LiveClock>
-        ) : '—', 'list-time'],
-        ['Volume', Math.round(volume).toLocaleString('en-US'), 'list-volume'],
-        ['Sets', `${setsDone}/${setsTotal}`, 'list-sets'],
-      ]}
-      intro={intro}
-      landing={landing}
-      cellRef={cellRef}
-      bottomPad={insets.bottom + (edit ? 380 : 140)}
-      renderNotes={(cd) => <ExerciseCard card={cd} part="notes" onPlateau={() => plateauAction(cd)} onPainOverride={() => painOverride(cd.x)} />}
-    />
-  ) : null;
-
   // Where this page opens from: the card you tapped, or a button on its own (lime at first).
   const grown = at && (at.card ? { ...at.card } : at.button ? { ...at.button, lime: true } : null);
 
-  const focusView = focusShown ? (
+  const focusView = !focusShown ? null : LIST_MODE() ? (
+    <Grow key="log" ref={logRef} from={grown} now={entered.current} onOpen={entered.current ? undefined : onCover}>
+      <Log key={run} ref={logView} coach={coach} store={store} id={id} name={dn} over={over} rest={rest} now={now} intro={intro} landing={landing} dockRef={dockRef} cellRef={cellRef} onLeave={closeFocus} onFinish={finishLog} />
+      {sum ? (
+        <Fade ref={sumRef}>
+          <Summary m={sum.m} end changes={sum.changes} data={data} onKeep={() => keepToday(store, coach, sum.id, sum.changes, todayIso)} onSave={sum.m.routine && sum.m.routine.temp ? (name) => { setSum((s) => ({ ...s, saved: true })); saveRoutine(store, sum.m.routine.id, name, sum.id); } : null} onGoOn={canGoOn(coach, sum.id, now()) ? backToLog : null} onDone={doneSum} />
+        </Fade>
+      ) : null}
+    </Grow>
+  ) : (
     <Grow key="log" ref={logRef} from={grown} now={entered.current} onOpen={entered.current ? undefined : onCover}>
       <View testID="focus" style={{ flex: 1, backgroundColor: t.colors.bg }}>
         {glow(0.55, 'glow-focus')}
@@ -1130,8 +1102,8 @@ function WorkoutSession({ now = appNow, restTimer, startK = null, autoStart = fa
           </Pressable>
           {live ? <View style={{ width: t.tap }} /> : null}
           <View style={{ flex: 1, alignItems: 'center' }}>
-            {LIST_MODE() ? <Text variant="bodyStrong" numberOfLines={1} testID="list-title">{dn}</Text> : <Text variant="eyebrow" tone="muted" numberOfLines={1}>{dn}</Text>}
-            {LIST_MODE() ? null : live ? (
+            <Text variant="eyebrow" tone="muted" numberOfLines={1}>{dn}</Text>
+            {live ? (
               <LiveClock coach={coach} start={saved.start} now={now}>
                 {(clock) => (
                   <Text variant="figure" testID="live-clock" accessibilityLiveRegion="polite" accessibilityLabel={`Workout time ${clock}`} style={{ fontSize: 28, lineHeight: 32, fontVariant: ['tabular-nums'] }}>{clock}</Text>
@@ -1170,7 +1142,7 @@ function WorkoutSession({ now = appNow, restTimer, startK = null, autoStart = fa
               hitSlop={4}
               style={({ pressed }) => ({ minWidth: t.tap, height: t.tap, paddingHorizontal: t.space.md, borderRadius: t.tap / 2, borderWidth: 1, borderColor: armed === 'end' ? t.colors.danger : t.colors.line, backgroundColor: armed === 'end' ? t.colors.danger : 'transparent', alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.6 : 1 })}
             >
-              <Text variant="eyebrow" style={{ color: armed === 'end' ? t.colors.onDanger : t.colors.text }}>{armed === 'end' ? 'Sure?' : LIST_MODE() ? 'Finish' : 'End'}</Text>
+              <Text variant="eyebrow" style={{ color: armed === 'end' ? t.colors.onDanger : t.colors.text }}>{armed === 'end' ? 'Sure?' : 'End'}</Text>
             </Pressable>
           ) : (
             <View style={{ width: t.tap }} />
@@ -1182,7 +1154,6 @@ function WorkoutSession({ now = appNow, restTimer, startK = null, autoStart = fa
         </View>
 
         <View style={{ flex: 1 }}>
-          {listView || (
           <ScrollView
             ref={pager}
             horizontal
@@ -1241,46 +1212,18 @@ function WorkoutSession({ now = appNow, restTimer, startK = null, autoStart = fa
               );
             })}
           </ScrollView>
-          )}
         </View>
 
         {/* A black strip behind the thumb-zone button so the page never shows through. */}
         {action || resting ? <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: insets.bottom + 104, backgroundColor: t.colors.bg }} /> : null}
         {action ? <View style={{ position: 'absolute', left: 16, right: 16, bottom: insets.bottom + 16 }}>{action}</View> : null}
-        {dock ? (
-          <LogDock
-            ref={dockRef}
-            card={dock.c}
-            row={dock.row}
-            val={valOf(dock.c, dock.row)}
-            coach={coach}
-            bottom={insets.bottom}
-            onLog={(ok) => (ok ? logSet(dock.c, dock.row.k) : setEdit({ i: dock.c.i, k: dock.row.k, f: 'w', fresh: true }))}
-          />
-        ) : null}
-        {edit && editRow ? (
-          <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0 }}>
-            <KeyPad
-              label={`${editCard.x.n} · set ${editRow.label} · ${edit.f === 'w' ? u : edit.f === 'r' ? 'reps' : 'RPE'}`}
-              value={String(valOf(editCard, editRow)[edit.f] || '')}
-              plates={edit.f === 'w' && editCard.suggestion && editCard.suggestion.plates ? editCard.suggestion.plates : ''}
-              step={edit.f === 'w' ? weightStep(coach, editCard.x.n) : edit.f === 'r' ? 1 : 0.5}
-              onKey={(k) => editPatch((val) => keyInto(val, k, edit.fresh))}
-              onStep={(dir) => editPatch((val) => stepField(edit.f, val || (edit.f === 'w' ? editRow.phW : ''), weightStep(coach, editCard.x.n), dir))}
-              onNext={editNext}
-              onDone={editDone}
-              onClose={closePad}
-              bottomInset={insets.bottom}
-            />
-          </View>
-        ) : null}
-        {edit ? null : <RestBar timer={rest} now={now} coach={coach} bottomInset={insets.bottom} />}
+        <RestBar timer={rest} now={now} coach={coach} bottomInset={insets.bottom} />
         {/* The set-logged card floats just above the thumb zone, so the reward is seen at
             once, then slides away after a few seconds. */}
         {(() => {
-          const lc = LIST_MODE() && logged ? cards.find((x) => x.x.n === logged.n) : curCard;
-          return loggedVis && logged && lc && !edit && logged.n === lc.x.n && lc.rows[logged.k] && !listOpen ? (
-          <View pointerEvents="none" style={{ position: 'absolute', left: 16, right: 16, bottom: insets.bottom + (dock ? 134 : 16 + 72 + 12) + (resting && restView(restT, now()).why ? 22 : 0) }}>
+          const lc = curCard;
+          return loggedVis && logged && lc && logged.n === lc.x.n && lc.rows[logged.k] && !listOpen ? (
+          <View pointerEvents="none" style={{ position: 'absolute', left: 16, right: 16, bottom: insets.bottom + (16 + 72 + 12) + (resting && restView(restT, now()).why ? 22 : 0) }}>
             <LoggedCard card={lc} k={logged.k} w={logged.w} r={logged.r} vs={logged.vs} unit={u} rpe={logged.e} best={logged.best} style={{ marginTop: 0 }} />
           </View>
         ) : null;
@@ -1338,7 +1281,7 @@ function WorkoutSession({ now = appNow, restTimer, startK = null, autoStart = fa
           </Animated.View>
         ) : null}
 
-        <ToastIsland text={toast.toast && toast.toast.text} action={toast.toast && toast.toast.action} onAction={toast.toast && toast.toast.onAction} color={color} bottom={insets.bottom + (resting ? 112 : dock ? 134 : action ? 100 : 28)} />
+        <ToastIsland text={toast.toast && toast.toast.text} action={toast.toast && toast.toast.action} onAction={toast.toast && toast.toast.onAction} color={color} bottom={insets.bottom + (resting ? 112 : action ? 100 : 28)} />
         <TipIsland
           visible={tipShown}
           color={color}
@@ -1359,7 +1302,7 @@ function WorkoutSession({ now = appNow, restTimer, startK = null, autoStart = fa
         {swapSheet}
       </View>
     </Grow>
-  ) : null;
+  );
 
   const upNext = routine ? null : coach.nextDay();
   const upNextName = upNext ? (days.find((d) => d.k === upNext) || {}).n : '';
@@ -1402,7 +1345,7 @@ function WorkoutSession({ now = appNow, restTimer, startK = null, autoStart = fa
           visible
           transparent
           animationType="none"
-          onRequestClose={flood ? NOTHING : feelOpen ? closeReady : edit ? closePad : listOpen ? () => closeList() : closeFocus}
+          onRequestClose={flood ? NOTHING : feelOpen ? closeReady : LIST_MODE() ? backKey : listOpen ? () => closeList() : closeFocus}
           statusBarTranslucent
           supportedOrientations={['portrait']}
         >
@@ -1453,14 +1396,7 @@ const LIST_MODE = () => !globalThis.__kinbarPagedFocus;
 // "Set logged" and "Set unlogged" replace each other and stay 1 second (Nheil 2026-12-21).
 const NOTE_MS = 1000;
 
-// "<date>_r-<id>_2", "_3", …: where a finished routine run moves when it's started again.
-function againId(sessions, id) {
-  let n = 2;
-  while (sessions[`${id}_${n}`]) n++;
-  return `${id}_${n}`;
-}
 
-// "Routine · last done Tuesday" under a routine's name.
 function LiveClock({ coach, start, now, children }) {
   const [, setTick] = useState(0);
   useEffect(() => {
