@@ -19,6 +19,8 @@ export const READY_ROWS = [
   ['so', 'Soreness', [['Fresh', 5], ['A bit sore', 4], ['Very sore', 2]]],
   ['en', 'Energy', [['High', 5], ['Normal', 4], ['Low', 2]]],
 ];
+// Picked for you, so a normal day is Start twice (Nheil 2026-12-27). An average of 4 changes nothing.
+export const NORMAL = { sl: 4, so: 4, en: 4 };
 // Kept for older callers: a single 1–5 answer sets all three.
 export const FEELS = [1, 2, 3, 4, 5].map((n) => [n]);
 
@@ -47,16 +49,13 @@ export function shouldAskFeel(coach, profile, todayIso, free = false) {
   return !coach.readyToday() && !(profile && profile.feelSkip === todayIso);
 }
 
-// Three answers with a white thumb: it fades in on the first answer, then slides.
+// Three answers with a white thumb that slides to the one you tap.
 function Seg3({ f, label, opts, value, onPick }) {
   const at = opts.findIndex(([, n]) => n === value);
-  const has = at >= 0;
-  const [had, setHad] = useState(has); // it only slides once it is there
-  useEffect(() => setHad(has), [has]);
   return (
     <View accessibilityRole="radiogroup" accessibilityLabel={label} style={{ marginTop: 8, padding: 4, borderRadius: 26, backgroundColor: '#0a0a0a' }}>
       <View style={{ flexDirection: 'row' }}>
-        <Animated.View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: '33.333%', borderRadius: 22, backgroundColor: C.ink, opacity: has ? 1 : 0, transform: [{ translateX: `${Math.max(0, at) * 100}%` }, { scale: has ? 1 : 0.9 }], transitionProperty: had ? ['transform', 'opacity'] : 'opacity', transitionDuration: had ? [280, 150] : 150, transitionTimingFunction: EASE }} />
+        <Animated.View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: '33.333%', borderRadius: 22, backgroundColor: C.ink, transform: [{ translateX: `${at * 100}%` }], transitionProperty: 'transform', transitionDuration: 280, transitionTimingFunction: EASE }} />
         {opts.map(([word, n], i) => (
           <Pressable
             key={word}
@@ -127,9 +126,8 @@ export function ReadyPage({ model, dayName, onStart, onSkip, onClose }) {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const still = useStill();
-  const [v, setV] = useState({});
-  const all = READY_ROWS.every(([f]) => v[f]);
-  const light = all && isRough(v);
+  const [v, setV] = useState(NORMAL);
+  const light = isRough(v);
   const cut = light && model.trims;
   const btn = useRef(null);
   const [down, setDown] = useState(false);
@@ -158,7 +156,7 @@ export function ReadyPage({ model, dayName, onStart, onSkip, onClose }) {
         {model.rows.length ? (
           <Card style={{ marginTop: 12 }} testID={cut ? 'feel-lighter' : 'feel-lifts'}>
             <Row>
-              <T s={16} w={700} lh={22} accessibilityLiveRegion="polite" testID="feel-head">{!all ? 'Today' : light ? 'Today: lighter day' : 'Today: as planned'}</T>
+              <T s={16} w={700} lh={22} accessibilityLiveRegion="polite" testID="feel-head">{light ? 'Today: lighter day' : 'Today: as planned'}</T>
               <Roll value={cut ? model.less : model.sets} still={still} text={(n) => `${n} sets`} testID="feel-sets" />
             </Row>
             <View style={{ marginTop: 8 }}>
@@ -169,20 +167,18 @@ export function ReadyPage({ model, dayName, onStart, onSkip, onClose }) {
         <T c={C.soft} style={{ marginTop: 8, minHeight: 40 }} accessibilityLiveRegion="polite" testID="feel-line">{!light ? '' : model.trims ? 'Your maxes won’t drop' : readyLine(v)}</T>
       </ScrollView>
       <View style={{ paddingTop: 12, paddingHorizontal: 24, paddingBottom: 16 + insets.bottom, backgroundColor: C.bg }}>
-        <Animated.View ref={btn} collapsable={false} style={{ height: 50, borderRadius: 25, backgroundColor: all ? C.lime : C.key, transform: [{ translateY: down ? 2 : 0 }, { scale: down ? 0.965 : 1 }], transitionProperty: ['transform', 'backgroundColor'], transitionDuration: [90, 200], transitionTimingFunction: 'ease-out' }}>
+        <Animated.View ref={btn} collapsable={false} style={{ height: 50, borderRadius: 25, backgroundColor: C.lime, transform: [{ translateY: down ? 2 : 0 }, { scale: down ? 0.965 : 1 }], transitionProperty: 'transform', transitionDuration: 90, transitionTimingFunction: 'ease-out' }}>
           <Pressable
             onPressIn={() => setDown(true)}
             onPressOut={() => setDown(false)}
             onPress={() => { buzz(30); onStart(v, cut, boxOf(btn, width)); }}
-            disabled={!all}
             accessibilityRole="button"
             accessibilityLabel={label}
-            accessibilityState={{ disabled: !all }}
             testID="feel-start"
             style={{ flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12 }}
           >
-            {all ? <Svg width={14} height={16} viewBox="0 0 14 16"><Path d="M1 1.5v13l12-6.5z" fill={C.onLime} /></Svg> : null}
-            <T s={16} w={600} lh={22} c={all ? C.onLime : '#a5a5a0'}>{label}</T>
+            <Svg width={14} height={16} viewBox="0 0 14 16"><Path d="M1 1.5v13l12-6.5z" fill={C.onLime} /></Svg>
+            <T s={16} w={600} lh={22} c={C.onLime}>{label}</T>
           </Pressable>
         </Animated.View>
         <Pressable onPress={() => { buzz(10); onSkip(boxOf(btn, width)); }} accessibilityRole="button" testID="feel-skip" style={{ height: 44, marginTop: 4, alignItems: 'center', justifyContent: 'center' }}>

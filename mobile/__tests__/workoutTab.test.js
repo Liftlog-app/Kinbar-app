@@ -129,11 +129,25 @@ describe('readiness', () => {
     expect(has('focus')).toBe(true);
   });
 
+  test('a normal day is two taps: the normal answers are picked for you', async () => {
+    await on('train');
+    await press('wk-p-start');
+    const planned = parseInt(words('feel-sets'), 10);
+    for (const id of ['feel-sl-4', 'feel-so-4', 'feel-en-4']) expect(last(id).props.accessibilityState.checked).toBe(true);
+    expect(words('feel-head')).toBe('Today: as planned');
+    await press('feel-start', 600);
+    expect(live()).toHaveLength(1);
+    const { profile } = D.W.world.store().get();
+    expect(profile.ready).toMatchObject({ sl: 4, so: 4, en: 4 });
+    await press('focus-exit');
+    expect(words('wk-meta')).toBe(`0 of ${planned} sets`);
+  });
+
   test('a rough day shows what comes off, and that is what you get', async () => {
     await on('train');
     await press('wk-p-start');
     const sets = parseInt(words('feel-sets'), 10);
-    expect(words('feel-head')).toBe('Today');
+    expect(words('feel-head')).toBe('Today: as planned');
     for (const id of ['feel-sl-2', 'feel-so-4', 'feel-en-2']) await press(id, 60);
     expect(words('feel-head')).toBe('Today: lighter day');
     expect(parseInt(words('feel-sets'), 10)).toBeLessThan(sets);

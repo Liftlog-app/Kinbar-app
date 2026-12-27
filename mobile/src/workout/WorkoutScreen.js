@@ -802,17 +802,18 @@ function WorkoutSession({ now = appNow, restTimer, startK = null, autoStart = fa
       timer.current = setTimeout(autosave, AUTOSAVE_MS);
     });
   }
-  // Unlog: the set goes back to not done, its numbers kept ready to log again.
-  function unlogSet(c, k) {
+  // Unlog: the set goes back to not done, its numbers kept ready to log again. miss: a logged
+  // set corrected to 0 reps (that 0 stays in the box).
+  function unlogSet(c, k, miss) {
     const row = c.rows[k];
     if (!row || !row.done) return;
     tap();
-    setPend((m) => ({ ...m, [pendKey(c, k)]: { w: String(row.w !== '' ? row.w : row.phW), r: String(row.r), e: String(row.e || '') } }));
+    setPend((m) => ({ ...m, [pendKey(c, k)]: miss || { w: String(row.w !== '' ? row.w : row.phW), r: String(row.r), e: String(row.e || '') } }));
     onType(c.x.n, k, 'r', '');
     onType(c.x.n, k, 'e', '');
     setLogged(null);
     if (restT.i === c.i && restT.k === k) rest.stop(); // the rest this set started
-    toast.show(`Set ${row.label} unlogged`, undefined, undefined, NOTE_MS);
+    toast.show(miss ? `Set ${row.label} taken out, 0 reps doesn’t count` : `Set ${row.label} unlogged`, undefined, undefined, NOTE_MS);
   }
   function logSet(c, k) {
     const row = c.rows[k];
@@ -821,7 +822,10 @@ function WorkoutSession({ now = appNow, restTimer, startK = null, autoStart = fa
     // A blank (or half-typed) RPE is logged as the recommended one shown in grey.
     const v = LIST_MODE() ? { ...typed, e: rpeOk(typed.e) || rpeOk(row.phE) } : typed;
     if (!(+v.r > 0)) {
-      toast.show('Add reps first');
+      // A missed lift is not a rep. A set already logged is taken out, so its old reps can't
+      // stay behind the 0 and count toward a max.
+      if (row.done && v.r !== '') unlogSet(c, k, typed);
+      else toast.show(v.r === '' ? 'Add reps first' : '0 reps doesn’t count as a set');
       return;
     }
     if (v.w === '' && !row.phW) {

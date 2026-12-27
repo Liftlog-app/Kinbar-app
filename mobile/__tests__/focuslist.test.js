@@ -182,3 +182,25 @@ test('a blank RPE logs the recommended one; logged and unlogged messages replace
   });
   expect(store.get().sessions[ID].ex['Bench press'][0]).toMatchObject({ w: 100, e: +hint });
 });
+
+// Nheil 2026-12-27: a missed lift must never count as a rep, or move a max.
+test('0 reps is never saved as a rep, also when you correct a logged set', async () => {
+  const store = await startPushA();
+  const sets = () => ((store.get().sessions[ID] || {}).ex || {})['Bench press'] || [];
+  const settle = () => act(async () => { jest.advanceTimersByTime(5000); });
+  await fireEvent.press(screen.getByTestId('cell-w-0-0'));
+  for (const k of ['1', '0', '0', 'next', '0', 'done']) await fireEvent.press(screen.getByTestId(`key-${k}`));
+  await settle();
+  expect(sets()).toEqual([]);
+  await fireEvent.press(screen.getByTestId('cell-r-0-0'));
+  for (const k of ['1', 'done']) await fireEvent.press(screen.getByTestId(`key-${k}`));
+  await settle();
+  expect(sets()).toHaveLength(1);
+  // The single was a miss after all.
+  await fireEvent.press(screen.getByTestId('cell-r-0-0'));
+  for (const k of ['0', 'done']) await fireEvent.press(screen.getByTestId(`key-${k}`));
+  await settle();
+  expect(txt('cell-r-0-0')).toBe('0');
+  expect(sets()).toEqual([]);
+  expect(screen.getByTestId('list-sets').props.children).toMatch(/^0\/\d+$/);
+});
