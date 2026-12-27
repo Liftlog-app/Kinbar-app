@@ -37,7 +37,10 @@ function rowsOf(coach, x, c, live) {
   if (top) out.push(line([top], x.n, `1 × ${top.phR || top.r}${top.phE ? ` @ ${top.phE}` : ''}`));
   if (rest.length) {
     const reps = x.reps && !String(x.reps).includes(',') ? String(x.reps) : '';
-    out.push(line(rest, top ? '' : x.n, reps ? `${rest.length} × ${reps}` : `${rest.length} ${rest.length === 1 ? 'set' : 'sets'}`));
+    // The main and second lift say how hard, too (Nheil 2026-12-27): "3 × 3 @ 7", the RPE the log
+    // suggests. Other lifts show theirs where the weight goes; your own program stays as you wrote it.
+    const rpe = x.pct && coach.prog().kinbar && rest[0].phE ? ` @ ${rest[0].phE}` : '';
+    out.push(line(rest, top ? '' : x.n, reps ? `${rest.length} × ${reps}${rpe}` : `${rest.length} ${rest.length === 1 ? 'set' : 'sets'}`));
   }
   return out;
 }
@@ -331,7 +334,7 @@ export function readyModel(coach, k, today, W = null) {
       const last = b[b.length - 1];
       return a.map((r, j) => {
         if (a.length > b.length && j === 0) return { ...r, off: true };
-        return { ...r, lite: { sets: last.sets, kg: last.kg, w: last.w } };
+        return { ...r, lite: { sets: last.sets, of: last.of, kg: last.kg, w: last.w } };
       });
     });
     const count = (l) => l.reduce((n, r) => n + r, 0);
@@ -341,7 +344,7 @@ export function readyModel(coach, k, today, W = null) {
       rows,
       trims,
       sets: count(rows.map((r) => r.of)),
-      less: count(rows.map((r) => (r.off ? 0 : parseInt(r.lite.sets, 10) || r.of))),
+      less: count(rows.map((r) => (r.off ? 0 : r.lite.of))),
       where: isRoutineKey(k) || !p.days.length ? '' : plan ? plan.right.replace(/ of \d+$/, '') : '',
       unit: coach.unit(),
     };

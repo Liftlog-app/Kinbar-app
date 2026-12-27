@@ -26,6 +26,16 @@ const on = async (who, tab = 'Workout') => {
   await D.T.act(async () => { D.T.fireEvent(last('tab-pager'), 'layout', { nativeEvent: { layout: { width: 390, height: 800 } } }); await wait(50); });
   await press(`tab-${tab}`);
 };
+const all = (el) => (typeof el === 'string' ? [el] : [flat(el.children.filter((c) => typeof c === 'string')), ...el.children.flatMap((c) => (typeof c === 'string' ? [] : all(c)))]);
+const modal = () => { let n = last('start-fx'); while (n && !n.props.onRequestClose) n = n.parent; return n; };
+// Does this View get a view of its own on the phone? The rules of React Native's ViewShadowNode.
+const own = ({ props: p }) => {
+  const st = require('react-native').StyleSheet.flatten(p.style) || {};
+  return p.collapsable === false || !!(p.testID || p.nativeID || p.accessible || p.accessibilityElementsHidden || p.accessibilityViewIsModal || p.removeClippedSubviews)
+    || !['auto', undefined].includes(p.importantForAccessibility) || ['box-only', 'none'].includes(p.pointerEvents || st.pointerEvents)
+    || (st.opacity != null && st.opacity !== 1) || !!(st.transform && st.transform.length) || st.zIndex != null || st.display === 'none' || st.overflow === 'hidden'
+    || (!!st.backgroundColor && st.backgroundColor !== 'transparent') || st.borderWidth != null || !!st.boxShadow;
+};
 const openApp = async () => { D = await start(); s = D.T.screen; };
 
 beforeAll(async () => {
@@ -129,6 +139,20 @@ describe('readiness', () => {
     expect(has('focus')).toBe(true);
   });
 
+  // Android moves a page's native children when a View above them starts or stops having a view of
+  // its own. A Modal that is moved closes and opens again: Home flashed before the lime (build 30).
+  test('from Home: nothing above the start animation is rebuilt when the tab changes under it', async () => {
+    await on('train', 'Home');
+    await press('hero-start');
+    const above = () => { const out = []; for (let n = last('workout-session'); n; n = n.parent) if (n.type === 'View') out.push(n); return out; };
+    const nodes = above();
+    const was = nodes.map(own);
+    await press('feel-start', 600);
+    expect(D.drive.tabNow()).toBe('Workout');
+    expect(above()).toHaveLength(nodes.length);
+    expect(above().map(own)).toEqual(was);
+  });
+
   test('a normal day is two taps: the normal answers are picked for you', async () => {
     await on('train');
     await press('wk-p-start');
@@ -141,6 +165,42 @@ describe('readiness', () => {
     expect(profile.ready).toMatchObject({ sl: 4, so: 4, en: 4 });
     await press('focus-exit');
     expect(words('wk-meta')).toBe(`0 of ${planned} sets`);
+  });
+
+  test('the main and the second lift show their RPE, in the week, in readiness and in the log', async () => {
+    await on('train');
+    const home = [...new Set(all(last('wk-up-next')).filter((x) => /^\d+ × [\d–]+( @ [\d.]+)?$/.test(x)))];
+    expect(home.filter((x) => / @ /.test(x)).length).toBeGreaterThan(1);
+    await press('wk-p-start');
+    const ready = all(last('feel-lifts'));
+    for (const x of home) expect(ready).toContain(x);
+    await press('feel-start', 600);
+    expect(all(last('focus')).filter((x) => /% of max · RPE [\d.]+/.test(x)).length).toBeGreaterThan(0);
+  });
+
+  test('readiness is asked at every start, from both tabs, and remembers today', async () => {
+    await on('train', 'Home');
+    await press('hero-start');
+    await press('feel-sl-2', 60);
+    await press('feel-close');
+    await press('tab-Workout');
+    await press('wk-p-start');
+    expect(last('feel-sl-4').props.accessibilityState.checked).toBe(true); // closed: nothing was saved
+    for (const id of ['feel-sl-2', 'feel-so-4', 'feel-en-2']) await press(id, 60);
+    const lighter = parseInt(words('feel-sets'), 10);
+    await press('feel-start', 600);
+    const store = D.W.world.store();
+    await D.T.act(async () => { await store.delSession(Object.keys(store.get().sessions).find((k) => store.get().sessions[k].live)); await wait(300); });
+    if (has('focus-exit')) await press('focus-exit');
+    await press('tab-Workout');
+    await press('wk-p-start');
+    expect(last('feel-sl-2').props.accessibilityState.checked).toBe(true);
+    expect(parseInt(words('feel-sets'), 10)).toBe(lighter);
+    // The full session anyway means the whole session, whatever was answered before.
+    await press('feel-skip', 600);
+    await press('focus-exit');
+    expect(parseInt(words('wk-meta').split(' of ')[1], 10)).toBeGreaterThan(lighter);
+    expect(words('wk-meta')).not.toMatch(/lighter/);
   });
 
   test('a rough day, but the full session anyway', async () => {
@@ -194,7 +254,7 @@ describe('starting', () => {
     expect(has('focus')).toBe(true);
   });
 
-  test('the lime plays once, a tap skips it, and a double tap starts one workout', async () => {
+  test('the lime plays once, nothing skips it, and a double tap starts one workout', async () => {
     await on('train');
     globalThis.__kinbarMotion = true;
     await press('wk-p-start', 600);
@@ -204,8 +264,12 @@ describe('starting', () => {
       D.T.fireEvent.press(go);
       await wait(20);
     });
-    if (has('start-fx')) await D.T.act(async () => { D.T.fireEvent(last('start-fx'), 'pressIn'); await wait(300); });
-    await D.T.act(async () => { await wait(800); });
+    // Taps on the lime and Android's Back do nothing (Nheil 2026-12-27).
+    const fx = last('start-fx');
+    expect(fx.props.onStartShouldSetResponder()).toBe(true); // it takes the tap, so nothing under it does
+    await D.T.act(async () => { D.T.fireEvent.press(fx); D.T.fireEvent(modal(), 'requestClose'); await wait(100); });
+    expect(find('start-fx')).toHaveLength(1);
+    await D.T.act(async () => { await wait(1800); });
     expect(has('start-fx')).toBe(false);
     expect(has('feel-sheet')).toBe(false);
     expect(live()).toHaveLength(1);

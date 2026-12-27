@@ -54,6 +54,9 @@ export function cardModel(coach, x0, i, id, saved, draft = [], extra = 0, opts =
     ? Array.from({ length: n }, (_, k) => cut(sg ? sg.w(k) : pw))
     : coach.phWeights(x, sg, n, id + '|' + x.n, pw);
   const reps0 = coach.repsFor(x, 0);
+  // Kinbar's plan always says the RPE next to the % (Nheil 2026-12-27), unless you chose RPE alone.
+  const picked = targetsOf(coach.__data().profile);
+  const mode = picked === 'pct' && coach.prog().kinbar ? 'both' : picked;
   // Ghost: the same lift last time (or last cycle), set by set.
   const g = coach.ghostFor(x.n, id);
   const rows = [];
@@ -78,7 +81,7 @@ export function cardModel(coach, x0, i, id, saved, draft = [], extra = 0, opts =
     x,
     rows,
     sg,
-    target: x.reps ? `${top ? `Top single @ RPE ${top}, then ` : ''}${x.sets} × ${x.reps} @ ${x.pct ? targetText(x.pct, x.reps, targetsOf(coach.__data().profile), '% of max') : 'RPE ' + coach.rpeFor(x)}` : 'Extra exercise',
+    target: x.reps ? `${top ? `Top single @ RPE ${top}, then ` : ''}${x.sets} × ${x.reps} @ ${x.pct ? targetText(x.pct, x.reps, mode, '% of max') : 'RPE ' + coach.rpeFor(x)}` : 'Extra exercise',
     suggestion: reps0 && rule
       ? { w: rule.w, reps: reps0, multi: String(x.reps).includes(','), plates: coach.isBarbell(x.n) ? coach.plateText(top && rule.top && !todaySets.length ? rule.top : rule.w) : '', why: rule.why }
       : reps0 && sg

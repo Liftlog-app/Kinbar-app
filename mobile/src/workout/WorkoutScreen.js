@@ -42,12 +42,13 @@ import { isBuilder } from '../program/builder';
 import { CuesSheet } from './CuesSheet';
 import { addEdits, weekNow } from '../plan/settings';
 import { isComp, keepEdits, planKeep } from '../plan/edits';
-import { ReadyPage, feelPatch, shouldAskFeel } from './FeelSheet';
+import { NORMAL, ReadyPage, feelNow, feelPatch, shouldAskFeel } from './FeelSheet';
 import { useNewDay } from '../device/newDay';
 import { useKeepAwakeWhile } from '../device/keepAwake';
 import { appNow } from '../device/clock';
 import { Modal } from '../components/Modal';
 
+const NOTHING = () => {}; // Back while the lime plays
 const AUTOSAVE_MS = 1200; // same delay as the HTML app
 
 // Workout tab (rebuild step S5): start the workout, log weight × reps @ RPE,
@@ -551,7 +552,7 @@ function WorkoutSession({ now = appNow, restTimer, startK = null, autoStart = fa
   const tipShown = !LIST_MODE() && focusShown && live && !listOpen && !addOpen && plan.length > 1 && !tipDone && !(data.profile && data.profile.tipReorder);
 
   // ---------- starting ----------
-  // Start asks how you are once a day, then lime floods the screen from the button, the workout is
+  // Start asks how you are, then lime floods the screen from the button, the workout is
   // made under it, and the first weight flies into its box (StartFx). Nothing is saved before the
   // lime covers the screen; closing the questions starts nothing.
   const still = useStill();
@@ -609,7 +610,7 @@ function WorkoutSession({ now = appNow, restTimer, startK = null, autoStart = fa
     });
   }, [flood]); // eslint-disable-line react-hooks/exhaustive-deps
   function beginStart() {
-    if (!focusNow().open && shouldAskFeel(coach, data.profile, todayIso, !!routine)) {
+    if (!focusNow().open && shouldAskFeel(coach, !!routine)) {
       setFeelOpen(true);
       return;
     }
@@ -617,7 +618,8 @@ function WorkoutSession({ now = appNow, restTimer, startK = null, autoStart = fa
     go(at && (at.button || at.card), c && { n: c.x.n, w: +(c.rows[0].w !== '' ? c.rows[0].w : c.rows[0].phW) });
   }
   function feelAnswer(v, lite, from) {
-    answer.current = v ? feelPatch(todayIso, v) : { feelSkip: todayIso };
+    // The full session anyway: a rough answer from earlier today must not trim it either.
+    answer.current = v ? feelPatch(todayIso, v) : { feelSkip: todayIso, ...(coach.readyToday() ? feelPatch(todayIso, NORMAL) : null) };
     const R = ready.rows;
     const r = R.find((x) => !(lite && x.off));
     // On a program Kinbar doesn't plan, a rough day changes the weight in its own way.
@@ -1363,7 +1365,7 @@ function WorkoutSession({ now = appNow, restTimer, startK = null, autoStart = fa
   const upNextName = upNext ? (days.find((d) => d.k === upNext) || {}).n : '';
 
   return (
-    <View pointerEvents={covered ? 'auto' : 'box-none'} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: covered ? t.colors.bg : 'transparent' }} testID="workout-session">
+    <View collapsable={false} pointerEvents={covered ? 'auto' : 'box-none'} style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, backgroundColor: covered ? t.colors.bg : 'transparent' }} testID="workout-session">
       <KeepIsland visible={!!keep && !focusShown} title={keep ? keep.title : ''} rows={keep ? keep.rows : []} color={color} onKeep={() => keepChanges(true)} onToday={() => keepChanges(false)} />
       <Sheet visible={keepOpen && !focusShown && !finish} onClose={() => keepAsRoutine(false)} title="Save as a routine?" testID="wk-save-sheet">
         <Text tone="muted">Do this workout again any time from Routines. Kinbar remembers your weights.</Text>
@@ -1400,13 +1402,13 @@ function WorkoutSession({ now = appNow, restTimer, startK = null, autoStart = fa
           visible
           transparent
           animationType="none"
-          onRequestClose={flood ? () => fx.current && fx.current.skip() : feelOpen ? closeReady : edit ? closePad : listOpen ? () => closeList() : closeFocus}
+          onRequestClose={flood ? NOTHING : feelOpen ? closeReady : edit ? closePad : listOpen ? () => closeList() : closeFocus}
           statusBarTranslucent
           supportedOrientations={['portrait']}
         >
           {feelOpen && ready ? (
             <Grow key="ready" ref={readyRef} from={grown}>
-              <ReadyPage model={ready} dayName={dn} onStart={feelAnswer} onSkip={(from) => feelAnswer(null, false, from)} onClose={closeReady} />
+              <ReadyPage model={ready} was={feelNow(coach.readyToday())} dayName={dn} onStart={feelAnswer} onSkip={(from) => feelAnswer(null, false, from)} onClose={closeReady} />
             </Grow>
           ) : null}
           {focusView}

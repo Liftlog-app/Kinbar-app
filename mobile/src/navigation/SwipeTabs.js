@@ -108,8 +108,12 @@ function SwipeTabNavigator({ id, initialRouteName, backBehavior, children, scree
           keyboardShouldPersistTaps="handled"
           style={{ flex: 1 }}
         >
+          {/* collapsable={false}: a page's accessibility changes when its tab does, and without this
+              Android takes the page's native view away or puts it back then. That detaches everything
+              on it, so a Modal open on it closes and opens again (Home flashed through the start
+              animation, Nheil 2026-12-27). */}
           {bar.map((r) => (
-            <View key={r.key} style={{ width: W, flex: 1 }} accessibilityElementsHidden={r.key !== focused.key} importantForAccessibility={r.key === focused.key ? 'auto' : 'no-hide-descendants'}>
+            <View key={r.key} collapsable={false} style={{ width: W, flex: 1 }} accessibilityElementsHidden={r.key !== focused.key} importantForAccessibility={r.key === focused.key ? 'auto' : 'no-hide-descendants'}>
               {mounted.has(r.key) ? descriptors[r.key].render() : null}
             </View>
           ))}

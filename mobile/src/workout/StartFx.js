@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, useWindowDimensions } from 'react-native';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import Animated, { Easing, cancelAnimation, useAnimatedReaction, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { buzz } from '../device/haptics';
@@ -9,7 +9,8 @@ import { Shape } from './Grow';
 
 // Starting a workout (the interactive design's `goFx`): lime floods the screen out of the Start
 // button, the first weight drops and lands, the lime falls back into the Log button and the number
-// flies into its box. One clock, in ms, on the UI thread. A tap anywhere skips it.
+// flies into its box. One clock, in ms, on the UI thread. It can't be skipped (Nheil 2026-12-27): the
+// lime takes every tap, so none lands on what is under it.
 export const FX = { flood: 300, drop: 220, hit: 430, hold: 860, end: 1300 };
 const SIZE = 128;
 const ROUND = 25; // the button's corners, square once the lime fills the screen
@@ -29,7 +30,6 @@ export const StartFx = React.forwardRef(function StartFx({ intro }, ref) {
   const { width: W, height: H } = useWindowDimensions();
   const [on, setOn] = useState(null);
   const t = useSharedValue(0);
-  const from = useSharedValue(null);
   const dock = useSharedValue(null);
   const cell = useSharedValue(null);
   const feel = useSharedValue(false);
@@ -88,11 +88,10 @@ export const StartFx = React.forwardRef(function StartFx({ intro }, ref) {
     run: (j) => {
       if (job.current) return false;
       job.current = { ...j, t0: performance.now() };
-      from.set(j.from || { x: 24, y: H * 0.7, w: W - 48, h: 50 });
       dock.set(null);
       cell.set(null);
       t.set(0);
-      setOn({ kg: j.kg, unit: j.unit, lift: j.lift, size: j.kg ? fitSize(j.kg, W) : 40 });
+      setOn({ from: j.from || { x: 24, y: H * 0.7, w: W - 48, h: 50 }, kg: j.kg, unit: j.unit, lift: j.lift, size: j.kg ? fitSize(j.kg, W) : 40 });
       // Not in the frame it is made in, or its first steps are lost.
       raf.current = requestAnimationFrame(() => {
         raf.current = requestAnimationFrame(() => {
@@ -105,9 +104,8 @@ export const StartFx = React.forwardRef(function StartFx({ intro }, ref) {
       });
       return true;
     },
-    skip: () => finish(false),
     busy: () => !!job.current,
-  }), [H, W, cell, dock, fall, feel, finish, from, intro, t]);
+  }), [H, W, cell, dock, fall, feel, t]);
 
   useAnimatedReaction(() => {
     const x = t.get();
@@ -124,12 +122,13 @@ export const StartFx = React.forwardRef(function StartFx({ intro }, ref) {
     const o = part(ms, FX.hold, FX.end);
     return o < 0.5 ? 8 * o ** 4 : 1 - (-2 * o + 2) ** 4 / 2;
   }, []);
-  const by = useMemo(() => [t, from, dock], [t, from, dock]);
+  const by = useMemo(() => [t, dock], [t, dock]);
+  const from = on ? on.from : null; // plain, so the lime is drawn as the button from its first frame
   const box = useCallback(() => {
     'worklet';
     const e = back(t.get());
     const d = dock.get();
-    const a = e > 0 && d ? d : from.get() || { x: 0, y: 0, w: W, h: H };
+    const a = e > 0 && d ? d : from || { x: 0, y: 0, w: W, h: H };
     const i = e > 0 && d ? e : (1 - part(t.get(), 0, FX.flood)) ** 3;
     return { x: a.x * i, y: a.y * i, w: mix(W, a.w, i), h: mix(H, a.h, i), r: Math.min(ROUND, a.h / 2, a.w / 2) * Math.min(1, i * 3) };
   }, [back, dock, from, t, W, H]);
@@ -151,9 +150,10 @@ export const StartFx = React.forwardRef(function StartFx({ intro }, ref) {
     const o = part(ms, FX.hold, FX.end);
     const c = cell.get();
     if (o > 0 && c) {
+      // Once landed the box shows its own number, so this one is hidden at once, never both.
       const e = back(ms);
       const m = mix(1, c.font / size, e);
-      return { opacity: 1, transform: [{ translateX: (c.x + c.w / 2 - W / 2) * e }, { translateY: (c.y + c.h / 2 - (block.top + block.h / 2)) * e }, { scale: m }] };
+      return { opacity: o < 1 ? 1 : 0, transform: [{ translateX: (c.x + c.w / 2 - W / 2) * e }, { translateY: (c.y + c.h / 2 - (block.top + block.h / 2)) * e }, { scale: m }] };
     }
     const k = part(ms, FX.drop, FX.hit);
     const s = part(ms, FX.hit, FX.hit + 200);
@@ -174,8 +174,8 @@ export const StartFx = React.forwardRef(function StartFx({ intro }, ref) {
   const n = { s: size, w: 700, lh: on.kg ? size : 44, ls: on.kg ? -0.05 : -0.02, center: true, num: 'tabular', maxFontSizeMultiplier: 1 };
   const text = on.kg || on.lift;
   return (
-    <Pressable
-      onPressIn={() => finish(false)}
+    <View
+      onStartShouldSetResponder={() => true}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
       testID="start-fx"
@@ -189,7 +189,7 @@ export const StartFx = React.forwardRef(function StartFx({ intro }, ref) {
         </Animated.View>
         {on.kg ? <Animated.View style={words}><T s={20} w={700} lh={28} c={C.onLime} center maxFontSizeMultiplier={1} style={{ marginTop: 4 }}>{`${on.unit} ${on.lift.toLowerCase()}`}</T></Animated.View> : null}
       </Animated.View>
-    </Pressable>
+    </View>
   );
 });
 
