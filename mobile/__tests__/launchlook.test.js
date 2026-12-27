@@ -122,7 +122,7 @@ describe('Readiness check at Start (wireframe 10a)', () => {
     expect(screen.getByTestId('focus')).toBeTruthy();
   });
 
-  test('Skip starts too and is remembered for today', async () => {
+  test('Skip starts too, and the next start asks again', async () => {
     const store = await openApp();
     await openDay();
     await startDay();
@@ -133,8 +133,7 @@ describe('Readiness check at Start (wireframe 10a)', () => {
     expect(screen.getByTestId('focus')).toBeTruthy();
     const coach = createCoach({ now: () => T0, data: store.get() });
     const { shouldAskFeel } = require('../src/workout/FeelSheet');
-    expect(shouldAskFeel(coach, store.get().profile, '2026-12-02')).toBe(false);
-    expect(shouldAskFeel(coach, store.get().profile, '2026-12-03')).toBe(true);
+    expect(shouldAskFeel(coach)).toBe(true); // every start (Nheil 2026-12-27)
   });
 });
 

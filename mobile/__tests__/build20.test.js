@@ -192,7 +192,7 @@ describe('Advanced (27)', () => {
     expect(card.rows.map((r) => [r.label, r.phR])).toEqual([['Top', '1'], ['1', '5'], ['2', '5'], ['3', '5'], ['4', '5']]);
     expect(card.rows[0]).toMatchObject({ phW: '185', phE: '8' });
     expect(+card.rows[1].phW).toBe(155);
-    expect(card.target).toBe('Top single @ RPE 8, then 4 × 5 @ 77.5% of max');
+    expect(card.target).toBe('Top single @ RPE 8, then 4 × 5 @ 77.5% of max · RPE 6.5');
     expect(trimLift(x).top).toBeUndefined();
     // All 5 sets logged isn't an extra set to keep.
     const logged = (n) => changesFor([x], [x], () => n).rows.map((r) => r.k);

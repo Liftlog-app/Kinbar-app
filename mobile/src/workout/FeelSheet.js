@@ -40,13 +40,17 @@ export function feelPatch(date, v) {
   return { ready: { date, sl: r.sl, so: r.so, en: r.en } };
 }
 
-// Ask at Start? Not when today's readiness is in, or it was skipped today.
-// Nor before a Free session on Kinbar's plan (PRD 2026-12-13), nor on your own program, which
-// the answers don't change.
-export function shouldAskFeel(coach, profile, todayIso, free = false) {
+// Ask at Start? Every time a workout starts, from Home and from the Workout tab (Nheil 2026-12-27:
+// asked once a day, it looked like only Home had it). Not before a Free session on Kinbar's plan
+// (PRD 2026-12-13), nor on your own program, which the answers don't change.
+export function shouldAskFeel(coach, free = false) {
   const p = coach.prog() || {};
-  if (p.own || (free && p.kinbar)) return false;
-  return !coach.readyToday() && !(profile && profile.feelSkip === todayIso);
+  return !(p.own || (free && p.kinbar));
+}
+// What the page opens with: today's answers if you gave them already, else a normal day.
+export function feelNow(r) {
+  const known = r && READY_ROWS.every(([f, , opts]) => opts.some(([, n]) => n === r[f]));
+  return known ? { sl: r.sl, so: r.so, en: r.en } : NORMAL;
 }
 
 // Three answers with a white thumb that slides to the one you tap.
@@ -99,15 +103,15 @@ const num = (v) => String(Math.round(v * 100) / 100);
 function Lift({ r, lite, unit, still, first }) {
   const more = !r.n;
   const off = lite && r.off;
-  const less = lite && !r.off && r.lite && r.lite.sets !== r.sets;
+  const less = lite && !r.off && r.lite && r.lite.of !== r.of;
   const w = lite && r.lite ? r.lite.w : r.w;
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: more ? 24 : 32, marginTop: more ? -4 : 0, paddingBottom: more ? 4 : 0 }}>
       {first || more ? null : <Line />}
       <T w={600} num="proportional" numberOfLines={1} style={{ flex: 1 }}>{rowName(r.n)}</T>
-      <View style={{ width: 80, alignItems: 'flex-end' }}>
+      <View style={{ minWidth: 80, alignItems: 'flex-end' }}>
         <View>
-          <T w={less ? 600 : 500} c={off ? C.mute : less ? C.ink : C.soft} numberOfLines={1}>{less ? r.lite.sets : r.sets}</T>
+          <T w={less ? 600 : 500} c={off ? C.mute : less ? C.ink : C.soft} numberOfLines={1}>{lite && !r.off && r.lite ? r.lite.sets : r.sets}</T>
           {off ? <Cut /> : null}
         </View>
       </View>
@@ -120,13 +124,14 @@ function Lift({ r, lite, unit, still, first }) {
   );
 }
 
-// model: today's lifts and what a lighter day makes of them (tab.js readyModel). onStart(answers,
+// model: today's lifts and what a lighter day makes of them (tab.js readyModel). was: the answers
+// to open with. onStart(answers,
 // lite, button's box); onSkip(button's box): the full session anyway; onClose: nothing starts.
-export function ReadyPage({ model, dayName, onStart, onSkip, onClose }) {
+export function ReadyPage({ model, was = NORMAL, dayName, onStart, onSkip, onClose }) {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const still = useStill();
-  const [v, setV] = useState(NORMAL);
+  const [v, setV] = useState(was);
   const light = isRough(v);
   const cut = light && model.trims;
   const btn = useRef(null);
