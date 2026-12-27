@@ -29,6 +29,11 @@ function cardsOn(coach, date, k) {
   }
 }
 
+// A workout that ran past midnight belongs to the day it was started, but Home still shows its
+// result for a few hours after it ended. Then the new day takes over.
+const LATE = 3 * 36e5;
+const justEnded = (coach, d, today, now) => d.date < today && d.end > 0 && coach.iso(new Date(d.end)) === today && now >= d.end && now - d.end < LATE;
+
 const SHORT = { Squat: /squat/i, 'Bench press': /bench/i, Deadlift: /deadlift/i };
 const lower = (n) => n.charAt(0).toLowerCase() + n.slice(1);
 // "220 kg × 1 at RPE 8" for a single set, "4 × 5 at 167.5 kg" for more. The lift is named unless
@@ -138,7 +143,8 @@ export function homeModel(coach, now) {
   const progDays = coach.prog().days || [];
   const ks = new Set(progDays.map((d) => d.k));
   const next = hero.kind === 'today' ? nextUp(coach, today) : null;
-  const mine = here.filter(([, d]) => d.date === today).sort(([, a], [, c]) => (c.end || c.updated || 0) - (a.end || a.updated || 0));
+  const late = here.some(([, d]) => d.date === today) ? null : here.find(([, d]) => justEnded(coach, d, today, now)) || null;
+  const mine = late ? [late] : here.filter(([, d]) => d.date === today).sort(([, a], [, c]) => (c.end || c.updated || 0) - (a.end || a.updated || 0));
   // A free session only counts as today's when the plan has nothing left for today.
   const due = next && !(next.date && next.date > today) && !mine.some(([, d]) => ks.has(d.s));
   const doneIt = mine.find(([, d]) => ks.has(d.s)) || (due ? null : mine[0]) || null;
@@ -158,7 +164,7 @@ export function homeModel(coach, now) {
       const rec = recordIn(coach, id);
       const wk = ks.has(d.s) ? weekDoneModel(coach, coach.sW(d)) : null;
       state = rec ? 'record' : wk ? 'week' : 'done';
-      done = { id, name, top: text && withLift(name, n, text), gains, rec, next };
+      done = { id, name, top: text && withLift(name, n, text), gains, rec, late: !!late, next: late && next && next.date === today ? { ...next, when: 'Today' } : next };
     } else {
       const k = next ? next.k : hero.k;
       const name = next ? next.name : hero.name;

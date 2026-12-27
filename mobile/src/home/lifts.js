@@ -1,11 +1,11 @@
 // The three comp lifts over time, from saved workouts: what Home's rows, the graph under the big
 // number and the lift pages show. Plain functions; no drawing here.
-import { liteBest, sessionBest, steadyMax } from '../coach/maxes';
+import { counts, liteBest, sessionBest, steadyMax } from '../coach/maxes';
 import { attemptsModel } from '../meet/model';
 import { addDays, dayNum, weeksOut } from '../plan/rules';
 import { planOf } from '../plan/view';
 import { isOwn } from '../program/own';
-import { maxSeries, maxSince, seedMax } from '../program/builder';
+import { maxCheck, maxSeries, maxSince, seedMax } from '../program/builder';
 import { LIFTS, PLAN_NAME, liftName } from './bento';
 
 export const half = (v) => Math.round(v * 2) / 2;
@@ -173,6 +173,16 @@ export function liftPage(coach, label, today) {
   const top = Object.values(byDay).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : b.at - a.at)).slice(0, 3).map((s) => ({ id: s.id, w: s.w, r: s.r, e: s.e, date: s.date, day: dayNum(s.date), est: half(s.est) }));
   const start = dayNum(countFrom(pts, blockStart(coach, today)));
   const born = P[0].d;
+  // Why the line stands still: a guess waiting for its heavy sets, or no set yet that can move it.
+  const check = maxCheck(coach, PLAN_NAME[label]);
+  const seed = pts.find((p) => p.seed);
+  const strong = new Set(sets.filter((s) => s.e && counts(s.x)).map((s) => s.id));
+  const still = (from) => {
+    const here = seed ? pts.filter((p) => p.id && dayNum(p.date) >= from && p.date >= seed.date) : [];
+    if (!here.length) return '';
+    if (check && !check.ok) return `Your max is a guess until ${check.of} heavy sets confirm it: 5 reps or fewer at RPE 7 or harder.`;
+    return here.some((p) => strong.has(p.id)) ? '' : 'No heavy sets in this time. Only sets of 1 to 6 reps at RPE 7 or harder move your max.';
+  };
   const ranges = RANGE.map(([name, days, words], i) => {
     const want = i ? now - days : start;
     const from = Math.min(now - 1, Math.max(born, want));
@@ -186,7 +196,7 @@ export function liftPage(coach, label, today) {
       best = Math.max(best, p.v);
       if (p.d >= from && p.id) marks.push({ at: Math.round(((p.d - from) / (now - from)) * (N - 1)), rec });
     }
-    return { name, from, days: now - from, vals, delta: d, words: i && want < born ? 'since you started' : words, ticks: ticksOf(from, now, i === 0 && start >= born), scale: scaleOf(vals, top.filter((s) => s.day >= from).map((s) => s.est)), marks };
+    return { name, from, days: now - from, vals, delta: d, still: d ? '' : still(from), words: i && want < born ? 'since you started' : words, ticks: ticksOf(from, now, i === 0 && start >= born), scale: scaleOf(vals, top.filter((s) => s.day >= from).map((s) => s.est)), marks };
   });
   const big = heaviest(coach, label);
   const plan = planOf(pr);

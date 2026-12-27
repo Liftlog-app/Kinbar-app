@@ -144,6 +144,7 @@ export function LiftPage({ page, onClosed }) {
                     <T key={`${x}${s}`} s={12} lh={17} c={C.mute} num="proportional" numberOfLines={1} style={{ position: 'absolute', left: x * (inner - 46), transform: [{ translateX: x < 0.06 ? 0 : x === 1 ? '-100%' : '-50%' }] }}>{s}</T>
                   ))}
                 </View>
+                {r.still ? <T s={12} lh={17} c={C.mute} num="proportional" style={{ marginTop: 12 }} testID="lift-still">{r.still}</T> : null}
                 <Seg items={items} value={range} onPick={pick} label="Time range" prefix="range-" h={52} inner={22} bg="#0a0a0a" idle={C.mute} ms={280} style={{ marginTop: 16 }} />
               </Card>
               {page.heavy || page.third ? (

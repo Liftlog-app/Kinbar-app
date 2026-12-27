@@ -89,8 +89,9 @@ export function liftSet(coach, x, row, { how = 'plan', rnd = Math.random, lastSe
 // The day's cards as the Workout tab shows them, for the live workout or for day k.
 export function cardsNow(coach, k) {
   const live = coach.liveSess();
-  const today = coach.iso(coach.today());
   const key = k || (live && live[1].s) || coach.nextDay();
+  // As in the app, a running workout stays on the day it was started, also after midnight.
+  const today = live && live[1].s === key ? live[1].date : coach.iso(coach.today());
   coach.set({ view: { tab: 'today', date: today, k: null, W: null } });
   coach.set({ view: { k: key, W: todayWeek(coach, today, key) } });
   const id = coach.vid();

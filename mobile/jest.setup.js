@@ -66,7 +66,7 @@ jest.mock('react-native-reanimated', () => {
     __esModule: true,
     default: { View: AView, createAnimatedComponent: (X) => X },
     // An animated number lands at once, so a reaction to it runs after the render that moved it.
-    useAnimatedReaction: (read, act, deps) => {
+    useAnimatedReaction: (read, act) => {
       const was = useRef(null);
       React.useEffect(() => {
         const v = read();
@@ -75,7 +75,7 @@ jest.mock('react-native-reanimated', () => {
           was.current = v;
           act(v, old);
         }
-      }, deps && [...deps, read()]);
+      }); // after every draw: the number may have moved between the draw and this
     },
     LinearTransition: { duration: () => undefined },
     FadeInDown: { duration: () => undefined },
