@@ -14,7 +14,7 @@ import { ImportSheet } from './ImportSheet';
 import { Lifts } from './Lifts';
 import { Login } from './Login';
 import { LiftSheet, Made } from './Made';
-import { LIFTS, aheadModel, longD, num, plural, suggested } from './model';
+import { LIFTS, aheadModel, longD, num, plural } from './model';
 import { Own, OwnDay, emptyDay, starter } from './Own';
 import { C } from './parts';
 import { Plan } from './Plan';
@@ -67,7 +67,7 @@ export const Onboarding = React.forwardRef(function Onboarding({ coach, store, t
   const fresh = useCallback(() => {
     const d = defaults(coach, today);
     const pr = coach.__data().profile || {};
-    return { ...d, kind: null, meet: suggested(today), unit: pr.unit || localUnit() };
+    return { ...d, kind: null, meet: null, unit: pr.unit || localUnit() };
   }, [coach, today]);
   const [a, setA] = useState(fresh);
   const [draft, setDraft] = useState(starter);
@@ -308,13 +308,13 @@ export const Onboarding = React.forwardRef(function Onboarding({ coach, store, t
         onBlock={setBi}
         onDay={(i) => openDay(i, !draft.blocks[bi].days[i].ex.length)}
         onAddDay={() => { setDraft(edit.addDay(draft, bi)); openDay(draft.blocks[bi].days.length, true); }}
-        onMeet={() => { setOwnDate(draft.meet || suggested(today)); go('date'); }}
+        onMeet={() => { setOwnDate(draft.meet || null); go('date'); }}
         onNext={ownNext}
         say={sayUndo}
       />
     ),
     oday: () => (draft.blocks[bi] && draft.blocks[bi].days[di] ? <OwnDay ref={refs.oday} coach={coach} draft={draft} bi={bi} di={di} still={still} onDraft={setDraft} onDone={leaveDay} onRemoveDay={removeDay} say={sayUndo} /> : null),
-    date: () => <DateStep meet={own ? ownDate : a.meet} today={today} own={own} onMeet={own ? setOwnDate : (meet) => set({ meet })} onNext={dateNext} still={still} />,
+    date: () => <DateStep meet={own ? ownDate : a.meet} today={today} own={own} onMeet={own ? setOwnDate : (meet) => set({ meet })} onNext={dateNext} onToast={say} still={still} />,
     units: () => <Units unit={a.unit} onUnit={pickUnit} onNext={() => step(1)} />,
     lifts: () => <Lifts ref={refs.lifts} maxes={a.maxes} unit={a.unit} maxSrc={a.maxSrc} from={from} today={today} still={still} onMax={(k, v) => setA((x) => ({ ...x, maxes: { ...x.maxes, [k]: v } }))} onSrc={(maxSrc) => set({ maxSrc })} onNext={() => step(1)} onImport={store ? () => setSheet('import') : null} onToast={say} />,
     style: () => <Style comp={a.comp} onComp={(k, v) => setA((x) => ({ ...x, comp: { ...x.comp, [k]: v } }))} onNext={() => step(1)} />,

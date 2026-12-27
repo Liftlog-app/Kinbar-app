@@ -1,6 +1,6 @@
 import { render, screen, fireEvent, act } from '@testing-library/react-native';
 import App from '../App';
-import { liftText, setLift } from '../test-utils/onboard';
+import { liftText, pickMeet, setLift } from '../test-utils/onboard';
 import { createStore } from '../src/data';
 import { convertUnits } from '../src/data/units';
 import { createCoach } from '../src/coach';
@@ -271,7 +271,9 @@ describe('import and export', () => {
     const store = await open(null);
     const next = () => fireEvent.press(screen.getByTestId('setup-next'));
     await fireEvent.press(screen.getByTestId('setup-kind-meet'));
-    for (let i = 0; i < 3; i++) await next(); // goal, date, units
+    await next();
+    await pickMeet();
+    for (let i = 0; i < 2; i++) await next(); // date, units
     await fireEvent.press(screen.getByTestId('setup-import'));
     files.pickText.mockResolvedValue({ name: 'strong.csv', text: STRONG });
     await fireEvent.press(screen.getByTestId('impx-strong'));
