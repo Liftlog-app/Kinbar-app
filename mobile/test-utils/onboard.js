@@ -1,4 +1,7 @@
 import { screen, fireEvent } from '@testing-library/react-native';
+import { appNow } from '../src/device/clock';
+import { createCoach } from '../src/coach';
+import { suggested } from '../src/onboard/model';
 
 // Going through setup the way a lifter does, for tests of what comes after it.
 const press = (id) => fireEvent.press(screen.getByTestId(id));
@@ -25,11 +28,19 @@ export async function typeWeight(v) {
   for (const c of String(v)) await press(`pad-${c}`);
   await press('pad-ok');
 }
-// From the goal to "Your plan". meet: a day to tap, or the suggested one.
+// Tap a meet about 11 weeks out, on the month the calendar opens with.
+export const pickMeet = () => {
+  const c = createCoach({ now: appNow });
+  return press(`setup-day-${suggested(c.iso(c.today()))}`);
+};
+// From the goal to "Your plan".
 export async function toPlan({ kind = 'meet', maxes, bw, days, unit } = {}) {
   await press(`setup-kind-${kind}`);
   await press('setup-next');
-  if (kind === 'meet') await press('setup-next');
+  if (kind === 'meet') {
+    await pickMeet();
+    await press('setup-next');
+  }
   if (unit) await press(`setup-unit-${unit}`);
   await press('setup-next');
   await setLifts(maxes);

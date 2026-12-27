@@ -3,7 +3,7 @@ import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming, Easing } from 'react-native-reanimated';
 import { tap } from '../device/haptics';
 import { meetWeeks } from '../setup/model';
-import { blocks, fullD, longD, monthOf, monthsBetween, plural } from './model';
+import { blocks, fullD, longD, monthOf, monthsBetween, plural, suggested } from './model';
 import { ease } from './geo';
 import { Option, OwnRow, Step } from './frame';
 import { Btn, C, Card, Count, EASE, H, Quiet, T } from './parts';
@@ -37,7 +37,7 @@ const Day = React.memo(function Day({ d, iso, on, now, off, we, onPick }) {
 });
 
 function Calendar({ today, meet, onPick, still }) {
-  const [month, setMonth] = useState(() => Math.max(0, Math.min(12, monthsBetween(today, meet))));
+  const [month, setMonth] = useState(() => Math.max(0, Math.min(12, monthsBetween(today, meet || suggested(today)))));
   const months = useMemo(() => Array.from({ length: 13 }, (_, i) => monthOf(today, i)), [today]);
   const rail = useRef(null);
   const spots = useRef({});
@@ -139,9 +139,11 @@ function Calendar({ today, meet, onPick, still }) {
 // Why the plan looks the way it does, only when the date makes it unusual.
 export const whyLine = (w) => (w < 2 ? 'Meet week, so light work only.' : w < 6 ? 'Too short to build up. Straight to Peak.' : w > 16 ? 'Off-season blocks first, then 16 weeks of prep.' : '');
 
-// Meet date. own: the date is for your own program, so nothing is said about Kinbar's plan.
-export function DateStep({ meet, today, own, onMeet, onNext, still }) {
-  const w = meetWeeks(today, meet);
+// Meet date, nothing picked for you: the calendar opens around 11 weeks out and Next waits for a
+// day (Nheil 2026-12-27). own: the date is for your own program, so nothing is said about
+// Kinbar's plan.
+export function DateStep({ meet, today, own, onMeet, onNext, onToast, still }) {
+  const w = meet ? meetWeeks(today, meet) : 0;
   const small = useWindowDimensions().height <= 720;
   return (
     <Step
@@ -149,13 +151,17 @@ export function DateStep({ meet, today, own, onMeet, onNext, still }) {
       dock={
         <>
           <View accessibilityLiveRegion="polite">
-            <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 12 }}>
-              <Count value={w} ms={300} still={still} text={(n) => plural(n, 'week')} s={28} w={800} lh={32} ls={-0.04} testID="setup-weeks" />
-              <T s={16} w={600} num="tabular" c={C.soft} testID="setup-meet-date">{longD(meet)}</T>
+            <View style={{ flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, minHeight: 32 }}>
+              {meet ? (
+                <>
+                  <Count value={w} ms={300} still={still} text={(n) => plural(n, 'week')} s={28} w={800} lh={32} ls={-0.04} testID="setup-weeks" />
+                  <T s={16} w={600} num="tabular" c={C.soft} testID="setup-meet-date">{longD(meet)}</T>
+                </>
+              ) : null}
             </View>
-            {own || !whyLine(w) ? <View style={{ height: 16 }} /> : <T c={C.soft} style={{ marginTop: 4, marginBottom: 16 }} testID="setup-why">{whyLine(w)}</T>}
+            {own || !meet || !whyLine(w) ? <View style={{ height: 16 }} /> : <T c={C.soft} style={{ marginTop: 4, marginBottom: 16 }} testID="setup-why">{whyLine(w)}</T>}
           </View>
-          <Btn label="Next" onPress={onNext} testID="setup-next" />
+          <Btn label="Next" off={!meet} onPress={() => (meet ? onNext() : onToast('Pick your meet date first'))} testID="setup-next" />
         </>
       }
     >

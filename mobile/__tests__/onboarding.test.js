@@ -220,6 +220,9 @@ test('your own program: name, days, lifts, targets, undo, a meet date; then unit
   expect(text('setup-toast')).toBe('Add a lift to day 1 first');
   await press('own-remove-block');
   await press('own-meet');
+  expect(has('setup-meet-date')).toBe(false); // nothing picked for you
+  await press('setup-next');
+  expect(text('setup-toast')).toBe('Pick your meet date first');
   await press('setup-day-2027-03-13');
   await press('setup-next');
   expect(text('own-meet-date')).toBe('Sat, Mar 13');

@@ -94,6 +94,13 @@ test('a new lifter goes through setup and lands on Home with the plan running', 
   expect(screen.getByTestId('setup-toast').props.children).toBe('Pick a meet or off-season first');
   await fireEvent.press(screen.getByTestId('setup-kind-meet'));
   await fireEvent.press(screen.getByTestId('setup-next'));
+  // No date is picked for you either.
+  expect(screen.queryByTestId('setup-meet-date')).toBeNull();
+  expect(screen.getByTestId('setup-next').props.accessibilityState).toMatchObject({ disabled: true });
+  await fireEvent.press(screen.getByTestId('setup-next'));
+  expect(screen.getByTestId('setup-toast').props.children).toBe('Pick your meet date first');
+  expect(screen.getByTestId('setup-question').props.children).toBe('When’s the meet?');
+  await fireEvent.press(screen.getByTestId('setup-day-2027-02-13'));
   expect(screen.getByTestId('setup-meet-date').props.children).toBe('Sat, Feb 13');
   expect(screen.getByTestId('setup-weeks').props.children).toBe('11 weeks');
   await fireEvent.press(screen.getByTestId('setup-day-2027-02-20'));
