@@ -27,7 +27,6 @@ import { setFocusProgress } from './nav';
 import { SwapSheet } from './parts';
 import { lastOf } from './sumModel';
 
-const FOLD_MS = 520; // a lift with every set in stays open for a beat, then folds
 const KEEP = ['ex', 'miss', 'fx', 'ed'];
 
 // The running workout (the interactive design's #log): the lifts, each set, the rest timer and the
@@ -44,7 +43,8 @@ export const Log = React.forwardRef(function Log({ coach, store, id, name, over,
     const data = coach.__data();
     const view = coach.__view();
     const c = made.current;
-    if (c.data !== data || c.id !== id || c.date !== view.date || c.k !== view.k) made.current = { data, id, date: view.date, k: view.k, m: logModel(coach, id) };
+    // The coach wraps the data anew each time it gets it, so what is inside is compared.
+    if (c.sessions !== data.sessions || c.profile !== data.profile || c.id !== id || c.date !== view.date || c.k !== view.k) made.current = { sessions: data.sessions, profile: data.profile, id, date: view.date, k: view.k, m: logModel(coach, id) };
     return made.current.m;
   };
   const m = over && last.current ? last.current : (last.current = model());
@@ -57,7 +57,8 @@ export const Log = React.forwardRef(function Log({ coach, store, id, name, over,
   const [pad, setPadState] = useState(null); // { i, k, f, fresh, w, r, e, was }
   const padRef = useRef(null);
   const setPad = (p) => { padRef.current = p; setPadState(p); };
-  const [open, setOpen] = useState({}); // lifts with every set in that you unfolded
+  const [shut, setShut] = useState({}); // finished lifts you folded away yourself: none folds on its own
+  const hits = useRef({}); // starts a tick or a card's dip with the tap, before anything is drawn
   const [sure, setSure] = useState(false);
   const [just, setJust] = useState(null); // the set just logged: { n, k, v: { name, text, tone } }
   const [marks, setMarks] = useState({}); // what moves next, by lift
@@ -72,6 +73,7 @@ export const Log = React.forwardRef(function Log({ coach, store, id, name, over,
   const later = (k, ms, fn) => { clearTimeout(jobs.current[k]); jobs.current[k] = setTimeout(fn, ms); };
   useEffect(() => () => { for (const h of Object.values(jobs.current)) clearTimeout(h); }, []);
   const ids = useRef(1);
+  const tapped = useRef(0);
 
   const say = (text, undo) => {
     setToast({ id: ++ids.current, text, undo });
@@ -132,6 +134,7 @@ export const Log = React.forwardRef(function Log({ coach, store, id, name, over,
     const r = v.r !== '' ? v.r : /^\d+$/.test(row.phR) ? row.phR : '';
     if (w === '' || r === '') {
       const f = w === '' ? 'w' : 'r';
+      buzz(10);
       openPad(i, k, f);
       say(f === 'w' ? `Enter a weight first (0 for body weight)` : 'Add reps first');
       return;
@@ -142,10 +145,19 @@ export const Log = React.forwardRef(function Log({ coach, store, id, name, over,
     const fresh = !row.done;
     const e = typedE || rpeOk(row.phE);
     const set = miss ? { w: +w, r: 0, miss: true } : { w: +w, r: parseInt(r, 10), ...(e ? { e: +e } : {}), ...(coach.repsFor(c.x, 0) ? { t: +row.phE || coach.rpeFor(c.x) } : {}) };
+    const v0 = said(c, row, set, typedE);
+    // Felt and seen first: saving and drawing the set takes a moment, and must not hold these back.
+    const full = c.rows.every((x) => x.done || x.k === k);
+    if (fresh) {
+      const pop = hits.current[`${i}|${k}`];
+      const dip = hits.current[`card|${i}`];
+      if (v0.record && !still) strike(); else buzz(full ? 48 : 30);
+      if (pop) pop(miss);
+      if (full && dip && !still) dip();
+    } else buzz(10);
     setPad(null);
     setSure(false);
     hush();
-    const v0 = said(c, row, set, typedE);
     put(i, k, set);
     const after = look();
     const all = !after.up;
@@ -161,17 +173,11 @@ export const Log = React.forwardRef(function Log({ coach, store, id, name, over,
     }
     tell(n, was || before, after);
     if (!fresh) return;
-    const full = after.cards[i].rows.every((x) => x.done);
-    mark(n, { pop: { id: ++ids.current, k }, ...(full ? { dip: ++ids.current } : {}) });
-    if (full && !still) {
-      setOpen((o) => ({ ...o, [n]: true }));
-      later('fold', FOLD_MS, () => { setOpen((o) => ({ ...o, [n]: false })); later('see', 380, () => see()); });
-    }
     if (v0.record && !still) {
       quietTill.current = now() + 1000;
       later('see', 1100, () => see());
-      later('hit', 200, () => blast(i, k));
-    } else later('hit', 200, () => buzz(full ? 48 : 16));
+      blast(i, k);
+    }
   }
   // What the dock says about it. record: the heaviest this lifter has ever lifted.
   function said(c, row, set, typedE) {
@@ -334,7 +340,7 @@ export const Log = React.forwardRef(function Log({ coach, store, id, name, over,
     const n = look().cards[i].x.n;
     const doc = cur();
     save(withFx(doc, n, { x: (fxOf(doc, n).x || 0) + 1 }), false);
-    setOpen((o) => ({ ...o, [n]: false }));
+    setShut((o) => ({ ...o, [n]: false }));
   }
   function swap(i, to) {
     setSwapI(null);
@@ -377,7 +383,7 @@ export const Log = React.forwardRef(function Log({ coach, store, id, name, over,
       const to = look().cards.find((x) => x.x.n === key) || look().cards[i];
       const at = k != null ? k : to && !to.skipped ? to.rows.findIndex((r) => !r.done) : -1;
       if (to && at >= 0) mark(to.x.n, { land: { id: ++ids.current, ks: [at], wait: 0, knock: k != null ? 30 : 16 } });
-      setOpen((o) => ({ ...o, [n]: false }));
+      setShut((o) => ({ ...o, [n]: false }));
       say(msg, undoTo(was));
       later('see', 60, () => see(to && at >= 0 ? { i: to.i, k: at } : null));
     };
@@ -453,13 +459,19 @@ export const Log = React.forwardRef(function Log({ coach, store, id, name, over,
     if (a.y + a.h > end) d = a.y + a.h - end + (padRef.current ? 0 : 44);
     if (h.y - d < g.y + 12 && a.y + a.h - (h.y - g.y - 12) < end) d = h.y - g.y - 12;
     else if (a.y - d < g.y + 12) d = a.y - g.y - 12;
-    if (Math.abs(d) > 1) scroll.current.scrollTo({ y: Math.max(0, top.current + d), animated: !still });
+    if (Math.abs(d) > 1) scroll.current.scrollTo({ y: Math.max(0, top.current + d), animated: !still && settled.current });
   });
   const upAt = u ? `${u.c.x.n}|${u.r.k}` : '';
   const padAt = pad ? `${pad.i}|${pad.k}` : '';
+  // Opened again halfway: it stands at the next set from the start. A new one starts at the top.
   const seen = useRef(false);
+  const settled = useRef(false);
   useEffect(() => {
-    if (!seen.current) { seen.current = true; return undefined; }
+    const h = setTimeout(() => { settled.current = true; }, 500);
+    return () => clearTimeout(h);
+  }, []);
+  useEffect(() => {
+    if (!seen.current) { seen.current = true; if (!m.done) return undefined; }
     const h = setTimeout(() => see(), 30);
     return () => clearTimeout(h);
   }, [upAt, padAt, cover, see]);
@@ -479,10 +491,12 @@ export const Log = React.forwardRef(function Log({ coach, store, id, name, over,
     const s = 9 * (1 - t) ** 2;
     return { transform: [{ translateX: t < 1 ? s * 0.5 * Math.sin(t * 46) : 0 }, { translateY: t < 1 ? s * Math.cos(t * 36) : 0 }] };
   });
-  const bump = () => {
+  const strike = () => {
     buzz([70, 40, 35]);
     shake.set(0);
     shake.set(withTiming(1, { duration: 420, easing: Easing.linear }));
+  };
+  const puff = () => {
     dustT.set(0);
     dustT.set(withTiming(1, { duration: DUST_MS, easing: Easing.linear }));
   };
@@ -492,7 +506,7 @@ export const Log = React.forwardRef(function Log({ coach, store, id, name, over,
     const side = 8 + (width <= 380 ? 28 + 44 + 8 : 30 + 48 + 12);
     const w = b ? ((b.w - side - 36 - 8 - 18) * 1.35) / 3.35 : 0;
     if (b) setDust({ id: ++ids.current, d: makeDust(b.x + side + w / 2, b.y + 30, w / 2, 'home') });
-    requestAnimationFrame(() => requestAnimationFrame(bump));
+    requestAnimationFrame(() => requestAnimationFrame(puff));
     later('dust', DUST_MS + 100, () => setDust(null));
   }
 
@@ -519,7 +533,7 @@ export const Log = React.forwardRef(function Log({ coach, store, id, name, over,
   };
   const list = m.on.map((c) => {
     const all = c.rows.every((r) => r.done);
-    return { card: c, note: noteFor(coach, c, notes[c.x.n]), all, folded: all && !open[c.x.n], last: lastText(c.x.n, c.rows) };
+    return { card: c, note: noteFor(coach, c, notes[c.x.n]), all, folded: all && !!shut[c.x.n], last: lastText(c.x.n, c.rows) };
   });
   const skipped = m.skipped.map((c) => ({ card: c, note: noteFor(coach, c) }));
   const at = pad && m.cards[pad.i] && !m.cards[pad.i].skipped ? m.cards[pad.i] : null;
@@ -541,11 +555,18 @@ export const Log = React.forwardRef(function Log({ coach, store, id, name, over,
     hold,
     number: (row) => row.done && say('Hold a set to remove it'),
     name: (i) => { commit(); hush(); buzz(10); setHow(look().cards[i].x.n); },
-    fold: (i) => { const n = look().cards[i].x.n; buzz(10); clearTimeout(jobs.current.fold); setOpen((o) => ({ ...o, [n]: !o[n] })); },
+    fold: (i) => { const n = look().cards[i].x.n; buzz(10); setShut((o) => ({ ...o, [n]: !o[n] })); },
     swap: (i) => { commit(); buzz(10); hush(); setSwapI(i); },
     add,
     note: act,
-    log: () => { const x = look().up; if (x) log(x.c.i, x.r.k, x.r); },
+    log: () => {
+      // Without the rest timer the button stays, now for the next set: a double tap logs one.
+      const t = performance.now();
+      if (!coach.tm().auto && t - tapped.current < 300) return;
+      tapped.current = t;
+      const x = look().up;
+      if (x) log(x.c.i, x.r.k, x.r);
+    },
     finish,
     key: keyPress,
     field: (f) => setPad({ ...padRef.current, f, fresh: true }),
@@ -559,7 +580,8 @@ export const Log = React.forwardRef(function Log({ coach, store, id, name, over,
   const lighter = coach.roughToday() || coach.backToday();
 
   return (
-    <View testID="focus" style={{ flex: 1, backgroundColor: C.bg }}>
+    // collapsable: Android lifts what has a zIndex (the dock) out of a plain View, over the summary.
+    <View testID="focus" collapsable={false} style={{ flex: 1, backgroundColor: C.bg }}>
       <View style={{ paddingTop: insets.top + 8, paddingHorizontal: edge, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <Round label="Leave. The workout keeps running" testID="focus-exit" onPress={() => { commit(); setSure(false); onLeave(); }}><Path d="M1.5 1.5l11 11M12.5 1.5l-11 11" /></Round>
         <T s={16} w={700} numberOfLines={1} accessibilityRole="header" testID="list-title" style={{ flex: 1 }}>{`${name}${lighter ? ' · lighter' : ''}`}</T>
@@ -587,6 +609,7 @@ export const Log = React.forwardRef(function Log({ coach, store, id, name, over,
             up={u ? { i: u.c.i, k: u.r.k } : null}
             pad={pad ? { i: pad.i, k: pad.k, f: pad.f, w: pad.w, r: pad.r, e: pad.e } : null}
             marks={marks}
+            hits={hits}
             held={held}
             still={still}
             on={on}
@@ -626,7 +649,7 @@ function Round({ onPress, label, testID, children }) {
   const [down, setDown] = useState(false);
   return (
     <Animated.View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: down ? C.chip : '#1a1a1a', transform: [{ translateY: down ? 1 : 0 }, { scale: down ? 0.96 : 1 }], transitionProperty: ['transform', 'backgroundColor'], transitionDuration: [90, 150] }}>
-      <Pressable onPressIn={() => setDown(true)} onPressOut={() => setDown(false)} onPress={() => { buzz(10); onPress(); }} accessibilityRole="button" accessibilityLabel={label} testID={testID} style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+      <Pressable onPressIn={() => { buzz(10); setDown(true); }} onPressOut={() => setDown(false)} onPress={onPress} accessibilityRole="button" accessibilityLabel={label} testID={testID} style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
         <Svg width={14} height={14} viewBox="0 0 14 14" stroke={C.ink} strokeWidth={2} strokeLinecap="round" fill="none">{children}</Svg>
       </Pressable>
     </Animated.View>

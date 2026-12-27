@@ -35,7 +35,7 @@ function Key({ style, bg = '#242424', press = '#3a3a3a', onPress, label, testID,
   const [down, setDown] = useState(false);
   return (
     <Animated.View style={[{ backgroundColor: down ? press : bg, transform: [{ translateY: down ? 1 : 0 }, { scale: down ? 0.96 : 1 }], transitionProperty: ['transform', 'backgroundColor'], transitionDuration: [90, 100], transitionTimingFunction: 'ease-out' }, style]}>
-      <Pressable onPressIn={() => setDown(true)} onPressOut={() => setDown(false)} onPress={() => { if (!quiet) buzz(10); onPress(); }} accessibilityRole="button" accessibilityLabel={label} testID={testID} style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+      <Pressable onPressIn={() => { if (!quiet) buzz(10); setDown(true); }} onPressOut={() => setDown(false)} onPress={onPress} accessibilityRole="button" accessibilityLabel={label} testID={testID} style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
         {children}
       </Pressable>
     </Animated.View>
@@ -174,7 +174,7 @@ export const LogDock = React.forwardRef(function LogDock({ what, coach, unit, ti
           <T c={C.soft} num="proportional" numberOfLines={1} testID="dock-side">{what.over ? 'Rest over' : plates ? `Each side ${plates}` : rowRpe(row)}</T>
         </Row>
         <View ref={ref} collapsable={false} style={{ marginTop: 12 }}>
-          <Push top={0} label={`Log ${what.known ? setText(row, unit) : setName(row, false)}`} onPress={on.log} testID="log-next" />
+          <Push top={0} quiet label={`Log ${what.known ? setText(row, unit) : setName(row, false)}`} onPress={on.log} testID="log-next" />
         </View>
       </View>
     );

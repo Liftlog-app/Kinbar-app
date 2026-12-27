@@ -105,7 +105,7 @@ const swaps=()=>(S.profile&&S.profile.swaps)||{};
 const startISO=()=>(S.profile&&S.profile.start)||monday();
 const unit=()=>(S.profile&&S.profile.unit)||'lb';
 const tm=()=>Object.assign({rest:90,main:180,auto:true,sound:true,adapt:true},(S.profile&&S.profile.timer)||{});
-const wOf=date=>Math.max(1,Math.floor((new Date(date+'T00:00')-new Date(startISO()+'T00:00'))/6048e5)+1);
+const wOf=date=>__hook('wOf',date)||Math.max(1,Math.floor((new Date(date+'T00:00')-new Date(startISO()+'T00:00'))/6048e5)+1);
 const wkOf=W=>__hook('wkOf',W)||((W-1)%15)+1;
 const dayColor=k=>{const d=prog().days.find(x=>x.k===k);return d?d.c:(SESS[k]?SESS[k][1]:'#8a919c')};
 function pplPlan(wk,s){
