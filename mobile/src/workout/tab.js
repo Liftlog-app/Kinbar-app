@@ -21,11 +21,11 @@ import { isRoutineKey } from '../routines/logic';
 const num = (v) => String(Math.round(v * 100) / 100);
 const lower = (n) => n.charAt(0).toLowerCase() + n.slice(1);
 export const monthDay = (iso) => dayText(iso).slice(5);
-const sessionsOf = (coach) => Object.entries(coach.__data().sessions || {});
+export const sessionsOf = (coach) => Object.entries(coach.__data().sessions || {});
 
 // ---------- lifts as rows: [name, "3 × 5", "117.5 kg"] ----------
 // A top single gets a line of its own over the day's sets, which then carry no name.
-function rowsOf(coach, x, c, live) {
+export function rowsOf(coach, x, c, live) {
   if (x.skip || !c) return [{ n: x.n, sets: '', kg: 'Skipped', soft: true, skip: true }];
   const u = coach.unit();
   const right = (r) => (+r.phW > 0 || +r.w > 0 ? { kg: `${num(+(r.w !== '' ? r.w : r.phW))} ${u}`, w: +(r.w !== '' ? r.w : r.phW) } : { kg: coach.equipOf(x.n) === 'Bodyweight' ? 'Bodyweight' : r.phE ? `RPE ${r.phE}` : '', soft: true });
@@ -49,7 +49,7 @@ function rowsOf(coach, x, c, live) {
 }
 
 // The lifts of day k, on a coach put on that day and week. Ends where it began.
-function onDay(coach, date, k, W, fn) {
+export function onDay(coach, date, k, W, fn) {
   const v = coach.__view();
   const keep = { date: v.date, k: v.k, W: v.W };
   coach.set({ view: { date, k, W } });
@@ -59,7 +59,7 @@ function onDay(coach, date, k, W, fn) {
     coach.set({ view: keep });
   }
 }
-const planned = (coach, plan, id) => plan.filter((x) => !x.extra).map((x, i) => ({ x, c: x.skip ? null : cardModel(coach, x, i, id, null) }));
+export const planned = (coach, plan, id) => plan.filter((x) => !x.extra).map((x, i) => ({ x, c: x.skip ? null : cardModel(coach, x, i, id, null) }));
 const setCount = (list) => list.reduce((a, l) => a + (l.c ? l.c.rows.length : 0), 0);
 const linesOf = (coach, list, live) => list.flatMap((l) => rowsOf(coach, l.x, l.c, live));
 
@@ -70,7 +70,7 @@ function minsFor(coach, k, sets) {
 }
 
 // A finished workout's lifts, from what was logged.
-function doneRows(coach, id, d) {
+export function doneRows(coach, id, d) {
   const u = coach.unit();
   return Object.entries(d.ex).filter(([, st]) => Array.isArray(st)).flatMap(([n, st]) => {
     const missed = missesOf(d, n);

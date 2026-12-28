@@ -1,185 +1,251 @@
-import React, { useRef, useState } from 'react';
-import { Pressable, View } from 'react-native';
-import Ionicons from '@expo/vector-icons/Ionicons';
-import { useTheme } from '../theme';
-import { Cap, Card, GoButton, Segmented, Text } from '../components';
-import { tap } from '../device/haptics';
-import { ExercisePicker } from '../program/ExercisePicker';
-import { SwapSheet } from '../workout/parts';
-import { MAX_SETS, MIN_SETS, NEW_ACC, secondOptions } from './edits';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Pressable, View, useWindowDimensions } from 'react-native';
+import Animated from 'react-native-reanimated';
+import Svg, { Path } from 'react-native-svg';
+import { boxOf } from '../device/box';
+import { buzz } from '../device/haptics';
+import { Pop } from '../components/Pop';
+import { Card, Down, Line, Push, ROW_PRESS } from '../home/parts';
+import { useTabSpace } from '../navigation/GlassTabBar';
+import { C, EASE, T } from '../onboard/parts';
+import { DAYS, dow } from '../home/lifts';
+import { shortD } from '../onboard/model';
+import { LiftPop, swapAsk } from '../program/LiftPop';
+import { rowName as showName, useStill } from '../workout/TabCards';
+import { Top } from '../workout/LogSheets';
+import { MAX_SETS, MIN_SETS, secondOptions } from './edits';
 import { addEdits, editsPatch } from './settings';
+import { asEdits, draftDay, push } from './dayDraft';
+import { Fold, Page, Quiet, Rise, Steps, WeightBox } from './parts';
 import { buildSpec } from './view';
-import { targetText, targetsOf } from './targets';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Modal } from '../components/Modal';
 
-const DOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-const dowOf = (iso) => DOW[(new Date(iso + 'T00:00:00Z').getUTCDay() + 6) % 7];
-const SECTIONS = [
-  ['main', 'Main · comp lift'],
-  ['second', 'Second · variation'],
-  ['acc', 'Accessories'],
-];
+// Edit a day, from the interactive design: sets on every lift, swap the second lift or an accessory,
+// your own weight on an accessory, add and remove. The competition lifts stay. Nothing is saved
+// until you leave; then one question: from now on, or just this day.
+const IN = { from: { opacity: 0, transform: [{ translateY: -12 }] }, to: { opacity: 1, transform: [{ translateY: 0 }] } };
 
-// Edit a day (23) with the swap sheet (24): sets on every lift, swap the second lift or an
-// accessory, add or remove accessories. The comp lift stays. "Just today" is this workout
-// only; "From now on" is this day in every week left. Every tap saves; Undo steps back.
-export function DayEdit({ coach, store, week, dayK, Page, onBack, onStart }) {
-  const t = useTheme();
-  const c = t.colors;
-  const [scope, setScope] = useState('on');
-  const [swap, setSwap] = useState(null);
-  const [adding, setAdding] = useState(false);
-  const [warn, setWarn] = useState(null); // { more, lift, was, now }
-  const okd = useRef(false);
-  const first = useRef(((coach.__data().profile.plan || {}).edits || []).length);
-  const spec = coach.__data().profile.plan;
-  const plan = buildSpec(spec);
-  const w = plan.weeks[week - 1];
-  const day = w && w.days.find((d) => d.k === dayK);
-  if (!day) return null;
-  const name = (((coach.prog() || {}).days || []).find((d) => d.k === dayK) || {}).n || dayK;
-  const edits = spec.edits || [];
-  const save = (more) => store.putProfile(addEdits(coach, [].concat(more).map((e) => ({ week, k: dayK, scope, ...e }))));
-
-  // More work in taper week (wireframe 25): ask once per visit, never block.
-  const taper = plan.kind === 'meet' && w.phase === 'taper';
-  const put = (more, risk) => (taper && risk && !okd.current ? setWarn({ more, ...risk }) : save(more));
-
-  const btn = (icon, label, id, onPress, off) => (
-    <Pressable
-      disabled={off}
-      onPress={() => {
-        tap();
-        onPress();
-      }}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ disabled: !!off }}
-      testID={id}
-      hitSlop={4}
-      style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: c.surfaceAlt, alignItems: 'center', justifyContent: 'center', opacity: off ? 0.4 : 1 }}
-    >
-      <Ionicons name={icon} size={18} color={c.text} />
-    </Pressable>
-  );
-
+// A row that folds away before it is taken out.
+function Leaving({ gone, onGone, fresh, children }) {
+  const still = useStill();
+  const h = useRef(0);
+  const [z, setZ] = useState(null);
+  useEffect(() => {
+    if (!gone) return undefined;
+    if (still || !h.current) {
+      onGone();
+      return undefined;
+    }
+    setZ(h.current);
+    let f = requestAnimationFrame(() => { f = requestAnimationFrame(() => setZ(0)); });
+    const x = setTimeout(onGone, 280);
+    return () => { cancelAnimationFrame(f); clearTimeout(x); };
+  }, [gone]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <Page
-      back={plan.kind === 'meet' ? 'Meet plan' : 'Block plan'}
-      onBack={onBack}
-      title={name}
-      testID="day-edit"
-      footer={onStart ? <GoButton label="Open this workout" icon={null} size="lg" onPress={onStart} testID="de-start" /> : null}
+    <Animated.View
+      onLayout={(e) => { if (z == null) h.current = e.nativeEvent.layout.height; }}
+      style={[{ marginHorizontal: -16, paddingHorizontal: 16, overflow: 'hidden' }, z == null ? null : { height: z, opacity: z ? 1 : 0, transitionProperty: ['height', 'opacity'], transitionDuration: 240, transitionTimingFunction: EASE }, fresh && !still && !gone ? { animationName: IN, animationDuration: 320, animationTimingFunction: EASE } : null]}
     >
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 }}>
-        <Text variant="caption" tone="muted">{`Week ${week} · ${dowOf(day.date)} · ${w.block}`}</Text>
-        {edits.length > first.current ? (
-          <Pressable onPress={() => store.putProfile(editsPatch(coach, edits.slice(0, -1)))} accessibilityRole="button" testID="de-undo" hitSlop={8} style={{ minHeight: 44, justifyContent: 'center' }}>
-            <Text variant="bodyStrong">Undo</Text>
-          </Pressable>
-        ) : null}
-      </View>
-      <Segmented items={[['today', 'Just today'], ['on', 'From now on']]} value={scope} onPick={setScope} testIDPrefix="de-scope-" />
-      {SECTIONS.map(([slot, title]) => {
-        const lifts = day.lifts.filter((l) => l.slot === slot);
-        if (!lifts.length && slot !== 'acc') return null;
-        return (
-          <Card key={slot}>
-            <Cap>{title}</Cap>
-            {lifts.map((l, i) => (
-              <View key={l.n} testID={`de-${l.n}`} style={{ paddingTop: 12, paddingBottom: slot === 'acc' || i < lifts.length - 1 ? 12 : 0, borderTopWidth: i ? 1 : 0, borderColor: c.border }}>
-                <Text variant="bodyStrong">{l.n}</Text>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 }}>
-                  <Text variant="caption" tone="muted" style={{ flex: 1 }} testID={`de-${l.n}-line`}>{`${l.top ? `1 @ RPE ${l.top}, then ` : ''}${l.sets} × ${l.reps}${l.pct ? ` @ ${targetText(l.pct, l.reps, targetsOf(coach.__data().profile))}` : l.rpe ? ` @ RPE ${l.rpe}` : ''}`}</Text>
-                  {btn('remove', `One set less, ${l.n}`, `de-${l.n}-minus`, () => put({ op: 'sets', lift: l.n, sets: l.sets - 1 }), l.sets <= MIN_SETS)}
-                  {btn('add', `One set more, ${l.n}`, `de-${l.n}-plus`, () => put({ op: 'sets', lift: l.n, sets: l.sets + 1 }, { lift: l.n, was: `${l.sets}×${l.reps}`, now: `${l.sets + 1}×${l.reps}` }), l.sets >= MAX_SETS)}
-                  {slot === 'main' ? null : btn('swap-horizontal', `Swap ${l.n}`, `de-${l.n}-swap`, () => setSwap(l))}
-                  {slot === 'acc' ? btn('close', `Remove ${l.n}`, `de-${l.n}-remove`, () => put({ op: 'remove', lift: l.n })) : null}
-                </View>
-              </View>
-            ))}
-            {slot === 'acc' ? (
-              <Pressable onPress={() => { tap(); setAdding(true); }} accessibilityRole="button" testID="de-add" style={{ minHeight: 44, justifyContent: 'center', borderTopWidth: lifts.length ? 1 : 0, borderColor: c.border }}>
-                <Text variant="body" tone="muted">+ Add accessory</Text>
-              </Pressable>
-            ) : null}
-          </Card>
-        );
-      })}
-      <Text variant="caption" tone="muted" style={{ paddingHorizontal: 8 }}>
-        {scope === 'today'
-          ? 'Changes only this workout. The coach still sets the weights.'
-          : 'Changes this day from this week on. Changes to your main and second lift last until the block ends.'}
-      </Text>
-      <SwapSheet
-        coach={coach}
-        x={swap}
-        options={swap && swap.slot === 'second' ? secondOptions(swap) : undefined}
-        dayName={name}
-        visible={!!swap}
-        scope={scope}
-        onScope={setScope}
-        onClose={() => setSwap(null)}
-        onSwap={(n) => {
-          put({ op: 'swap', lift: swap.n, n });
-          setSwap(null);
-        }}
-      />
-      {adding ? (
-        <ExercisePicker
-          coach={coach}
-          visible
-          title="Add accessory"
-          onClose={() => setAdding(false)}
-          onPick={(n) => {
-            setAdding(false);
-            put({ op: 'add', n }, { lift: n, was: null, now: `${NEW_ACC.sets}×${NEW_ACC.reps}` });
-          }}
-        />
-      ) : null}
-      {warn ? (
-        <TaperSheet
-          w={warn}
-          onKeep={() => setWarn(null)}
-          onAdd={() => {
-            okd.current = true;
-            save(warn.more);
-            setWarn(null);
-          }}
-        />
-      ) : null}
-    </Page>
+      {children}
+    </Animated.View>
   );
 }
 
-// "This is taper week" (25, render bento-home/bento-warn.png).
-function TaperSheet({ w, onKeep, onAdd }) {
-  const t = useTheme();
-  const c = t.colors;
-  const insets = useSafeAreaInsets();
-  return (
-    <Modal visible transparent animationType="slide" onRequestClose={onKeep} statusBarTranslucent>
-      <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.6)' }} onPress={onKeep} accessibilityLabel="Close" testID="taper-dim" />
-      <View testID="taper-sheet" style={{ backgroundColor: c.surface, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: t.layout.edge, paddingTop: 12, paddingBottom: insets.bottom + 24 }}>
-        <View style={{ width: 40, height: 4, borderRadius: 2, backgroundColor: c.border, alignSelf: 'center' }} />
-        <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: c.surfaceAlt, alignItems: 'center', justifyContent: 'center', marginTop: 24 }}>
-          <Ionicons name="alert" size={24} color={c.text} />
-        </View>
-        <Text variant="title" accessibilityRole="header" style={{ marginTop: 16 }}>This is taper week</Text>
-        <Text variant="body" style={{ color: c.textSoft, marginTop: 8 }}>Adding sets now can leave you tired on meet day. Taper is light on purpose so you show up fresh.</Text>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, borderRadius: 16, padding: 16, backgroundColor: c.surfaceAlt, marginTop: 16 }}>
-          <Cap style={{ flex: 1 }}>{`Your change · ${w.lift}`}</Cap>
-          <Text variant="bodyStrong" testID="taper-change">
-            {w.was ? `${w.was} → ` : 'Adds '}
-            <Text variant="bodyStrong" style={{ color: c.drop }}>{w.now}</Text>
-          </Text>
-        </View>
-        <GoButton label="Keep it light" icon={null} size="lg" onPress={onKeep} testID="taper-keep" style={{ marginTop: 24 }} />
-        <Pressable onPress={onAdd} accessibilityRole="button" testID="taper-add" style={{ minHeight: 56, marginTop: 8, borderRadius: 999, backgroundColor: c.surfaceAlt, alignItems: 'center', justifyContent: 'center' }}>
-          <Text variant="bodyStrong">Add anyway</Text>
-        </Pressable>
+function LiftRow({ l, first, open, gone, onGone, fresh, tight, unit, step, auto, onOpen, onSets, onSwap, onRemove, onKg, box }) {
+  const id = `de-${l.n}`;
+  const name = showName(l.n);
+  const words = (
+    <>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: tight ? 4 : 8 }}>
+        <T s={16} w={600} num="proportional" style={{ flexShrink: 1 }}>{name}</T>
+        {l.comp ? null : <Down open={open} />}
       </View>
-    </Modal>
+      <T c={C.soft} testID={`${id}-line`}>{l.line}</T>
+    </>
+  );
+  const col = { flex: 1, minHeight: 60, justifyContent: 'center', paddingVertical: 8 };
+  return (
+    <Leaving gone={gone} onGone={onGone} fresh={fresh}>
+      {first ? null : <Line />}
+      <View ref={box} collapsable={false} testID={id}>
+        <View style={{ minHeight: 68, flexDirection: 'row', alignItems: 'center', gap: tight ? 4 : 8 }}>
+          {l.comp ? <View style={col}>{words}</View> : <Pressable onPress={() => { buzz(10); onOpen(l.n); }} accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={`${name}, ${l.line}`} testID={`${id}-open`} style={col}>{words}</Pressable>}
+          <Steps text={`${l.sets} × ${l.reps}`} wide={tight ? 48 : 56} less={l.sets > MIN_SETS} more={l.sets < MAX_SETS} onStep={(d) => onSets(l, d)} name={name} unit="set" prefix={id} tight={tight} />
+        </View>
+        {l.comp ? null : (
+          <Fold open={open}>
+            <View style={{ paddingBottom: 16 }}>
+              {l.slot === 'acc' && open ? <WeightBox value={l.w} auto={auto} unit={unit} name={name} step={step} from={step} onSet={(v) => onKg(l, v)} /> : null}
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                <Quiet label="Swap" onPress={() => onSwap(l)} testID={`${id}-swap`} style={{ flex: 1 }} />
+                {l.slot === 'acc' ? <Quiet label="Remove" onPress={() => onRemove(l)} testID={`${id}-remove`} style={{ flex: 1 }} /> : null}
+              </View>
+            </View>
+          </Fold>
+        )}
+      </View>
+    </Leaving>
+  );
+}
+
+// day: { week, k, W, now, here, name }. onLeave(then) is set as the way out for Back and the phone's
+// own Back button. onStart(at, asked): start this day's session.
+export function DayEdit({ coach, data, store, clock, day, fly, guard, say, hush, onBack, onStart }) {
+  const { width, height } = useWindowDimensions();
+  const tabs = useTabSpace();
+  const still = useStill();
+  const [draft, setDraft] = useState([]);
+  const [open, setOpen] = useState(null);
+  const [ask, setAsk] = useState(null); // what the lift pop-up is for
+  const [fresh, setFresh] = useState([]);
+  const [going, setGoing] = useState(null); // the lift folding away
+  const [warn, setWarn] = useState(null); // taper week: what waits for "Add anyway"
+  const [leave, setLeave] = useState(null); // "Keep these changes?": where to go after
+  const okd = useRef(false);
+  const pop = useRef(null);
+  const scroll = useRef(null);
+  const at = useRef(0);
+  const boxes = useRef({});
+  const live = !!coach.liveSess();
+  const m = useMemo(() => draftDay(coach, clock, day, draft), [coach, data, clock, day, draft]); // eslint-disable-line react-hooks/exhaustive-deps
+  const plan = useMemo(() => buildSpec(coach.__data().profile.plan), [coach, data]); // eslint-disable-line react-hooks/exhaustive-deps
+  const w = plan.weeks[day.week - 1];
+  const date = w.days.find((d) => d.k === day.k).date;
+  const taper = plan.kind === 'meet' && w.phase === 'taper';
+  const last = day.week === plan.weeks.length;
+  const auto = useMemo(() => {
+    const l = open && m.lifts.find((x) => x.n === open);
+    return l && l.slot === 'acc' ? m.auto(open) : null;
+  }, [m, open]);
+
+  const risky = (go) => (taper && !okd.current ? setWarn({ go }) : go());
+  const put = (more) => setDraft((d) => [].concat(more).reduce(push, d));
+  const undo = (was) => () => { hush(); setDraft(was); };
+  const sets = (l, d) => {
+    const go = () => put({ op: 'sets', lift: l.n, sets: Math.max(MIN_SETS, Math.min(MAX_SETS, l.sets + d)) });
+    if (d > 0) risky(go);
+    else go();
+  };
+  const remove = (l) => {
+    setGoing(l.n);
+    setOpen(null);
+  };
+  const removed = (l) => {
+    setGoing(null);
+    const was = draft;
+    put({ op: 'remove', lift: l.n });
+    say(`${showName(l.n)} removed`, undo(was));
+  };
+  const has = m.lifts.map((l) => l.n);
+  const swap = (l) => {
+    const kin = l.slot === 'second' ? secondOptions(l).map((o) => o.n).filter((n) => !has.includes(n)) : [];
+    setAsk({ ...swapAsk(coach, l.n, { has }), ...(kin.length ? { only: kin } : null), lift: l.n });
+  };
+  const picked = (v) => {
+    const was = draft;
+    const from = ask.lift;
+    setAsk(null);
+    setOpen(null);
+    if (from) {
+      if (v === from || has.includes(v)) return;
+      put({ op: 'swap', lift: from, n: v });
+      setFresh([v]);
+      say(`${showName(v)} instead of ${showName(from)}`, undo(was));
+      return;
+    }
+    const list = v.filter((n) => !has.includes(n));
+    if (!list.length) return;
+    risky(() => {
+      put(list.map((n) => ({ op: 'add', n })));
+      setFresh(list);
+      say(list.length > 1 ? `${list.length} lifts added` : `${showName(list[0])} added`, undo(was));
+    });
+  };
+  const unfold = (n) => {
+    setOpen((o) => (o === n ? null : n));
+    if (open === n) return;
+    // What unfolded under the dock or the tab bar comes up.
+    setTimeout(() => {
+      const b = boxOf(boxes.current[n] || {}, 0);
+      const over = b ? b.y + b.h + 12 - (height - tabs - (dock ? 50 : 0)) : 0;
+      if (over > 0 && scroll.current) scroll.current.scrollTo({ y: at.current + over, animated: !still });
+    }, still ? 0 : 300);
+  };
+
+  // ---------- leaving ----------
+  const keep = (scope, go) => {
+    const was = (coach.__data().profile.plan || {}).edits || [];
+    store.putProfile(addEdits(coach, asEdits(draft, day, scope)));
+    setDraft([]);
+    go(scope === 'on' ? 'Saved from now on' : day.now ? 'Saved for today' : 'Saved for this day', () => store.putProfile(editsPatch(coach, was)));
+  };
+  const out = (go) => {
+    if (!m.dirty) go();
+    else if (last) keep('today', go);
+    else setLeave({ go });
+  };
+  guard.current = () => { out(onBack); };
+  useEffect(() => () => { guard.current = null; }, [guard]);
+  const begin = (b) => out(() => onStart(b ? { button: b } : null));
+  const train = day.here && !day.now && !live && !m.dirty;
+  const dock = day.now && !live ? (
+    <Push key="go" top={0} label="Start session" onPress={begin} testID="de-start" />
+  ) : m.dirty ? (
+    <Rise key="done"><Push top={0} label="Done" onPress={() => out(onBack)} testID="de-done" /></Rise>
+  ) : train ? (
+    <Push key="instead" top={0} lime={false} label="Train today instead" onPress={begin} testID="de-start" />
+  ) : null;
+
+  return (
+    <View style={{ flex: 1 }} collapsable={false}>
+      <Page back="Plan" onBack={() => guard.current()} title={day.name} sub={day.now ? 'Today' : `${DAYS[dow(date)]}, ${shortD(date)}`} top={24} fly={fly} dock={dock} testID="day-edit" scroll={scroll} onScroll={(e) => { at.current = e.nativeEvent.contentOffset.y; }}>
+        <Card style={{ paddingVertical: 0, overflow: 'hidden' }}>
+          {m.lifts.map((l, i) => (
+            <LiftRow
+              key={l.n}
+              l={l}
+              first={!i}
+              open={open === l.n}
+              gone={going === l.n}
+              onGone={() => removed(l)}
+              fresh={fresh.includes(l.n)}
+              tight={width <= 340}
+              unit={coach.unit()}
+              step={coach.unit() === 'kg' ? 2.5 : 5}
+              auto={open === l.n ? auto : null}
+              onOpen={unfold}
+              onSets={sets}
+              onSwap={swap}
+              onRemove={remove}
+              onKg={(x, v) => put({ op: 'kg', lift: x.n, v })}
+              box={(boxes.current[l.n] = boxes.current[l.n] || React.createRef())}
+            />
+          ))}
+          <Pressable onPress={() => { buzz(10); setAsk({ title: 'Add lifts', has }); }} accessibilityRole="button" testID="de-add" style={({ pressed }) => ({ minHeight: 52, marginHorizontal: -16, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: pressed ? ROW_PRESS : 'transparent' })}>
+            {m.lifts.length ? <Line /> : null}
+            <Svg width={16} height={16} viewBox="0 0 16 16"><Path d="M8 2v12M2 8h12" stroke={C.ink} strokeWidth={2} strokeLinecap="round" /></Svg>
+            <T w={600}>Add lifts</T>
+          </Pressable>
+        </Card>
+      </Page>
+      <LiftPop ask={ask} coach={coach} data={data} onPick={picked} onClose={() => setAsk(null)} />
+      {warn ? (
+        <Pop ref={pop} label="It’s taper week" onClosed={() => setWarn(null)} testID="taper-sheet">
+          <Top title="It’s taper week" onClose={() => pop.current.close()} />
+          <T c={C.soft} style={{ marginTop: 4 }}>Extra work now can leave you tired on meet day.</T>
+          <Push top={24} label="Keep it light" onPress={() => pop.current.close()} testID="taper-keep" />
+          <Push top={8} lime={false} label="Add anyway" onPress={() => pop.current.close(() => { okd.current = true; warn.go(); })} testID="taper-add" />
+        </Pop>
+      ) : null}
+      {leave ? (
+        <Pop ref={pop} label="Keep these changes?" onClosed={() => setLeave(null)} testID="keep-sheet">
+          <Top title="Keep these changes?" onClose={() => pop.current.close()} />
+          <Push top={12} label="Keep from now on" onPress={() => pop.current.close(() => keep('on', leave.go))} testID="keep-on" />
+          <Push top={8} lime={false} label={day.now ? 'Just today' : 'Just this day'} onPress={() => pop.current.close(() => keep('today', leave.go))} testID="keep-today" />
+          <Pressable onPress={() => pop.current.close(() => { setDraft([]); leave.go(); })} accessibilityRole="button" testID="keep-drop" style={{ height: 44, marginTop: 8, alignItems: 'center', justifyContent: 'center' }}>
+            <T w={600} c={C.soft}>Discard changes</T>
+          </Pressable>
+        </Pop>
+      ) : null}
+    </View>
   );
 }

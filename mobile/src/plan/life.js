@@ -93,6 +93,9 @@ export function lifeModel(coach, today) {
     if (today === plan.meet) return { kind: 'meetday', meet: plan.meet };
     return allDone ? { kind: 'ready', meet: plan.meet } : null; // nothing to catch up on now
   }
+  // The next block or meet is picked and starts on Monday: the week ahead shows, not this card.
+  const chosen = (spec.next && spec.next.at === r + 1) || plan.kind === 'meet';
+  if (w.block === 'Recovery' && allDone && chosen) return null;
   if (w.block === 'Recovery') {
     const recs = plan.weeks.filter((x) => x.block === 'Recovery');
     const end = addDays(recs[recs.length - 1].start, 7);
@@ -171,8 +174,8 @@ export function whereLine(coach, today) {
   }
   if (today > plan.meet) return '';
   if (today === plan.meet) return 'Meet day';
-  const n = weeksOut(today, plan.meet) - 1;
-  return n < 1 ? 'Meet week' : `${n} week${n === 1 ? '' : 's'} to meet`;
+  const n = weeksOut(today, plan.meet); // this week counts, as on the plan page and in setup
+  return n < 2 ? 'Meet week' : `${n} weeks to meet`;
 }
 
 // The week a far-away meet's plan switches from off-season blocks to meet prep.

@@ -120,7 +120,8 @@ describe('attempts (22)', () => {
     const m = attemptsModel(coachAt(START, p), START, { mode: 'normal', edits: { Squat: [180, 207.5, 210] } });
     expect(m.lifts[0].flags[0]).toMatchObject({ i: 2, w: 210, use: 205, text: '210 is 5% over your best (200).' });
     expect(useWeight([180, 207.5, 210], 2, 205)).toEqual([180, 205, 205]);
-    const store = await openApp(START, { ...p, attempts: { meet: p.plan.meet, mode: 'normal', edits: { Squat: [180, 192.5, 210] } } });
+    // Attempts open in the last 3 weeks.
+    const store = await openApp(addDays(p.plan.meet, -5), { ...p, attempts: { meet: p.plan.meet, mode: 'normal', edits: { Squat: [180, 192.5, 210] } } });
     await press('tab-Workout');
     await press('wk-p-edit');
     await press('plan-attempts');
@@ -164,7 +165,11 @@ describe('Advanced (27)', () => {
     const later = addDays(START, 28);
     const c = buildSpec(changedSpec(s, { len: 90 }, later));
     expect(c.weeks.map((w) => w.block)).toEqual(b.weeks.map((w) => w.block));
-    expect(changedSpec(s, { meet: addDays(p.plan.meet, 7) }, later).seq).toBeUndefined();
+    // A meet a week later keeps the block you're in (Nheil 2026-12-27).
+    const moved = buildSpec(changedSpec(s, { meet: addDays(p.plan.meet, 7) }, later));
+    expect(moved.weeks).toHaveLength(12);
+    expect(moved.weeks.slice(0, 5).map((w) => w.block)).toEqual(b.weeks.slice(0, 5).map((w) => w.block));
+    expect(checkMeetPlan(moved, { from: 4 })).toEqual([]);
   });
   test('off-season: this block carries on from where it started, then the new lengths', () => {
     const p = setUp({ kind: 'off' });
@@ -217,10 +222,10 @@ describe('Advanced (27)', () => {
     await press('wk-p-edit');
     await press('plan-settings');
     await press('ps-advanced');
-    expect(text('adv-sum')).toBe('11 of 11 weeks ✓');
+    expect(text('adv-sum')).toBe('11 weeks left');
     expect(has('adv-save')).toBe(false);
     await press('adv-vol-plus');
-    expect(text('adv-sum')).toBe('12 of 11 weeks');
+    expect(text('adv-sum')).toBe('1 week over');
     await press('adv-save');
     expect(store.get().profile.plan.seq).toBeUndefined();
     await press('adv-peak-minus');
@@ -241,8 +246,8 @@ test('taper week (25): more sets ask first, Keep changes nothing, Add anyway ask
   const store = await openApp(addDays(p.plan.meet, -5), p);
   await press('tab-Workout');
   await press('wk-p-edit');
-  await fireEvent.press(screen.getAllByTestId(/^plan-day-/)[0]);
-  await act(async () => {});
+  if (!screen.queryAllByTestId(/^plan-edit-/).length) await press(screen.getAllByTestId(/^plan-day-[A-Z]$/)[0].props.testID);
+  await press(screen.getAllByTestId(/^plan-edit-/)[0].props.testID);
   const plus = screen.getAllByTestId(/^de-.*-plus$/)[0].props.testID;
   await press(plus);
   expect(has('taper-sheet')).toBe(true);
@@ -252,5 +257,7 @@ test('taper week (25): more sets ask first, Keep changes nothing, Add anyway ask
   await press('taper-add');
   await press(plus);
   expect(has('taper-sheet')).toBe(false);
-  expect(store.get().profile.plan.edits.length).toBe(2);
+  await press('day-edit-back'); // the last week: saved for that day, there is no later one
+  expect(store.get().profile.plan.edits).toHaveLength(1); // two taps, one change
+  expect(store.get().profile.plan.edits[0]).toMatchObject({ op: 'sets', scope: 'today' });
 });

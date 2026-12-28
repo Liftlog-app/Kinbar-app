@@ -9,7 +9,7 @@ import { ordinal } from '../workout/edits';
 import { boxAt, boxOf } from '../device/box';
 import { tap } from '../device/haptics';
 import { useTabSpace } from '../navigation/GlassTabBar';
-import { ExercisePicker } from '../program/ExercisePicker';
+import { LiftPop, swapAsk } from '../program/LiftPop';
 import { addLifts, addRoutine, removeLift, removeRoutine, renameLift, routineById, routineKey, routinesModel, setLift, editRoutine, lastDone, stepReps, whenText } from './logic';
 
 // A new routine, or an empty workout that goes away if it's never started. Gives its id.
@@ -271,19 +271,15 @@ export function RoutinePage({ coach, data, store, id, addFirst, todayIso, onBack
         ) : null}
       </Sheet>
 
-      <ExercisePicker
+      <LiftPop
         coach={coach}
-        visible={!!picker}
-        multi={picker === 'add'}
-        current={picker === 'swap' && L ? L.n : null}
-        title={picker === 'swap' && L ? `Change ${L.n}` : `Add to ${r.name}`}
-        extra={r.ex.map((e) => e.n)}
+        data={data}
+        ask={picker === 'add' ? { title: 'Add lifts', has: r.ex.map((e) => e.n) } : picker && L ? swapAsk(coach, L.n, { has: r.ex.map((e) => e.n) }) : null}
         onClose={() => setPicker(null)}
         onPick={async (v) => {
-          const kind = picker;
           setPicker(null);
-          if (kind === 'swap' && L) await put(renameLift(data, id, L.n, v));
-          else await put(addLifts(data, id, Array.isArray(v) ? v : [v]));
+          if (Array.isArray(v)) await put(addLifts(data, id, v));
+          else await put(renameLift(data, id, L.n, v));
         }}
       />
     </View>

@@ -11,7 +11,7 @@ import { C, EASE, T, useStable } from '../onboard/parts';
 import { LIFTS_OF, half, heaviest } from '../home/lifts';
 import { counts } from '../coach/maxes';
 import { maxCheck, planMax } from '../program/builder';
-import { ExercisePicker } from '../program/ExercisePicker';
+import { LiftPop, swapAsk } from '../program/LiftPop';
 import { liveText } from './logic';
 import { opAdd, opRemove, opSwap, opTarget } from './edits';
 import { setBest, weightStep } from './focusLog';
@@ -24,7 +24,6 @@ import { LogDock } from './LogDock';
 import { fitField, keyInto, rpeOk, stepField } from './pad';
 import { HowTo, RemoveSheet } from './LogSheets';
 import { setFocusProgress } from './nav';
-import { SwapSheet } from './parts';
 import { lastOf } from './sumModel';
 
 const KEEP = ['ex', 'miss', 'fx', 'ed'];
@@ -632,8 +631,13 @@ export const Log = React.forwardRef(function Log({ coach, store, id, name, over,
       {how != null ? (
         <HowTo ref={sheet} coach={coach} card={howCard} name={how} unit={unit} note={notes[how] || ''} onNote={(text) => store.putProfile({ liftNotes: { ...notes, [how]: text } })} onUndoDeload={howCard && howCard.dl ? () => undoDeload(howCard.i) : null} onClosed={() => setHow(null)} />
       ) : null}
-      <SwapSheet coach={coach} x={swapI != null ? m.plan[swapI] : null} dayName={name} today visible={swapI != null && !!m.plan[swapI]} onClose={() => setSwapI(null)} onSwap={(to) => swap(swapI, to)} />
-      <ExercisePicker coach={coach} visible={adding} multi title="Add lifts" extra={m.plan.map((x) => x.n)} onClose={() => setAdding(false)} onPick={addLifts} />
+      <LiftPop
+        coach={coach}
+        data={coach.__data()}
+        ask={adding ? { title: 'Add lifts', has: m.plan.map((x) => x.n) } : swapI != null && m.plan[swapI] ? swapAsk(coach, m.plan[swapI].n, { has: m.plan.map((x) => x.n), orig: m.plan[swapI].orig || m.plan[swapI].tfrom }) : null}
+        onPick={(v) => (Array.isArray(v) ? addLifts(v) : swap(swapI, v))}
+        onClose={() => { setAdding(false); setSwapI(null); }}
+      />
     </View>
   );
 });

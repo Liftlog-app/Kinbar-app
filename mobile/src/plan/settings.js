@@ -22,23 +22,24 @@ export function changeFrom(spec, today) {
 
 // The new recipe for a change ({ meet }, { daysPerWeek }, { len }, { comp }, { kind:'meet', meet },
 // or End block early's { next: blockKey }: the blocks start over from that block this week).
-export function changedSpec(spec, change, today) {
-  const from = changeFrom(spec, today);
+// wait: this week is over already (a recovery week that's done), so it starts on Monday.
+export function changedSpec(spec, change, today, wait = false) {
+  const at = changeFrom(spec, today);
+  const from = wait && at >= 0 ? at + 1 : at;
   const base = { ...recipe(spec), ...change };
   if (base.kind !== 'meet') delete base.meet;
   if (change.next) base.next = { k: change.next, at: Math.max(0, from) };
   else if (base.kind === 'meet' || from < 0) delete base.next;
+  const going = spec.kind === 'meet' && base.kind === 'meet' && from > 0 && today <= spec.meet;
   // A new meet date goes back to Kinbar's own block lengths.
   if (change.meet) {
     base.split = true;
     delete base.seq;
     delete base.lens;
-  }
-  // Turning the top single on or off keeps the blocks as they are.
-  if ('top' in change) {
-    if (!change.top) delete base.top;
-    if (base.kind === 'meet' && from > 0 && !base.seq) base.seq = seqLeft(spec, from);
-  }
+    const seq = going && stayInBlock(spec, from, weeksOut(today, change.meet));
+    if (seq) base.seq = seq;
+  } else if (going && !base.seq) base.seq = seqLeft(spec, from); // any other change keeps the blocks as they are
+  if ('top' in change && !change.top) delete base.top;
   // Off-season lengths: this block carries on from where it started, then the rest follow.
   if (change.lens && from >= 0) {
     const plan = buildSpec(spec);
@@ -67,6 +68,39 @@ export function seqLeft(spec, from) {
   let skip = 0;
   while (from - skip > 0 && same(weeks[from - skip - 1], weeks[from])) skip++;
   return { list, skip };
+}
+
+// The blocks from this week on when the meet moves (Nheil 2026-12-27): the block you're in goes on
+// and finished blocks stay finished. Weeks are added to or taken from what is still ahead. Only a
+// meet that moves FAR or more weeks later is planned afresh (null), so an earlier block can return.
+export const FAR = 4;
+export function stayInBlock(spec, from, R) {
+  const { list, skip } = seqLeft(spec, from);
+  let d = R - list.reduce((a, b) => a + b.n, 0);
+  if (!d) return { list, skip };
+  const now = list[0];
+  // The plan's own limits still hold: under 6 weeks is Peak and Taper only, the last 16 are meet
+  // prep, and a taper is 2 weeks at most.
+  if (d >= FAR || (R < 6 && now.k !== 'peak' && now.k !== 'taper') || (now.off && R <= 16) || (now.k === 'taper' && R > 2)) return null;
+  const L = list.map((b) => ({ ...b }));
+  const cur = L[0];
+  const total = (b) => b.n + (b === cur ? skip : 0);
+  const build = () => L.filter((b) => !b.off && (b.k === 'vol' || b.k === 'str'));
+  const one = (k) => L.find((b) => !b.off && b.k === k);
+  for (; d > 0; d--) {
+    const off = L.filter((b) => b.off).pop();
+    const up = off || build().sort((a, b) => total(a) - total(b))[0] || (one('peak') && total(one('peak')) < 5 ? one('peak') : null) || (one('taper') && total(one('taper')) < 2 ? one('taper') : null) || cur;
+    up.n++;
+  }
+  const spare = (b) => b.n > (b === cur ? 1 : 0);
+  for (; d < 0; d++) {
+    const off = L.filter((b) => b.off && spare(b)).pop();
+    const taper = one('taper');
+    const less = off || (taper && taper.n > 1 ? taper : null) || build().filter(spare).sort((a, b) => b.n - a.n)[0] || (cur.k !== 'taper' && cur.k !== 'peak' && cur.n ? cur : null) || one('peak') || taper;
+    if (!less) break;
+    less.n--;
+  }
+  return { list: L.filter((b) => b.n > 0), skip: cur.n > 0 ? skip : 0 };
 }
 
 // Advanced → Block lengths (27). Meet: the blocks left through the meet, which must add up to
@@ -105,10 +139,27 @@ export function lengthsChange(spec, n, today) {
   return { seq: { list: [...off, ...['vol', 'str', 'peak', 'taper'].filter((k) => n[k] > 0).map((k) => ({ k, n: n[k] }))], skip: left.skip } };
 }
 
+// A week with nothing left to do isn't counted again: a block or a meet picked in a recovery week
+// that is done (or has no sessions), or the day after a meet, starts on Monday.
+export function startsMonday(coach, change, today) {
+  const spec = coach.__data().profile.plan;
+  const after = change.meet && spec.kind === 'meet' && today > spec.meet;
+  if (!(change.next || (change.meet && spec.kind === 'off') || after)) return false;
+  const from = changeFrom(spec, today);
+  const w = from >= 0 ? buildSpec(spec).weeks[from] : null;
+  if (!w || (!after && w.block !== BLOCK_NAMES.rec)) return false;
+  return !!after || daysDone(coach, w, today);
+}
+const daysDone = (coach, w, today) => w.days.every((d) => {
+  const s = coach.doneThisWeek(d.k, coach.wOf(today));
+  return !!(s && !s.live && s.ex && Object.keys(s.ex).length);
+});
+
 // The profile patch for a change: the new recipe and the rebuilt program, same plan week.
 export function changePatch(coach, change, today) {
   const pr = coach.__data().profile || {};
-  const spec = changedSpec(pr.plan, change, today);
+  const wait = startsMonday(coach, change, today);
+  const spec = changedSpec(pr.plan, change, today, wait);
   const program = toProgram(buildSpec(spec));
   const cur = pr.program || {};
   if (cur.pid) program.pid = cur.pid;
@@ -116,6 +167,9 @@ export function changePatch(coach, change, today) {
   if (cur.w0 > 0) program.w0 = cur.w0 + Math.max(0, weeksOut(pr.plan.start, spec.start) - 1);
   const patch = { plan: spec, program };
   if (change.comp) patch.comp = { ...change.comp };
+  // This week is over then, also when it had no sessions or one was left out.
+  const W = coach.wOf(today);
+  if (wait && !coach.weekDone(W)) patch.endW = [...(Array.isArray(pr.endW) ? pr.endW : []), W];
   return patch;
 }
 
@@ -137,12 +191,42 @@ export function weekNow(spec, today) {
 }
 
 // Move date preview: both plans' bars (top squat %) and what changes, in words.
-export function movePreview(spec, meet, today) {
+export function movePreview(spec, meet, today, wait = false) {
   const before = buildSpec(spec);
-  const next = changedSpec(spec, { kind: 'meet', meet }, today);
+  const next = changedSpec(spec, { kind: 'meet', meet }, today, wait);
   const after = buildSpec(next);
   const from = Math.max(0, changeFrom(spec, today));
   return { before: barsOf(before, from), after: barsOf(after, from), lines: changeLines(before, after, from), changed: meet !== spec.meet };
+}
+
+// The meet date page: the weeks from here to the meet and their blocks, and what that does to the
+// weeks you had left.
+//   { weeks, segs: [[name, weeks]], rows: [[block, was, now]], same: still in the week it was in }
+export function dateModel(coach, meet, today) {
+  const spec = coach.__data().profile.plan;
+  const change = { kind: 'meet', meet };
+  const wait = startsMonday(coach, change, today);
+  const at = changeFrom(spec, today);
+  const next = buildSpec(changedSpec(spec, change, today, wait)).weeks.slice(at < 0 ? 0 : at + (wait ? 1 : 0));
+  const old = at < 0 ? [] : buildSpec(spec).weeks.slice(at + (wait ? 1 : 0));
+  const segs = [];
+  for (const w of next) {
+    const name = w.phase === 'off' ? 'Off-season' : w.block;
+    const z = segs[segs.length - 1];
+    if (z && z[0] === name) z[1]++;
+    else segs.push([name, 1]);
+  }
+  const count = (list) => list.reduce((m, w) => m.set(w.block, (m.get(w.block) || 0) + 1), new Map());
+  const a = count(old);
+  const b = count(next);
+  const rows = [...new Set([...b.keys(), ...a.keys()])].map((k) => [k, (a.get(k) || 0) === (b.get(k) || 0) ? '' : a.has(k) ? `was ${a.get(k)}` : 'new', b.has(k) ? wk(b.get(k)) : 'none']);
+  return { weeks: next.length, segs, rows, same: spec.kind === 'meet' && mondayOf(spec.meet) === mondayOf(meet) };
+}
+// The first day you can pick: tomorrow, or Monday when this week is over.
+export function firstMeet(coach, today) {
+  const day = addDays(today, 1);
+  const mon = startsMonday(coach, { kind: 'meet', meet: day }, today) ? addDays(mondayOf(today), 7) : day;
+  return mon > day ? mon : day;
 }
 
 function barsOf(plan, cur) {

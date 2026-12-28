@@ -298,8 +298,9 @@ export function toProgram(plan) {
   for (const d of p.days) d.ex = ((blocks.find((b) => b.days[d.k].length) || blocks[0]).days[d.k] || []).map((e) => ({ n: e.n, sets: e.sets, reps: e.reps }));
   return p;
 }
-function toEx(l) {
+export function toEx(l) {
   const e = { n: l.n, sets: l.sets, reps: l.reps };
+  if (l.kg > 0) e.kg = l.kg; // your own weight (edits.js)
   if (l.pct) Object.assign(e, { tgt: 'pct', pct: l.pct, base: l.base });
   else if (l.rpe) Object.assign(e, { tgt: 'rpe', rpe: l.rpe });
   if (l.note) e.note = l.note;

@@ -2,6 +2,7 @@ import React, { useCallback, useLayoutEffect, useMemo, useRef, useState } from '
 import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming, Easing } from 'react-native-reanimated';
 import { tap } from '../device/haptics';
+import { addDays } from '../plan/rules';
 import { meetWeeks } from '../setup/model';
 import { blocks, fullD, longD, monthOf, monthsBetween, plural, suggested } from './model';
 import { ease } from './geo';
@@ -26,18 +27,22 @@ export function Goal({ kind, onKind, onOwn, onNext, onToast }) {
   );
 }
 
-const Day = React.memo(function Day({ d, iso, on, now, off, we, onPick }) {
+const Day = React.memo(function Day({ d, iso, on, now, was, off, we, low, onPick }) {
+  const r = low ? 34 : 40;
   return (
-    <Pressable onPress={() => onPick(iso)} disabled={off} accessibilityRole="button" accessibilityLabel={`${fullD(iso)}${now ? ', today' : ''}`} accessibilityState={{ selected: on, disabled: off }} testID={`setup-day-${iso}`} style={{ flex: 1, height: 44, alignItems: 'center', justifyContent: 'center' }}>
-      <Animated.View style={{ position: 'absolute', width: 40, height: 40, borderRadius: 20, backgroundColor: C.ink, opacity: on ? 1 : 0, transform: [{ scale: on ? 1 : 0.7 }], transitionProperty: ['opacity', 'transform'], transitionDuration: [120, 250], transitionTimingFunction: EASE }} />
+    <Pressable onPress={() => onPick(iso)} disabled={off} accessibilityRole="button" accessibilityLabel={`${fullD(iso)}${now ? ', today' : ''}${was ? ', your meet was here' : ''}`} accessibilityState={{ selected: on, disabled: off }} testID={`setup-day-${iso}`} style={{ flex: 1, height: low ? 36 : 44, alignItems: 'center', justifyContent: 'center' }}>
+      {was && !on ? <View style={{ position: 'absolute', width: r, height: r, borderRadius: r / 2, borderWidth: 2, borderColor: '#62625e' }} /> : null}
+      <Animated.View style={{ position: 'absolute', width: r, height: r, borderRadius: r / 2, backgroundColor: C.ink, opacity: on ? 1 : 0, transform: [{ scale: on ? 1 : 0.7 }], transitionProperty: ['opacity', 'transform'], transitionDuration: [120, 250], transitionTimingFunction: EASE }} />
       <T s={16} num="proportional" w={on || (we && !off) ? 700 : 500} c={on ? '#000' : off ? '#4d4d4a' : we ? C.ink : '#a5a5a0'}>{d}</T>
-      {now ? <View style={{ position: 'absolute', bottom: 4, width: 4, height: 4, borderRadius: 2, backgroundColor: C.ink }} /> : null}
+      {now ? <View style={{ position: 'absolute', bottom: low ? 0 : 4, width: 4, height: 4, borderRadius: 2, backgroundColor: C.ink }} /> : null}
     </Pressable>
   );
 });
 
-function Calendar({ today, meet, onPick, still }) {
-  const [month, setMonth] = useState(() => Math.max(0, Math.min(12, monthsBetween(today, meet || suggested(today)))));
+// min: the first day you can pick. was: where the meet was, ringed. open: the month it opens on
+// when nothing is picked. low: smaller days, for a short phone.
+export function Calendar({ today, meet, onPick, still, min = addDays(today, 1), was: before, open = suggested(today), low }) {
+  const [month, setMonth] = useState(() => Math.max(0, Math.min(12, monthsBetween(today, meet || open))));
   const months = useMemo(() => Array.from({ length: 13 }, (_, i) => monthOf(today, i)), [today]);
   const rail = useRef(null);
   const spots = useRef({});
@@ -118,15 +123,15 @@ function Calendar({ today, meet, onPick, still }) {
             turn(month - Math.sign(x));
           }
         }}
-        style={{ minHeight: 220 }}
+        style={{ minHeight: low ? 180 : 220 }}
       >
         <Animated.View style={move}>
           {rows.map((r, i) => (
             <View key={i} style={{ flexDirection: 'row' }}>
               {r.map((d, j) => {
-                if (!d) return <View key={j} style={{ flex: 1, height: 44 }} />;
+                if (!d) return <View key={j} style={{ flex: 1, height: low ? 36 : 44 }} />;
                 const iso = M.day(d);
-                return <Day key={j} d={d} iso={iso} on={iso === meet} now={iso === today} off={iso <= today} we={j > 4} onPick={pickDay} />;
+                return <Day key={j} d={d} iso={iso} on={iso === meet} now={iso === today} was={iso === before} low={low} off={iso < min} we={j > 4} onPick={pickDay} />;
               })}
             </View>
           ))}

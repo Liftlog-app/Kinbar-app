@@ -201,10 +201,9 @@ describe('logging', () => {
   });
   test('swap a lift for today: done sets stay with the new name, Undo brings the old one back', async () => {
     await press('lswap-1', 200);
-    expect(has('swap-sheet')).toBe(true);
-    const pick = D.drive.testIDs().find((t) => /^swap-opt-/.test(t));
-    await press(pick);
-    await press('swap-go', 400);
+    expect(has('lib-sheet')).toBe(true);
+    const pick = D.drive.testIDs().find((t) => /^lib-[A-Z][a-z]/.test(t));
+    await press(pick, 600);
     const now = Object.keys(live().ex).find((n) => n !== 'Deadlift');
     expect(now).not.toBe('Larsen press');
     expect(words('ltag-1')).toMatch(/swapped from Larsen press$/);

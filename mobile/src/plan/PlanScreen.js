@@ -1,270 +1,316 @@
-import React, { useState } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useTheme } from '../theme';
-import { Cap, Card, Segmented, Text } from '../components';
-import { tap } from '../device/haptics';
+import Svg, { Circle, Path } from 'react-native-svg';
+import { boxOf } from '../device/box';
+import { buzz } from '../device/haptics';
+import { Card, Down, Label, Line, Push, ROW_PRESS } from '../home/parts';
 import { useTabSpace } from '../navigation/GlassTabBar';
-import { fmtDay } from '../setup/model';
-import { RULES, weeksOut } from './rules';
-import { planView } from './view';
-import { isOwn, ownView } from '../program/own';
+import { OUT4 } from '../onboard/frame';
+import { C, Chevron, T, useStable } from '../onboard/parts';
+import { rowName, useStill } from '../workout/TabCards';
+import { useLand } from '../workout/land';
+import { planPage } from './page';
+import { Back, Fold, GoRow } from './parts';
+import { clamp01, useLanding, useMove, usePageMove } from './move';
 
-// Meet plan (wireframe 08) / Block plan (32) in bento (render bento-home/bento-meetplan.png):
-// bar chart of each week's top set % for squat, bench or deadlift (done = white, this week =
-// lime, ahead = dark; 60-100 % axis), the block strip above it, and the picked week's days.
-// Tap a bar to pick a week; tap a day of this week to open it.
-const LO = 60;
-const HI = 100;
-const H = 160;
+// The plan page, from the interactive Workout design: how long to go, the road there, one week at a
+// time. What it says is worked out in page.js. Opened from the Workout card, that card's bar travels
+// up and becomes this page's bar.
+const MID = '#6e6e69';
+const REST = '#333331';
 
-export function PlanScreen({ coach, today, onBack, onDay, onSettings, onSwitch, onAttempts, onResults }) {
-  const t = useTheme();
-  const c = t.colors;
-  const L = t.layout;
-  const insets = useSafeAreaInsets();
-  const tabSpace = useTabSpace();
-  const own = isOwn(coach.prog());
-  const v = own ? ownView(coach) : planView(coach, today);
-  // Your own program: only lifts with a % target can be charted.
-  const lifts = ['Squat', 'Bench', 'Deadlift'].filter((k) => !own || v.bars.some((b) => b.top[k]));
-  const [lift, setLift] = useState(lifts[0] || 'Squat');
-  const [sel, setSel] = useState(v ? v.cur : 0);
-  if (!v) return null;
-  const N = v.bars.length;
-  // A meet over 16 weeks out (33): the blocks as a list until meet prep starts, then the
-  // chart of the prep weeks only.
-  const far = v.prep > 0 && v.cur < v.prep;
-  const lo = far ? 0 : v.prep;
-  const bars = v.bars.slice(lo);
-  const many = bars.length > 12;
-  const wk = v.weekDays(sel);
-  const y = (p) => Math.max(6, ((Math.min(HI, p) - LO) / (HI - LO)) * H);
-
+// One block of the bar: ink for the weeks behind you, a softer grey for the week you're in.
+const Block = ({ b, cur }) => {
+  const at = (n) => `${Math.max(0, Math.min(100, (n / b.weeks) * 100))}%`;
   return (
-    <View style={{ flex: 1, backgroundColor: c.bg }} testID="plan-screen">
-      <ScrollView contentContainerStyle={{ paddingHorizontal: L.edge, paddingTop: insets.top + 8, paddingBottom: tabSpace + 32, gap: L.between }}>
-        <Pressable onPress={onBack} accessibilityRole="button" accessibilityLabel="Back to Workout" testID="plan-back" hitSlop={8} style={{ minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' }}>
-          <Text variant="body" tone="muted">‹ Workout</Text>
-        </Pressable>
-        <View>
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-            <Pressable onPress={onSwitch} disabled={!onSwitch} accessibilityRole="button" accessibilityLabel="Switch program" testID="plan-switch" hitSlop={8} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44, flexShrink: 1 }}>
-              <Text variant="title" numberOfLines={1} accessibilityRole="header" testID="plan-title" style={{ flexShrink: 1 }}>{own ? v.name : v.kind === 'meet' ? 'Meet plan' : 'Block plan'}</Text>
-              {onSwitch ? <Ionicons name="chevron-down" size={20} color={c.textMuted} /> : null}
-            </Pressable>
-            {onSettings ? (
-              <Pressable onPress={onSettings} accessibilityRole="button" accessibilityLabel={own ? 'Edit program' : 'Plan settings'} testID="plan-settings" hitSlop={8} style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: c.surface, alignItems: 'center', justifyContent: 'center' }}>
-                <Ionicons name={own ? 'create-outline' : 'settings-outline'} size={20} color={c.text} />
-              </Pressable>
-            ) : null}
-          </View>
-          <Text variant="caption" tone="muted" style={{ marginTop: 4 }} testID="plan-sub">
-            {v.kind === 'meet' ? `${fmtDay(v.meet)} · ${v.weeksLeft} wk` : `Week ${v.cur + 1} of ${N} · ${v.bars[v.cur].block}`}
-          </Text>
-        </View>
+    <View style={{ flex: b.weeks, height: 6, borderRadius: 3, backgroundColor: b.past ? C.ink : REST, overflow: 'hidden' }}>
+      {b.now ? <View style={[bar, { width: at(cur - b.from + 1), backgroundColor: MID }]} /> : null}
+      {b.now && cur > b.from ? <View style={[bar, { width: at(cur - b.from), backgroundColor: C.ink }]} /> : null}
+    </View>
+  );
+};
+const bar = { position: 'absolute', left: 0, top: 0, bottom: 0, borderRadius: 3 };
+// A finished block's tick.
+const Done = () => <Svg width={18} height={18} viewBox="0 0 20 20"><Path d="M4 10.5l4 4 8-9" fill="none" stroke={C.soft} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" /></Svg>;
+const Tick = ({ size, sw = 2.2 }) => <Svg width={size} height={size} viewBox="0 0 12 12"><Path d="M2 6.4l2.8 2.8L10 3.4" fill="none" stroke={C.soft} strokeWidth={sw} strokeLinecap="round" strokeLinejoin="round" /></Svg>;
+const Gear = () => (
+  <Svg width={20} height={20} viewBox="0 0 24 24">
+    <Path d="M4 7h9M19 7h1M4 17h1M11 17h9" stroke={C.ink} strokeWidth={1.8} strokeLinecap="round" fill="none" />
+    <Circle cx={16} cy={7} r={2.6} stroke={C.ink} strokeWidth={1.8} fill="none" />
+    <Circle cx={8} cy={17} r={2.6} stroke={C.ink} strokeWidth={1.8} fill="none" />
+  </Svg>
+);
 
-        {far || !lifts.length ? <BlockList v={v} sel={sel} onPick={setSel} /> : (
-          <Card testID="plan-chart">
-            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-              <Segmented items={lifts.map((k) => [k, k])} value={lift} onPick={setLift} testIDPrefix="plan-lift-" style={{ flex: 1 }} />
-            </View>
-            <Text variant="label" tone="muted" style={{ marginTop: 12, textTransform: 'none', letterSpacing: 0 }}>Top set, % of your max</Text>
-            {/* block strip */}
-            <View style={{ flexDirection: 'row', gap: 4, marginTop: 12, marginLeft: 36 }}>
-              {v.runs.slice(offRuns(v, lo)).map((r, i, runs) => {
-                const from = lo + runs.slice(0, i).reduce((a, x) => a + x.weeks, 0);
-                const on = v.cur >= from && v.cur < from + r.weeks;
-                return (
-                  <View key={i} style={{ flex: r.weeks, height: 24, borderRadius: 8, backgroundColor: on ? c.text : c.surfaceAlt, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2 }}>
-                    <Text variant="label" numberOfLines={1} style={{ fontSize: 12, letterSpacing: 0, textTransform: 'none', color: on ? c.bg : c.textMuted }}>{r.weeks / bars.length > 0.1 ? r.name : ''}</Text>
-                  </View>
-                );
-              })}
-            </View>
-            {/* chart */}
-            <View style={{ flexDirection: 'row', marginTop: 24 }}>
-              <View style={{ width: 36, height: H }}>
-                {[100, 90, 80, 70, 60].map((p) => (
-                  <Text key={p} variant="label" tone="muted" style={{ position: 'absolute', top: H - y(p) - 8, fontSize: 12, letterSpacing: 0 }}>{`${p}%`}</Text>
-                ))}
-              </View>
-              <View style={{ flex: 1, height: H }}>
-                {[100, 90, 80, 70].map((p) => (
-                  <View key={p} style={{ position: 'absolute', left: 0, right: 0, top: H - y(p), borderTopWidth: 1, borderStyle: 'dashed', borderColor: c.border }} />
-                ))}
-                <View style={{ flex: 1, flexDirection: 'row', alignItems: 'flex-end', gap: many ? 2 : 4 }}>
-                  {bars.map((b, i0) => {
-                    const i = i0 + lo;
-                    const p = b.top[lift];
-                    const color = i === v.cur ? c.accent : i < v.cur ? c.text : '#3A3A38';
-                    const picked = i === sel;
-                    return (
-                      <Pressable
-                        key={b.n}
-                        onPress={() => {
-                          tap();
-                          setSel(i);
-                        }}
-                        accessibilityRole="button"
-                        accessibilityLabel={`Week ${b.n}, ${b.block}${p ? `, top set ${p}%` : ''}`}
-                        accessibilityState={{ selected: picked }}
-                        testID={`plan-bar-${b.n}`}
-                        style={{ flex: 1, height: H, justifyContent: 'flex-end', alignItems: 'center' }}
-                      >
-                        {p && (!many || picked) ? (
-                          <Text variant="label" style={{ fontSize: 12, letterSpacing: 0, color: picked ? c.text : c.textMuted, marginBottom: 4 }}>{Math.round(p)}</Text>
-                        ) : null}
-                        <View style={{ width: '100%', height: p ? y(p) : 4, borderRadius: many ? 4 : 8, backgroundColor: p ? color : c.surfaceAlt, borderWidth: picked && i !== v.cur ? 2 : 0, borderColor: c.textSoft }} />
-                      </Pressable>
-                    );
-                  })}
-                </View>
-              </View>
-            </View>
-            <View style={{ flexDirection: 'row', marginLeft: 36, marginTop: 8, gap: many ? 2 : 4 }}>
-              {bars.map((b, i) => (
-                <Text key={b.n} variant="label" style={{ flex: 1, textAlign: 'center', fontSize: 12, letterSpacing: 0, color: i + lo === sel ? c.text : c.textMuted }}>{!many || i % 2 === 0 || i + lo === sel ? b.n : ''}</Text>
-              ))}
-            </View>
-            <Cap style={{ textAlign: 'center', marginTop: 4, marginLeft: 36 }}>Week</Cap>
-          </Card>
-        )}
-
-        {v.meet && onAttempts ? (
-          <Card style={{ paddingVertical: 0 }} testID="plan-meet-rows">
-            <Row label="Attempts" sub={far ? `Opens week ${N - RULES.attemptWeeks}` : 'Opener, 2nd and 3rd from your top sets'} onPress={far ? null : onAttempts} testID="plan-attempts" />
-            {(own ? weeksOut(today, v.meet) <= 2 : v.cur >= N - 2) && onResults ? <Row label="Meet day · results" sub="Log how each attempt went" onPress={onResults} testID="plan-results" border /> : null}
-          </Card>
-        ) : null}
-
-        <Card testID="plan-week">
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 12 }}>
-            <Text variant="heading" style={{ flex: 1 }} testID="plan-week-title">{`Week ${wk.n} · ${wk.block}${wk.deload ? ' · deload' : ''}`}</Text>
-            <Text variant="caption" tone="muted" testID="plan-week-done">{`${wk.done} of ${wk.total} done`}</Text>
-          </View>
-          {wk.days.length ? null : <Text variant="caption" tone="muted" style={{ marginTop: 8 }}>{wk.block === 'Recovery' ? 'Rest days after the meet.' : 'Meet week: no training days before the meet.'}</Text>}
-          {wk.days.map((d, i) => {
-            const canOpen = sel >= v.cur && d.status !== 'done' && onDay;
-            return (
-              <Pressable
-                key={d.k}
-                disabled={!canOpen}
-                onPress={() => {
-                  tap();
-                  onDay({ week: wk.n, k: d.k, now: sel === v.cur, bi: wk.bi, di: d.di });
-                }}
-                accessibilityRole={canOpen ? 'button' : undefined}
-                testID={`plan-day-${d.k}`}
-                style={({ pressed }) => ({ paddingVertical: 12, borderTopWidth: 1, borderTopColor: c.border, marginTop: i ? 0 : 12, opacity: pressed ? 0.6 : 1 })}
-              >
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
-                  <Text variant="bodyStrong" style={{ flex: 1 }} numberOfLines={1}>{d.dow ? `${d.dow} · ${d.name}` : d.name}</Text>
-                  {d.status === 'today' ? (
-                    <View style={{ backgroundColor: c.accent, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 4 }}>
-                      <Text variant="label" style={{ color: c.onAccent || '#000' }} testID={`plan-day-${d.k}-status`}>Today</Text>
-                    </View>
-                  ) : d.status ? (
-                    <Text variant="label" tone="muted" testID={`plan-day-${d.k}-status`}>{d.status === 'done' ? 'Done ✓' : 'Next'}</Text>
-                  ) : null}
-                </View>
-                <Text variant="caption" tone="muted" style={{ marginTop: 4 }}>{d.line}</Text>
-              </Pressable>
-            );
-          })}
-        </Card>
-      </ScrollView>
+function BlockRow({ b, line = true, onPress }) {
+  return (
+    <Pressable onPress={() => { buzz(10); onPress(b); }} accessibilityRole="button" accessibilityLabel={`${b.name}, ${b.past ? 'done' : b.now ? 'now' : `starts ${b.when}`}`} testID={`plan-block-${b.from + 1}`} style={({ pressed }) => ({ minHeight: 48, marginHorizontal: -16, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, backgroundColor: pressed ? ROW_PRESS : 'transparent' })}>
+      {line ? <Line /> : null}
+      <T s={16} w={b.past ? 500 : 600} num="proportional" c={b.past ? C.soft : C.ink} numberOfLines={1} style={{ flexShrink: 1 }}>{b.name}</T>
+      {b.past ? <Done /> : b.now ? (
+        <View style={{ backgroundColor: C.ink, borderRadius: 10, paddingHorizontal: 8 }}><T s={12} w={600} lh={20} c="#000">Now</T></View>
+      ) : <T c={C.soft} num="proportional">{b.when}</T>}
+    </Pressable>
+  );
+}
+function Group({ title, side, open: first, children, testID }) {
+  const [open, setOpen] = useState(first);
+  return (
+    <View>
+      <Pressable onPress={() => { buzz(10); setOpen(!open); }} accessibilityRole="button" accessibilityState={{ expanded: open }} testID={testID} style={{ minHeight: 52, marginHorizontal: -16, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+        <Line />
+        <T s={16} w={600}>{title}</T>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>{side ? <T c={C.soft} num="proportional">{side}</T> : null}<Down open={open} /></View>
+      </Pressable>
+      <View style={{ marginHorizontal: -16 }}><Fold open={open}><View style={{ paddingHorizontal: 16 }}>{children}</View></Fold></View>
     </View>
   );
 }
 
-// How many block runs come before week index lo.
-function offRuns(v, lo) {
-  let n = 0;
-  let i = 0;
-  while (n < lo) n += v.runs[i++].weeks;
-  return i;
-}
+const Arrow = ({ dir, off, onPress, label, testID }) => (
+  <Pressable disabled={off} onPress={() => { buzz(10); onPress(); }} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: off }} testID={testID} style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 22, backgroundColor: pressed ? '#333' : '#242424', alignItems: 'center', justifyContent: 'center', opacity: off ? 0.35 : 1 })}>
+    <Chevron dir={dir} color={C.ink} w={8} h={14} />
+  </Pressable>
+);
 
-// The blocks of a far-away meet's plan (33): off-season first, then meet prep. Tap a block to
-// see its weeks; the picked week's days show in the card below.
-function BlockList({ v, sel, onPick }) {
-  const t = useTheme();
-  const c = t.colors;
-  let at = 0;
-  const rows = v.runs.map((r) => {
-    const from = at;
-    at += r.weeks;
-    return { ...r, from, to: at, now: v.cur >= from && v.cur < at, done: v.cur >= at };
-  });
-  const max = Math.max(...rows.map((r) => r.weeks));
-  const line = (r) => {
-    const open = sel >= r.from && sel < r.to;
-    return (
-      <View key={r.from}>
-        <Pressable
-          onPress={() => { tap(); onPick(r.now ? v.cur : r.from); }}
-          accessibilityRole="button"
-          accessibilityState={{ expanded: open }}
-          accessibilityLabel={`${r.name}, ${r.weeks} weeks${r.now ? ', now' : r.done ? ', done' : ''}`}
-          testID={`plan-block-${r.from + 1}`}
-          style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 12 }}
-        >
-          <View style={{ width: 88 }}>
-            <View style={{ height: 12, borderRadius: 6, width: `${Math.round((r.weeks / max) * 100)}%`, backgroundColor: r.now ? c.accent : r.done ? c.text : '#3A3A38' }} />
-          </View>
-          <Text variant={r.now ? 'bodyStrong' : 'body'} style={{ flex: 1 }}>{r.name}</Text>
-          <Text variant="caption" tone="muted">{`${r.weeks} wk${r.done ? ' · done ✓' : r.now ? ' · now' : ''}`}</Text>
-        </Pressable>
-        {open && r.weeks > 1 ? (
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingBottom: 8 }}>
-            {Array.from({ length: r.weeks }, (_, j) => r.from + j).map((i) => (
-              <Pressable key={i} onPress={() => { tap(); onPick(i); }} accessibilityRole="button" accessibilityLabel={`Week ${i + 1}`} accessibilityState={{ selected: i === sel }} testID={`plan-bar-${i + 1}`} hitSlop={4} style={{ minWidth: 44, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: i === sel ? c.text : c.surfaceAlt }}>
-                <Text variant="caption" style={{ color: i === sel ? c.bg : c.textSoft }}>{i + 1}</Text>
-              </Pressable>
-            ))}
-          </View>
-        ) : null}
-      </View>
-    );
-  };
-  if (v.kind === 'own') return <Card testID="plan-blocks-own"><Cap style={{ marginBottom: 8 }}>Blocks</Cap>{rows.map(line)}</Card>;
+const LiftRow = ({ r, first }) => {
+  const more = !r.n;
   return (
-    <>
-      <Card testID="plan-blocks-off">
-        <Cap style={{ marginBottom: 8 }}>{`Off-season blocks · until ${fmtDay(v.prepStart)}`}</Cap>
-        {rows.filter((r) => r.from < v.prep).map(line)}
-      </Card>
-      <Card testID="plan-blocks-prep">
-        <Cap style={{ marginBottom: 8 }}>{`Meet prep · starts ${fmtDay(v.prepStart)}`}</Cap>
-        {rows.filter((r) => r.from >= v.prep).map(line)}
-        <Text variant="caption" tone="muted" style={{ marginTop: 8 }}>Your meet is over 16 weeks out, so you build first.</Text>
-      </Card>
-    </>
+    <View accessible style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: more ? 24 : 36, marginTop: more ? -8 : 0, paddingBottom: more ? 4 : 0 }}>
+      {first || more ? null : <Line />}
+      <T w={600} num="proportional" numberOfLines={1} style={{ flex: 1 }}>{rowName(r.n)}</T>
+      <T c={C.soft}>{r.sets}</T>
+      <T w={r.soft ? 500 : 700} num="tabular" c={r.soft ? C.soft : C.ink} numberOfLines={1} style={{ width: 84, textAlign: 'right' }}>{r.kg}</T>
+    </View>
   );
+};
+
+// A day of the week: tap it and its lifts unfold under it.
+const DayRow = React.memo(function DayRow({ d, open, first, onOpen, onEdit }) {
+  const name = useRef(null);
+  const { width } = useWindowDimensions();
+  const rows = useMemo(() => (open ? d.rows() : null), [open, d]);
+  const keep = useRef(rows); // still there while it folds
+  if (rows) keep.current = rows;
+  return (
+    <View style={{ marginHorizontal: -16, paddingHorizontal: 16 }}>
+      {first ? null : <Line />}
+      <Pressable onPress={() => { buzz(10); onOpen(d.k); }} accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={`${d.small}, ${d.name}${d.done ? ', done' : d.tag ? `, ${d.tag.toLowerCase()}` : ''}`} testID={`plan-day-${d.k}`} style={{ minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <T c={C.soft} num="proportional" numberOfLines={1} style={{ width: /^Day/.test(d.small) ? 44 : 36 }}>{d.small}</T>
+        <View style={{ flex: 1, alignItems: 'flex-start', paddingVertical: 4 }}>
+          <View ref={name} collapsable={false}><T s={16} w={600} num="proportional" numberOfLines={2} testID={`plan-day-${d.k}-name`}>{d.name}</T></View>
+        </View>
+        {d.done ? <Tick size={16} /> : d.tag ? <T w={600} num="proportional" testID={`plan-day-${d.k}-status`}>{d.tag}</T> : null}
+        <Down open={open} />
+      </Pressable>
+      <Fold open={open}>
+        <View style={{ paddingBottom: 16 }} testID={`plan-lifts-${d.k}`}>
+          {(keep.current || []).map((r, i) => <LiftRow key={i} r={r} first={!i} />)}
+          {d.edit || d.live ? <Push top={12} h={44} s={14} lime={false} label={d.live ? 'Back to the workout' : 'Edit this day'} onPress={() => onEdit(d, boxOf(name, width))} testID={`plan-edit-${d.k}`} /> : null}
+        </View>
+      </Fold>
+    </View>
+  );
+});
+
+// "82.5%": rolls to the new week's number.
+function Pct({ v, still }) {
+  const [n, setN] = useState(v);
+  const at = useRef(v);
+  useEffect(() => {
+    const from = at.current;
+    if (from === v) return undefined;
+    if (still) { at.current = v; setN(v); return undefined; }
+    let h;
+    let t0 = null;
+    const f = (t) => {
+      if (t0 == null) t0 = t;
+      const x = Math.min(1, (t - t0) / 280);
+      at.current = x < 1 ? Math.round((from + (v - from) * (1 - (1 - x) ** 4)) * 2) / 2 : v;
+      setN(at.current);
+      if (x < 1) h = requestAnimationFrame(f);
+    };
+    h = requestAnimationFrame(f);
+    return () => cancelAnimationFrame(h);
+  }, [v, still]);
+  return <T w={600} num="tabular">{`${n}%`}</T>;
 }
 
-function Row({ label, sub, onPress, testID, border }) {
-  const t = useTheme();
-  const c = t.colors;
+// The week you look at. keep: a ref that holds { sel, open } for when you come back from a day.
+const Week = React.memo(function Week({ week, N, openK, tops, still, onWeek, onOpen, onTops, onEdit, onLayout }) {
+  const o = useSharedValue(1);
+  const was = useRef(week.i);
+  useEffect(() => {
+    if (was.current === week.i) return;
+    was.current = week.i;
+    if (still) return;
+    o.set(0);
+    o.set(withTiming(1, { duration: 280, easing: OUT4 }));
+  }, [week.i, o, still]);
+  const fade = useAnimatedStyle(() => ({ opacity: o.get() }));
   return (
-    <Pressable
-      disabled={!onPress}
-      onPress={() => {
-        tap();
-        onPress();
-      }}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      testID={testID}
-      style={({ pressed }) => ({ minHeight: 64, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', gap: 12, borderTopWidth: border ? 1 : 0, borderTopColor: c.border, opacity: pressed ? 0.6 : 1 })}
-    >
-      <View style={{ flex: 1 }}>
-        <Text variant="bodyStrong">{label}</Text>
-        <Text variant="caption" tone="muted" style={{ marginTop: 4 }}>{sub}</Text>
+    <Card onLayout={onLayout} testID="plan-week" style={{ paddingBottom: week.days.length ? 0 : 16, overflow: 'hidden' }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <View style={{ flex: 1 }} accessibilityLiveRegion="polite">
+          <T s={20} w={700} lh={26} ls={-0.02} accessibilityRole="header" testID="plan-week-title">{week.title}</T>
+          <T c={C.soft} num="proportional" testID="plan-week-sub">{week.sub}</T>
+        </View>
+        <Arrow dir="left" off={!week.i} onPress={() => onWeek(week.i - 1)} label="Week before" testID="plan-week-prev" />
+        <Arrow dir="right" off={week.i >= N - 1} onPress={() => onWeek(week.i + 1)} label="Week after" testID="plan-week-next" />
       </View>
-      {onPress ? <Ionicons name="chevron-forward" size={20} color={c.textMuted} /> : null}
-    </Pressable>
+      <Animated.View style={[{ marginTop: 12 }, fade]}>
+        {week.days.map((d, i) => <DayRow key={`${week.i}-${d.k}`} d={d} first={!i} open={openK === d.k} onOpen={onOpen} onEdit={onEdit} />)}
+        {week.days.length ? null : <T c={C.soft}>Rest, no sessions.</T>}
+      </Animated.View>
+      {week.tops.length && week.days.length ? (
+        <View style={{ marginHorizontal: -16, paddingHorizontal: 16 }}>
+          <Line />
+          <Pressable onPress={() => { buzz(10); onTops(); }} accessibilityRole="button" accessibilityState={{ expanded: tops }} testID="plan-tops" style={{ minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <T c={C.soft} num="proportional" style={{ flex: 1 }}>Heaviest sets, % of max</T>
+            <Down open={tops} />
+          </Pressable>
+          <Fold open={tops}>
+            <View style={{ paddingBottom: 8 }}>
+              {week.tops.map(([n, p]) => (
+                <View key={n} style={{ minHeight: 36, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }} testID={`plan-top-${n}`}>
+                  <T c={C.soft}>{n}</T>
+                  <Pct v={p} still={still} />
+                </View>
+              ))}
+            </View>
+          </Fold>
+        </View>
+      ) : null}
+    </Card>
+  );
+});
+
+// from: where the bar on the Workout card is ({ y }), or null.
+export function PlanScreen({ coach, data, today, now, from, onBack, onEdit, onSettings, onSwitch, onMove, onAttempts, onResults }) {
+  const insets = useSafeAreaInsets();
+  const tabs = useTabSpace();
+  const still = useStill();
+  const { height } = useWindowDimensions();
+  const v = useMemo(() => planPage(coach, today, now()), [coach, data, today, now]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [sel, setSel] = useState(v ? v.cur : 0);
+  const [openK, setOpenK] = useState(null);
+  const [tops, setTops] = useState(false);
+  // Another plan under the same page (a new meet date, a new block): this week again.
+  const id = v ? `${v.kind}|${v.N}|${v.cur}|${v.end ? v.end.date : ''}` : '';
+  const was = useRef(id);
+  if (v && was.current !== id) {
+    was.current = id;
+    if (sel !== v.cur) setSel(v.cur);
+    if (openK) setOpenK(null);
+  }
+  const at = v ? Math.max(0, Math.min(v.N - 1, sel)) : 0;
+  const week = useMemo(() => (v ? v.week(at) : null), [v, at]);
+  const scroll = useRef(null);
+  const place = useRef({ week: 0, stack: 0, y: 0 });
+  const go = useStable((i) => { setSel(i); setOpenK(null); });
+  const block = useStable((b) => {
+    go(b.now ? v.cur : b.from);
+    const p = place.current;
+    const over = p.stack + p.week + Math.min(p.tall || 440, 440) - p.y - (height - tabs);
+    if (over > 0 && scroll.current) scroll.current.scrollTo({ y: p.y + over, animated: !still });
+  });
+  const open = useCallback((k) => setOpenK((o) => (o === k ? null : k)), []);
+  const flip = useCallback(() => setTops((x) => !x), []);
+  const edit = useStable((d, box) => onEdit({ week: at + 1, k: d.k, name: d.name, now: d.now, here: d.here, live: d.live, W: d.W, bi: d.bi, di: d.di }, box && box.y > 40 && box.y < height - tabs ? { x: box.x, y: box.y } : null));
+
+  // The date you picked lands in the Meet day row.
+  const [hide, setHide] = useState(false);
+  const land = useLand();
+  const date = useLanding('plan-meet', { onHide: setHide, onLand: () => land.land(48) });
+
+  // Opening out of the card: the bar first, the rest around it, the big number last.
+  const m = usePageMove();
+  const { t, out, bar: isBar } = useMove();
+  const line = useRef(null);
+  const d = useSharedValue(0);
+  const measured = useRef(false);
+  const measure = () => {
+    if (measured.current || !isBar || !from) return;
+    const b = boxOf(line, 0);
+    if (!b) return;
+    measured.current = true;
+    d.set(from.y - b.y);
+  };
+  const far = useSharedValue(0); // scrolled away: the bar isn't there to travel back
+  const p = useAnimatedStyle(() => {
+    const x = t.get() * (1 - out.get());
+    return x >= 1 ? { zIndex: 1, transform: [{ translateY: 0 }] } : { opacity: 1 - far.get() * out.get(), transform: [{ translateY: d.get() * (1 - x) * (1 - far.get()) }] };
+  });
+  const card = useAnimatedStyle(() => ({ opacity: isBar ? clamp01((t.get() * (1 - out.get()) - 0.15) / 0.7) : 1 }));
+  const big = useAnimatedStyle(() => ({ opacity: isBar ? clamp01((t.get() * (1 - out.get()) - 0.9) * 10) : 1 }));
+  const black = useAnimatedStyle(() => ({ opacity: isBar ? 1 - far.get() * out.get() : 1 }));
+  if (!v) return null;
+  const { cap, count, blocks, end } = v;
+  const parts = [m.parts, m.rise];
+  const meetCard = v.attempts ? (
+    <Animated.View key="meet" style={parts}>
+      <Card style={{ paddingVertical: 0, overflow: 'hidden' }} testID="plan-meet-rows">
+        <GoRow first soft h={56} title="Attempts" side={v.attempts.open ? '' : `Opens ${v.attempts.at}`} onPress={v.attempts.open ? onAttempts : null} testID="plan-attempts" />
+        {v.results ? <GoRow h={56} title="Meet results" onPress={onResults} testID="plan-results" /> : null}
+      </Card>
+    </Animated.View>
+  ) : null;
+  const weekCard = (
+    <Animated.View key="week" style={parts} onLayout={(e) => { place.current.week = e.nativeEvent.layout.y; place.current.tall = e.nativeEvent.layout.height; }}>
+      <Week week={week} N={v.N} openK={openK} tops={tops} still={still} onWeek={go} onOpen={open} onTops={flip} onEdit={edit} />
+    </Animated.View>
+  );
+  const rows = (list, skip) => list.map((b, i) => <BlockRow key={b.i} b={b} line={i > 0 || !skip} onPress={block} />);
+  return (
+    <View style={{ flex: 1 }} testID="plan-screen" collapsable={false}>
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#000' }, isBar ? black : m.back]} />
+      <ScrollView ref={scroll} onLayout={measure} onScroll={(e) => { place.current.y = e.nativeEvent.contentOffset.y; far.set(place.current.y > 40 ? 1 : 0); }} scrollEventThrottle={32} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingTop: insets.top, paddingHorizontal: 24, paddingBottom: tabs + 16 }}>
+        <Animated.View style={m.parts}>
+          <Back label="Workout" onPress={onBack} testID="plan-back" />
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+            <Pressable onPress={() => { buzz(10); onSwitch(); }} accessibilityRole="button" accessibilityLabel="Your programs" testID="plan-switch" style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 }}>
+              <T s={28} w={800} lh={31} ls={-0.04} numberOfLines={1} accessibilityRole="header" testID="plan-title" style={{ flexShrink: 1 }}>{v.title}</T>
+              <Svg width={14} height={9} viewBox="0 0 12 8" style={{ flexShrink: 0 }}><Path d="M1 1.5l5 5 5-5" fill="none" stroke={C.mute} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" /></Svg>
+            </Pressable>
+            <Pressable onPress={() => { buzz(10); onSettings(); }} accessibilityRole="button" accessibilityLabel={v.own ? 'Edit program' : 'Plan settings'} testID="plan-settings" style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 22, backgroundColor: pressed ? C.chip : '#1a1a1a', alignItems: 'center', justifyContent: 'center' })}><Gear /></Pressable>
+          </View>
+        </Animated.View>
+        <View style={{ gap: 12, paddingTop: 12 }} onLayout={(e) => { place.current.stack = e.nativeEvent.layout.y; }}>
+          <Animated.View style={isBar ? null : parts}>
+            <Animated.View style={land.card}>
+              <View style={{ padding: 16, paddingBottom: 0 }}>
+                <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: C.card, borderRadius: 24 }, card]} />
+                <Animated.View style={isBar ? m.parts : null}><Label testID="plan-cap">{cap}</Label></Animated.View>
+                <Animated.View style={[{ flexDirection: 'row', alignItems: 'baseline', marginTop: 8 }, big]}>
+                  <T s={40} w={800} lh={40} ls={-0.04} testID="plan-count">{String(count[0])}</T>
+                  {count[1] ? <T s={16} w={600} c={C.soft} style={{ marginLeft: 11 }}>{count[1]}</T> : null}
+                </Animated.View>
+                <Animated.View ref={line} collapsable={false} style={[{ flexDirection: 'row', gap: 4, marginTop: 16 }, p]} importantForAccessibility="no-hide-descendants">
+                  {blocks.map((b) => <Block key={b.i} b={b} cur={v.cur} />)}
+                </Animated.View>
+                <Animated.View style={[{ marginTop: 12, overflow: 'hidden', marginHorizontal: -16, paddingHorizontal: 16, borderBottomLeftRadius: 24, borderBottomRightRadius: 24 }, isBar ? m.parts : null]} testID="plan-blocks">
+                  {v.prep ? (
+                    <>
+                      <Group title="Build" open={!v.inPrep} testID="plan-group-build">{rows(blocks.filter((b) => b.off))}</Group>
+                      <Group title="Meet prep" side={v.inPrep ? '' : v.prep} open={v.inPrep} testID="plan-group-prep">{rows(blocks.filter((b) => !b.off))}</Group>
+                    </>
+                  ) : rows(blocks)}
+                  {end ? (
+                    <GoRow big title="Meet day" label={`Meet day, ${end.date}${end.move ? '. Move your meet' : ''}`} onPress={end.move ? onMove : null} testID="plan-meet">
+                      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                        <Animated.View style={land.thing}><View ref={date} collapsable={false}><T w={600} num="proportional" style={{ opacity: hide ? 0 : 1 }} testID="plan-meet-date">{end.short}</T></View></Animated.View>
+                        {end.move ? <Chevron /> : null}
+                      </View>
+                    </GoRow>
+                  ) : null}
+                </Animated.View>
+              </View>
+            </Animated.View>
+          </Animated.View>
+          {v.results ? [meetCard, weekCard] : [weekCard, meetCard]}
+        </View>
+      </ScrollView>
+    </View>
   );
 }

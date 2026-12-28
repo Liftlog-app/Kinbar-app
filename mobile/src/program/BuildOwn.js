@@ -7,8 +7,8 @@ import { Cap, Card, GoButton, Segmented, Text } from '../components';
 import { tap } from '../device/haptics';
 import { fmtDay, meetWeeks, setMeetDay, shiftMeet } from '../setup/model';
 import { addDays, mondayOf } from '../plan/rules';
-import { ExercisePicker } from './ExercisePicker';
-import { MAX_BLOCKS, MAX_DAYS, MAX_WEEKS, draftGap, compName, draftWeeks, edit, liftBase, liftLine, listName, renamed, setTarget, stepLift } from './own';
+import { LiftPop, swapAsk } from './LiftPop';
+import { MAX_BLOCKS, MAX_DAYS, MAX_WEEKS, draftGap, compName, draftWeeks, edit, liftBase, liftLine, renamed, setTarget, stepLift } from './own';
 import { Modal } from '../components/Modal';
 
 // Build my own program (wireframe 28, render bento-home/bento-own.png): your blocks, their
@@ -17,7 +17,7 @@ import { Modal } from '../components/Modal';
 //   at: { bi, di }  opens straight on a day (tapped in the program screen)
 //   locked          a workout of this program is under way: finish it before saving changes
 //   onStart         "Open this workout" for that day, while nothing is changed
-export function BuildOwn({ coach, draft, title = 'Build my own program', back = 'Setup', today, at, locked, onClose, onSave, onStart }) {
+export function BuildOwn({ coach, data, draft, title = 'Build my own program', back = 'Setup', today, at, locked, onClose, onSave, onStart }) {
   const t = useTheme();
   const c = t.colors;
   const L = t.layout;
@@ -226,6 +226,7 @@ export function BuildOwn({ coach, draft, title = 'Build my own program', back = 
     </>
   );
 
+  const names = () => d.blocks[day.bi].days[day.di].ex.map((e) => e.n);
   const canStart = day && at && onStart && !changed;
   return (
     <Modal visible animationType="slide" onRequestClose={up} statusBarTranslucent>
@@ -245,25 +246,20 @@ export function BuildOwn({ coach, draft, title = 'Build my own program', back = 
             <GoButton label="Save program" icon={null} size="lg" disabled={!!gap || (!changed && !!at)} onPress={save} testID="own-save" />
           )}
         </View>
-        {picker != null && day ? (
-          <ExercisePicker
-            coach={coach}
-            visible
-            multi={picker === 'add'}
-            addHint=""
-            title={picker === 'add' ? `Add to day ${day.di + 1}` : 'Change lift'}
-            current={picker === 'add' ? null : listName(d.blocks[day.bi].days[day.di].ex[picker].n)}
-            onClose={() => setPicker(null)}
-            onPick={(picked) => {
-              const v = [].concat(picked).map(compName);
-              const { bi, di } = day;
-              const ex = d.blocks[bi].days[di].ex;
-              if (picker === 'add') setD(edit.addLifts(d, bi, di, v));
-              else if (!ex.some((e, i) => e.n === v[0] && i !== picker)) setD(edit.lift(d, bi, di, picker, (e) => renamed(e, v[0])));
-              setPicker(null);
-            }}
-          />
-        ) : null}
+        <LiftPop
+          coach={coach}
+          data={data || coach.__data()}
+          ask={picker == null || !day ? null : picker === 'add' ? { title: 'Add lifts', has: names() } : swapAsk(coach, names()[picker], { has: names() })}
+          onClose={() => setPicker(null)}
+          onPick={(picked) => {
+            const v = [].concat(picked).map(compName);
+            const { bi, di } = day;
+            const ex = d.blocks[bi].days[di].ex;
+            if (picker === 'add') setD(edit.addLifts(d, bi, di, v));
+            else if (!ex.some((e, i) => e.n === v[0] && i !== picker)) setD(edit.lift(d, bi, di, picker, (e) => renamed(e, v[0])));
+            setPicker(null);
+          }}
+        />
         {leave ? (
           <View style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, justifyContent: 'flex-end' }}>
             <Pressable style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.6)' }} onPress={() => setLeave(false)} accessibilityLabel="Keep editing" testID="own-leave-dim" />

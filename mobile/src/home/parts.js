@@ -43,25 +43,27 @@ export function TapRow({ onPress, h = 52, line = true, style, children, ...p }) 
 
 // The 50 px button. Heavy: it goes down under the thumb. onPress gets the button's place on the
 // screen, for what opens out of it.
+// off: grey, because something is missing first; tapping it still tells you what (onPress).
 // It buzzes as it goes down, with the dip. quiet: what it does has a buzz of its own.
-export function Push({ label, onPress, lime = true, play, testID, hint, top = 16, quiet }) {
+export function Push({ label, onPress, lime = true, play, testID, hint, top = 16, quiet, off, h = 50, s = 16 }) {
   const [down, setDown] = useState(false);
   const box = useRef(null);
   const { width } = useWindowDimensions();
   return (
-    <Animated.View ref={box} collapsable={false} style={{ height: 50, marginTop: top, borderRadius: 25, backgroundColor: lime ? C.lime : C.key, transform: [{ translateY: down ? 2 : 0 }, { scale: down ? 0.965 : 1 }], transitionProperty: 'transform', transitionDuration: 90, transitionTimingFunction: 'ease-out' }}>
+    <Animated.View ref={box} collapsable={false} style={{ height: h, marginTop: top, borderRadius: h / 2, backgroundColor: lime && !off ? C.lime : C.key, transform: [{ translateY: down ? 2 : 0 }, { scale: down ? 0.965 : 1 }], transitionProperty: 'transform', transitionDuration: 90, transitionTimingFunction: 'ease-out' }}>
       <Pressable
-        onPressIn={() => { if (!quiet) buzz(lime ? 30 : 10); setDown(true); }}
+        onPressIn={() => { if (!quiet) buzz(lime && !off ? 30 : 10); setDown(true); }}
         onPressOut={() => setDown(false)}
         onPress={() => onPress(boxOf(box, width))}
         accessibilityRole="button"
         accessibilityLabel={label}
         accessibilityHint={hint}
+        accessibilityState={off ? { disabled: true } : undefined}
         testID={testID}
-        style={{ flex: 1, borderRadius: 25, backgroundColor: lime ? C.lime : C.key, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12 }}
+        style={{ flex: 1, borderRadius: h / 2, backgroundColor: lime && !off ? C.lime : C.key, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12 }}
       >
         {play ? <Svg width={14} height={16} viewBox="0 0 14 16"><Path d="M1 1.5v13l12-6.5z" fill={C.onLime} /></Svg> : null}
-        <T s={16} w={600} lh={22} c={lime ? C.onLime : C.ink}>{label}</T>
+        <T s={s} w={600} lh={22} c={off ? '#a5a5a0' : lime ? C.onLime : C.ink} numberOfLines={1}>{label}</T>
       </Pressable>
     </Animated.View>
   );
