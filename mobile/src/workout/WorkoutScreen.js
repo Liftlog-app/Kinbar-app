@@ -17,7 +17,7 @@ import { CardNote } from './coachParts';
 import { GhostLine, SwapSheet, WarmUp } from './parts';
 import { getRestTimer } from './appRest';
 import { closeFocus, focusNow, openFocus, setFocusProgress, useFocus, useWorkoutDayRequest } from './nav';
-import { isRoutineKey, keepRoutine, removeRoutine, renameLift, routineFor, routineKey } from '../routines/logic';
+import { isRoutineKey, keepRoutine, removeRoutine, renameLift, routineFor } from '../routines/logic';
 import { FreeFlow } from '../routines/FreeFlow';
 import { TabHome } from './TabHome';
 import { useStill } from './TabCards';

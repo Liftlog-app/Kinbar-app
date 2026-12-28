@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { boxOf } from '../device/box';
 import { useTheme } from '../theme';
 import { Text } from '../components';
 import { useTabSpace } from '../navigation/GlassTabBar';
@@ -16,22 +17,24 @@ import { MeetDate } from './MeetDate';
 import { DayEdit } from './DayEdit';
 import { flyTo, usePageMove } from './move';
 import { Pages, usePages } from './pages';
-import { changePatch, startsMonday } from './settings';
-import { addOwnPatch, changeOwnPatch, findOwn, resumePlanPatch } from '../program/plans';
-import { draftOf, emptyDraft, isOwn, toProgram } from '../program/own';
-import { BuildOwn } from '../program/BuildOwn';
-import { AllPrograms, ResumeSheet, SwitchSheet } from '../program/ProgramSheets';
+import { changePatch, planLive, programsModel, startsMonday } from './settings';
+import { addOwnPatch, againPatch, blockOf, changeOwnPatch, deletePatch, findOwn, renamePatch, resumePlanPatch } from '../program/plans';
+import { draftGap, draftOf, edit, emptyDraft, isOwn, toProgram } from '../program/own';
+import { Day, Days, LeaveSheet, Week } from '../program/Builder';
+import { Programs } from '../program/Programs';
 import { afterMeetPatch, lifeModel, ownMeetDone } from './life';
 import { planOf } from './view';
 import { AttemptsScreen, ResultsScreen } from '../meet/MeetScreens';
 
 // The plan and the pages off it, one over the other over the Workout tab:
 //   plan -> edit a day | settings -> advanced, meet date, next block (End block early)
-//   plan -> attempts, meet results | the title -> your programs (sheets) -> all programs
+//   plan -> attempts, meet results | the title -> your programs -> days a week -> the week -> a day
+// A program of your own has the same week and day pages for its settings and its days.
 // start opens straight on a page (from Home or a card); Back then leaves the plan. A page that is
 // covered stays as it was, so going back finds it where you left it.
-const BLANK = ['setup', 'edit']; // these are pop-ups over the tab, not pages
-const NAMES = { settings: 'Plan settings', next: 'Next block' };
+const NAMES = { settings: 'Plan settings', next: 'Next block', programs: 'Your programs', days: 'Days a week' };
+const OWN = ['days', 'build', 'bday']; // the builder's pages: they show the draft
+const draftFor = (p) => { const d = draftOf(p); return { d, was: JSON.stringify(d), pid: p.pid, bi: 0 }; };
 // What takes a patch back.
 const before = (pr, patch) => Object.fromEntries(Object.keys(patch).map((k) => [k, pr[k]]));
 
@@ -39,26 +42,44 @@ const before = (pr, patch) => Object.fromEntries(Object.keys(patch).map((k) => [
 // tab behind is hidden. onReveal(news): it is about to be seen again; news is what it should say.
 export function PlanFlow({ coach, data, store, clock, today, start, from, first, front, onBack, onDay, onCover, onReveal }) {
   const guard = useRef(null); // Edit a day asks before it lets you go
-  const nav = usePages({ first: BLANK.includes(start) ? null : [start || 'plan', { how: !start && from ? 'bar' : 'rise' }], front, ask: (p) => (p.page === 'day' && guard.current ? (guard.current(), true) : false), onBack, onCover, onReveal });
+  const pr = coach.__data().profile || {};
+  const own = isOwn(pr.program); // a program you built is running
+  const none = !own && !planOf(pr); // an older kind of program: only Your programs
+  // The program being built or changed: { d, was (as it was, for "changed"), pid (null: a new one),
+  // bi (the block shown), di and solo (a day opened from the plan page), from, start }.
+  const [work, setWork] = useState(() => (start === 'edit' && own ? draftFor(pr.program) : null));
+  const dirty = !!work && JSON.stringify(work.d) !== work.was;
+  const [leave, setLeave] = useState(false);
+  const ask = (p) => {
+    if (p.page === 'day' && guard.current) return guard.current() || true;
+    if (!work || (p.page !== 'build' && p.page !== 'bday')) return false;
+    if (p.page === 'bday' && !work.solo) return doneDay() || true;
+    if (dirty) setLeave(true);
+    return dirty;
+  };
+  const first1 = start === 'setup' ? null : start === 'edit' && own ? ['build', { meet: true }] : none ? ['programs'] : [start && start !== 'edit' ? start : 'plan', { how: !start && from ? 'bar' : 'rise' }];
+  const nav = usePages({ first: first1, front, ask, onBack, onCover, onReveal });
   const { pages, setPages, top, push, pop, back: goBack, say, toast, count } = nav;
   const tabs = useTabSpace();
   const { height } = useWindowDimensions();
-  const pr = coach.__data().profile || {};
-  const own = isOwn(pr.program); // a program you built is running
-  const none = !own && !planOf(pr); // an older kind of program: only the switcher
-  const [sheet, setSheet] = useState(none && !start);
   const [setup, setSetup] = useState(start === 'setup');
-  const [to, setTo] = useState(null); // the program to switch to (35)
-  const [build, setBuild] = useState(start === 'edit' && own ? { pid: pr.program.pid, draft: draftOf(pr.program) } : null);
+  const [pick, setPick] = useState(null); // the program picked on Your programs
+  const [nope, setNope] = useState(null); // the block that still needs a lift
+  const nameBox = useRef(null);
   const meet = own ? pr.program.meet : (pr.plan || {}).meet;
   const planName = own ? pr.program.name : 'Plan';
   const put = (patch) => store.putProfile(patch);
+  useEffect(() => {
+    if (!nope) return undefined;
+    const x = setTimeout(() => setNope(null), 900);
+    return () => clearTimeout(x);
+  }, [nope]);
 
   // The plan can change on Home while a page here is still open behind it ("I didn't compete"
   // after opening the results): a page about a meet or a day that is gone gives way to the plan.
   const plan = own || none ? null : planOf(pr);
   const isGone = (p) => {
-    if (p.leaving || p.page === 'plan' || p.page === 'programs') return false;
+    if (p.leaving || p.page === 'plan' || p.page === 'programs' || OWN.includes(p.page)) return false;
     if (p.page === 'results' || p.page === 'attempts') return !meet;
     if (p.page === 'day') return !(plan && plan.weeks[p.day.week - 1] && plan.weeks[p.day.week - 1].days.some((d) => d.k === p.day.k));
     return !plan;
@@ -102,42 +123,113 @@ export function PlanFlow({ coach, data, store, clock, today, start, from, first,
       say(text, () => put(was));
     }
   };
-  const create = () => {
-    setSheet(false);
-    setBuild({ draft: emptyDraft('My program') });
+  // ---------- your programs ----------
+  const busy = (pid) => !!planLive(coach) && own && pid === pr.program.pid && (say('Finish your workout first'), true);
+  const goProgram = (x, fresh, box) => {
+    const patch = x.st === 'done' ? againPatch(coach) : resumePlanPatch(coach, x.pid, { fresh });
+    if (!patch) return;
+    const was = before(pr, patch);
+    if (box) flyTo({ to: 'wk-name', key: x.pid + count.current, text: x.name, from: box, s: 16, w: 600, lh: 22, size: 16, max: height - tabs });
+    pop('tab', { text: `${x.name} is running`, undo: was });
+    put(patch);
   };
-  const edit = (pid) => {
+  const renameOwn = (pid, name) => {
+    const patch = renamePatch(coach, pid, name);
+    if (patch) put(patch);
+  };
+  const deleteOwn = (pid) => {
+    const patch = deletePatch(coach, pid);
+    if (!patch) return;
+    const x = (pr.plans || []).find((y) => y.pid === pid);
+    const was = before(pr, patch);
+    if (pick === pid) setPick(null);
+    put(patch);
+    say(`${x.name} deleted`, () => put(was));
+  };
+  const editOwn = (pid, box) => {
     const p = findOwn(coach, pid);
-    if (p) setBuild({ pid, draft: draftOf(p) });
+    if (!p || busy(pid)) return;
+    setWork(draftFor(p));
+    push('build', { fly: box });
   };
-  const saveOwn = async (d) => {
-    if (build.pid) {
-      const p = findOwn(coach, build.pid);
-      if (p) await put(changeOwnPatch(coach, build.pid, toProgram(d, p)));
-      setBuild(null);
-      if (start === 'edit') onBack();
+
+  // ---------- building ----------
+  const putD = (next) => setWork((w) => (w ? { ...w, d: typeof next === 'function' ? next(w.d) : next } : w));
+  const startNew = (d, box) => {
+    setWork({ d, was: JSON.stringify(d), pid: null, bi: 0, from: box || null });
+    push('build', { how: box ? 'swap' : 'rise' });
+  };
+  const goDay = (di, box, add) => {
+    setWork((w) => ({ ...w, di }));
+    push('bday', { fly: box, start: add ? 'add' : null });
+  };
+  // Back to the week. A day left empty isn't kept.
+  function doneDay() {
+    const { d, bi, di } = work;
+    if (!d.blocks[bi].days[di].ex.length && d.blocks[bi].days.length > 1) putD(edit.removeDay(d, bi, di));
+    pop();
+  }
+  const removeDay = () => {
+    const { d, bi, di } = work;
+    putD(edit.removeDay(d, bi, di));
+    if (work.solo) setWork((w) => ({ ...w, di: 0 }));
+    else pop();
+    say(`Day ${di + 1} removed`, () => setWork((w) => (w ? { ...w, d, bi, di: w.solo ? di : w.di } : w)));
+  };
+  const saveOwn = () => {
+    const { pid, solo, d } = work;
+    const gap = draftGap(d);
+    if (gap >= 0) {
+      const b = d.blocks[gap];
+      if (solo) setWork((w) => ({ ...w, solo: false, bi: gap }));
+      else setWork((w) => ({ ...w, bi: gap }));
+      if (solo) push('build');
+      setNope({ bi: gap, n: ++count.current });
+      say(d.blocks.length > 1 ? `Add a lift to ${b.name} first` : 'Add a lift first');
       return;
     }
-    const { pid, patch } = addOwnPatch(coach, toProgram(d));
-    await put(patch);
-    setBuild(null);
-    setTo(pid); // saved; start it now?
+    const list = pages.some((p) => p.page === 'programs' && !p.leaving);
+    if (!pid) {
+      const a = addOwnPatch(coach, toProgram(d));
+      const box = boxOf(nameBox, 0);
+      if (box) flyTo({ to: `prog-${a.pid}`, key: a.pid, text: a.patch.plans[0].name, from: { x: box.x + 12, y: box.y + 5 }, s: 28, w: 800, lh: 38, ls: -0.04, size: 16, max: height - tabs });
+      put(a.patch);
+      setPick(a.pid);
+      if (list) pop('programs');
+      else pop();
+      return;
+    }
+    const p = findOwn(coach, pid);
+    if (!p || busy(pid)) return;
+    const same = JSON.stringify(d) === work.was;
+    const patch = same ? null : changeOwnPatch(coach, pid, toProgram(d, p, blockOf(coach, pid)));
+    const was = patch && before(pr, patch);
+    if (patch) put(patch);
+    if (pages.indexOf(top) > 0) {
+      pop();
+      if (patch) say('Changes saved', () => put(was));
+    } else pop('tab', patch ? { text: 'Changes saved', undo: was } : undefined);
   };
   const openDay = (d, fly) => {
     // A workout already under way on that day opens instead: its sets belong to the lifts it started with.
     if (d.live) onDay(d.k);
-    else if (own) setBuild({ pid: pr.program.pid, draft: draftOf(pr.program), at: { bi: d.bi, di: d.di }, k: d.here && !live ? d.k : null });
+    else if (own) {
+      if (busy(pr.program.pid)) return;
+      setWork({ ...draftFor(pr.program), bi: d.bi, di: d.di, solo: true, train: d.here && !live ? (d.now ? 'now' : 'here') : null, k: d.k });
+      push('bday', { fly });
+    }
     else push('day', { day: d, fly });
   };
 
   const draw = (p, i) => {
     const under = pages[i - 1];
     const label = !under ? 'Workout' : under.page === 'plan' ? planName : NAMES[under.page] || 'Back';
-    if (isGone(p) || (none && p.page !== 'programs')) return null;
+    if (isGone(p) || (none && p.page !== 'programs' && !OWN.includes(p.page))) return null;
+    if ((p.page === 'build' || p.page === 'bday') && !work) return null;
     switch (p.page) {
       case 'settings': return <PlanSettings coach={coach} today={today} onBack={goBack} onMove={() => push('move')} onEnd={() => push('next')} onAdvanced={() => push('advanced', { how: 'slide' })} onChange={(ch) => change(ch, ch.daysPerWeek && (pr.plan.edits || []).length ? 'Your day edits are cleared' : '')} />;
       case 'advanced': return <Advanced coach={coach} today={today} onBack={goBack} onLengths={(ch) => change(ch, 'Block lengths saved')} onChange={change} onProfile={put} />;
-      case 'next': return <NextBlock coach={coach} today={today} ended={life && life.kind === 'block' ? life.ended : null} first={first} back={label} onBack={goBack} onPrograms={() => setSheet(true)} onMeet={() => push('move')} onStart={startBlock} />;
+      case 'next': return <NextBlock coach={coach} today={today} ended={life && life.kind === 'block' ? life.ended : null} first={first} back={label} onBack={goBack} onPrograms={() => push('programs')} onMeet={() => push('move')} onStart={startBlock} />;
       case 'move': return <MeetDate coach={coach} today={today} first={i ? null : first} back={label} say={say} onBack={goBack} onSet={setMeet} />;
       case 'day': return (
         <DayEdit
@@ -177,70 +269,66 @@ export function PlanFlow({ coach, data, store, clock, today, start, from, first,
           }}
         />
       );
-      case 'programs': return <AllPrograms coach={coach} store={store} today={today} Page={Page} back={label} onBack={goBack} onSwitch={setTo} onEdit={edit} onCreate={create} />;
-      default: return <PlanScreen coach={coach} data={data} today={today} now={clock} from={from} onBack={goBack} onEdit={openDay} onSettings={() => (own ? edit(pr.program.pid) : push('settings'))} onSwitch={() => setSheet(true)} onMove={() => push('move')} onAttempts={() => push('attempts')} onResults={() => push('results')} />;
+      case 'programs': return <Programs coach={coach} data={data} today={today} back={label} pick={pick} onPick={setPick} onBack={goBack} onGo={goProgram} onEdit={editOwn} onRename={renameOwn} onDelete={deleteOwn} onCreate={() => push('days')} onKinbar={() => setSetup(true)} />;
+      case 'days': return <Days back={label} programs={programsModel(coach, today).rows.filter((x) => x.own)} onBack={goBack} onUse={startNew} onEmpty={() => startNew(emptyDraft('My program'))} onCopy={(pid) => { const d = draftOf(findOwn(coach, pid)); startNew({ ...d, name: `${d.name} 2`.slice(0, 30) }); }} />;
+      case 'build': return (
+        <Week
+          key={work.pid || 'new'}
+          d={work.d}
+          put={putD}
+          bi={work.bi}
+          onBlock={(bi) => setWork((w) => ({ ...w, bi }))}
+          isNew={!work.pid}
+          today={today}
+          back={under && under.page === 'plan' ? 'Program' : label}
+          nope={nope}
+          from={work.from}
+          fly={p.fly}
+          openMeet={p.meet}
+          nameBox={nameBox}
+          say={say}
+          onBack={goBack}
+          onDay={(di, box) => goDay(di, box, !work.d.blocks[work.bi].days[di].ex.length)}
+          onAddDay={() => { const di = work.d.blocks[work.bi].days.length; putD(edit.addDay(work.d, work.bi)); goDay(di, null, true); }}
+          onSave={saveOwn}
+        />
+      );
+      case 'bday': return (
+        <Day
+          coach={coach}
+          data={data}
+          d={work.d}
+          put={putD}
+          bi={work.bi}
+          di={work.di}
+          solo={work.solo}
+          dirty={dirty}
+          start={p.start}
+          train={work.train}
+          back={work.solo ? 'Program' : work.d.name}
+          fly={p.fly}
+          say={say}
+          onBack={goBack}
+          onDone={work.solo ? saveOwn : goBack}
+          onCopy={() => { const n = work.d.blocks[work.bi].days.length; setWork((w) => ({ ...w, d: edit.copyDay(w.d, w.bi, w.di), di: n })); say(`Copied to day ${n + 1}`); }}
+          onRemoveDay={removeDay}
+          onStart={(b) => onDay(work.k, b ? { button: b } : null)}
+        />
+      );
+      default: return <PlanScreen coach={coach} data={data} today={today} now={clock} from={from} onBack={goBack} onEdit={openDay} onSettings={() => (own ? editOwn(pr.program.pid) : push('settings'))} onSwitch={() => push('programs')} onMove={() => push('move')} onAttempts={() => push('attempts')} onResults={() => push('results')} />;
     }
   };
 
   return (
     <>
       <Pages nav={nav} draw={draw} />
-      {sheet ? (
-        <SwitchSheet
-          coach={coach}
-          today={today}
-          onClose={() => (none ? onBack() : setSheet(false))}
-          onSwitch={(pid) => {
-            setSheet(false);
-            setTo(pid);
-          }}
-          onAll={() => {
-            setSheet(false);
-            push('programs');
-          }}
-          onCreate={create}
-          onRebuild={() => {
-            setSheet(false);
-            setSetup(true);
-          }}
-        />
-      ) : null}
-      {to ? (
-        <ResumeSheet
-          key={to}
-          coach={coach}
-          today={today}
-          pid={to}
-          onClose={() => {
-            setTo(null);
-            if (none && !(top && top.page === 'programs')) onBack();
-          }}
-          onGo={async (fresh) => {
-            const patch = resumePlanPatch(coach, to, { fresh });
-            setTo(null);
-            // Leave first: this page belongs to the plan that is being paused.
-            onBack();
-            if (patch) await put(patch);
-          }}
-        />
-      ) : null}
-      {build ? (
-        <BuildOwn
-          key={`${build.pid || 'new'}${build.at ? build.at.di : ''}`}
-          coach={coach}
-          data={data}
-          today={today}
-          draft={build.draft}
-          title={build.pid ? 'Edit program' : undefined}
-          back={build.pid ? 'Program' : 'Your programs'}
-          at={build.at}
-          locked={!!live && !!build.pid && own && build.pid === pr.program.pid}
-          onStart={build.k && onDay ? () => onDay(build.k) : null}
+      {leave && work ? (
+        <LeaveSheet
+          isNew={!work.pid}
+          gap={draftGap(work.d) >= 0}
           onSave={saveOwn}
-          onClose={() => {
-            setBuild(null);
-            if (start === 'edit' || (none && !(top && top.page === 'programs'))) onBack();
-          }}
+          onDrop={() => pop()}
+          onClosed={() => setLeave(false)}
         />
       ) : null}
       {setup ? (
@@ -248,7 +336,7 @@ export function PlanFlow({ coach, data, store, clock, today, start, from, first,
           coach={coach}
           visible
           today={today}
-          onClose={() => (none || start === 'setup' ? onBack() : setSetup(false))}
+          onClose={() => (start === 'setup' ? onBack() : setSetup(false))}
           onDone={async (a) => {
             await put(setupPatch(coach, a, today));
             setSetup(false);

@@ -1,13 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, View, useWindowDimensions } from 'react-native';
-import Animated from 'react-native-reanimated';
-import Svg, { Path } from 'react-native-svg';
 import { boxOf } from '../device/box';
 import { buzz } from '../device/haptics';
 import { Pop } from '../components/Pop';
-import { Card, Down, Line, Push, ROW_PRESS } from '../home/parts';
+import { Card, Down, Line, Push } from '../home/parts';
 import { useTabSpace } from '../navigation/GlassTabBar';
-import { C, EASE, T } from '../onboard/parts';
+import { C, T } from '../onboard/parts';
 import { DAYS, dow } from '../home/lifts';
 import { shortD } from '../onboard/model';
 import { LiftPop, swapAsk } from '../program/LiftPop';

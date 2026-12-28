@@ -9,7 +9,6 @@
 // A paused program (profile.plans) can also have fin: the date it was finished.
 import { pctOfMax, rpeAt } from '../coach/rpeChart';
 import { compile, planMax, totalWeeks, blockAt } from './builder';
-import { stepReps } from '../routines/logic';
 import { addDays } from '../plan/rules';
 import { targetText, targetsOf } from '../plan/targets';
 import { appNow } from '../device/clock';
@@ -38,9 +37,11 @@ export function liftBase(n) {
 export const compName = (n) => (n === 'Back squat' ? 'Squat' : n);
 export const listName = (n) => (n === 'Squat' ? 'Back squat' : n);
 
-// A lift as you add it: comp-style lifts start at 4 × 5 @ 70 %, the rest at 3 × 8–12 @ RPE 8.
-export function newLift(n) {
-  return liftBase(n) ? { n, sets: 4, reps: '5', tgt: 'pct', pct: 70, rpe: 7 } : { n, sets: 3, reps: '8–12', tgt: 'rpe', rpe: 8 };
+// A lift as you add it: a comp-style lift starts at 4 × 5 @ 70 % first in the day and 3 × 5 @ 65 %
+// after that (at: its place in the day), the rest at 3 × 8–12 @ RPE 8.
+export function newLift(n, at = 0) {
+  if (!liftBase(n)) return { n, sets: 3, reps: '8–12', tgt: 'rpe', rpe: 8 };
+  return at ? { n, sets: 3, reps: '5', tgt: 'pct', pct: 65, rpe: 6 } : { n, sets: 4, reps: '5', tgt: 'pct', pct: 70, rpe: 7 };
 }
 
 // Another lift in the same place: a % only stays when it is of the same comp lift.
@@ -53,16 +54,33 @@ const half = (v) => Math.round(v * 2) / 2;
 export const rpeFrom = (pct, reps) => Math.min(10, Math.max(6, half(rpeAt(pct, parseInt(reps, 10) || 5) || 7)));
 
 // ---------- the draft the editor works on ----------
-// { name, meet, blocks: [{ name, weeks, days: [{ ex: [...] }] }] }, days by position.
+// { name, meet, blocks: [{ name, weeks, days: [{ k, ex: [...] }] }] }, days by position. k: the key
+// the day has in the program it comes from, so its workouts still belong to it.
 
 export const emptyDraft = (name) => ({ name, meet: null, blocks: [{ name: BLOCK_NAMES[0], weeks: 4, days: [{ ex: [] }, { ex: [] }, { ex: [] }] }] });
+
+// A full week for n training days (2 to 6), the competition lifts first.
+const WEEK = [['Squat', 'Bench press', 'Leg curl'], ['Bench press', 'Close-grip bench', 'Barbell row'], ['Pause squat', 'Larsen press', 'Hanging leg raise'], ['Deadlift', 'Bench press', 'Lat pulldown'], ['Close-grip bench', 'Overhead press', 'Triceps pushdown'], ['Romanian deadlift', 'Pull-up (weighted)', 'Back extension']];
+const WEEKS = {
+  2: [['Squat', 'Bench press', 'Barbell row'], ['Deadlift', 'Close-grip bench', 'Leg curl']],
+  3: [['Squat', 'Bench press', 'Leg curl'], ['Bench press', 'Pause squat', 'Barbell row'], ['Deadlift', 'Close-grip bench', 'Lat pulldown']],
+};
+export const WEEK_DAYS = [2, 3, 4, 5, 6];
+export const weekDraft = (n) => ({ name: 'My program', meet: null, blocks: [{ name: BLOCK_NAMES[0], weeks: 4, days: (WEEKS[n] || WEEK.slice(0, n)).map((d) => ({ ex: d.map((x, i) => newLift(x, i)) })) }] });
+// The name of the next block: the first of the usual three that is free.
+function nextName(d) {
+  const has = (x) => d.blocks.some((b) => b.name === x);
+  let n = d.blocks.length + 1;
+  while (has(`Block ${n}`)) n += 1;
+  return BLOCK_NAMES.find((x) => !has(x)) || `Block ${n}`;
+}
 
 export function draftOf(p) {
   return {
     name: p.name,
     meet: p.meet || null,
     blocks: p.blocks.map((b) => {
-      const days = p.days.map((d) => ({ ex: copy(b.days[d.k] || []) }));
+      const days = p.days.map((d) => ({ k: d.k, ex: copy(b.days[d.k] || []) }));
       while (days.length > 1 && !days[days.length - 1].ex.length) days.pop();
       return { name: b.name, weeks: b.weeks || 1, days };
     }),
@@ -79,26 +97,25 @@ export const edit = {
     b.name = next && !d.blocks.some((x) => x.name === next) ? next : `Block ${d.blocks.length + 1}`;
     return { ...d, blocks: [...d.blocks.slice(0, at), b, ...d.blocks.slice(at)] };
   },
+  // After block bi: a copy of it, or an empty one with as many days.
+  putBlock: (d, bi, copied) => {
+    const b = copied ? { ...copy(d.blocks[bi]), name: nextName(d) } : { name: nextName(d), weeks: 4, days: d.blocks[bi].days.map(() => ({ ex: [] })) };
+    return { ...d, blocks: [...d.blocks.slice(0, bi + 1), b, ...d.blocks.slice(bi + 1)] };
+  },
   removeBlock: (d, bi) => (d.blocks.length > 1 ? { ...d, blocks: d.blocks.filter((_, i) => i !== bi) } : d),
   block: (d, bi, patch) => ({ ...d, blocks: d.blocks.map((b, i) => (i === bi ? { ...b, ...patch } : b)) }),
   days: (d, bi, fn) => edit.block(d, bi, { days: fn(d.blocks[bi].days) }),
   addDay: (d, bi) => edit.days(d, bi, (a) => (a.length < MAX_DAYS ? [...a, { ex: [] }] : a)),
+  copyDay: (d, bi, di) => edit.days(d, bi, (a) => (a.length < MAX_DAYS ? [...a, { ex: copy(a[di].ex) }] : a)),
   removeDay: (d, bi, di) => edit.days(d, bi, (a) => (a.length > 1 ? a.filter((_, i) => i !== di) : a)),
   ex: (d, bi, di, fn) => edit.days(d, bi, (a) => a.map((x, i) => (i === di ? { ...x, ex: fn(x.ex) } : x))),
-  addLifts: (d, bi, di, names) => edit.ex(d, bi, di, (ex) => [...ex, ...names.filter((n, i) => names.indexOf(n) === i && !ex.some((e) => e.n === n)).map(newLift)]),
+  addLifts: (d, bi, di, names) => edit.ex(d, bi, di, (ex) => [...ex, ...names.filter((n, i) => names.indexOf(n) === i && !ex.some((e) => e.n === n)).map((n, j) => newLift(n, ex.length + j))]),
   removeLift: (d, bi, di, ei) => edit.ex(d, bi, di, (ex) => ex.filter((_, i) => i !== ei)),
   moveUp: (d, bi, di, ei) => edit.ex(d, bi, di, (ex) => (ei > 0 ? [...ex.slice(0, ei - 1), ex[ei], ex[ei - 1], ...ex.slice(ei + 1)] : ex)),
   lift: (d, bi, di, ei, fn) => edit.ex(d, bi, di, (ex) => ex.map((e, i) => (i === ei ? fn(e) : e))),
 };
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
-// One tap on a lift's − or +.
-export function stepLift(e, f, dir) {
-  if (f === 'sets') return { ...e, sets: clamp(e.sets + dir, 1, 10) };
-  if (f === 'reps') return { ...e, reps: stepReps(e.reps, dir) || e.reps };
-  if (e.tgt === 'pct') return { ...e, pct: clamp((e.pct || 70) + dir * 2.5, 40, 100) };
-  return { ...e, rpe: clamp((e.rpe || 8) + dir * 0.5, 6, 10) };
-}
 // % ↔ RPE, starting from the same effort.
 export function setTarget(e, tgt) {
   if (tgt === e.tgt) return e;
@@ -108,25 +125,30 @@ export function setTarget(e, tgt) {
 }
 
 export const draftWeeks = (d) => d.blocks.reduce((a, b) => a + b.weeks, 0);
-// What is missing before it can be saved, or null.
-export function draftGap(d) {
-  const i = d.blocks.findIndex((b) => !b.days.some((x) => x.ex.length));
-  return i < 0 ? null : `Add a lift to ${d.blocks.length > 1 ? `block ${i + 1}` : 'a day'} to save.`;
-}
+// The first block without a lift, which must have one before it can be saved, or -1.
+export const draftGap = (d) => d.blocks.findIndex((b) => !b.days.some((x) => x.ex.length));
 
 // "Squat 5×5 @ 70%" · the target only when it was set
 export const liftLine = (e, mode = 'pct') => `${e.n} ${e.sets}×${e.reps}${e.tgt === 'pct' && e.pct ? ` @ ${targetText(e.pct, e.reps, mode)}` : e.rpe ? ` @ RPE ${e.rpe}` : ''}`;
 
 // Draft → program. old: the program being edited, whose days keep their keys (this week's done
-// days stay done) and which keeps its place in the weeks.
-export function toProgram(d, old = null) {
+// days stay done) and which keeps its place in the weeks. now: the block that is running; where
+// blocks don't agree on which day is which, its days keep theirs.
+export function toProgram(d, old = null, now = 0) {
   const n = Math.max(...d.blocks.map((b) => b.days.length));
   const used = Array.from({ length: n }, (_, i) => i).filter((i) => d.blocks.some((b) => b.days[i] && b.days[i].ex.length));
-  const keys = used.map((i) => (old && old.days[i] ? old.days[i].k : dayKey()));
+  const free = new Set(old ? old.days.map((x) => x.k) : []);
+  const order = d.blocks[now] ? [d.blocks[now], ...d.blocks] : d.blocks;
+  const keys = used.map((i) => {
+    const k = order.map((b) => b.days[i] && b.days[i].k).find((x) => free.has(x));
+    if (!k) return dayKey();
+    free.delete(k);
+    return k;
+  });
   const days = used.map((i, j) => {
     // "Day 1 · Squat" when every block starts that day with the same lift.
     const firsts = new Set(d.blocks.map((b) => b.days[i] && b.days[i].ex[0] && b.days[i].ex[0].n).filter(Boolean));
-    return { k: keys[j], n: `Day ${i + 1}${firsts.size === 1 ? ` · ${[...firsts][0]}` : ''}`, c: 0, ex: [] };
+    return { k: keys[j], n: `Day ${j + 1}${firsts.size === 1 ? ` · ${[...firsts][0]}` : ''}`, c: 0, ex: [] };
   });
   const p = {
     ...(old ? copy(old) : {}),

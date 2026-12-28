@@ -7,7 +7,9 @@ import { addDays, mondayOf, weeksOut } from './rules';
 import { buildSpec, planOf } from './view';
 import { nameOf, pausedPlans, plansModel } from '../program/plans';
 import { isDone, isOwn, rawWeek } from '../program/own';
-import { blockAt, totalWeeks } from '../program/builder';
+import { totalWeeks } from '../program/builder';
+import { plural, shortD } from '../onboard/model';
+import { isRoutineKey } from '../routines/logic';
 
 const RECIPE = ['kind', 'start', 'meet', 'daysPerWeek', 'comp', 'len', 'next', 'edits', 'rec', 'after', 'split', 'gaps', 'top', 'seq', 'lens'];
 const recipe = (s) => Object.fromEntries(RECIPE.filter((k) => s[k] != null).map((k) => [k, s[k]]));
@@ -298,42 +300,49 @@ export function nextBlockModel(spec, today, totalUp, ended) {
 // Add a meet to an off-season plan: a Saturday about 11 weeks out.
 export const defaultMeet = (today) => addDays(mondayOf(today), 7 * 10 + 5);
 
-// The ⌄ switcher (34): what's running, then what you can switch to. Kinbar's own older plans
-// aren't listed (blocks never are); while your own program runs, Kinbar's plan is.
-export function switchModel(coach, today) {
+// Your programs: the one that runs first, then the rest. Kinbar's own older plans aren't listed;
+// while your own program runs, Kinbar's plan is.
+//   st  'on' runs | 'done' runs and is finished | 'kin' Kinbar's plan waits | 'pause' | 'new' | 'fin'
+//   wk  the week a paused one picks up at.  live: a workout is under way, so nothing switches
+export function programsModel(coach, today) {
   const pr = coach.__data().profile || {};
-  const all = plansModel(coach);
-  const saved = pausedPlans(coach);
-  const kin = !planOf(pr) && pr.plan && pr.plan.kind !== 'own' ? saved.find((x) => x.program.kinbar) : null;
-  const wks = (n) => `${n} week${n === 1 ? '' : 's'}`;
-  const paused = [
-    ...(kin ? [{ pid: kin.pid, name: "Kinbar's plan", kinbar: true, when: 'Picks up from today', line: kinbarLine(pr.plan, today) }] : []),
-    ...saved.filter((x) => !x.program.kinbar).map((x) => {
-      const own = isOwn(x.program);
-      const total = own ? totalWeeks(x.program) : 0;
-      return {
-        pid: x.pid,
-        name: nameOf(x.program),
-        own,
-        wk: x.wk,
-        fin: !!x.fin,
-        neu: !!x.neu,
-        at: x.at,
-        when: x.fin ? `Finished · ${fmtDate(x.fin)}` : x.neu ? `Not started · ${wks(total)}` : own ? `Paused at week ${x.wk} of ${total} · ${fmtDate(x.at)}` : all.paused.find((y) => y.pid === x.pid).when,
-      };
-    }),
-  ];
   const cur = coach.prog();
-  if (isOwn(cur)) {
-    const total = totalWeeks(cur);
-    return { now: { pid: cur.pid, name: cur.name, own: true, meta: isDone(coach) ? `Finished · ${wks(total)}` : `Week ${rawWeek(coach)} of ${total}` }, paused };
+  const mine = isOwn(cur);
+  const now = plansModel(coach).now;
+  const kin = (on) => {
+    const w = kinbarWeek(pr.plan, today);
+    const past = !on && w.plan.kind === 'meet' && today > w.plan.meet;
+    return `${w.plan.kind === 'meet' ? 'Meet plan' : 'Off-season'} · ${past ? `meet was ${shortD(w.plan.meet)}` : `week ${w.n} of ${w.of}`}`;
+  };
+  const rows = [];
+  if (mine) rows.push({ pid: cur.pid, name: cur.name, own: true, st: isDone(coach) ? 'done' : 'on', sub: isDone(coach) ? `Finished · ${plural(totalWeeks(cur), 'week')}` : `week ${rawWeek(coach)} of ${totalWeeks(cur)}` });
+  else if (planOf(pr)) rows.push({ pid: cur.pid || 'kinbar', name: 'Kinbar’s plan', kinbar: true, st: 'on', sub: kin(true) });
+  else rows.push({ pid: cur.pid || 'now', name: now.name, st: 'on', sub: now.meta.replace(/^W/, 'w') });
+  const saved = pausedPlans(coach);
+  const k = !planOf(pr) && pr.plan && pr.plan.kind !== 'own' ? saved.find((x) => x.program.kinbar) : null;
+  if (k) rows.push({ pid: k.pid, name: 'Kinbar’s plan', kinbar: true, st: 'kin', sub: kin(false) });
+  for (const x of saved) {
+    if (x.program.kinbar) continue;
+    const own = isOwn(x.program);
+    const n = own ? totalWeeks(x.program) : 0;
+    const { meet } = x.program;
+    const st = x.fin ? 'fin' : x.neu ? 'new' : 'pause';
+    const sub = st === 'fin' ? `Finished ${shortD(x.fin)}` : st === 'new' ? `New · ${plural(n, 'week')}${meet ? ` · meet ${shortD(meet)}` : ''}` : `Paused · week ${x.wk}${own ? ` of ${n}` : ''}`;
+    rows.push({ pid: x.pid, name: nameOf(x.program), own, wk: x.wk, st, sub });
   }
-  if (!planOf(pr)) return { now: all.now, paused };
-  const w = kinbarWeek(pr.plan, today);
-  return { now: { name: "Kinbar's plan", kinbar: true, meta: `${w.plan.kind === 'meet' ? 'Meet plan' : 'Off-season'} · week ${w.n} of ${w.of}` }, paused };
+  return { rows, live: !!planLive(coach) };
 }
-
-const fmtDate = (iso) => `${+iso.slice(8, 10)} ${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][+iso.slice(5, 7) - 1]}`;
+// The workout under way, when it is one of the running program's days (not a free session).
+export const planLive = (coach) => {
+  const l = coach.liveSess();
+  return l && !isRoutineKey(l[1].s) ? l : null;
+};
+// Leaving Kinbar's plan in the last weeks before its meet: the meet's date, else null.
+export function meetSoon(coach, today) {
+  const pr = coach.__data().profile || {};
+  if (!planOf(pr) || pr.plan.kind !== 'meet' || today > pr.plan.meet) return null;
+  return ['peak', 'taper'].includes(kinbarWeek(pr.plan, today).week.phase) ? pr.plan.meet : null;
+}
 
 // Where Kinbar's plan is today, running or not: it follows the calendar.
 function kinbarWeek(spec, today) {
@@ -347,29 +356,4 @@ export function kinbarLine(spec, today) {
   const w = kinbarWeek(spec, today);
   if (w.plan.kind === 'meet' && today > w.plan.meet) return 'Its meet date has passed. Kinbar asks how it went.';
   return `Picks up from today: week ${w.n} of ${w.of} · ${w.week.block}.`;
-}
-
-// Switching to a program (35): what the sheet says. null when it is gone.
-export function switchTo(coach, today, pid) {
-  const pr = coach.__data().profile || {};
-  const m = switchModel(coach, today);
-  const to = m.paused.find((x) => x.pid === pid);
-  if (!to) return null;
-  const x = pausedPlans(coach).find((y) => y.pid === pid);
-  // Leaving Kinbar's plan close to a meet: say so first.
-  let warn = null;
-  if (planOf(pr) && pr.plan.kind === 'meet' && today <= pr.plan.meet) {
-    const w = kinbarWeek(pr.plan, today).week;
-    if (w.phase === 'peak' || w.phase === 'taper') warn = `You're in ${w.block}. Switching now can cost you on meet day.`;
-  }
-  const from = m.now.kinbar ? "Kinbar's plan is saved and picks up from today if you switch back." : `${m.now.name} is saved where you are now.`;
-  const live = !!coach.liveSess();
-  if (to.kinbar) return { ...to, warn, from, live, options: null };
-  const p = x.program;
-  const day = (ks) => (p.days.find((d) => !ks.includes(d.k)) || p.days[0] || {}).n;
-  const over = { k: 'fresh', title: to.fin ? 'Run it again' : to.neu ? 'Start' : 'Start over', text: `Week 1${day([]) ? ` · ${day([])}` : ''}.${to.neu ? '' : ' Your old sessions stay in History.'}` };
-  if (to.fin || to.neu) return { ...to, warn, from, live, options: [over] };
-  const wk1 = isOwn(p) ? blockAt(p, x.wk).b : null;
-  const here = wk1 ? p.days.filter((d) => !(wk1.days[d.k] || []).length).map((d) => d.k) : [];
-  return { ...to, warn, from, live, options: [{ k: 'resume', title: 'Resume', text: `Week ${x.wk} · ${day([...here, ...((p.did && p.did.ks) || [])])}. Where you stopped on ${fmtDate(x.at)}.` }, over] };
 }

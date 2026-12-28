@@ -10,6 +10,7 @@ import { useStill } from '../workout/TabCards';
 // clocks: `t` runs 0 to 1 as it opens, `out` as it leaves. The page's own parts read them.
 //   rise   it covers the page under it at once, its parts follow and the body comes up 16 px
 //   slide  Advanced: 32 px in from the side (dir)
+//   swap   the same page with more on it: it stands there at once, only what is new fades in
 //   bar    the plan page out of the Workout card: only the bar is there at first, and it travels
 const OPEN_MS = 420;
 const SLIDE_MS = 280;
@@ -73,7 +74,7 @@ export const Layer = React.forwardRef(function Layer({ how = 'rise', dir = 0, co
       run(SLIDE_MS);
     },
   }), [out, run, side, still, t]);
-  const move = useMemo(() => ({ t, out, side, bar: how === 'bar', still }), [t, out, side, how, still]);
+  const move = useMemo(() => ({ t, out, side, bar: how === 'bar', swap: how === 'swap', still }), [t, out, side, how, still]);
   return (
     <Animated.View collapsable={false} pointerEvents={covered ? 'none' : 'auto'} accessibilityElementsHidden={!!covered} importantForAccessibility={covered ? 'no-hide-descendants' : 'auto'} style={[StyleSheet.absoluteFill, { opacity: covered === 'gone' ? 0 : 1 }]}>
       <Move.Provider value={move}>{children}</Move.Provider>
@@ -84,32 +85,32 @@ export const Layer = React.forwardRef(function Layer({ how = 'rise', dir = 0, co
 // The black under a page, its parts, and the body that comes up. from: where a travelling title
 // starts, which the other parts wait for.
 export function usePageMove({ late = false } = {}) {
-  const { t, out, side, bar, still } = useMove();
-  const back = useAnimatedStyle(() => ({ opacity: side.get() || bar ? 1 : Math.min(clamp01(t.get() * 3), 2 - out.get() * 2) }));
+  const { t, out, side, bar, swap, still } = useMove();
+  const back = useAnimatedStyle(() => ({ opacity: side.get() || bar ? 1 : swap ? Math.min(1, 2 - out.get() * 2) : Math.min(clamp01(t.get() * 3), 2 - out.get() * 2) }));
   const parts = useAnimatedStyle(() => {
     const x = t.get();
     const s = side.get();
-    const o = bar ? clamp01((x - 0.15) / 0.7) * clamp01((1 - out.get() - 0.15) / 0.7) : s ? x : clamp01(late ? (x - 0.62) / 0.38 : (x - 0.3) / 0.5) * clamp01(1 - out.get() * 2.4);
+    const o = bar ? clamp01((x - 0.15) / 0.7) * clamp01((1 - out.get() - 0.15) / 0.7) : s ? x : swap ? x * clamp01(1 - out.get() * 2.4) : clamp01(late ? (x - 0.62) / 0.38 : (x - 0.3) / 0.5) * clamp01(1 - out.get() * 2.4);
     // At rest it owns a style that isn't a move, so taps land where things are.
     return x >= 1 ? { opacity: o, zIndex: 1, transform: [{ translateX: 0 }] } : { opacity: o, transform: [{ translateX: s * 32 * (1 - x) }] };
   });
   const rise = useAnimatedStyle(() => {
     const x = t.get();
-    return x >= 1 || side.get() || bar ? { zIndex: 1, transform: [{ translateY: 0 }] } : { transform: [{ translateY: 16 * (1 - x) }] };
+    return x >= 1 || side.get() || bar || swap ? { zIndex: 1, transform: [{ translateY: 0 }] } : { transform: [{ translateY: 16 * (1 - x) }] };
   });
-  return { back, parts, rise, still, t, out, bar };
+  return { back, parts, rise, still, t, out, bar, swap };
 }
 
 // ---------- what you picked travels to its place ----------
 // The page you leave says what flies and from where; the page it lands on has a place for it
-// (useLanding). FlyOver, above both, draws it.
+// (useLanding; text: what it says there, if that isn't the same). FlyOver, above both, draws it.
 let job = null;
 let draw = null;
 export const flyTo = (next) => { job = next; };
-export function useLanding(id, { onHide, onLand, on = true }) {
+export function useLanding(id, { onHide, onLand, on = true, text }) {
   const place = useRef(null);
   const cb = useRef(null);
-  cb.current = { onHide, onLand };
+  cb.current = { onHide, onLand, text };
   useLayoutEffect(() => {
     if (!on || !job || job.to !== id || !draw) return;
     const j = job;
@@ -117,7 +118,7 @@ export function useLanding(id, { onHide, onLand, on = true }) {
     cb.current.onHide(true);
     // No clean-up: hiding the words draws this page again, and the flight must still start.
     requestAnimationFrame(() => {
-      requestAnimationFrame(() => (draw || (() => {}))({ ...j, place, done: () => { cb.current.onHide(false); cb.current.onLand(); } }));
+      requestAnimationFrame(() => (draw || (() => {}))({ ...j, text: cb.current.text || j.text, place, done: () => { cb.current.onHide(false); cb.current.onLand(); } }));
     });
   });
   return place;

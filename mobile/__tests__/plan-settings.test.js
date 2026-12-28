@@ -143,10 +143,10 @@ test('⚙ Plan settings → Meet date → two weeks later → Move meet: the pla
 test('⌄ opens Your programs: Kinbar\'s plan running, create or rebuild', async () => {
   await openPlan(started());
   await fireEvent.press(screen.getByTestId('plan-switch'));
-  expect(screen.getByTestId('switch-sheet')).toBeTruthy();
-  expect(screen.getByText('Meet plan · week 1 of 11')).toBeTruthy();
-  expect(screen.getByText('Running')).toBeTruthy();
-  await fireEvent.press(screen.getByTestId('switch-rebuild'));
+  expect(screen.getByTestId('programs-page')).toBeTruthy();
+  expect(screen.getByText(/week 1 of 11/i)).toBeTruthy();
+  expect(screen.getByTestId('programs-create')).toBeTruthy();
+  await fireEvent.press(screen.getByTestId('programs-kinbar'));
   expect(screen.getByTestId('plan-setup')).toBeTruthy();
 });
 

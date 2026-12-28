@@ -191,5 +191,11 @@ export function deletePatch(coach, pid) {
   return x && !x.program.kinbar ? { plans: pausedPlans(coach).filter((y) => y.pid !== pid) } : null;
 }
 
+// The block of a program that is running now (0 when it waits), for toProgram.
+export function blockOf(coach, pid) {
+  const cur = coach.prog();
+  return isOwn(cur) && cur.pid === pid ? blockAt(cur, Math.min(totalWeeks(cur), Math.max(1, rawWeek(coach)))).bi : 0;
+}
+
 // Is this app week an ease-back-in week?
 export const easeWeek = (coach, W) => coach.prog().ease > 0 && coach.prog().ease === W;

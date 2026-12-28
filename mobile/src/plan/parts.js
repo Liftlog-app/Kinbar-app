@@ -2,7 +2,7 @@ import React, { createContext, useContext, useEffect, useRef, useState } from 'r
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Path } from 'react-native-svg';
+import Svg, { Circle, Path } from 'react-native-svg';
 import { fonts, useTheme } from '../theme';
 import { buzz } from '../device/haptics';
 import { Down, Line, ROW_PRESS } from '../home/parts';
@@ -19,10 +19,13 @@ export const EDGE = '#62625e';
 export const DockCtx = createContext(() => {});
 
 // One page: back, title, body, and a dock over the tab bar. title may be your own head.
-// fly: { x, y } where the title's words start (they were a row on the page before), 16 px tall there.
+// fly: { x, y } where the title's words start (they were a row on the page before), 16 px tall there
+// or s.
 // headAt: { x, y, s } where the words stand in a head of your own, and their size: they travel too.
+// solid: the dock is there from the start (the page before had one in its place). plain: the body
+// takes care of its own way in.
 // under: what stands behind such a head and doesn't travel.
-export function Page({ back, onBack, title, sub, head, headAt, under, children, dock, dockH = 50, testID, scroll, onScroll, fly, top = 16 }) {
+export function Page({ back, onBack, title, sub, head, headAt, under, children, dock, dockH = 50, testID, scroll, onScroll, fly, top = 16, solid, plain }) {
   const insets = useSafeAreaInsets();
   const tabs = useTabSpace();
   const tell = useContext(DockCtx);
@@ -36,11 +39,12 @@ export function Page({ back, onBack, title, sub, head, headAt, under, children, 
   const { x: hx, y: hy, s: hs } = headAt || { x: 0, y: 0, s: 28 };
   const home = { x: 24 + hx, y: insets.top + 44 + hy };
   const { t, out, still } = m;
+  const fs = (fly && fly.s) || 16;
   const travel = useAnimatedStyle(() => {
     const p = Math.min(1, t.get() / 0.72);
     const gone = clamp01(1 - out.get() * 2.4);
     if (!fly || still || p >= 1) return { opacity: gone, zIndex: 1, transform: [{ translateX: 0 }, { translateY: 0 }, { scale: 1 }] };
-    return { opacity: 1, transform: [{ translateX: (fly.x - home.x) * (1 - p) }, { translateY: (fly.y - home.y) * (1 - p) }, { scale: 16 / hs + (1 - 16 / hs) * p }] };
+    return { opacity: 1, transform: [{ translateX: (fly.x - home.x) * (1 - p) }, { translateY: (fly.y - home.y) * (1 - p) }, { scale: fs / hs + (1 - fs / hs) * p }] };
   });
   return (
     <View style={{ flex: 1 }} testID={testID} collapsable={false}>
@@ -66,10 +70,10 @@ export function Page({ back, onBack, title, sub, head, headAt, under, children, 
           </Animated.View>
         )}
         {sub ? <Animated.View style={m.parts}><T c={C.soft} num="proportional" style={{ marginTop: 4 }} testID={`${testID}-sub`}>{sub}</T></Animated.View> : null}
-        <Animated.View style={m.parts}><Animated.View style={[{ marginTop: top }, m.rise]}>{children}</Animated.View></Animated.View>
+        {plain ? <View style={{ marginTop: top }}>{children}</View> : <Animated.View style={m.parts}><Animated.View style={[{ marginTop: top }, m.rise]}>{children}</Animated.View></Animated.View>}
       </ScrollView>
       {dock ? (
-        <Animated.View collapsable={false} style={[{ position: 'absolute', left: 0, right: 0, bottom: 0 }, m.parts]}>
+        <Animated.View collapsable={false} style={[{ position: 'absolute', left: 0, right: 0, bottom: 0 }, solid ? m.back : m.parts]}>
           <View style={{ backgroundColor: '#000', paddingTop: 12, paddingHorizontal: 24, paddingBottom: tabs - 12 }}>{dock}</View>
         </Animated.View>
       ) : null}
@@ -279,7 +283,8 @@ export const Quiet = ({ label, onPress, testID, style, off, say }) => (
 const IN = { from: { opacity: 0, transform: [{ translateY: -12 }] }, to: { opacity: 1, transform: [{ translateY: 0 }] } };
 
 // A row that folds away before it is taken out.
-export function Leaving({ gone, onGone, fresh, children }) {
+// apart: a card of its own instead of a row in one.
+export function Leaving({ gone, onGone, fresh, apart, children }) {
   const still = useStill();
   const h = useRef(0);
   const [z, setZ] = useState(null);
@@ -297,7 +302,7 @@ export function Leaving({ gone, onGone, fresh, children }) {
   return (
     <Animated.View
       onLayout={(e) => { if (z == null) h.current = e.nativeEvent.layout.height; }}
-      style={[{ marginHorizontal: -16, paddingHorizontal: 16, overflow: 'hidden' }, z == null ? null : { height: z, opacity: z ? 1 : 0, transitionProperty: ['height', 'opacity'], transitionDuration: 240, transitionTimingFunction: EASE }, fresh && !still && !gone ? { animationName: IN, animationDuration: 320, animationTimingFunction: EASE } : null]}
+      style={[apart ? null : { marginHorizontal: -16, paddingHorizontal: 16 }, { overflow: 'hidden' }, z == null ? null : { height: z, opacity: z ? 1 : 0, transitionProperty: ['height', 'opacity'], transitionDuration: 240, transitionTimingFunction: EASE }, fresh && !still && !gone ? { animationName: IN, animationDuration: 320, animationTimingFunction: EASE } : null]}
     >
       {children}
     </Animated.View>
@@ -311,4 +316,24 @@ export const AddRow = ({ label, line = true, plus = true, onPress, testID }) => 
     {plus ? <Svg width={16} height={16} viewBox="0 0 16 16"><Path d="M8 2v12M2 8h12" stroke={C.ink} strokeWidth={2} strokeLinecap="round" /></Svg> : null}
     <T w={600}>{label}</T>
   </Pressable>
+);
+
+// A round 44 px button on black: more, less, options.
+export const Orb = ({ children, off, onPress, label, testID }) => (
+  <Pressable disabled={off} onPressIn={() => buzz(10)} onPress={onPress} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: !!off }} testID={testID} style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 22, backgroundColor: pressed ? '#333' : '#1f1f1f', alignItems: 'center', justifyContent: 'center', opacity: off ? 0.35 : 1, transform: [{ translateY: pressed ? 1 : 0 }, { scale: pressed ? 0.96 : 1 }] })}>
+    {children}
+  </Pressable>
+);
+export const Dots = () => <Svg width={20} height={4} viewBox="0 0 20 4">{[3, 10, 17].map((x) => <Circle key={x} cx={x} cy={2} r={2} fill={C.ink} />)}</Svg>;
+
+// The choices on a sheet, one under the other: [label, onPress, testID, bad].
+export const SheetRows = ({ rows }) => (
+  <View style={{ marginTop: 8 }}>
+    {rows.map(([label, onPress, testID, bad], i) => (
+      <Pressable key={testID} onPress={() => { buzz(10); onPress(); }} accessibilityRole="button" testID={testID} style={({ pressed }) => ({ minHeight: 52, marginHorizontal: -24, paddingHorizontal: 24, justifyContent: 'center', backgroundColor: pressed ? ROW_PRESS : 'transparent' })}>
+        {i ? <Line inset={24} /> : null}
+        <T w={600} num="proportional" c={bad ? C.drop : C.ink}>{label}</T>
+      </Pressable>
+    ))}
+  </View>
 );

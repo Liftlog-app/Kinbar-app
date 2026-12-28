@@ -8,7 +8,7 @@ import { defaults, setupPatch, shiftMeet } from '../src/setup/model';
 import { buildSpec, planView } from '../src/plan/view';
 import { addDays, mondayOf, weeksOut } from '../src/plan/rules';
 import { blockRuns } from '../src/plan/meet';
-import { switchModel } from '../src/plan/settings';
+import { programsModel } from '../src/plan/settings';
 import { afterMeetPatch, breakBefore, lifeModel, liftDays, pickUpPatch, prepStartsNow, whereLine } from '../src/plan/life';
 
 // Build 18 (Nheil, 2026-12-22): the old Push Pull Legs screens are gone, and the plan copes
@@ -100,13 +100,13 @@ describe('the old Push Pull Legs plan is gone', () => {
   test('with your own program running, Kinbar’s paused plan is the one to switch to', async () => {
     const p = setUp();
     const own = { ...p, program: { name: 'Mine', days: [{ k: 'a', n: 'Day A', ex: [{ n: 'Squat', sets: 3, reps: '5' }] }] }, plan: { ...p.plan }, plans: [{ pid: 'k', wk: 1, at: START, program: { ...p.program, pid: 'k' } }] };
-    const m = switchModel(coachAt(START, { profile: own, sessions: {} }), START);
-    expect(m.now.name).toBe('Mine');
-    expect(m.paused.map((x) => x.name)).toEqual(["Kinbar's plan"]);
+    const m = programsModel(coachAt(START, { profile: own, sessions: {} }), START);
+    expect(m.rows[0]).toMatchObject({ name: 'Mine', st: 'on' });
+    expect(m.rows.slice(1).map((x) => x.name)).toEqual(['Kinbar’s plan']);
     await openApp(START, own);
     await press('tab-Workout');
     await press('wk-p-edit');
-    expect(has('switch-k')).toBe(true);
+    expect(has('prog-k')).toBe(true);
   });
 
   test('closing a workout goes back to the Workout tab and it keeps running', async () => {
