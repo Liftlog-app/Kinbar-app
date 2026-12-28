@@ -2,6 +2,8 @@
 // and energy averaging 3 of 5 or less trims today only. Weights set by a % drop about 4 %,
 // heavy singles lose one, accessories lose one set. Maxes don't drop for it (planMax and
 // liftMax read `lite` on the session) and the next session goes back to plan.
+import { withCount } from '../program/each';
+
 export const DROP = 0.96;
 export const isRough = (r) => !!r && (r.sl + r.so + r.en) / 3 <= 3;
 
@@ -17,7 +19,7 @@ export function trimLift(x, drop = DROP) {
     const { top, ...rest } = x;
     return trimLift(rest, drop);
   }
-  if (!x.pct) return x.sets > 1 ? { ...x, sets: x.sets - 1 } : x;
+  if (!x.pct) return x.sets > 1 ? withCount(x, x.sets - 1) : x;
   const pct = half(x.pct * drop);
   const single = String(x.reps) === '1';
   return { ...x, pct, sets: single && x.sets > 1 ? x.sets - 1 : x.sets, note: x.note ? x.note.replace(`${x.pct}% of max`, `${pct}% of max`) : x.note };

@@ -18,6 +18,7 @@
 // (the HTML app's code, older builds) still sees a valid program. Nothing is renamed or removed.
 
 import { editProgram } from './logic';
+import { eachOf } from './each';
 import { weightFor } from '../coach/rpeChart';
 import { CONFIRM_SETS, confirms, jumpOn, liteBest, counts, sessionBest, steadyMax } from '../coach/maxes';
 
@@ -101,6 +102,8 @@ export function planEntry(e, wi) {
   if (e.base) x.base = e.base;
   if (e.top) x.top = e.top;
   if (e.kg > 0) x.kg = e.kg;
+  // Sets that differ (each.js); a week's % from a wave goes for all of them.
+  if (eachOf(e) && e.prog !== 'wave') x.each = e.each;
   return x;
 }
 

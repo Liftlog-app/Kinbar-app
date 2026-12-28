@@ -5,6 +5,7 @@ import { cardModel } from './logic';
 import { logModel } from './logModel';
 import { canGoOn } from './end';
 import { missesOf } from './logCard';
+import { eachOf, setsText, span } from '../program/each';
 import { trimLift } from '../coach/today';
 import { DAYS, LIFTS_OF, dayText, dow, gainOf, liftPoints, logged } from '../home/lifts';
 import { addDays, dayNum, mondayOf, weeksOut } from '../plan/rules';
@@ -28,10 +29,14 @@ export const sessionsOf = (coach) => Object.entries(coach.__data().sessions || {
 export function rowsOf(coach, x, c, live) {
   if (x.skip || !c) return [{ n: x.n, sets: '', kg: 'Skipped', soft: true, skip: true }];
   const u = coach.unit();
+  const mixed = eachOf(x);
   const right = (r) => (+r.phW > 0 || +r.w > 0 ? { kg: `${num(+(r.w !== '' ? r.w : r.phW))} ${u}`, w: +(r.w !== '' ? r.w : r.phW) } : { kg: coach.equipOf(x.n) === 'Bodyweight' ? 'Bodyweight' : r.phE ? `RPE ${r.phE}` : '', soft: true });
   const line = (rows, n, sets) => {
     const done = live ? rows.filter((r) => r.done).length : 0;
-    return { n, sets, of: rows.length, done, ...right(rows.find((r) => !r.done) || rows[0]) };
+    const at = right(rows.find((r) => !r.done) || rows[0]);
+    // Before you start, sets with different weights say from what to what.
+    const all = !live && at.w && mixed ? span(rows.map((r) => r.phW), num) : '';
+    return { n, sets, of: rows.length, done, ...at, ...(all ? { kg: `${all} ${u}` } : null) };
   };
   const top = c.rows.length && c.rows[0].label === 'Top' ? c.rows[0] : null;
   // The PR single and back-off set you added today aren't part of what the plan asked for.
@@ -39,7 +44,7 @@ export function rowsOf(coach, x, c, live) {
   const out = [];
   if (top) out.push(line([top], x.n, `1 × ${top.phR || top.r}${top.phE ? ` @ ${top.phE}` : ''}`));
   if (rest.length) {
-    const reps = x.reps && !String(x.reps).includes(',') ? String(x.reps) : '';
+    const reps = x.reps && !String(x.reps).includes(',') && !(mixed && / sets$/.test(setsText(x))) ? String(x.reps) : '';
     // The main and second lift say how hard, too (Nheil 2026-12-27): "3 × 3 @ 7", the RPE the log
     // suggests. Other lifts show theirs where the weight goes; your own program stays as you wrote it.
     const rpe = x.pct && coach.prog().kinbar && rest[0].phE ? ` @ ${rest[0].phE}` : '';

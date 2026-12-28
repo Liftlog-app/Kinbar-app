@@ -18,6 +18,7 @@ import { Title, useStill } from '../workout/TabCards';
 import { lifeCard } from '../workout/tab';
 import { useLand } from '../workout/land';
 import { undoOf } from '../workout/edits';
+import { useLanding } from './move';
 import { afterMeetPatch, ownMeetDone, pickUpPatch } from './life';
 import { Modal } from '../components/Modal';
 
@@ -110,8 +111,8 @@ function Climb({ id, from, to, play, land, thing, ink, testID }) {
 }
 
 // front: this tab is the one on the screen. say(text, undo): a note with Undo. onWeek(week | null):
-// a choice moves the plan bar to that week.
-export function LifeCard({ life: L, coach, store, today, hero, front = true, onStart, onPage, say, onWeek, testID = 'life-card' }) {
+// a choice moves the plan bar to that week. onStrike(box): a meet PR has just landed there.
+export function LifeCard({ life: L, coach, store, today, hero, front = true, onStart, onPage, say, onWeek, onStrike, testID = 'life-card' }) {
   const life = useMemo(() => {
     try {
       return lifeCard(coach, today, L);
@@ -122,6 +123,24 @@ export function LifeCard({ life: L, coach, store, today, hero, front = true, onS
   const [pick, setPick] = useState(life.kind === 'done' ? 'kin' : 'stay');
   const { land, thing, card } = useLand();
   const still = useStill();
+  // The attempts travel to their page, and a saved meet total comes back from there.
+  const spots = useRef({});
+  const spot = (id) => (r) => { spots.current[id] = r; };
+  const seeAttempts = () => onPage('attempts', { shots: Object.fromEntries(Object.entries(spots.current).map(([id, r]) => [id, boxOf({ current: r }, width)]).filter(([, b]) => b)) });
+  const result = life.kind === 'rest' ? life.result : null;
+  const best = !!(result && result.pr > 0);
+  const [away, setAway] = useState(false);
+  const meetLand = useLand({ up: best ? 1.16 : 1.08 });
+  const strike = useRef(0);
+  useEffect(() => () => clearTimeout(strike.current), []);
+  const total = useLanding('wk-total', {
+    on: front && !!(result && result.total),
+    onHide: setAway,
+    onLand: () => {
+      meetLand.land(best ? [70, 40, 35] : 48);
+      if (best && onStrike) strike.current = setTimeout(() => onStrike(boxOf(total, width)), 200);
+    },
+  });
   const o = useSharedValue(still ? 1 : 0);
   useEffect(() => {
     o.set(withTiming(1, { duration: 240, easing: OUT4 }));
@@ -132,7 +151,7 @@ export function LifeCard({ life: L, coach, store, today, hero, front = true, onS
   const u = life.unit || coach.unit();
   const put = useCallback((patch) => store.putProfile(patch), [store]);
   const start = useStable((btn) => onStart({ card: boxOf(box, width), button: btn, lime: true }));
-  const w = { dip: card, box, testID };
+  const w = { dip: life.kind === 'rest' ? meetLand.card : card, box, testID };
 
   const body = () => {
     if (life.kind === 'ask') {
@@ -177,8 +196,8 @@ export function LifeCard({ life: L, coach, store, today, hero, front = true, onS
       return (
         <Wrap {...w}>
           <Top cap={on ? dayText(life.meet) : 'Meet week'} side={on || !life.days ? '' : `${life.days} day${life.days === 1 ? '' : 's'} to go`} title={on ? 'Meet day' : 'Training done'} titleID="life-meet-title" text={on ? 'No session today. Your attempts are ready.' : `Rest up until your meet on ${dayText(life.meet)}.`} />
-          {!A.length ? null : on ? <Attempts list={A} unit={u} /> : <Facts rows={A.map((a) => [`${a[0]} opener`, `${num(a[1])} ${u}`, `life-opener-${a[0]}`])} />}
-          <Push label="See my attempts" onPress={() => onPage('attempts')} testID="life-attempts" />
+          {!A.length ? null : on ? <Attempts list={A} unit={u} spot={spot} /> : <Facts rows={A.map((a) => [`${a[0]} opener`, <View key="v" ref={spot(`${a[0]}|0`)} collapsable={false}><T w={600} num="proportional" testID={`life-opener-${a[0]}`}>{`${num(a[1])} ${u}`}</T></View>])} />}
+          <Push label="See my attempts" onPress={seeAttempts} testID="life-attempts" />
         </Wrap>
       );
     }
@@ -191,7 +210,9 @@ export function LifeCard({ life: L, coach, store, today, hero, front = true, onS
             <View style={{ marginTop: 16 }}>
               <Row style={{ minHeight: 20 }}><Label>Meet total</Label><T>{`${r.good} of 9 good`}</T></Row>
               <View style={{ flexDirection: 'row', alignItems: 'baseline', marginTop: 8 }}>
-                <T s={40} w={800} lh={44} ls={-0.04} testID="life-meet-total">{r.total ? num(r.total) : 'No total'}</T>
+                <Animated.View style={[{ transformOrigin: 'left bottom' }, meetLand.thing]}>
+                  <View ref={total} collapsable={false}><T s={r.total ? 40 : 28} w={800} lh={44} ls={-0.04} style={{ opacity: away ? 0 : 1 }} testID="life-meet-total">{r.total ? num(r.total) : 'No total'}</T></View>
+                </Animated.View>
                 {r.total ? <T s={12} w={600} lh={17} c={C.mute} num="proportional" style={{ marginLeft: 4 }}>{r.unit || u}</T> : null}
               </View>
               {r.pr > 0 ? <T w={600} num="proportional" c={C.gain} style={{ marginTop: 8 }}>{`+${num(r.pr)} ${r.unit || u} meet PR`}</T> : null}
@@ -285,7 +306,7 @@ export function LifeCard({ life: L, coach, store, today, hero, front = true, onS
 }
 
 // Openers, seconds and thirds for meet day.
-function Attempts({ list, unit }) {
+function Attempts({ list, unit, spot }) {
   const { width } = useWindowDimensions();
   const cell = { width: width < 350 ? 56 : 64, textAlign: 'right' };
   return (
@@ -298,9 +319,11 @@ function Attempts({ list, unit }) {
         <View key={name} accessible accessibilityLabel={`${name}: ${a}, ${b}, ${c} ${unit}`} style={{ flexDirection: 'row', alignItems: 'center', minHeight: 40 }}>
           <Line />
           <T w={600} num="proportional" style={{ flex: 1 }}>{name}</T>
-          <T s={16} w={700} num="tabular" style={cell}>{num(a)}</T>
-          <T c={C.soft} style={cell}>{num(b)}</T>
-          <T c={C.soft} style={cell}>{num(c)}</T>
+          {[a, b, c].map((v, i) => (
+            <View key={i} style={{ width: cell.width, alignItems: 'flex-end' }}>
+              <View ref={spot(`${name}|${i}`)} collapsable={false}>{i ? <T c={C.soft}>{num(v)}</T> : <T s={16} w={700} num="tabular">{num(v)}</T>}</View>
+            </View>
+          ))}
         </View>
       ))}
     </View>

@@ -92,20 +92,22 @@ export const PlanCard = React.memo(function PlanCard({ plan, at: want, week, fro
     from += len;
     return p;
   });
-  // What you picked on a page of the plan lands here: a block's name under the bar, or the meet's date.
+  // What you picked on a page of the plan lands here: a block's name under the bar, the
+  // meet's date, or a program's name.
   const bar = useRef(null);
   const [hide, setHide] = useState('');
   const land = useLand();
   const spot = (id) => ({ on: front, onHide: (h) => setHide(h ? id : ''), onLand: () => land.land(48) });
   const block = useLanding('wk-block', spot('block'));
   const meet = useLanding('wk-meet', spot('meet'));
+  const whole = useLanding('wk-name', { ...spot('name'), text: plan.name }); // the program you switched to
   const [, title, date] = /^(.*?)(\w{3} \d+)?$/.exec(plan.name);
   const right = week == null ? plan.right : plan.right.replace(/^Week \d+/, `Week ${week}`);
   return (
     <Animated.View style={land.card}>
     <TapCard onPress={() => onPress(boxOf(bar, width))} accessibilityLabel={`${plan.name}, ${right}. Open the plan`} testID="wk-p-edit">
       <Row>
-        <View ref={meet} collapsable={false} style={{ flexShrink: 1 }}><T s={16} w={600} lh={22} numberOfLines={1} testID="wk-p-name">{title}{date ? <T s={16} w={600} lh={22} c={hide === 'meet' ? 'transparent' : C.ink}>{date}</T> : null}</T></View>
+        <View ref={meet} collapsable={false} style={{ flexShrink: 1 }}><View ref={whole} collapsable={false}><T s={16} w={600} lh={22} numberOfLines={1} testID="wk-p-name" style={{ opacity: hide === 'name' ? 0 : 1 }}>{title}{date ? <T s={16} w={600} lh={22} c={hide === 'meet' ? 'transparent' : C.ink}>{date}</T> : null}</T></View></View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <T testID="wk-p-week">{right}</T>
           <Chevron />
@@ -316,15 +318,17 @@ export function FreeLive({ free, onLive }) {
   );
 }
 export function FreeRow({ done, onPress }) {
+  const name = useRef(null);
+  const { width } = useWindowDimensions();
   return (
     <Pressable
-      onPress={() => { buzz(10); onPress(); }}
+      onPress={() => { buzz(10); onPress(boxOf(name, width)); }}
       accessibilityRole="button"
       accessibilityLabel={`Free session.${done ? ` ${done} done today.` : ''} Your plan stays`}
       testID="wk-free"
       style={({ pressed }) => ({ minHeight: 52, borderRadius: 24, paddingHorizontal: 16, backgroundColor: pressed ? PRESS : C.card, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 })}
     >
-      <T s={16} w={600} lh={22}>Free session</T>
+      <View ref={name} collapsable={false}><T s={16} w={600} lh={22}>Free session</T></View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 }}>
         <T c={C.mute} numberOfLines={1} style={{ flexShrink: 1 }}>{done ? `${done} done` : 'Your plan stays'}</T>
         {done ? <Svg width={16} height={16} viewBox="0 0 20 20"><Path d="M4 10.5l4 4 8-9" fill="none" stroke={C.ink} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" /></Svg> : null}

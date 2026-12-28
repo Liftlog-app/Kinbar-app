@@ -8,6 +8,7 @@ import { isDone } from '../program/own';
 // coaching maths they call (suggest, phWeights, sessionDoc, ...) is the copied core.
 
 import { ruleWeight } from '../program/builder';
+import { atSet, eachOf } from '../program/each';
 import { rpeAt, weightFor } from '../coach/rpeChart';
 import { isRough } from '../coach/today';
 import { targetText, targetsOf } from '../plan/targets';
@@ -58,6 +59,18 @@ export function cardModel(coach, x0, i, id, saved, draft = [], extra = 0, opts =
     ? Array.from({ length: n }, (_, k) => cut(sg ? sg.w(k) : pw))
     : coach.phWeights(x, sg, n, id + '|' + x.n, pw);
   const reps0 = coach.repsFor(x, 0);
+  // Sets that differ (program/each.js): every one is a lift of its own here, with the same rules.
+  const mixed = eachOf(x0);
+  const own = (k) => (mixed ? { ...atSet(x0, k), ...(dl ? { pct: undefined, rpe: 6 } : null) } : x);
+  if (mixed) {
+    for (let k = 0; k < (bo ? n - 1 : n); k++) {
+      const y = atSet(x0, k);
+      const r = ruleWeight(coach, y, last);
+      const s = r ? null : coach.suggest(y, dl || light ? [] : basis, last);
+      const w = r ? r.w : s ? s.w(0) : pw;
+      ph[k] = dl ? cut(w) : w;
+    }
+  }
   // Kinbar's plan always says the RPE next to the % (Nheil 2026-12-27), unless you chose RPE alone.
   const picked = targetsOf(coach.__data().profile);
   const mode = picked === 'pct' && coach.prog().kinbar ? 'both' : picked;
@@ -75,8 +88,8 @@ export function cardModel(coach, x0, i, id, saved, draft = [], extra = 0, opts =
       r: String(val(k, 'r')),
       e: String(val(k, 'e')),
       phW: ph[k] === '' || ph[k] == null ? '' : String(ph[k]),
-      phR: isB ? 'max' : top && !k ? '1' : coach.repsFor(x, k) ? String(coach.repsFor(x, k)) : '',
-      phE: top && !k ? String(top) : reps0 ? String((x.pct && rpeAt(x.pct, coach.repsFor(x, k) || reps0)) || coach.rpeFor(x)) : '',
+      phR: isB ? 'max' : top && !k ? '1' : coach.repsFor(own(k), k) ? String(coach.repsFor(own(k), k)) : '',
+      phE: top && !k ? String(top) : reps0 ? String((own(k).pct && rpeAt(own(k).pct, coach.repsFor(own(k), k) || reps0)) || coach.rpeFor(own(k))) : '',
       done: val(k, 'r') !== '' && +val(k, 'r') > 0,
     });
   }

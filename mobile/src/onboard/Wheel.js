@@ -10,60 +10,65 @@ import { OUT4 } from './frame';
 import { C, useStable } from './parts';
 import { useSkFont } from './skFont';
 
-const H = 48;
+// How a wheel looks and turns, from the design. The setup's.
+//   h      a row's height;  spin  how it rolls to its number on opening: [from below, from above, ms, first wait, wait per wheel]
+//   roll   [ms at least, ms per row, ms at most];  fling  px a flick goes on per px/ms
+const SETUP = { h: 48, big: 28, small: 20, weight: 800, track: -0.04, far: 1.5, fade: (a) => { 'worklet'; return 1 - a * 0.68; }, shrink: [0.45, 0.3], pack: 0.06, spin: [3, 2, 620, 60, 70], roll: [240, 70, 1000], fling: 220, tick: 3 };
 const SAY_MS = 100; // while it spins, the rest of the screen hears this often at most
 
 // The numbers, drawn in one go. Sixty of them as views would each cost something every frame.
-const Drum = React.memo(function Drum({ texts, pos, w }) {
+const Drum = React.memo(function Drum({ texts, pos, w, look }) {
+  const { h: H, far, fade, shrink, pack, track } = look;
   const k = Math.min(1.1, useWindowDimensions().fontScale || 1);
-  const big = useSkFont(800, 28 * k);
-  const small = useSkFont(800, 20 * k);
+  const big = useSkFont(look.weight, look.big * k);
+  const small = useSkFont(look.weight, look.small * k);
   const paint = useMemo(() => {
     const p = Skia.Paint();
     p.setAntiAlias(true);
     p.setColor(Skia.Color(C.ink));
     return p;
   }, []);
-  // Each number's letters and where they go, centred, with the design's -0.04 em tracking.
+  // Each number's letters and where they go, centred, with the design's tracking.
   const rows = useMemo(() => {
     if (!big || !small) return null;
     return texts.map((s) => {
       const long = s.length > 4;
       const font = long ? small : big;
-      const gap = -0.04 * (long ? 20 : 28) * k;
+      const gap = track * (long ? look.small : look.big) * k;
       const ids = font.getGlyphIDs(s);
       const wide = font.getGlyphWidths(ids);
       let x = -wide.reduce((a, b) => a + b + gap, 0) / 2;
       const at = wide.map((g) => { const p = { x, y: 0 }; x += g + gap; return p; });
       return { long, ids, at };
     });
-  }, [texts, big, small, k]);
+  }, [texts, big, small, k, look, track]);
   const base = useMemo(() => [big, small].map((f) => { const m = f && f.getMetrics(); return m ? -(m.ascent + m.descent) / 2 : 0; }), [big, small]);
   const picture = useDerivedValue(() => {
     const p = pos.get();
     return createPicture((c) => {
       if (!rows) return;
-      for (let i = Math.max(0, Math.ceil(p - 1.5)); i <= Math.min(rows.length - 1, p + 1.5); i++) {
+      for (let i = Math.max(0, Math.ceil(p - far)); i <= Math.min(rows.length - 1, p + far); i++) {
         const d = i - p;
         const a = Math.abs(d);
-        const o = 1 - a * 0.68;
+        const o = fade(a);
         if (o <= 0) continue;
         const { long, ids, at } = rows[i];
-        const z = 1 - Math.min(0.45, a * 0.3);
+        const z = 1 - Math.min(shrink[0], a * shrink[1]);
         paint.setAlphaf(o);
         c.save();
-        c.translate(w / 2, H * 1.5 + d * H * (1 - Math.min(a, 2) * 0.06));
+        c.translate(w / 2, H * 1.5 + d * H * (1 - Math.min(a, 2) * pack));
         c.scale(z, z);
         c.drawGlyphs(ids, at, 0, base[long ? 1 : 0], long ? small : big, paint);
         c.restore();
       }
     }, { width: w, height: H * 3 });
-  }, [rows, base, w, big, small]);
+  }, [rows, base, w, big, small, look]);
   return <Canvas pointerEvents="none" style={{ width: w, height: H * 3 }}><Picture picture={picture} /></Canvas>;
 });
 
 // A wheel you spin: drag, flick, or tap a neighbour. `order` delays its little spin on opening.
-export function Wheel({ values, value, format = String, label, onPick, still, order = 0, testID }) {
+export function Wheel({ values, value, format = String, label, onPick, still, order = 0, look = SETUP, testID }) {
+  const { h: H, spin, roll: pace, fling } = look;
   const texts = useMemo(() => values.map((v) => format(v)), [values]); // eslint-disable-line react-hooks/exhaustive-deps
   const [w, setW] = useState(0);
   const at = Math.max(0, values.indexOf(value));
@@ -83,7 +88,7 @@ export function Wheel({ values, value, format = String, label, onPick, still, or
   const pass = useStable((n) => {
     if (n === last.current) return;
     last.current = n;
-    buzz(3);
+    buzz(look.tick);
     if (!wait.current) wait.current = setTimeout(tell, SAY_MS);
   });
   const land = useStable((n) => { pass(n); tell(); });
@@ -98,8 +103,8 @@ export function Wheel({ values, value, format = String, label, onPick, still, or
       pos.set(at);
       return;
     }
-    pos.set(Math.max(0, at - 3) || Math.min(max, at + 2));
-    pos.set(withDelay(60 + order * 70, withTiming(at, { duration: 620, easing: OUT4 })));
+    pos.set(Math.max(0, at - spin[0]) || Math.min(max, at + spin[1]));
+    pos.set(withDelay(spin[3] + order * spin[4], withTiming(at, { duration: spin[2], easing: OUT4 })));
   }, [values]); // eslint-disable-line react-hooks/exhaustive-deps
   const roll = (to, ms) => {
     'worklet';
@@ -131,8 +136,8 @@ export function Wheel({ values, value, format = String, label, onPick, still, or
     let_: ({ tap, v, at: y }) => {
       'worklet';
       const p = pos.get();
-      const to = tap ? p + Math.round((y - H * 1.5) / H) : p - (v * 220) / H;
-      roll(to, Math.min(1000, 240 + Math.abs(to - p) * 70));
+      const to = tap ? p + Math.round((y - H * 1.5) / H) : p - (v * fling) / H;
+      roll(to, Math.min(pace[2], pace[0] + Math.abs(to - p) * pace[1]));
     },
   });
   return (
@@ -149,9 +154,9 @@ export function Wheel({ values, value, format = String, label, onPick, still, or
         testID={testID}
         style={{ flex: 1, height: H * 3, overflow: 'hidden', borderRadius: 16 }}
       >
-        {w ? <Drum texts={texts} pos={pos} w={w} /> : null}
+        {w ? <Drum texts={texts} pos={pos} w={w} look={look} /> : null}
       </View>
     </GestureDetector>
   );
 }
-export const WheelBand = () => <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: H, height: H, borderRadius: 16, backgroundColor: C.key }} />;
+export const WheelBand = () => <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: SETUP.h, height: SETUP.h, borderRadius: 16, backgroundColor: C.key }} />;

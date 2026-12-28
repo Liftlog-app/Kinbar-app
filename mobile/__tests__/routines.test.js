@@ -2,7 +2,7 @@ import { render, screen, fireEvent, act, within } from '@testing-library/react-n
 import App from '../App';
 import { createStore, STORAGE_KEY } from '../src/data';
 import { createCoach } from '../src/coach';
-import { addLifts, addRoutine, keepRoutine, listRoutines, routineKey, routinesModel, whenText } from '../src/routines/logic';
+import { addLifts, addRoutine, keepRoutine, listRoutines, routineKey, lastText, routinesModel } from '../src/routines/logic';
 import { startDay } from '../test-utils/day';
 
 // "How do you feel today?" opens at Start once a day (launch look): skip it.
@@ -54,8 +54,10 @@ describe('routines logic', () => {
     const m = routinesModel(data, '2026-12-02');
     expect(m.find((r) => r.suggested).id).toBe('c');
     expect(m.find((r) => r.id === 'a').last).toBe('2026-12-01');
-    expect(whenText('2026-12-01', '2026-12-02')).toBe('yesterday');
-    expect(whenText('2026-11-20', '2026-12-02')).toBe('20 Nov');
+    expect(lastText('2026-12-01', '2026-12-02')).toBe('last done yesterday');
+    expect(lastText('2026-11-20', '2026-12-02')).toBe('last done 12 days ago');
+    expect(lastText('2026-11-28', '2026-12-02')).toBe('last done Saturday');
+    expect(m.map((r) => r.id)).toEqual(['c', 'b', 'a']); // longest ago first
   });
 
   test('an empty workout is temp until kept; adding the same lift twice adds it once', () => {
@@ -116,25 +118,21 @@ describe('Build my own routine', () => {
     const store = await openApp({ profile: { routines: [ROUTINE('z', 'Legs', ['Leg press'])] }, sessions: {} });
     await press('wk-free'); // with a routine saved, Free session lists them
     await press('wk-r-new');
-    // The picker opens straight away, in multi-select mode.
+    // Not kept until it has a lift (the redesign, 2026-12-28); then the picker takes several.
+    expect(store.get().profile.routines).toHaveLength(1);
+    await press('edit-add');
     expect(screen.getByTestId('lib-add').props.accessibilityState).toMatchObject({ disabled: true });
     await fireEvent.changeText(screen.getByTestId('lib-search'), 'barbell curl');
     await press('lib-Barbell curl');
     await fireEvent.changeText(screen.getByTestId('lib-search'), 'pushdown');
     await press('lib-Triceps pushdown');
     await press('lib-add');
-    const r = store.get().profile.routines[1];
-    expect(r.ex.map((e) => e.n)).toEqual(['Barbell curl', 'Triceps pushdown']);
-    expect(r.ex[0]).toMatchObject({ sets: 3, reps: '8–12' });
-
     await fireEvent.changeText(screen.getByTestId('wk-r-name'), 'Arms');
-    await fireEvent(screen.getByTestId('wk-r-name'), 'blur');
-    expect(store.get().profile.routines[1].name).toBe('Arms');
-
-    // Sets for one lift, from its sheet.
-    await press('wk-r-lift-0');
-    await press('wk-r-sets-up');
-    expect(store.get().profile.routines[1].ex[0].sets).toBe(4);
+    await press('ed-Barbell curl-more');
+    expect(store.get().profile.routines).toHaveLength(1); // a copy until Save
+    await press('edit-update');
+    const r = store.get().profile.routines[1];
+    expect(r).toMatchObject({ name: 'Arms', ex: [{ n: 'Barbell curl', sets: 4, reps: '8–12' }, { n: 'Triceps pushdown', sets: 3 }] });
 
     await press('wk-r-start');
 
@@ -159,17 +157,19 @@ describe('Build my own routine', () => {
     await press('end-top');
     await press('end-top');
     expect(store.get().sessions[id]).toBeUndefined(); // nothing logged, nothing saved
+    await press('wk-free');
     expect(screen.getByTestId(`wk-r-${r.id}`)).toBeTruthy();
   });
 
   test('Empty workout → pick lifts → finish → Save as a routine', async () => {
     const store = await openApp();
-    await press('wk-free');
+    await press('wk-free'); // no routines yet: straight to an empty workout
+    await press('edit-add');
     await fireEvent.changeText(screen.getByTestId('lib-search'), 'back squat');
     await press('lib-Squat');
     await press('lib-add');
     expect(listRoutines(store.get())).toEqual([]); // not in the list until kept
-    await press('wk-r-start');
+    await press('edit-update');
     await skipFeel();
     await advance(2500);
     await fireEvent.changeText(screen.getByTestId('w-0-0'), '225');
@@ -186,11 +186,12 @@ describe('Build my own routine', () => {
 
   test('Empty workout with Not now: the workout stays in history, no routine is kept', async () => {
     const store = await openApp();
-    await press('wk-free');
+    await press('wk-free'); // no routines yet: straight to an empty workout
+    await press('edit-add');
     await fireEvent.changeText(screen.getByTestId('lib-search'), 'back squat');
     await press('lib-Squat');
     await press('lib-add');
-    await press('wk-r-start');
+    await press('edit-update');
     await skipFeel();
     await advance(2500);
     await fireEvent.changeText(screen.getByTestId('w-0-0'), '225');
@@ -211,7 +212,7 @@ describe('Build my own routine', () => {
       sessions: { '2026-11-30_pushA': { date: '2026-11-30', s: 'pushA', dn: 'Push A', W: 1, wk: 1, ex: { 'Bench press': [set(200, 5)] } } },
     });
     await press('wk-free');
-    await press('wk-r-play-a');
+    await press('wk-r-start');
     await skipFeel();
     await advance(2500);
     expect(store.get().sessions['2026-12-02_r-a'].live).toBe(true);

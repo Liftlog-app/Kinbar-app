@@ -17,8 +17,8 @@ import { CardNote } from './coachParts';
 import { GhostLine, SwapSheet, WarmUp } from './parts';
 import { getRestTimer } from './appRest';
 import { closeFocus, focusNow, openFocus, setFocusProgress, useFocus, useWorkoutDayRequest } from './nav';
-import { isRoutineKey, keepRoutine, removeRoutine, renameLift, routineFor, routineKey } from '../routines/logic';
-import { RoutinePage, RoutinesHome, makeRoutine } from '../routines/RoutinesHome';
+import { isRoutineKey, keepRoutine, removeRoutine, renameLift, routineFor } from '../routines/logic';
+import { FreeFlow } from '../routines/FreeFlow';
 import { TabHome } from './TabHome';
 import { useStill } from './TabCards';
 import { readyModel } from './tab';
@@ -73,11 +73,10 @@ export function WorkoutScreen({ now = appNow, restTimer }) {
   coach.set({ data });
   const todayIso = coach.iso(coach.today());
   const focus = useFocus();
-  // null = the tab itself; { plan, page } or { routine, add } = a page of it; { k, auto, at, under }
+  // null = the tab itself; { plan, page } or { free } = pages over it; { k, auto, at, under }
   // = a workout over the page it was opened from (auto: start it now, at: where the tap was).
   const [mode, setMode] = useState(null);
   const [covered, setCovered] = useState(false); // the workout hides the tab: nothing under it is drawn
-  const [free, setFree] = useState(false); // the list of routines
   const n = useRef(0);
   const [flash, setFlash] = useState(''); // the last workout's result, on the tab's home
   const open = useStable((k, auto = false, at = null, onGo = null) => {
@@ -98,7 +97,6 @@ export function WorkoutScreen({ now = appNow, restTimer }) {
     setFlash('');
     setNews(null);
     setUnder('');
-    setFree(false);
     setMode({ plan: true, page, ...more, n: ++n.current });
   });
   useWorkoutDayRequest((k, start, at, onGo) => (start || !at ? open(k, start, at, onGo) : openLive(k, at, onGo)), openPage);
@@ -144,9 +142,11 @@ export function WorkoutScreen({ now = appNow, restTimer }) {
     const day = await goOn(store, id, now());
     openLive(day, at || null, () => setSee(null)); // the summary goes once the log covers it
   });
-  const onFree = useStable(async () => {
-    if (((data.profile || {}).routines || []).length) setFree(true);
-    else setMode({ routine: await makeRoutine(data, store, true), add: true });
+  const onFree = useStable((fly) => {
+    setFlash('');
+    setNews(null);
+    setUnder('');
+    setMode({ free: true, fly, n: ++n.current });
   });
   const onLive = useStable((_, at) => openLive(live[1].s, at));
 
@@ -156,35 +156,20 @@ export function WorkoutScreen({ now = appNow, restTimer }) {
   const asked = focus.open && !k && live ? live[1].s : null;
   useLayoutEffect(() => { if (asked) open(asked); }, [asked, open]);
   const page = mode && mode.k ? mode.under : mode;
-  const plan = page && page.plan ? page : null;
-  const base = () => {
-    if (page && page.routine) return <RoutinePage key={page.routine} coach={coach} data={data} store={store} id={page.routine} addFirst={page.add} todayIso={todayIso} onBack={back} onStart={(at) => open(routineKey(page.routine), true, at)} />;
-    if (free) return <RoutinesHome data={data} store={store} todayIso={todayIso} live={live} onBack={() => setFree(false)} onSession={open} onRoutine={(id, add) => setMode({ routine: id, add: !!add })} onLive={() => openLive(live[1].s)} />;
-    return <TabHome coach={coach} data={data} store={store} now={now} front={onScreen && !k} flash={flash} news={news} fresh={fresh} onFresh={onFresh} onSession={open} onLive={onLive} onPage={openPage} onSee={onSee} onGoOn={onGoOn} onFree={onFree} />;
-  };
-  const hold = !!plan && under !== 'back';
+  const shared = { coach, data, store, clock: now, today: todayIso, front: onScreen && !k, onBack: back, onCover: () => setUnder('gone'), onReveal: (x) => { setNews(x || null); setUnder('back'); } };
+  const hold = !!page && under !== 'back';
   const tab = () => (
     <>
-      <View collapsable={false} style={{ flex: 1, opacity: plan && under === 'gone' ? 0 : 1 }} pointerEvents={plan ? 'none' : 'auto'} accessibilityElementsHidden={!!plan} importantForAccessibility={plan ? 'no-hide-descendants' : 'auto'}>
-        <Held hold={hold}>{base()}</Held>
+      <View collapsable={false} style={{ flex: 1, opacity: page && under === 'gone' ? 0 : 1 }} pointerEvents={page ? 'none' : 'auto'} accessibilityElementsHidden={!!page} importantForAccessibility={page ? 'no-hide-descendants' : 'auto'}>
+        <Held hold={hold}><TabHome coach={coach} data={data} store={store} now={now} front={onScreen && !k} flash={flash} news={news} fresh={fresh} onFresh={onFresh} onSession={open} onLive={onLive} onPage={openPage} onSee={onSee} onGoOn={onGoOn} onFree={onFree} /></Held>
       </View>
-      {plan ? (
-        <View key={plan.n} collapsable={false} style={StyleSheet.absoluteFill}>
-          <PlanFlow
-            start={plan.page}
-            from={plan.from}
-            first={plan.first}
-            front={onScreen && !k}
-            coach={coach}
-            data={data}
-            store={store}
-            clock={now}
-            today={todayIso}
-            onBack={back}
-            onCover={() => setUnder('gone')}
-            onReveal={(x) => { setNews(x || null); setUnder('back'); }}
-            onDay={(d, at) => (live && live[1].s === d ? openLive(d) : open(d, true, at))}
-          />
+      {page ? (
+        <View key={page.n} collapsable={false} style={StyleSheet.absoluteFill}>
+          {page.free ? (
+            <FreeFlow {...shared} from={page.fly} live={live} onStart={(d, at) => open(d, true, at)} onLive={(b) => onLive(null, b ? { button: b } : null)} />
+          ) : (
+            <PlanFlow {...shared} start={page.page} from={page.from} shots={page.shots} first={page.first} onDay={(d, at) => (live && live[1].s === d ? openLive(d) : open(d, true, at))} />
+          )}
         </View>
       ) : null}
       <FlyOver Text={T} />

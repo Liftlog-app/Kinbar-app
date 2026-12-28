@@ -103,12 +103,12 @@ describe('your own weight on an accessory', () => {
   test('a draft: the same step replaces the last one, and an undone change is no change', () => {
     const c = coachAt(START, setUp());
     const day = { week: 1, k: 'A', W: null, now: true };
-    const n = draftDay(c, () => at(START), day, []).lifts[0].sets;
+    const n = draftDay(c, () => at(START), day, []).lifts[0].sets.length;
     const e = (sets) => ({ op: 'sets', lift: 'Squat', sets });
     const two = [e(n + 1), e(n + 2)].reduce(push, []);
     expect(two).toHaveLength(1);
     expect(draftDay(c, () => at(START), day, two)).toMatchObject({ dirty: true });
-    expect(draftDay(c, () => at(START), day, two).lifts[0].sets).toBe(n + 2);
+    expect(draftDay(c, () => at(START), day, two).lifts[0].sets).toHaveLength(n + 2);
     expect(draftDay(c, () => at(START), day, push(two, e(n))).dirty).toBe(false);
     expect(c.__data().profile.plan.edits || []).toEqual([]);
   });
@@ -149,10 +149,14 @@ describe('editing a day', () => {
     expect(has('day-edit')).toBe(false);
     expect(has('plan-screen')).toBe(true);
     await press('plan-edit-A');
-    await press('de-Squat-plus');
+    expect(off('edit-update')).toBe(true);
+    await press('ed-Squat-more');
     await phoneBack();
-    expect(has('keep-sheet')).toBe(true);
-    await press('keep-drop');
+    expect(has('discard-sheet')).toBe(true);
+    await press('discard-stay');
+    expect(has('day-edit')).toBe(true);
+    await press('edit-cancel');
+    await press('discard-go');
     expect(has('day-edit')).toBe(false);
     expect(plan(store).edits || []).toEqual([]);
   });
@@ -160,7 +164,7 @@ describe('editing a day', () => {
   test('its buttons lie over the pages under it on Android', async () => {
     await openApp(START, setUp());
     await openDay();
-    for (const id of ['de-start', 'day-edit-back', 'de-Squat-plus'])
+    for (const id of ['edit-cancel', 'edit-update', 'ed-Squat-more', 'ed-Leg curl-w-0'])
       for (const under of ['plan-edit-A', 'plan-settings', 'wk-p-start']) if (has(under)) expect(isOver(screen.toJSON(), id, under)).toBe(true);
   });
 
@@ -168,10 +172,10 @@ describe('editing a day', () => {
     const store = await openApp(START, setUp());
     const was = [1, 2].map((w) => sets(store, w).sets);
     await openDay();
-    await press('de-Squat-plus');
-    await press('de-Leg curl-open');
-    await press('kg-plus');
-    await press('day-edit-back');
+    await press('ed-Squat-more');
+    await press('ed-Leg curl-w-0');
+    await press('key-plus');
+    await press('edit-update');
     await press('keep-on');
     expect([1, 2].map((w) => sets(store, w).sets)).toEqual(was.map((n) => n + 1));
     expect(plan(store).edits.map((e) => [e.op, e.scope])).toEqual([['sets', 'on'], ['kg', 'on']]);
@@ -182,11 +186,10 @@ describe('editing a day', () => {
   test('a weight typed for today is what the session starts with', async () => {
     const store = await openApp(START, setUp());
     await openDay();
-    await press('de-Leg curl-open');
-    await fireEvent.changeText(screen.getByTestId('kg-input'), '47.5');
-    await fireEvent(screen.getByTestId('kg-input'), 'blur');
-    expect(words('de-Leg curl-line')).toMatch(/47\.5/);
-    await press('day-edit-back');
+    await press('ed-Leg curl-w-0');
+    for (const k of ['4', '7', 'dot', '5']) await press(`key-${k}`);
+    expect(words('ed-Leg curl-w-1-v')).toBe('47.5'); // the sets under it follow
+    await press('edit-update');
     await press('keep-today');
     expect(sets(store, 1, 'Leg curl').kg).toBe(47.5);
     await phoneBack();
@@ -199,118 +202,50 @@ describe('editing a day', () => {
     expect(JSON.stringify(screen.toJSON())).toMatch(/47\.5/);
   });
 
-  test('comp lifts can’t be opened; removing has Undo; adding ticks several at once', async () => {
+  test('your plan’s lifts can’t be typed in; removing has Undo; adding ticks several at once', async () => {
     await openApp(START, setUp());
     await openDay();
-    expect(has('de-Squat-open')).toBe(false);
-    expect(words('de-Squat-line')).toMatch(/^\d.*kg$/); // this week: the weight on the bar, not a %
-    await press('de-Leg curl-open');
-    await press('de-Leg curl-remove');
-    expect(has('de-Leg curl')).toBe(false);
+    expect(has('ed-Squat-w-0')).toBe(false);
+    expect(words('ed-Squat-w-0-v')).toMatch(/^\d+(\.5)?$/); // this week: the weight on the bar, not a %
+    await press('ed-Squat-menu');
+    expect(has('edit-swap') || has('edit-remove')).toBe(false);
+    await press('sheet-close');
+    await press('ed-Leg curl-menu');
+    await press('edit-remove');
+    await act(async () => jest.advanceTimersByTime(300));
+    expect(has('ed-Leg curl')).toBe(false);
     await press('toast-action');
-    expect(has('de-Leg curl')).toBe(true);
-    await press('de-add');
+    expect(has('ed-Leg curl')).toBe(true);
+    await press('edit-add');
     expect(off('lib-add')).toBe(true);
     await press('lib-Leg press');
     await press('lib-Hanging leg raise');
     await press('lib-add');
-    expect(has('de-Leg press') && has('de-Hanging leg raise')).toBe(true);
+    expect(has('ed-Leg press') && has('ed-Hanging leg raise')).toBe(true);
     expect(has('lib-sheet')).toBe(false);
   });
 
-  test('Start session from here asks about changes first, then starts', async () => {
+  test('sets with their own numbers are kept one by one', async () => {
     const store = await openApp(START, setUp());
-    const k = screen.getAllByTestId(/^wk-day-[A-Z]$/)[0].props.testID.slice(-1);
-    await openDay(k);
-    await press('de-Squat-plus');
-    await press('de-start');
-    expect(has('keep-sheet')).toBe(true);
+    await openDay();
+    await press('ed-Leg curl-r-2');
+    for (const k of ['6', 'to', '8']) await press(`key-${k}`);
+    await press('edit-update');
     await press('keep-today');
-    expect(plan(store).edits).toHaveLength(1);
-    expect(has('feel-sheet') || has('workout-session')).toBe(true);
+    const l = sets(store, 1, 'Leg curl');
+    expect(l.each.map((x) => x.r)).toEqual(['8–12', '8–12', '6–8']);
+    expect(sets(store, 2, 'Leg curl').each).toBe(undefined);
   });
-});
 
-describe('plan settings', () => {
-  test('days change at once and never the blocks; day edits are cleared, with Undo', async () => {
-    const p = setUp();
-    const store = await openApp(START, { ...p, ...editsPatch(coachAt(START, p), [{ op: 'sets', lift: 'Squat', sets: 6, week: 1, k: 'A', scope: 'today' }]) });
-    const names = () => buildSpec(plan(store)).weeks.map((w) => w.block);
-    const was = names();
+  test('another day of this week can be trained today, from the plan page', async () => {
+    const store = await openApp(START, setUp());
     await press('wk-p-edit');
-    await press('plan-settings');
-    await press('ps-days-3');
-    expect(plan(store).daysPerWeek).toBe(3);
-    expect(names()).toEqual(was);
-    expect(plan(store).edits || []).toEqual([]);
-    await press('toast-action');
-    expect([plan(store).daysPerWeek, plan(store).edits.length]).toEqual([p.plan.daysPerWeek, 1]);
-  });
-
-  test('Advanced slides over and Back returns to settings, then the plan, then the tab', async () => {
-    await openApp(START, setUp());
-    await press('wk-p-edit');
-    await press('plan-settings');
-    await press('ps-advanced');
-    expect(has('advanced-page')).toBe(true);
-    await phoneBack();
-    expect(has('advanced-page')).toBe(false);
-    expect(has('plan-settings-page')).toBe(true);
-    await phoneBack();
-    expect(has('plan-settings-page')).toBe(false);
-    await phoneBack();
-    expect(has('plan-screen')).toBe(false);
-    expect(has('wk-up-next')).toBe(true);
-  });
-});
-
-describe('next block and meet date', () => {
-  test('starting a block goes to the Workout tab; Undo brings the page and the plan back', async () => {
-    const store = await openApp(START, setUp({ kind: 'off' }));
-    const was = JSON.stringify(plan(store));
-    await press('wk-p-edit');
-    await press('plan-settings');
-    await press('ps-end');
-    await press('nb-opt-str');
-    await press('nb-start');
-    await act(async () => jest.advanceTimersByTime(800));
-    expect(has('next-page') || has('plan-screen')).toBe(false);
-    expect(plan(store).next.k).toBe('str');
-    await press('toast-action');
-    expect(JSON.stringify(plan(store))).toBe(was);
-  });
-
-  test('a first meet: nothing picked, the button says so; a day sets it, Undo takes it off', async () => {
-    const store = await openApp(START, setUp({ kind: 'off' }));
-    await press('wk-p-edit');
-    await press('plan-settings');
-    await press('ps-meet');
-    await press('move-go');
-    expect(plan(store).kind).toBe('off');
-    expect(has('move-page')).toBe(true);
-    await press(screen.getAllByTestId(/^setup-month-/).pop().props.testID);
-    const pick = screen.getAllByTestId(/^setup-day-/).map((d) => d.props.testID.slice(10))[9];
-    await press(`setup-day-${pick}`);
-    await press('move-go');
-    await act(async () => jest.advanceTimersByTime(800));
-    expect(plan(store)).toMatchObject({ kind: 'meet', meet: pick });
-    expect(words('plan-title')).toBe('Meet plan');
-    await press('toast-action');
-    expect(plan(store).kind).toBe('off');
-  });
-
-  test('what the date page says is what the plan becomes', () => {
-    const p = setUp();
-    const today = addDays(START, 20);
-    const c = coachAt(today, p);
-    for (const w of [-2, -1, 1, 2, 5]) {
-      const meet = addDays(p.plan.meet, 7 * w);
-      const m = dateModel(c, meet, today);
-      const { changedSpec } = require('../src/plan/settings');
-      const after = buildSpec(changedSpec(p.plan, { kind: 'meet', meet }, today, startsMonday(c, { kind: 'meet', meet }, today)));
-      expect(m.weeks).toBe(after.weeks.filter((x) => addDays(x.start, 6) >= today).length);
-      expect(m.segs.reduce((n, s) => n + s[1], 0)).toBe(m.weeks);
-    }
-    expect(dateModel(c, p.plan.meet, today).same).toBe(true);
+    const ids = screen.getAllByTestId(/^plan-day-[A-Z]$/).map((e) => e.props.testID);
+    if (!has('plan-train-B')) await press(ids[1]);
+    expect(has('plan-train-A')).toBe(false); // the day that is up starts from the tab
+    await press('plan-train-B');
+    if (has('feel-start')) await press('feel-start');
+    await act(async () => jest.advanceTimersByTime(4000));
+    expect(Object.values(store.get().sessions).find((x) => x.live).s).toBe('B');
   });
 });

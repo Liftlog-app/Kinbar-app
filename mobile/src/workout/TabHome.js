@@ -1,6 +1,8 @@
-import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ScrollView, View, useWindowDimensions } from 'react-native';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Chalk, DUST_MS, makeDust } from '../components/Chalk';
 import { Card, Label, Push } from '../home/parts';
 import { useTabSpace } from '../navigation/GlassTabBar';
 import { C, T, useStable } from '../onboard/parts';
@@ -14,9 +16,30 @@ import { tabModel, weekModel } from './tab';
 export const TabHome = React.memo(function TabHome({ coach, data, store, now, front, flash, news, fresh, onFresh, onSession, onLive, onPage, onSee, onGoOn, onFree }) {
   const insets = useSafeAreaInsets();
   const tabSpace = useTabSpace();
-  const { height } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const hour = Math.floor(now() / 36e5);
   const toast = useToast(5000);
+  // A meet PR lands: the page takes the hit and chalk flies.
+  const [dust, setDust] = useState(null);
+  const dustT = useSharedValue(0);
+  const hit = useSharedValue(1);
+  const jolt = useAnimatedStyle(() => {
+    const t = hit.get();
+    const s = 9 * (1 - t) ** 2;
+    return { transform: [{ translateX: t < 1 ? s * 0.5 * Math.sin(t * 46) : 0 }, { translateY: t < 1 ? s * Math.cos(t * 36) : 0 }] };
+  });
+  const strike = useStable((b) => {
+    hit.set(0);
+    hit.set(withTiming(1, { duration: 420, easing: Easing.linear }));
+    if (b) setDust(makeDust(b.x + b.w / 2, b.y + b.h / 2, b.w / 2, 'home'));
+  });
+  useEffect(() => {
+    if (!dust) return undefined;
+    dustT.set(0);
+    let f = requestAnimationFrame(() => { f = requestAnimationFrame(() => dustT.set(withTiming(1, { duration: DUST_MS, easing: Easing.linear }))); });
+    const h = setTimeout(() => setDust(null), DUST_MS + 200);
+    return () => { cancelAnimationFrame(f); clearTimeout(h); };
+  }, [dust, dustT]);
   const [week, setWeek] = useState(null); // the week a choice on the card moves the plan bar to
   const { m, broken } = useMemo(() => {
     try {
@@ -43,7 +66,7 @@ export const TabHome = React.memo(function TabHome({ coach, data, store, now, fr
     toast.show(news.text, 'Undo', () => {
       toast.hide();
       store.putProfile(news.undo);
-      onPage(news.page, { first: news.first });
+      if (news.page) onPage(news.page, { first: news.first });
     });
   }, [news]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -63,7 +86,7 @@ export const TabHome = React.memo(function TabHome({ coach, data, store, now, fr
     <PlanCard key="plan" plan={m.plan} at={week != null ? week - 0.5 : null} week={week} front={front} onPress={openPlan} />
   ) : null;
   const main = m.free ? <FreeLive key="free" free={m.free} onLive={onLive} />
-    : m.life && !m.week ? <LifeCard key={`life-${m.life.kind}`} life={m.life} coach={coach} store={store} today={m.today} front={front} onStart={onSession} onPage={page} onWeek={setWeek} say={(text, undo) => toast.show(text, 'Undo', () => { toast.hide(); undo(); })} />
+    : m.life && !m.week ? <LifeCard key={`life-${m.life.kind}`} life={m.life} coach={coach} store={store} today={m.today} front={front} onStart={onSession} onPage={page} onWeek={setWeek} onStrike={strike} say={(text, undo) => toast.show(text, 'Undo', () => { toast.hide(); undo(); })} />
     : shown ? <WeekCard key="week" week={shown} coach={coach} now={now} fresh={isFresh && front ? fresh : null} onMoved={onFresh} onStart={(k, at) => onSession(k, true, at)} onLive={onLive} onSee={onSee} onGoOn={onGoOn} main={press} onMain={setLabel} onSize={(e) => { place.current.card = e.nativeEvent.layout.y + e.nativeEvent.layout.height; check(); }} />
     : (
       <Card key="none" testID="wk-up-next">
@@ -90,17 +113,18 @@ export const TabHome = React.memo(function TabHome({ coach, data, store, now, fr
           <Title style={{ marginTop: 0 }}>Workout</Title>
           <T c={C.soft} testID="wk-date">{m.date}</T>
         </View>
-        <View style={{ gap: 12, paddingTop: 12 }} onLayout={(e) => { place.current.list = e.nativeEvent.layout.y; check(); }}>
+        <Animated.View style={[{ gap: 12, paddingTop: 12 }, jolt]} onLayout={(e) => { place.current.list = e.nativeEvent.layout.y; check(); }}>
           {flash ? <T c={C.soft} testID="save-note" accessibilityLiveRegion="polite">{flash}</T> : null}
           {cards}
           {m.free ? null : <FreeRow done={m.freeDone} onPress={onFree} />}
-        </View>
+        </Animated.View>
       </ScrollView>
       {below && label && shown && !m.free && !(m.life && !m.week) ? (
         <View style={{ position: 'absolute', left: 32, right: 32, bottom: tabSpace - 26, borderTopLeftRadius: 33, borderTopRightRadius: 33, padding: 8, paddingBottom: 18, backgroundColor: C.card }}>
           <Push top={0} play={label === 'Start session'} label={label} onPress={(btn) => press.current && press.current(btn)} testID="wk-main-copy" />
         </View>
       ) : null}
+      {dust ? <View pointerEvents="none" style={StyleSheet.absoluteFill}><Chalk dust={dust} t={dustT} w={width} h={height} /></View> : null}
       <Toast toast={toast.toast} bottom={tabSpace} />
     </View>
   );

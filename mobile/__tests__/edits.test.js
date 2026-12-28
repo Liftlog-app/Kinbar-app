@@ -116,15 +116,16 @@ describe('today edits (logic)', () => {
 });
 
 describe('Your order before a workout', () => {
-  test('routine page: hold to move saves right away, Undo puts it back', async () => {
+  test('routine page: moving a lift is kept with Update, Undo puts it back', async () => {
     const store = await openApp({ profile: { routines: [ARMS] }, sessions: {} });
     await press('wk-free');
-    await press('wk-r-a');
-    expect(screen.getByTestId('wk-r-order')).toBeTruthy();
-    await move('wk-r-lift-0', 'moveDown');
+    await press('wk-r-edit');
+    await move('ed-Barbell curl-name', 'moveDown');
+    expect(store.get().profile.routines[0].ex.map((e) => e.n)).toEqual(['Barbell curl', 'Triceps pushdown', 'Hammer curl']); // not yet
+    await press('edit-update');
     expect(store.get().profile.routines[0].ex.map((e) => e.n)).toEqual(['Triceps pushdown', 'Barbell curl', 'Hammer curl']);
-    expect(screen.getByTestId('toast-island')).toBeTruthy();
-    await press('toast-island-action');
+    expect(screen.getByTestId('toast')).toBeTruthy();
+    await press('toast-action');
     expect(store.get().profile.routines[0].ex.map((e) => e.n)).toEqual(['Barbell curl', 'Triceps pushdown', 'Hammer curl']);
   });
 });
@@ -133,7 +134,6 @@ describe('editing during a workout', () => {
   async function startArms() {
     const store = await openApp({ profile: { routines: [ARMS] }, sessions: {} });
     await press('wk-free');
-    await press('wk-r-a');
     await press('wk-r-start');
     await skipFeel();
     await advance(2600);
@@ -210,7 +210,6 @@ describe('editing during a workout', () => {
   test('the tip never comes back, and a workout with no edits ends without the question', async () => {
     const store = await openApp({ profile: { routines: [ARMS], tipReorder: true }, sessions: {} });
     await press('wk-free');
-    await press('wk-r-a');
     await press('wk-r-start');
     await skipFeel();
     await advance(2600);

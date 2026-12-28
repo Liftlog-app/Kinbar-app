@@ -10,6 +10,7 @@ import { weeksOut, addDays, mondayOf } from '../plan/rules';
 import { planOf } from '../plan/view';
 import { changePatch } from '../plan/settings';
 import { isOwn, rawWeek } from '../program/own';
+import { addRoutine } from '../routines/logic';
 import { feelPatch } from '../workout/FeelSheet';
 import { getRestTimer } from '../workout/appRest';
 import { openFocus, focusNow } from '../workout/nav';
@@ -379,6 +380,21 @@ export async function bigThird() {
   if (weeksOut(today(), m) > 3) await W.travel(at(addDays(m, -10)));
   await walk(['tab-Workout', 'wk-p-edit', '…plan-screen', 'plan-attempts', '…attempts-page']);
   return null;
+}
+// Three routines, one with weights of its own, as someone who trains freely now and then has them.
+export async function routines() {
+  await undoPoint('Three routines');
+  await W.edit(async (store) => {
+    const kg = (v) => (((store.get().profile || {}).unit || 'lb') === 'lb' ? Math.round((v * 2.2046) / 5) * 5 : v);
+    const ex = (n, sets, reps, w) => ({ n, sets, reps, ...(w ? { kg: kg(w) } : {}) });
+    const list = [
+      ['Arms and shoulders', [ex('Lateral raise', 4, '12–20', 10), ex('Cable curl', 3, '10–15', 25), ex('Rope pushdown', 3, '10–15')]],
+      ['Hotel gym', [ex('Goblet squat', 3, '8–12', 30), ex('Push-ups', 3, '10–20')]],
+      ['Extra bench', [ex('Bench press', 5, '3–5'), ex('Barbell row', 3, '6–8')]],
+    ];
+    for (const [name, lifts] of list) await store.putProfile(addRoutine(store.get(), { name, ex: lifts }).patch);
+  });
+  return 'Three routines saved. Find them under Free session.';
 }
 export async function units(u) {
   await undoPoint(`Units: ${u}`);

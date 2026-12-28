@@ -45,7 +45,7 @@ export function TapRow({ onPress, h = 52, line = true, style, children, ...p }) 
 // screen, for what opens out of it.
 // off: grey, because something is missing first; tapping it still tells you what (onPress).
 // It buzzes as it goes down, with the dip. quiet: what it does has a buzz of its own.
-export function Push({ label, onPress, lime = true, play, testID, hint, top = 16, quiet, off, h = 50, s = 16 }) {
+export function Push({ label, onPress, lime = true, play, icon, testID, hint, top = 16, quiet, off, h = 50, s = 16 }) {
   const [down, setDown] = useState(false);
   const box = useRef(null);
   const { width } = useWindowDimensions();
@@ -60,10 +60,10 @@ export function Push({ label, onPress, lime = true, play, testID, hint, top = 16
         accessibilityHint={hint}
         accessibilityState={off ? { disabled: true } : undefined}
         testID={testID}
-        style={{ flex: 1, borderRadius: h / 2, backgroundColor: lime && !off ? C.lime : C.key, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12 }}
+        style={{ flex: 1, borderRadius: h / 2, backgroundColor: lime && !off ? C.lime : C.key, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12 }}
       >
-        {play ? <Svg width={14} height={16} viewBox="0 0 14 16"><Path d="M1 1.5v13l12-6.5z" fill={C.onLime} /></Svg> : null}
-        <T s={s} w={600} lh={22} c={off ? '#a5a5a0' : lime ? C.onLime : C.ink} numberOfLines={1}>{label}</T>
+        {play ? <Svg width={14} height={16} viewBox="0 0 14 16"><Path d="M1 1.5v13l12-6.5z" fill={C.onLime} /></Svg> : icon || null}
+        <T s={s} w={600} lh={22} c={off ? '#a5a5a0' : lime ? C.onLime : C.ink} numberOfLines={1} style={{ flexShrink: 1 }}>{label}</T>
       </Pressable>
     </Animated.View>
   );

@@ -13,6 +13,7 @@
 import { editProgram } from '../program/logic';
 import { blockAt, editV2, isBuilder, toV2 } from '../program/builder';
 import { liftBase, renamed, rpeFrom, withBase } from '../program/own';
+import { withCount, withReps, withoutKg } from '../program/each';
 import { DEFAULT_REPS, DEFAULT_SETS, editRoutine, isRoutineKey, routineFor } from '../routines/logic';
 
 // A plan lift's own name: a pain swap shows another lift but stays this one in the plan.
@@ -49,9 +50,9 @@ export function applyEdits(plan, ed) {
     used.add(x);
     if (e.rm) continue; // taken out today
     if ((+e.sets > 0 && +e.sets !== +x.sets) || (e.reps && e.reps !== x.reps)) {
-      const y = { ...x };
-      if (+e.sets > 0 && +e.sets !== +x.sets) Object.assign(y, { sets: +e.sets, tsets: +x.sets });
-      if (e.reps && e.reps !== x.reps) Object.assign(y, { reps: e.reps, treps: x.reps });
+      let y = { ...x };
+      if (+e.sets > 0 && +e.sets !== +x.sets) y = { ...withCount(y, +e.sets), tsets: +x.sets };
+      if (e.reps && e.reps !== x.reps) y = { ...withReps(y, e.reps), treps: x.reps };
       x = y;
     }
     if (e.from && e.n !== e.from && !x.skip) {
@@ -61,6 +62,7 @@ export function applyEdits(plan, ed) {
       if (y.own && y.pct && liftBase(e.n) !== y.base) {
         y.rpe = rpeFrom(y.pct, y.reps);
         delete y.pct;
+        delete y.each;
         delete y.base;
         delete y.note;
       }
@@ -236,9 +238,10 @@ function rebuild(arr, final, own = false) {
     if (i < 0) continue;
     used.add(i);
     if (e.rm) continue; // removed for good
-    const z = own ? withBase(renamed(src[i], e.n)) : { ...src[i], n: e.n };
-    if (e.sets > 0) z.sets = Math.min(10, e.sets);
-    if (e.reps) z.reps = e.reps;
+    let z = own ? withBase(renamed(src[i], e.n)) : { ...src[i], n: e.n };
+    if (e.n !== src[i].n) z = withoutKg(z); // your own weight was for the old lift
+    if (e.sets > 0) z = withCount(z, Math.min(10, e.sets));
+    if (e.reps) z = withReps(z, e.reps);
     out.push(z);
   }
   src.forEach((z, j) => {

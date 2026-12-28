@@ -1,5 +1,6 @@
 import React, { useMemo } from 'react';
 import { Animated, Pressable, View, useWindowDimensions } from 'react-native';
+import Fades from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme';
 import { Feather, Text } from '../components';
@@ -9,6 +10,7 @@ import { useData } from '../data';
 import { createCoach } from '../coach';
 import { useFocus } from '../workout/nav';
 import { MiniBar } from '../workout/MiniBar';
+import { useBarCovered } from './barCover';
 
 // Bento tab bar (Nheil, 2026-12-19): a solid dark pill floating above the bottom edge
 // (no live blur, it lagged on Android), text tabs in small spaced caps, the active one a
@@ -26,6 +28,7 @@ export function useTabSpace() {
   return insets.bottom + TAB_BAR_SPACE;
 }
 
+const Fader = Fades.View;
 const ICONS = { Workout: 'barbell', More: 'ellipsis-horizontal' };
 
 function useLive() {
@@ -44,6 +47,7 @@ export function GlassTabBar({ state, navigation, descriptors, bar, scrollX, page
   const { width } = useWindowDimensions();
   const slot = compact ? SLOT_ICON : Math.min(SLOT, Math.floor((width - 48) / 3));
   const focused = state.routes[state.index];
+  const away = useBarCovered() && focused.name === 'Workout';
   const n = bar.length;
   const one = n > 1;
   const pages = bar.map((_, i) => i * pageW);
@@ -52,7 +56,7 @@ export function GlassTabBar({ state, navigation, descriptors, bar, scrollX, page
     : 0;
 
   return (
-    <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: insets.bottom + 16, alignItems: 'center' }}>
+    <Fader pointerEvents={away ? 'none' : 'box-none'} accessibilityElementsHidden={away} importantForAccessibility={away ? 'no-hide-descendants' : 'auto'} testID="tab-bar-room" style={{ position: 'absolute', left: 0, right: 0, bottom: insets.bottom + 16, alignItems: 'center', opacity: away ? 0 : 1, transitionProperty: 'opacity', transitionDuration: away ? 90 : 160, transitionDelay: away ? 0 : 120 }}>
       <View
         testID="tab-bar"
         style={{
@@ -102,6 +106,6 @@ export function GlassTabBar({ state, navigation, descriptors, bar, scrollX, page
           })}
         </View>
       </View>
-    </View>
+    </Fader>
   );
 }

@@ -9,9 +9,9 @@ import { defaults, setupPatch } from '../src/setup/model';
 import { addDays, mondayOf } from '../src/plan/rules';
 import { applyEdits } from '../src/workout/edits';
 import { lifeModel, whereLine } from '../src/plan/life';
-import { switchTo } from '../src/plan/settings';
+import { programsModel } from '../src/plan/settings';
 import { addOwnPatch, againPatch, changeOwnPatch, deletePatch, pausedPlans, renamePatch, resumePlanPatch } from '../src/program/plans';
-import { draftGap, draftOf, edit, emptyDraft, isDone, liftBase, ownView, rawWeek, setTarget, stepLift, toProgram } from '../src/program/own';
+import { draftGap, draftOf, edit, emptyDraft, isDone, liftBase, ownView, rawWeek, setTarget, toProgram, weekDraft } from '../src/program/own';
 import { ruleWeight } from '../src/program/builder';
 import { shouldAskFeel } from '../src/workout/FeelSheet';
 
@@ -93,14 +93,14 @@ describe('the builder', () => {
     const r = setTarget(e, 'rpe');
     expect(r.rpe).toBeGreaterThanOrEqual(6);
     expect(setTarget(r, 'rpe')).toBe(r);
-    expect(stepLift({ ...e, pct: 100 }, 'target', 1).pct).toBe(100);
-    expect(stepLift({ ...r, rpe: 6 }, 'target', -1).rpe).toBe(6);
+    expect(setTarget({ ...r, reps: '1', rpe: 10 }, 'pct').pct).toBe(100);
+    expect(setTarget({ ...e, pct: 40 }, 'rpe').rpe).toBe(6);
   });
 
   test('draft → program → draft keeps everything; it says what is missing', () => {
-    expect(draftGap(emptyDraft('x'))).toMatch(/Add a lift/);
+    expect(draftGap(emptyDraft('x'))).toBe(0);
     const d = { ...draft(), meet: '2027-02-06' };
-    expect(draftGap(d)).toBeNull();
+    expect(draftGap(d)).toBe(-1);
     const p = toProgram(d);
     expect(p).toMatchObject({ v: 2, own: true, meet: '2027-02-06', name: 'My block' });
     const back = draftOf(p);
@@ -171,9 +171,9 @@ describe('weeks, pausing and the end', () => {
     expect(x.program.did).toEqual({ wk: 2, ks: [a] });
     const later = addDays(wed, 35);
     c = coachAt(later, { profile: q, sessions });
-    const m = switchTo(c, later, x.pid);
-    expect(m.options.map((o) => o.k)).toEqual(['resume', 'fresh']);
-    expect(m.options[0].text).toMatch(/^Week 2 · Day 2/);
+    const m = programsModel(c, later).rows;
+    expect(m.map((y) => y.st)).toEqual(['on', 'pause']);
+    expect(m[1]).toMatchObject({ pid: x.pid, wk: 2, sub: 'Paused · week 2 of 3' });
     const r = { ...q, ...resumePlanPatch(c, x.pid) };
     c = coachAt(later, { profile: r, sessions });
     expect(rawWeek(c)).toBe(2);
@@ -197,7 +197,7 @@ describe('weeks, pausing and the end', () => {
     const own = q.plans.filter((x) => x.program.own);
     expect(own).toHaveLength(1);
     expect(own[0].fin).toBe(end);
-    expect(switchTo(coachAt(end, { profile: q, sessions: {} }), end, own[0].pid).options.map((o) => o.title)).toEqual(['Run it again']);
+    expect(programsModel(coachAt(end, { profile: q, sessions: {} }), end).rows[1]).toMatchObject({ st: 'fin', sub: 'Finished Dec 29' });
   });
 
   test('rename, change and delete; Kinbar’s plan and the running program cannot be deleted', () => {
@@ -236,46 +236,50 @@ describe('in the app', () => {
     expect(text('plan-title')).toBe('My program');
   });
 
-  test('Your programs: create → saved → start it; rename and delete in All programs', async () => {
+  test('Your programs: create → saved → start it; rename, switch back, delete and Undo', async () => {
     const store = await openApp(START, kinbar());
     await press('tab-Workout');
     await press('wk-p-edit');
     await press('plan-switch');
-    await press('switch-create');
-    await press('own-day-0-0');
-    await press('own-add-lift');
+    await press('programs-create');
+    await press('own-empty');
+    await press('own-day-0');
+    await press('edit-add');
     await fireEvent.changeText(screen.getByTestId('lib-search'), 'Squat');
     await press('lib-Squat');
     await press('lib-add');
-    await press('own-day-done');
+    await press('edit-update');
     await press('own-save');
-    expect(store.get().profile.program.kinbar).toBeTruthy();
-    expect(has('resume-sheet')).toBe(true);
-    await press('resume-go');
-    expect(store.get().profile.program.own).toBe(true);
+    expect(store.get().profile.program.kinbar).toBeTruthy(); // saved, not started
+    const { pid } = store.get().profile.plans[0];
+    expect(text(`prog-${pid}-sub`)).toBe('New · 4 weeks');
+    expect(text('prog-go')).toBe('Start program'); // it is the one picked
+    await press('prog-go');
+    expect(store.get().profile.program).toMatchObject({ own: true, pid });
+    expect(store.get().profile.program.days).toHaveLength(1);
     await press('wk-p-edit');
     await press('plan-switch');
-    await press('switch-all');
-    const pid = store.get().profile.program.pid;
+    expect(text(`prog-${pid}-sub`)).toBe('Running · week 1 of 4');
+    expect(has('prog-go')).toBe(false);
     await press(`prog-${pid}-more`);
-    expect(has(`prog-${pid}-delete`)).toBe(false);
-    await press(`prog-${pid}-rename`);
-    await fireEvent.changeText(screen.getByTestId(`prog-${pid}-name`), 'Winter block');
-    await press(`prog-${pid}-name-save`);
+    expect(has('prog-delete')).toBe(false);
+    await press('prog-rename');
+    await fireEvent.changeText(screen.getByTestId('prog-name'), 'Winter block');
+    await press('prog-name-save');
     expect(store.get().profile.program.name).toBe('Winter block');
-    expect(has('prog-kinbar')).toBe(true);
     // Back to Kinbar's plan, then delete it.
-    await press('prog-kinbar');
-    expect(has('resume-kinbar')).toBe(true);
-    await press('resume-go');
+    const kin = store.get().profile.plans.find((x) => x.program.kinbar).pid;
+    await press(`prog-${kin}`);
+    expect(text('prog-go')).toBe('Switch to Kinbar’s plan');
+    await press('prog-go');
     expect(store.get().profile.program.kinbar).toBeTruthy();
     await press('wk-p-edit');
     await press('plan-switch');
-    await press('switch-all');
     await press(`prog-${pid}-more`);
-    await press(`prog-${pid}-delete`);
-    await press(`prog-${pid}-delete-yes`);
+    await press('prog-delete');
     expect(store.get().profile.plans.some((x) => x.pid === pid)).toBe(false);
+    await press('toast-action');
+    expect(store.get().profile.plans.some((x) => x.pid === pid)).toBe(true);
   });
 
   test('leaving the editor with changes asks first; saving keeps the week', async () => {
@@ -284,16 +288,21 @@ describe('in the app', () => {
     await press('tab-Workout');
     await press('wk-p-edit');
     await press('plan-settings');
-    await press('own-block-0-plus');
-    await press('own-back');
+    await press('own-week-more');
+    await press('own-build-back');
     expect(has('own-leave')).toBe(true);
-    await press('own-leave-stay');
+    await press('sheet-close');
+    expect(has('own-leave')).toBe(false);
     await press('own-save');
     expect(store.get().profile.program.blocks[0].weeks).toBe(3);
     expect(text('plan-week-sub')).toMatch(/^Volume/);
     await press(`plan-day-${p.program.days[0].k}`);
     await press(`plan-edit-${p.program.days[0].k}`);
-    expect(has('own-start')).toBe(true);
+    // Opened from the plan page, Update saves it.
+    const first = store.get().profile.program.blocks[0].days[p.program.days[0].k][0];
+    await press(`ed-${first.n}-more`);
+    await press('edit-update');
+    expect(store.get().profile.program.blocks[0].days[p.program.days[0].k][0].sets).toBe(+first.sets + 1);
   });
 
   test('finished: the card, then Run it again', async () => {

@@ -118,7 +118,7 @@ describe('attempts (22)', () => {
   });
   test('a 3rd over the best: Use fixes it, Keep quiets it for that weight', async () => {
     const m = attemptsModel(coachAt(START, p), START, { mode: 'normal', edits: { Squat: [180, 207.5, 210] } });
-    expect(m.lifts[0].flags[0]).toMatchObject({ i: 2, w: 210, use: 205, text: '210 is 5% over your best (200).' });
+    expect(m.lifts[0].flags[0]).toMatchObject({ i: 2, w: 210, use: 205, text: 'Your 3rd is 5% over your best.' });
     expect(useWeight([180, 207.5, 210], 2, 205)).toEqual([180, 205, 205]);
     // Attempts open in the last 3 weeks.
     const store = await openApp(addDays(p.plan.meet, -5), { ...p, attempts: { meet: p.plan.meet, mode: 'normal', edits: { Squat: [180, 192.5, 210] } } });
@@ -127,9 +127,11 @@ describe('attempts (22)', () => {
     await press('plan-attempts');
     await press('att-Squat-keep-2');
     expect(has('att-Squat-flag-2')).toBe(false);
-    expect(has('att-Squat-2-warn')).toBe(true);
+    expect(has('att-Squat-2-warn')).toBe(false);
     await press('att-Squat-2');
-    await press('att-Squat-plus');
+    await press('key-plus');
+    await press('key-done');
+    expect(has('att-Squat-2-warn')).toBe(true);
     expect(has('att-Squat-flag-2')).toBe(true);
     await press('att-Squat-use-2');
     expect(store.get().profile.attempts.edits.Squat).toEqual([180, 192.5, 205]);
@@ -248,7 +250,7 @@ test('taper week (25): more sets ask first, Keep changes nothing, Add anyway ask
   await press('wk-p-edit');
   if (!screen.queryAllByTestId(/^plan-edit-/).length) await press(screen.getAllByTestId(/^plan-day-[A-Z]$/)[0].props.testID);
   await press(screen.getAllByTestId(/^plan-edit-/)[0].props.testID);
-  const plus = screen.getAllByTestId(/^de-.*-plus$/)[0].props.testID;
+  const plus = screen.getAllByTestId(/^ed-.*-more$/)[0].props.testID;
   await press(plus);
   expect(has('taper-sheet')).toBe(true);
   await press('taper-keep');
@@ -257,7 +259,7 @@ test('taper week (25): more sets ask first, Keep changes nothing, Add anyway ask
   await press('taper-add');
   await press(plus);
   expect(has('taper-sheet')).toBe(false);
-  await press('day-edit-back'); // the last week: saved for that day, there is no later one
+  await press('edit-update'); // the last week: saved for that day, there is no later one
   expect(store.get().profile.plan.edits).toHaveLength(1); // two taps, one change
   expect(store.get().profile.plan.edits[0]).toMatchObject({ op: 'sets', scope: 'today' });
 });

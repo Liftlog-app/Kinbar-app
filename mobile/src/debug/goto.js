@@ -14,7 +14,7 @@ const some = (d) => Object.values(d.sessions || {}).some((x) => x && !x.live && 
 const isPlan = (kind) => (d) => { const p = planOf(pr(d)); return !!p && !(pr(d).program || {}).own && some(d) && (!kind || p.kind === kind); };
 const any = isPlan();
 const meet = isPlan('meet');
-const offs = isPlan('off');
+const offs = (d) => isPlan('off')(d) && !pr(d).plan.after; // not the weeks after a meet
 const own = (d) => !!(pr(d).program || {}).own;
 const two = (d) => own(d) && (pr(d).plans || []).length > 0;
 const never = () => false; // always load the lifter: the day has to be right
@@ -22,9 +22,16 @@ const never = () => false; // always load the lifter: the day has to be right
 const home = ['tab-Home'];
 const plan = ['tab-Workout', 'wk-p-edit', '…plan-screen'];
 // The first day of the week that can still be changed, unfolded and opened.
-const tapEnd = async (end) => { const { testIDs, press } = require('./drive'); const id = testIDs().filter((t) => t.startsWith('de-') && t.endsWith(end)).pop(); if (!id) throw new Error(`Couldn’t find ${end} on this screen.`); await press(id); };
-const unfold = () => tapEnd('-open');
+const tapEnd = async (end) => { const { testIDs, press } = require('./drive'); const id = testIDs().filter((t) => t.startsWith('ed-') && t.endsWith(end)).pop(); if (!id) throw new Error(`Couldn’t find ${end} on this screen.`); await press(id); };
+// A program that isn't the running one, by the end of its testID; the last one there.
+const tapProg = async (end) => { const { testIDs, press } = require('./drive'); const id = testIDs().filter((t) => /^prog-card-/.test(t) && testIDs().includes(`prog-${t.slice(10)}${end}`)).pop(); if (!id) throw new Error('No such program here.'); await press(`prog-${id.slice(10)}${end}`); };
+const cell = async () => { const { testIDs, press } = require('./drive'); await press(testIDs().filter((t) => /^ed-.*-w-0$/.test(t)).pop()); };
+const menu = () => tapEnd('-menu');
 const openDay = async () => { const { testIDs, press } = require('./drive'); for (const id of testIDs().filter((t) => /^plan-day-[A-Z]\d*$/.test(t))) { await press(id); await pause(320); const e = testIDs().find((t) => t.startsWith('plan-edit-')); if (e) return press(e); } throw new Error('No day left to change this week.'); };
+const free = [() => require('./acts').routines(), 'tab-Workout', 'wk-free'];
+const programs = [...plan, 'plan-switch', '…programs-page'];
+const ownDay = [...programs, 'programs-create', '…own-days', 'own-use', '…own-build'];
+const results = ['ask-go', '…results-page'];
 const day = [...plan, openDay, '…day-edit'];
 const history = ['tab-More', 'more-History', '…screen-History'];
 const settings = ['tab-More', 'more-settings', '…settings-page'];
@@ -99,8 +106,11 @@ export const PAGES = [
     ['Summary, first workout', { who: 'new', need: never, path: summary() }],
     ['Summary, ended early', { who: 'train', need: never, path: [() => half(), ...home, 'hero-see', '…keep-going'] }],
     ['Keep going after the end', { who: 'train', need: never, path: [() => half(), ...home, 'hero-see', 'keep-going', '…workout-session', '…log-next'] }],
-    ['Summary of a free session', { who: 'train', need: never, path: ['tab-Workout', 'wk-free', '…lib-sheet', 'lib-search=Leg curl', 'lib-Leg curl', 'lib-add', 'wk-r-start', '…workout-session', () => pause(1600), 'cell-w-0-0', 'key-4', 'key-0', 'key-done', 'end-top', '?end-top', '…finish-view'] }],
-    ['Free session', { who: 'train', need: any, path: ['tab-Workout', 'wk-free'] }],
+    ['Summary of a free session', { who: 'train', need: never, path: ['tab-Workout', 'wk-free', 'edit-add', '…lib-sheet', 'lib-search=Leg curl', 'lib-Leg curl', 'lib-add', 'edit-update', '…workout-session', () => pause(1600), 'cell-w-0-0', 'key-4', 'key-0', 'key-done', 'end-top', '?end-top', '…finish-view'] }],
+    ['Free session, no routines yet', { who: 'train', need: never, path: ['tab-Workout', 'wk-free', '…edit-add'] }],
+    ['Free session, your routines', { who: 'train', need: never, path: [...free, '…wk-routines'] }],
+    ['Change a routine', { who: 'train', need: never, path: [...free, '~wk-r-', 'wk-r-edit', '…wk-routine'] }],
+    ['New routine', { who: 'train', need: never, path: [...free, 'wk-r-new', '…wk-routine'] }],
   ]],
   // What the Workout tab shows on particular days.
   ['Workout tab, day by day', [
@@ -126,27 +136,41 @@ export const PAGES = [
     ['Your plan, meet far away', { who: 'meet20', need: never, path: plan }],
     ['Your plan, no meet', { who: 'off', need: offs, path: plan }],
     ['Edit a day', { who: 'train', need: any, path: day }],
-    ['Edit a day, a lift unfolded', { who: 'train', need: never, path: [...day, unfold, '…kg-input'] }],
-    ['Keep these changes? (pop-up)', { who: 'train', need: any, path: [...day, () => tapEnd('-plus'), 'day-edit-back', '…keep-sheet'] }],
-    ['Taper week question (pop-up)', { who: 'taper', need: never, path: [...day, () => tapEnd('-plus'), '…taper-sheet'] }],
-    ['Add lifts to a day', { who: 'train', need: any, path: [...day, 'de-add', '…lib-sheet'] }],
-    ['Swap a lift in a day', { who: 'train', need: never, path: [...day, unfold, () => tapEnd('-swap'), '…lib-sheet'] }],
+    ['Edit a day, number pad', { who: 'train', need: never, path: [...day, cell, '…keypad'] }],
+    ['Keep these changes? (pop-up)', { who: 'train', need: any, path: [...day, () => tapEnd('-more'), 'edit-update', '…keep-sheet'] }],
+    ['Discard changes? (pop-up)', { who: 'train', need: any, path: [...day, () => tapEnd('-more'), 'edit-cancel', '…discard-sheet'] }],
+    ['A lift’s menu (pop-up)', { who: 'train', need: any, path: [...day, menu, '…edit-menu'] }],
+    ['A lift’s own note (pop-up)', { who: 'train', need: any, path: [...day, menu, 'edit-note', '…edit-note-sheet'] }],
+    ['Taper week question (pop-up)', { who: 'taper', need: never, path: [...day, () => tapEnd('-more'), '…taper-sheet'] }],
+    ['Add lifts to a day', { who: 'train', need: any, path: [...day, 'edit-add', '…lib-sheet'] }],
+    ['Swap a lift in a day', { who: 'train', need: never, path: [...day, menu, 'edit-swap', '…lib-sheet'] }],
     ['Plan settings', { who: 'train', need: any, path: [...plan, 'plan-settings', '…plan-settings-page'] }],
     ['Advanced', { who: 'train', need: any, path: [...plan, 'plan-settings', 'ps-advanced', '…advanced-page'] }],
     ['Move the meet', { who: 'train', need: meet, path: [...plan, 'plan-settings', 'ps-meet', '…move-page'] }],
-    ['Attempts', { who: 'taper', need: never, path: [...plan, 'plan-attempts', '…attempts-page'] }],
-    ['Meet results', { who: 'taper', need: never, path: [...plan, 'plan-results', '…results-page'] }],
+    ['Attempts', { who: 'ready', need: never, path: [...work, 'life-attempts', '…attempts-page'] }],
+    ['Attempts, one is too heavy', { who: 'taper', need: never, path: [() => require('./acts').bigThird(), '…att-Squat-flag-2'] }],
+    ['Attempts, number pad', { who: 'ready', need: never, path: [...work, 'life-attempts', 'att-Squat-1', '…keypad'] }],
+    ['Meet results', { who: 'after', need: never, path: results }],
+    ['Meet results, some missed', { who: 'after', need: never, path: [...results, 'res-Squat-2', 'res-Bench-2'] }],
+    ['Meet results, no total', { who: 'after', need: never, path: [...results, 'res-Bench-0', 'res-Bench-1', 'res-Bench-2', '…res-need'] }],
+    ['Meet results, saved', { who: 'after', need: never, path: [...results, 'res-save', '…life-meet-total'] }],
     ['Meet date, none set yet', { who: 'off', need: offs, path: [...plan, 'plan-settings', 'ps-meet', '…move-page'] }],
     ['Next block', { who: 'off', need: offs, path: [...plan, 'plan-settings', 'ps-end', '…next-page'] }],
     ['Next block, when a block is done', { who: 'block', need: never, path: [...work, 'life-next', '…next-page'] }],
     ['Next block, after a meet', { who: 'recdone', need: never, path: [...work, 'life-skip', '…next-page'] }],
     ['The meet moved', { who: 'after', need: never, path: ['ask-move', 'ask-go', '…move-page'] }],
-    ['Your programs (pop-up)', { who: 'train', need: any, path: [...plan, 'plan-switch', '…switch-sheet'] }],
-    ['All programs', { who: 'paused', need: two, path: [...plan, 'plan-switch', 'switch-all', '…programs-page'] }],
-    ['Build my own', { who: 'train', need: any, path: [...plan, 'plan-switch', 'switch-create', '…own-build'] }],
-    ['Resume or start over (pop-up)', { who: 'paused', need: two, path: [...plan, 'plan-switch', 'paused', '…resume-sheet'] }],
+    ['Your programs', { who: 'train', need: any, path: programs }],
+    ['Your programs, another one picked', { who: 'paused', need: two, path: [...programs, () => tapProg(''), '…prog-go'] }],
+    ['Program options (pop-up)', { who: 'own', need: own, path: [...programs, () => tapProg('-more'), '…prog-sheet'] }],
+    ['Create a program: days a week', { who: 'train', need: any, path: [...programs, 'programs-create', '…own-days'] }],
+    ['Create a program: the week', { who: 'train', need: any, path: ownDay }],
+    ['Create a program: a day', { who: 'train', need: any, path: [...ownDay, 'own-day-0', '…own-day'] }],
+    ['Create a program: a day, number pad', { who: 'train', need: any, path: [...ownDay, 'own-day-0', '…own-day', () => tapEnd('-r-0'), '…keypad'] }],
+    ['Create a program: meet date (pop-up)', { who: 'train', need: any, path: [...ownDay, 'own-meet', '…own-sheet'] }],
+    ['Save your program? (pop-up)', { who: 'train', need: any, path: [...ownDay, 'own-week-more', 'own-build-back', '…own-leave'] }],
     ['Edit your own program', { who: 'own', need: own, path: [...plan, 'plan-settings', '…own-build'] }],
-    ['New plan (setup from inside the app)', { who: 'train', need: any, path: [...plan, 'plan-switch', 'switch-rebuild', '…plan-setup'] }],
+    ['Your meet is close (pop-up)', { who: 'taper', need: never, path: [...ownDay, 'own-save', '…programs-page', () => tapProg(''), 'prog-go', '…prog-warn'] }],
+    ['New plan (setup from inside the app)', { who: 'train', need: any, path: [...plan, 'plan-switch', 'programs-kinbar', '…plan-setup'] }],
   ]],
   ['History', [
     ['Calendar', { who: 'train', need: any, path: history }],
