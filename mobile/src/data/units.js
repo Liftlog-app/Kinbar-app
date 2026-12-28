@@ -54,15 +54,16 @@ function convertSession(s, from, to, at) {
   return changed ? { ...out, updated: at } : s;
 }
 
+// A list of lifts: your own weight on one (kg) and its weekly step (inc).
+const exIn = (list, from, to) => (Array.isArray(list) ? list.map((e) => (isObj(e) ? { ...e, ...(+e.inc > 0 ? { inc: convertWeight(e.inc, from, to) } : {}), ...(+e.kg > 0 ? { kg: convertWeight(e.kg, from, to) } : {}) } : e)) : list);
 function convertProgram(p, from, to) {
   if (!isObj(p) || !Array.isArray(p.blocks)) return p;
-  const exList = (list) => (Array.isArray(list) ? list.map((e) => (isObj(e) ? { ...e, ...(+e.inc > 0 ? { inc: convertWeight(e.inc, from, to) } : {}), ...(+e.kg > 0 ? { kg: convertWeight(e.kg, from, to) } : {}) } : e)) : list);
   return {
     ...p,
     blocks: p.blocks.map((b) => {
       if (!isObj(b) || !isObj(b.days)) return b;
       const days = {};
-      for (const [k, list] of Object.entries(b.days)) days[k] = exList(list);
+      for (const [k, list] of Object.entries(b.days)) days[k] = exIn(list, from, to);
       return { ...b, days };
     }),
   };
@@ -88,6 +89,7 @@ export function convertUnits(data, to, at = appNow()) {
   if (profile.program === undefined) delete profile.program;
   if (profile.plan) profile.plan = convertPlan(profile.plan, from, to);
   if (Array.isArray(profile.plans)) profile.plans = profile.plans.map((x) => (isObj(x) && x.program ? { ...x, program: convertProgram(x.program, from, to) } : x));
+  if (Array.isArray(profile.routines)) profile.routines = profile.routines.map((r) => (isObj(r) ? { ...r, ex: exIn(r.ex, from, to) } : r));
   // The setup maxes and bodyweight are typed in the app's unit, so they convert too.
   const conv = (v) => (+v > 0 ? Math.round((from === 'lb' ? +v / 2.20462 : +v * 2.20462) * 100) / 100 : v);
   if (profile.maxes) profile.maxes = Object.fromEntries(Object.entries(profile.maxes).map(([k, v]) => [k, conv(v)]));

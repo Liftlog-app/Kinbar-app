@@ -1,24 +1,21 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { BackHandler, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme';
 import { Text } from '../components';
 import { useTabSpace } from '../navigation/GlassTabBar';
-import { useStable } from '../onboard/parts';
 import { longD, shortD } from '../onboard/model';
 import { PlanSetup } from '../setup/PlanSetup';
 import { setupPatch } from '../setup/model';
-import { useToast } from '../workout/LiftOrder';
-import { Toast } from '../workout/TabCards';
 import { PlanScreen } from './PlanScreen';
 import { PlanSettings } from './PlanSettings';
 import { Advanced } from './Advanced';
 import { NextBlock } from './NextBlock';
 import { MeetDate } from './MeetDate';
 import { DayEdit } from './DayEdit';
-import { Held, Layer, flyTo, usePageMove } from './move';
-import { DockCtx } from './parts';
+import { flyTo, usePageMove } from './move';
+import { Pages, usePages } from './pages';
 import { changePatch, startsMonday } from './settings';
 import { addOwnPatch, changeOwnPatch, findOwn, resumePlanPatch } from '../program/plans';
 import { draftOf, emptyDraft, isOwn, toProgram } from '../program/own';
@@ -41,13 +38,9 @@ const before = (pr, patch) => Object.fromEntries(Object.keys(patch).map((k) => [
 // from: the Workout card's bar, which travels. first: what a page opens on after Undo. onCover: the
 // tab behind is hidden. onReveal(news): it is about to be seen again; news is what it should say.
 export function PlanFlow({ coach, data, store, clock, today, start, from, first, front, onBack, onDay, onCover, onReveal }) {
-  const count = useRef(0);
-  const make = (page, more) => ({ key: `${page}${++count.current}`, page, how: 'rise', ...more });
-  const [pages, setPages] = useState(() => (BLANK.includes(start) ? [] : [make(start || 'plan', { how: !start && from ? 'bar' : 'rise' })]));
-  const layers = useRef({});
   const guard = useRef(null); // Edit a day asks before it lets you go
-  const [docks, setDocks] = useState({});
-  const toast = useToast(5000);
+  const nav = usePages({ first: BLANK.includes(start) ? null : [start || 'plan', { how: !start && from ? 'bar' : 'rise' }], front, ask: (p) => (p.page === 'day' && guard.current ? (guard.current(), true) : false), onBack, onCover, onReveal });
+  const { pages, setPages, top, push, pop, back: goBack, say, toast, count } = nav;
   const tabs = useTabSpace();
   const { height } = useWindowDimensions();
   const pr = coach.__data().profile || {};
@@ -60,43 +53,6 @@ export function PlanFlow({ coach, data, store, clock, today, start, from, first,
   const meet = own ? pr.program.meet : (pr.plan || {}).meet;
   const planName = own ? pr.program.name : 'Plan';
   const put = (patch) => store.putProfile(patch);
-  const say = useStable((text, undo) => (undo ? toast.show(text, 'Undo', () => { toast.hide(); undo(); }) : toast.show(text)));
-
-  // ---------- coming and going ----------
-  const top = [...pages].reverse().find((p) => !p.leaving);
-  const push = useStable((page, more) => {
-    if (top && top.page === page) return; // a double tap
-    toast.hide();
-    setPages((ps) => [...ps.filter((p) => !p.leaving), make(page, more)]);
-  });
-  const drop = (key) => setPages((ps) => ps.filter((p) => p.key !== key));
-  // Leaves the page on top, for the one under it or for `page` further down; from the first page,
-  // for the Workout tab, which then hears `news`.
-  const pop = useStable((page, news) => {
-    if (!top) return;
-    const at = pages.indexOf(top);
-    const under = page ? pages.findIndex((p) => p.page === page) : at - 1;
-    if (page === 'tab' || under < 0) {
-      onReveal(news);
-      setPages([{ ...top, leaving: true }]);
-      layers.current[top.key].leave(() => onBack());
-      return;
-    }
-    if (top.how === 'slide') {
-      drop(top.key);
-      layers.current[pages[under].key].enter(-1);
-      return;
-    }
-    setPages([...pages.slice(0, under + 1), { ...top, leaving: true }]);
-    layers.current[top.key].leave(() => drop(top.key));
-  });
-  const goBack = useStable(() => (top && top.page === 'day' && guard.current ? guard.current() : pop()));
-  const some = pages.length > 0;
-  useEffect(() => {
-    if (!front || !some) return undefined;
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => { goBack(); return true; });
-    return () => sub.remove();
-  }, [front, some, goBack]);
 
   // The plan can change on Home while a page here is still open behind it ("I didn't compete"
   // after opening the results): a page about a meet or a day that is gone gives way to the plan.
@@ -228,26 +184,7 @@ export function PlanFlow({ coach, data, store, clock, today, start, from, first,
 
   return (
     <>
-      {pages.map((p, i) => {
-        const over = pages.slice(i + 1).filter((x) => !x.leaving);
-        const covered = !over.length ? false : over.some((x) => x.open || x.how === 'slide') ? 'gone' : true;
-        return (
-          <Layer
-            key={p.key}
-            ref={(r) => { if (r) layers.current[p.key] = r; else delete layers.current[p.key]; }}
-            how={p.how}
-            dir={p.how === 'slide' ? 1 : 0}
-            covered={covered || !!p.leaving}
-            onOpen={() => {
-              setPages((ps) => ps.map((x) => (x.key === p.key ? { ...x, open: true } : x)));
-              if (!i) onCover();
-            }}
-          >
-            <Docked id={p.key} onDock={setDocks}><Held hold={!!covered || !!p.leaving}>{draw(p, i)}</Held></Docked>
-          </Layer>
-        );
-      })}
-      <View pointerEvents="box-none" collapsable={false} style={StyleSheet.absoluteFill}><Toast toast={toast.toast} bottom={tabs + ((top && docks[top.key]) || 0)} /></View>
+      <Pages nav={nav} draw={draw} />
       {sheet ? (
         <SwitchSheet
           coach={coach}
@@ -322,12 +259,6 @@ export function PlanFlow({ coach, data, store, clock, today, start, from, first,
       ) : null}
     </>
   );
-}
-
-// Tells the flow how tall this page's dock is.
-function Docked({ id, onDock, children }) {
-  const tell = useCallback((h) => onDock((d) => (d[id] === h ? d : { ...d, [id]: h })), [id, onDock]);
-  return <DockCtx.Provider value={tell}>{children}</DockCtx.Provider>;
 }
 
 // The frame of the pages that keep their older look for now: attempts, results, all programs.

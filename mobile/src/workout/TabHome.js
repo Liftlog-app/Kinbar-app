@@ -43,7 +43,7 @@ export const TabHome = React.memo(function TabHome({ coach, data, store, now, fr
     toast.show(news.text, 'Undo', () => {
       toast.hide();
       store.putProfile(news.undo);
-      onPage(news.page, { first: news.first });
+      if (news.page) onPage(news.page, { first: news.first });
     });
   }, [news]); // eslint-disable-line react-hooks/exhaustive-deps
 

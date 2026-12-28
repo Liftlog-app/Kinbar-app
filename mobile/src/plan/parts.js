@@ -20,7 +20,9 @@ export const DockCtx = createContext(() => {});
 
 // One page: back, title, body, and a dock over the tab bar. title may be your own head.
 // fly: { x, y } where the title's words start (they were a row on the page before), 16 px tall there.
-export function Page({ back, onBack, title, sub, head, children, dock, dockH = 50, testID, scroll, onScroll, fly, top = 16 }) {
+// headAt: { x, y, s } where the words stand in a head of your own, and their size: they travel too.
+// under: what stands behind such a head and doesn't travel.
+export function Page({ back, onBack, title, sub, head, headAt, under, children, dock, dockH = 50, testID, scroll, onScroll, fly, top = 16 }) {
   const insets = useSafeAreaInsets();
   const tabs = useTabSpace();
   const tell = useContext(DockCtx);
@@ -31,13 +33,14 @@ export function Page({ back, onBack, title, sub, head, children, dock, dockH = 5
     return () => tell(0);
   }, [on, dockH, tell]);
   const at = useRef(null);
-  const home = { x: 24, y: insets.top + 44 };
+  const { x: hx, y: hy, s: hs } = headAt || { x: 0, y: 0, s: 28 };
+  const home = { x: 24 + hx, y: insets.top + 44 + hy };
   const { t, out, still } = m;
   const travel = useAnimatedStyle(() => {
     const p = Math.min(1, t.get() / 0.72);
     const gone = clamp01(1 - out.get() * 2.4);
     if (!fly || still || p >= 1) return { opacity: gone, zIndex: 1, transform: [{ translateX: 0 }, { translateY: 0 }, { scale: 1 }] };
-    return { opacity: 1, transform: [{ translateX: (fly.x - home.x) * (1 - p) }, { translateY: (fly.y - home.y) * (1 - p) }, { scale: 16 / 28 + (12 / 28) * p }] };
+    return { opacity: 1, transform: [{ translateX: (fly.x - home.x) * (1 - p) }, { translateY: (fly.y - home.y) * (1 - p) }, { scale: 16 / hs + (1 - 16 / hs) * p }] };
   });
   return (
     <View style={{ flex: 1 }} testID={testID} collapsable={false}>
@@ -52,7 +55,12 @@ export function Page({ back, onBack, title, sub, head, children, dock, dockH = 5
         contentContainerStyle={{ paddingTop: insets.top, paddingHorizontal: 24, paddingBottom: tabs + 16 + (dock ? dockH : 0) }}
       >
         <Animated.View style={m.parts}><Back label={back} onPress={onBack} testID={`${testID}-back`} /></Animated.View>
-        {head ? <Animated.View style={m.parts}>{head}</Animated.View> : (
+        {head ? (
+          <View>
+            {under ? <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, m.parts]}>{under}</Animated.View> : null}
+            <Animated.View style={[{ transformOrigin: [hx, hy, 0] }, fly && headAt ? travel : m.parts]}>{head}</Animated.View>
+          </View>
+        ) : (
           <Animated.View ref={at} style={[{ alignSelf: 'flex-start', maxWidth: '100%', transformOrigin: 'left top' }, fly ? travel : m.parts]}>
             <T s={28} w={800} lh={31} ls={-0.04} accessibilityRole="header" testID={`${testID}-title`}>{title}</T>
           </Animated.View>
@@ -262,8 +270,45 @@ export const Rise = ({ children }) => {
   return <Animated.View style={still ? null : { animationName: { from: { opacity: 0, transform: [{ translateY: 24 }] }, to: { opacity: 1, transform: [{ translateY: 0 }] } }, animationDuration: 240, animationTimingFunction: EASE }}>{children}</Animated.View>;
 };
 // A grey button inside a card or under it, 44 px.
-export const Quiet = ({ label, onPress, testID, style }) => (
-  <Pressable onPressIn={() => buzz(10)} onPress={onPress} accessibilityRole="button" testID={testID} style={({ pressed }) => [{ height: 44, borderRadius: 22, backgroundColor: pressed ? '#333' : C.key, alignItems: 'center', justifyContent: 'center' }, style]}>
+export const Quiet = ({ label, onPress, testID, style, off, say }) => (
+  <Pressable disabled={off} onPressIn={() => buzz(10)} onPress={onPress} accessibilityRole="button" accessibilityLabel={say || label} accessibilityState={off ? { disabled: true } : undefined} testID={testID} style={({ pressed }) => [{ height: 44, borderRadius: 22, backgroundColor: pressed ? '#333' : C.key, alignItems: 'center', justifyContent: 'center', opacity: off ? 0.35 : 1 }, style]}>
     <T w={600} num="proportional">{label}</T>
+  </Pressable>
+);
+
+const IN = { from: { opacity: 0, transform: [{ translateY: -12 }] }, to: { opacity: 1, transform: [{ translateY: 0 }] } };
+
+// A row that folds away before it is taken out.
+export function Leaving({ gone, onGone, fresh, children }) {
+  const still = useStill();
+  const h = useRef(0);
+  const [z, setZ] = useState(null);
+  useEffect(() => {
+    if (!gone) return undefined;
+    if (still || !h.current) {
+      onGone();
+      return undefined;
+    }
+    setZ(h.current);
+    let f = requestAnimationFrame(() => { f = requestAnimationFrame(() => setZ(0)); });
+    const x = setTimeout(onGone, 280);
+    return () => { cancelAnimationFrame(f); clearTimeout(x); };
+  }, [gone]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <Animated.View
+      onLayout={(e) => { if (z == null) h.current = e.nativeEvent.layout.height; }}
+      style={[{ marginHorizontal: -16, paddingHorizontal: 16, overflow: 'hidden' }, z == null ? null : { height: z, opacity: z ? 1 : 0, transitionProperty: ['height', 'opacity'], transitionDuration: 240, transitionTimingFunction: EASE }, fresh && !still && !gone ? { animationName: IN, animationDuration: 320, animationTimingFunction: EASE } : null]}
+    >
+      {children}
+    </Animated.View>
+  );
+}
+
+// "+ Add lifts" at the end of a card's rows.
+export const AddRow = ({ label, line = true, plus = true, onPress, testID }) => (
+  <Pressable onPress={() => { buzz(10); onPress(); }} accessibilityRole="button" testID={testID} style={({ pressed }) => ({ minHeight: 52, marginHorizontal: -16, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: pressed ? ROW_PRESS : 'transparent' })}>
+    {line ? <Line /> : null}
+    {plus ? <Svg width={16} height={16} viewBox="0 0 16 16"><Path d="M8 2v12M2 8h12" stroke={C.ink} strokeWidth={2} strokeLinecap="round" /></Svg> : null}
+    <T w={600}>{label}</T>
   </Pressable>
 );

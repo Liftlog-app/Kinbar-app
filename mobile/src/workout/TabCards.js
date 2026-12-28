@@ -316,15 +316,17 @@ export function FreeLive({ free, onLive }) {
   );
 }
 export function FreeRow({ done, onPress }) {
+  const name = useRef(null);
+  const { width } = useWindowDimensions();
   return (
     <Pressable
-      onPress={() => { buzz(10); onPress(); }}
+      onPress={() => { buzz(10); onPress(boxOf(name, width)); }}
       accessibilityRole="button"
       accessibilityLabel={`Free session.${done ? ` ${done} done today.` : ''} Your plan stays`}
       testID="wk-free"
       style={({ pressed }) => ({ minHeight: 52, borderRadius: 24, paddingHorizontal: 16, backgroundColor: pressed ? PRESS : C.card, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 })}
     >
-      <T s={16} w={600} lh={22}>Free session</T>
+      <View ref={name} collapsable={false}><T s={16} w={600} lh={22}>Free session</T></View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 }}>
         <T c={C.mute} numberOfLines={1} style={{ flexShrink: 1 }}>{done ? `${done} done` : 'Your plan stays'}</T>
         {done ? <Svg width={16} height={16} viewBox="0 0 20 20"><Path d="M4 10.5l4 4 8-9" fill="none" stroke={C.ink} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" /></Svg> : null}

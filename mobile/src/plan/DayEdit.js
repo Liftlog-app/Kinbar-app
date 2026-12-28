@@ -16,40 +16,12 @@ import { Top } from '../workout/LogSheets';
 import { MAX_SETS, MIN_SETS, secondOptions } from './edits';
 import { addEdits, editsPatch } from './settings';
 import { asEdits, draftDay, push } from './dayDraft';
-import { Fold, Page, Quiet, Rise, Steps, WeightBox } from './parts';
+import { AddRow, Fold, Leaving, Page, Quiet, Rise, Steps, WeightBox } from './parts';
 import { buildSpec } from './view';
 
 // Edit a day, from the interactive design: sets on every lift, swap the second lift or an accessory,
 // your own weight on an accessory, add and remove. The competition lifts stay. Nothing is saved
 // until you leave; then one question: from now on, or just this day.
-const IN = { from: { opacity: 0, transform: [{ translateY: -12 }] }, to: { opacity: 1, transform: [{ translateY: 0 }] } };
-
-// A row that folds away before it is taken out.
-function Leaving({ gone, onGone, fresh, children }) {
-  const still = useStill();
-  const h = useRef(0);
-  const [z, setZ] = useState(null);
-  useEffect(() => {
-    if (!gone) return undefined;
-    if (still || !h.current) {
-      onGone();
-      return undefined;
-    }
-    setZ(h.current);
-    let f = requestAnimationFrame(() => { f = requestAnimationFrame(() => setZ(0)); });
-    const x = setTimeout(onGone, 280);
-    return () => { cancelAnimationFrame(f); clearTimeout(x); };
-  }, [gone]); // eslint-disable-line react-hooks/exhaustive-deps
-  return (
-    <Animated.View
-      onLayout={(e) => { if (z == null) h.current = e.nativeEvent.layout.height; }}
-      style={[{ marginHorizontal: -16, paddingHorizontal: 16, overflow: 'hidden' }, z == null ? null : { height: z, opacity: z ? 1 : 0, transitionProperty: ['height', 'opacity'], transitionDuration: 240, transitionTimingFunction: EASE }, fresh && !still && !gone ? { animationName: IN, animationDuration: 320, animationTimingFunction: EASE } : null]}
-    >
-      {children}
-    </Animated.View>
-  );
-}
-
 function LiftRow({ l, first, open, gone, onGone, fresh, tight, unit, step, auto, onOpen, onSets, onSwap, onRemove, onKg, box }) {
   const id = `de-${l.n}`;
   const name = showName(l.n);
@@ -220,11 +192,7 @@ export function DayEdit({ coach, data, store, clock, day, fly, guard, say, hush,
               box={(boxes.current[l.n] = boxes.current[l.n] || React.createRef())}
             />
           ))}
-          <Pressable onPress={() => { buzz(10); setAsk({ title: 'Add lifts', has }); }} accessibilityRole="button" testID="de-add" style={({ pressed }) => ({ minHeight: 52, marginHorizontal: -16, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, backgroundColor: pressed ? ROW_PRESS : 'transparent' })}>
-            {m.lifts.length ? <Line /> : null}
-            <Svg width={16} height={16} viewBox="0 0 16 16"><Path d="M8 2v12M2 8h12" stroke={C.ink} strokeWidth={2} strokeLinecap="round" /></Svg>
-            <T w={600}>Add lifts</T>
-          </Pressable>
+          <AddRow label="Add lifts" line={m.lifts.length > 0} onPress={() => setAsk({ title: 'Add lifts', has })} testID="de-add" />
         </Card>
       </Page>
       <LiftPop ask={ask} coach={coach} data={data} onPick={picked} onClose={() => setAsk(null)} />

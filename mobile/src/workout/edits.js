@@ -237,6 +237,7 @@ function rebuild(arr, final, own = false) {
     used.add(i);
     if (e.rm) continue; // removed for good
     const z = own ? withBase(renamed(src[i], e.n)) : { ...src[i], n: e.n };
+    if (z.kg && e.n !== src[i].n) delete z.kg; // your own weight was for the old lift
     if (e.sets > 0) z.sets = Math.min(10, e.sets);
     if (e.reps) z.reps = e.reps;
     out.push(z);

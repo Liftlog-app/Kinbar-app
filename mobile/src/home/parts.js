@@ -60,10 +60,10 @@ export function Push({ label, onPress, lime = true, play, testID, hint, top = 16
         accessibilityHint={hint}
         accessibilityState={off ? { disabled: true } : undefined}
         testID={testID}
-        style={{ flex: 1, borderRadius: h / 2, backgroundColor: lime && !off ? C.lime : C.key, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12 }}
+        style={{ flex: 1, borderRadius: h / 2, backgroundColor: lime && !off ? C.lime : C.key, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 12 }}
       >
         {play ? <Svg width={14} height={16} viewBox="0 0 14 16"><Path d="M1 1.5v13l12-6.5z" fill={C.onLime} /></Svg> : null}
-        <T s={s} w={600} lh={22} c={off ? '#a5a5a0' : lime ? C.onLime : C.ink} numberOfLines={1}>{label}</T>
+        <T s={s} w={600} lh={22} c={off ? '#a5a5a0' : lime ? C.onLime : C.ink} numberOfLines={1} style={{ flexShrink: 1 }}>{label}</T>
       </Pressable>
     </Animated.View>
   );
