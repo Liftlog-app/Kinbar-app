@@ -68,7 +68,7 @@ export function FreeList({ coach, clock, data, today, sel, live, fly, onBack, on
     : at.n ? <Push top={0} play label={`Start ${at.name}`} onPress={(b) => onStart(at.id, b)} testID="wk-r-start" />
     : <Push top={0} lime={false} label="Add lifts to start" onPress={() => onEdit(at.id, null, true)} testID="wk-r-start" />;
   return (
-    <Page back="Workout" onBack={onBack} title="Free session" top={12} fly={fly} dock={dock} testID="free-page">
+    <Page back="Workout" onBack={onBack} title="Free session" top={24} fly={fly} dock={dock} testID="free-page">
       <View style={{ gap: 12 }} testID="wk-routines">
         {rs.length ? (
           <Card style={{ paddingVertical: 0, overflow: 'hidden' }}>

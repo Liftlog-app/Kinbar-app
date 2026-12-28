@@ -100,7 +100,9 @@ export function usePageMove({ late = false } = {}) {
     const x = t.get();
     return x >= 1 || side.get() || bar || swap || plain ? { zIndex: 1, transform: [{ translateY: 0 }] } : { transform: [{ translateY: 16 * (1 - x) }] };
   });
-  return { back, parts, rise, still, t, out, bar, swap };
+  // Only its light, for something that stands behind the parts and must stay there.
+  const light = useAnimatedStyle(() => ({ opacity: clamp01((t.get() - 0.3) / 0.5) * clamp01(1 - out.get() * 2.4) }));
+  return { back, parts, rise, light, still, t, out, bar, swap };
 }
 
 // ---------- what you picked travels to its place ----------

@@ -164,7 +164,7 @@ export const AttemptsScreen = React.forwardRef(function AttemptsScreen({ coach, 
   const top = el && el.heavy;
   return (
     <>
-      <Page back={back} onBack={() => { pad.shut(); onBack(); }} title="Attempts" sub={[dayText(meet), days > 0 ? `${days} day${days === 1 ? '' : 's'} to go` : days === 0 ? 'today' : null].filter(Boolean).join(' · ')} testID="attempts-page" plain {...pad.page}>
+      <Page back={back} onBack={() => { pad.shut(); onBack(); }} title="Attempts" sub={[dayText(meet), days > 0 ? `${days} day${days === 1 ? '' : 's'} to go` : days === 0 ? 'today' : null].filter(Boolean).join(' · ')} testID="attempts-page" top={12} plain {...pad.page}>
         <Animated.View style={move.parts}>
           <Card testID="att-total">
             <Label>Total if 3rds go</Label>
@@ -177,7 +177,7 @@ export const AttemptsScreen = React.forwardRef(function AttemptsScreen({ coach, 
           </Card>
         </Animated.View>
         <View style={{ padding: 16, marginTop: 12 }}>
-          <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }, move.parts]}><Card style={{ flex: 1 }} /></Animated.View>
+          <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }, move.light]}><Card style={{ flex: 1 }} /></Animated.View>
           <Animated.View style={move.parts}><Heads names={ORD} t={t} /></Animated.View>
           {m.lifts.map((l, n) => {
             const flags = l.flags.filter((x) => !x.kept);
@@ -193,7 +193,7 @@ export const AttemptsScreen = React.forwardRef(function AttemptsScreen({ coach, 
                         key={i}
                         h={52}
                         t={t}
-                        frame={move.parts}
+                        frame={move.light}
                         e={e && e.label === l.label && e.i === i ? e : null}
                         edge={flags.some((x) => x.i === i)}
                         edgeID={`att-${l.label}-${i}-warn`}
@@ -302,6 +302,7 @@ export const ResultsScreen = React.forwardRef(function ResultsScreen({ coach, st
         title="Meet results"
         sub={[dayText(meet), +pr.bw > 0 ? `${num(+pr.bw)} ${unit}` : null, weightClass(pr.bw, unit, pr.sex)].filter(Boolean).join(' · ')}
         testID="results-page"
+        top={12}
         dock={<Push top={0} label="Save results" onPress={go} testID="res-save" />}
         {...pad.page}
       >

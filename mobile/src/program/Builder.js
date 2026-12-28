@@ -10,6 +10,7 @@ import { Card, Down, Line, Push, ROW_PRESS } from '../home/parts';
 import { useTabSpace } from '../navigation/GlassTabBar';
 import { PCTS, REPS, RPES, SETS } from '../onboard/Own';
 import { BOXED, Wheel } from '../onboard/Wheel';
+import { useFace } from '../onboard/skFont';
 import { monthOf, monthsBetween, plural, fullD, shortD } from '../onboard/model';
 import { C, Chevron, EASE, T } from '../onboard/parts';
 import { clamp01, usePageMove } from '../plan/move';
@@ -57,8 +58,8 @@ function Grows({ children }) {
   const still = useStill();
   const [h, setH] = useState(null);
   return (
-    <Animated.View style={h == null ? null : { height: h, overflow: 'hidden', transitionProperty: 'height', transitionDuration: still ? 0 : 280, transitionTimingFunction: EASE }}>
-      <View style={h == null ? null : { position: 'absolute', left: 0, right: 0, top: 0 }} onLayout={(e) => setH(e.nativeEvent.layout.height)}>{children}</View>
+    <Animated.View style={h == null ? null : { marginHorizontal: -16, height: h, overflow: 'hidden', transitionProperty: 'height', transitionDuration: still ? 0 : 280, transitionTimingFunction: EASE }}>
+      <View style={h == null ? null : { position: 'absolute', left: 16, right: 16, top: 0 }} onLayout={(e) => setH(e.nativeEvent.layout.height)}>{children}</View>
     </Animated.View>
   );
 }
@@ -110,6 +111,7 @@ const Pen = () => <Svg width={20} height={20} viewBox="0 0 20 20"><Path d="M13.5
 //   openMeet        the meet date is what you came for
 export function Week({ d, put, bi, onBlock, isNew, today, back, nope, from, fly, openMeet, onBack, onDay, onAddDay, onSave, say, nameBox }) {
   const t = useTheme();
+  useFace(700); // the wheels of a day have their numbers from the first frame
   const still = useStill();
   const [name, setName] = useState(d.name);
   const [typing, setTyping] = useState(false);
