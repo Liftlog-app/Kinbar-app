@@ -87,7 +87,7 @@ const LiftRow = ({ r, first }) => {
 };
 
 // A day of the week: tap it and its lifts unfold under it.
-const DayRow = React.memo(function DayRow({ d, open, first, onOpen, onEdit }) {
+const DayRow = React.memo(function DayRow({ d, open, first, onOpen, onEdit, onTrain }) {
   const name = useRef(null);
   const { width } = useWindowDimensions();
   const rows = useMemo(() => (open ? d.rows() : null), [open, d]);
@@ -108,6 +108,7 @@ const DayRow = React.memo(function DayRow({ d, open, first, onOpen, onEdit }) {
         <View style={{ paddingBottom: 16 }} testID={`plan-lifts-${d.k}`}>
           {(keep.current || []).map((r, i) => <LiftRow key={i} r={r} first={!i} />)}
           {d.edit || d.live ? <Push top={12} h={44} s={14} lime={false} label={d.live ? 'Back to the workout' : 'Edit this day'} onPress={() => onEdit(d, boxOf(name, width))} testID={`plan-edit-${d.k}`} /> : null}
+          {onTrain && d.edit && d.here && !d.now ? <Push top={8} h={44} s={14} lime={false} label="Train today instead" onPress={(b) => onTrain(d.k, b)} testID={`plan-train-${d.k}`} /> : null}
         </View>
       </Fold>
     </View>
@@ -138,7 +139,7 @@ function Pct({ v, still }) {
 }
 
 // The week you look at. keep: a ref that holds { sel, open } for when you come back from a day.
-const Week = React.memo(function Week({ week, N, openK, tops, still, onWeek, onOpen, onTops, onEdit, onLayout }) {
+const Week = React.memo(function Week({ week, N, openK, tops, still, onWeek, onOpen, onTops, onEdit, onTrain, onLayout }) {
   const o = useSharedValue(1);
   const was = useRef(week.i);
   useEffect(() => {
@@ -160,7 +161,7 @@ const Week = React.memo(function Week({ week, N, openK, tops, still, onWeek, onO
         <Arrow dir="right" off={week.i >= N - 1} onPress={() => onWeek(week.i + 1)} label="Week after" testID="plan-week-next" />
       </View>
       <Animated.View style={[{ marginTop: 12 }, fade]}>
-        {week.days.map((d, i) => <DayRow key={`${week.i}-${d.k}`} d={d} first={!i} open={openK === d.k} onOpen={onOpen} onEdit={onEdit} />)}
+        {week.days.map((d, i) => <DayRow key={`${week.i}-${d.k}`} d={d} first={!i} open={openK === d.k} onOpen={onOpen} onEdit={onEdit} onTrain={onTrain} />)}
         {week.days.length ? null : <T c={C.soft}>Rest, no sessions.</T>}
       </Animated.View>
       {week.tops.length && week.days.length ? (
@@ -187,7 +188,7 @@ const Week = React.memo(function Week({ week, N, openK, tops, still, onWeek, onO
 });
 
 // from: where the bar on the Workout card is ({ y }), or null.
-export function PlanScreen({ coach, data, today, now, from, onBack, onEdit, onSettings, onSwitch, onMove, onAttempts, onResults }) {
+export function PlanScreen({ coach, data, today, now, from, onBack, onEdit, onTrain, onSettings, onSwitch, onMove, onAttempts, onResults }) {
   const insets = useSafeAreaInsets();
   const tabs = useTabSpace();
   const still = useStill();
@@ -218,6 +219,10 @@ export function PlanScreen({ coach, data, today, now, from, onBack, onEdit, onSe
   const open = useCallback((k) => setOpenK((o) => (o === k ? null : k)), []);
   const flip = useCallback(() => setTops((x) => !x), []);
   const edit = useStable((d, box) => onEdit({ week: at + 1, k: d.k, name: d.name, now: d.now, here: d.here, live: d.live, W: d.W, bi: d.bi, di: d.di }, box && box.y > 40 && box.y < height - tabs ? { x: box.x, y: box.y } : null));
+
+  // A day of this week that isn't up: only while nothing is under way.
+  const train = useStable((k, b) => onTrain(k, b));
+  const free = !coach.liveSess();
 
   // The date you picked lands in the Meet day row.
   const [hide, setHide] = useState(false);
@@ -258,7 +263,7 @@ export function PlanScreen({ coach, data, today, now, from, onBack, onEdit, onSe
   ) : null;
   const weekCard = (
     <Animated.View key="week" style={parts} onLayout={(e) => { place.current.week = e.nativeEvent.layout.y; place.current.tall = e.nativeEvent.layout.height; }}>
-      <Week week={week} N={v.N} openK={openK} tops={tops} still={still} onWeek={go} onOpen={open} onTops={flip} onEdit={edit} />
+      <Week week={week} N={v.N} openK={openK} tops={tops} still={still} onWeek={go} onOpen={open} onTops={flip} onEdit={edit} onTrain={free ? train : null} />
     </Animated.View>
   );
   const rows = (list, skip) => list.map((b, i) => <BlockRow key={b.i} b={b} line={i > 0 || !skip} onPress={block} />);

@@ -10,6 +10,7 @@
 // Saved in profile.pain, the same record and 0-10 scale as before ({ lvl, date }), so older
 // data keeps working; `n` is the 1-5 rating. The pairs below land in the older app's own
 // bands (go by feel, swap, skip).
+import { withCount } from '../program/each';
 import { rpeAt } from './rpeChart';
 
 const LVL = [0, 2, 3, 5, 7, 9];
@@ -125,7 +126,7 @@ export function painLift(pains, x) {
     while (pct > 50 && rpeAt(pct, parseInt(x.reps, 10) || 1) > 8) pct -= 2.5;
     return { ...(pct ? withPct(x, pct) : x), pain: `Your ${lab} is at 2 of 5: stay at or under RPE 8.`, mild: true };
   }
-  return { ...x, sets: Math.max(1, x.sets - 1), pain: `One set less: your ${lab} is at ${hit.n} of 5.`, mild: true };
+  return { ...withCount(x, Math.max(1, x.sets - 1)), pain: `One set less: your ${lab} is at ${hit.n} of 5.`, mild: true };
 }
 
 // "What changes next" on the pain check: one line per sore spot, from the lifts in the plan.

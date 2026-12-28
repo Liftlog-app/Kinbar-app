@@ -10,12 +10,10 @@ import { OUT4 } from './frame';
 import { C, useStable } from './parts';
 import { useSkFont } from './skFont';
 
-// How a wheel looks and turns, from the design. The setup's, and the smaller one of the program
-// builder (each in a box of its own).
+// How a wheel looks and turns, from the design. The setup's.
 //   h      a row's height;  spin  how it rolls to its number on opening: [from below, from above, ms, first wait, wait per wheel]
 //   roll   [ms at least, ms per row, ms at most];  fling  px a flick goes on per px/ms
 const SETUP = { h: 48, big: 28, small: 20, weight: 800, track: -0.04, far: 1.5, fade: (a) => { 'worklet'; return 1 - a * 0.68; }, shrink: [0.45, 0.3], pack: 0.06, spin: [3, 2, 620, 60, 70], roll: [240, 70, 1000], fling: 220, tick: 3 };
-export const BOXED = { h: 44, big: 20, small: 20, weight: 700, track: 0, far: 1.8, fade: (a) => { 'worklet'; return a < 0.5 ? 1 : 1.12 - a * 0.6; }, shrink: [0.3, 0.24], pack: 0.08, spin: [2, 1, 280, 40, 60], roll: [200, 40, 420], fling: 160, tick: 10 };
 const SAY_MS = 100; // while it spins, the rest of the screen hears this often at most
 
 // The numbers, drawn in one go. Sixty of them as views would each cost something every frame.

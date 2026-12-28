@@ -250,7 +250,7 @@ test('taper week (25): more sets ask first, Keep changes nothing, Add anyway ask
   await press('wk-p-edit');
   if (!screen.queryAllByTestId(/^plan-edit-/).length) await press(screen.getAllByTestId(/^plan-day-[A-Z]$/)[0].props.testID);
   await press(screen.getAllByTestId(/^plan-edit-/)[0].props.testID);
-  const plus = screen.getAllByTestId(/^de-.*-plus$/)[0].props.testID;
+  const plus = screen.getAllByTestId(/^ed-.*-more$/)[0].props.testID;
   await press(plus);
   expect(has('taper-sheet')).toBe(true);
   await press('taper-keep');
@@ -259,7 +259,7 @@ test('taper week (25): more sets ask first, Keep changes nothing, Add anyway ask
   await press('taper-add');
   await press(plus);
   expect(has('taper-sheet')).toBe(false);
-  await press('day-edit-back'); // the last week: saved for that day, there is no later one
+  await press('edit-update'); // the last week: saved for that day, there is no later one
   expect(store.get().profile.plan.edits).toHaveLength(1); // two taps, one change
   expect(store.get().profile.plan.edits[0]).toMatchObject({ op: 'sets', scope: 'today' });
 });

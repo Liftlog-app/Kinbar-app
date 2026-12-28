@@ -1,9 +1,8 @@
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
-import { fonts, useTheme } from '../theme';
 import { buzz } from '../device/haptics';
 import { Down, Line, ROW_PRESS } from '../home/parts';
 import { useTabSpace } from '../navigation/GlassTabBar';
@@ -15,6 +14,8 @@ import { clamp01, usePageMove } from './move';
 export const FIELD = '#0a0a0a';
 export const EDGE = '#62625e';
 
+export const BAR_H = 56;
+
 // How far the lime dock reaches up: the note at the bottom stands above it.
 export const DockCtx = createContext(() => {});
 
@@ -25,8 +26,9 @@ export const DockCtx = createContext(() => {});
 // solid: the dock is there from the start (the page before had one in its place). plain: the body
 // takes care of its own way in.
 // room: more space under the body, for a number pad. onBlank: a tap next to everything.
-// under: what stands behind such a head and doesn't travel.
-export function Page({ back, onBack, title, sub, head, headAt, under, children, dock, dockH = 50, testID, scroll, onScroll, fly, top = 16, solid, plain, room, onBlank }) {
+// under: what stands behind such a head and doesn't travel. bar: Cancel and Update (edit/Bar.js), in
+// place of Back; it stays at the top while the page scrolls.
+export function Page({ back, onBack, title, sub, head, headAt, under, children, dock, dockH = 50, testID, scroll, onScroll, fly, top = 16, solid, plain, room, onBlank, bar }) {
   const insets = useSafeAreaInsets();
   const tabs = useTabSpace();
   const tell = useContext(DockCtx);
@@ -38,7 +40,7 @@ export function Page({ back, onBack, title, sub, head, headAt, under, children, 
   }, [on, dockH, tell]);
   const at = useRef(null);
   const { x: hx, y: hy, s: hs } = headAt || { x: 0, y: 0, s: 28 };
-  const home = { x: 24 + hx, y: insets.top + 44 + hy };
+  const home = { x: 24 + hx, y: insets.top + (bar ? BAR_H + 4 : 44) + hy };
   const { t, out, still } = m;
   const fs = (fly && fly.s) || 16;
   const travel = useAnimatedStyle(() => {
@@ -60,7 +62,7 @@ export function Page({ back, onBack, title, sub, head, headAt, under, children, 
         contentContainerStyle={{ flexGrow: 1, paddingTop: insets.top, paddingHorizontal: 24, paddingBottom: room || tabs + 16 + (dock ? dockH : 0) }}
       >
         <Blank onPress={onBlank}>
-        <Animated.View style={m.parts}><Back label={back} onPress={onBack} testID={`${testID}-back`} /></Animated.View>
+        {bar ? <View style={{ height: BAR_H + 4 }} /> : <Animated.View style={m.parts}><Back label={back} onPress={onBack} testID={`${testID}-back`} /></Animated.View>}
         {head ? (
           <View>
             {under ? <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, m.parts]}>{under}</Animated.View> : null}
@@ -75,6 +77,7 @@ export function Page({ back, onBack, title, sub, head, headAt, under, children, 
         {plain ? <View style={{ marginTop: top }}>{children}</View> : <Animated.View style={m.parts}><Animated.View style={[{ marginTop: top }, m.rise]}>{children}</Animated.View></Animated.View>}
         </Blank>
       </ScrollView>
+      {bar ? <Animated.View collapsable={false} style={[{ position: 'absolute', left: 0, right: 0, top: 0, paddingTop: insets.top, backgroundColor: '#000' }, m.light]}>{bar}</Animated.View> : null}
       {dock ? (
         <Animated.View collapsable={false} style={[{ position: 'absolute', left: 0, right: 0, bottom: 0 }, solid ? m.back : m.parts]}>
           <View style={{ backgroundColor: '#000', paddingTop: 12, paddingHorizontal: 24, paddingBottom: tabs - 12 }}>{dock}</View>
@@ -141,84 +144,6 @@ export function Round({ kind, off, onPress, label, testID, tight }) {
     </Pressable>
   );
 }
-// − 3 × 8 +. The words move 6 px the way they went.
-export function Steps({ text, wide = 56, less, more, onStep, name, unit, prefix, tight }) {
-  const still = useStill();
-  const [dir, setDir] = useState(0);
-  const go = (d) => { setDir(d); onStep(d); };
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', marginRight: -4 }}>
-      <Round kind="less" off={!less} onPress={() => go(-1)} label={`One ${unit} less, ${name}`} testID={`${prefix}-minus`} tight={tight} />
-      <Animated.View key={text} style={[{ minWidth: wide, paddingHorizontal: 2 }, dir && !still ? { animationName: { from: { transform: [{ translateY: -6 * dir }] }, to: { transform: [{ translateY: 0 }] } }, animationDuration: 180, animationTimingFunction: EASE } : null]}>
-        <T w={600} center num="tabular" accessibilityLiveRegion="polite" testID={`${prefix}-n`}>{text}</T>
-      </Animated.View>
-      <Round kind="more" off={!more} onPress={() => go(1)} label={`One ${unit} more, ${name}`} testID={`${prefix}-plus`} tight={tight} />
-    </View>
-  );
-}
-
-// Your own weight on an accessory: − [ 70 kg ] +, or type it. auto: what Kinbar would pick (a
-// number, or words when it can't say yet); at that weight, or empty, Kinbar picks again.
-export function WeightBox({ value, auto, unit, name, from, step: size = 2.5, onSet }) {
-  const t = useTheme();
-  const [text, setText] = useState(null); // what is being typed, or null
-  const input = useRef(null);
-  const known = typeof auto === 'number' && auto > 0;
-  const n = (v) => String(Math.round(v * 100) / 100);
-  const cur = value > 0 ? value : known ? auto : 0;
-  const put = (v) => onSet(!(v > 0) || (known && v === auto) ? null : Math.min(unit === 'lb' ? 1320 : 600, Math.round(v * 4) / 4));
-  const done = () => {
-    if (text === null) return;
-    const v = parseFloat(text.replace(',', '.'));
-    setText(null);
-    if (text.trim() === '' || Number.isFinite(v)) put(Number.isFinite(v) ? v : 0);
-  };
-  const step = (d) => {
-    const typed = text === null ? cur : parseFloat(text.replace(',', '.')) || 0;
-    setText(null);
-    if (input.current) input.current.blur();
-    if (!typed) { if (d > 0) put(from || size); return; }
-    put(Math.max(0, d > 0 ? (Math.floor(typed / size + 1e-6) + 1) * size : (Math.ceil(typed / size - 1e-6) - 1) * size));
-  };
-  const mine = known && value > 0 && value !== auto;
-  const shown = text !== null ? text : cur ? n(cur) : '';
-  const word = known ? '' : auto || 'Not set';
-  const side = { width: 44, height: 48, alignItems: 'center', justifyContent: 'center' };
-  return (
-    <View style={{ marginTop: 4, marginBottom: 12 }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 20, marginBottom: 4 }}>
-        <T s={12} c={C.soft}>Weight</T>
-        {mine ? <Pressable onPress={() => { buzz(10); setText(null); onSet(null); }} accessibilityRole="button" testID="kg-auto" hitSlop={{ top: 12, bottom: 12, left: 16 }}><T w={600}>{`Back to ${n(auto)} ${unit}`}</T></Pressable> : null}
-      </View>
-      <View style={{ height: 48, borderRadius: 16, backgroundColor: FIELD, borderWidth: text !== null ? 2 : 1, borderColor: text !== null ? C.ink : EDGE, flexDirection: 'row', alignItems: 'center' }}>
-        <Pressable onPressIn={() => buzz(10)} onPress={() => step(-1)} disabled={!cur && !text} accessibilityRole="button" accessibilityLabel={`Less weight, ${name}`} testID="kg-minus" style={[side, { opacity: !cur && !text ? 0.35 : 1 }]}><Sign kind="less" size={16} /></Pressable>
-        <Pressable onPress={() => input.current && input.current.focus()} accessible={false} style={{ flex: 1, height: 46, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
-          <TextInput
-            ref={input}
-            value={shown}
-            onFocus={() => setText(cur ? n(cur) : '')}
-            onChangeText={(v) => setText(v.replace(/[^\d.,]/g, '').slice(0, 6))}
-            onBlur={done}
-            onSubmitEditing={done}
-            selectTextOnFocus
-            keyboardType="decimal-pad"
-            returnKeyType="done"
-            placeholder={text !== null ? '' : word}
-            placeholderTextColor={C.soft}
-            selectionColor={C.lime}
-            maxFontSizeMultiplier={1.3}
-            accessibilityLabel={`Weight, ${name}`}
-            testID="kg-input"
-            style={[{ minWidth: 28, height: 46, padding: 0, color: C.ink, fontSize: 16, textAlign: 'center' }, t.fontsLoaded ? { fontFamily: fonts.bold } : { fontWeight: '700' }]}
-          />
-          {shown || text !== null ? <T c={C.soft}>{unit}</T> : null}
-        </Pressable>
-        <Pressable onPressIn={() => buzz(10)} onPress={() => step(1)} accessibilityRole="button" accessibilityLabel={`More weight, ${name}`} testID="kg-plus" style={side}><Sign kind="more" size={16} /></Pressable>
-      </View>
-    </View>
-  );
-}
-
 // "Days a week        Mon, Wed, Fri" over its choices.
 export const Head = ({ title, right, bad, testID, style }) => (
   <View style={[{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 12, minHeight: 20 }, style]}>

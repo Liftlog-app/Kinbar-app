@@ -1,5 +1,6 @@
 // Meet plan (08) and block plan (32) screen model: the whole plan from profile.plan, the top
 // set % per week for each comp lift (the bar chart), and a week's days with done / today / next.
+import { setsText } from '../program/each';
 import { buildBlockPlan, buildMeetPlan, blockRuns } from './meet';
 import { weeksOut } from './rules';
 import { applyEdits } from './edits';
@@ -34,7 +35,7 @@ export function topPct(week, comp) {
   return m;
 }
 
-const setLine = (l, mode) => `${l.n} ${l.top ? `1 @ RPE ${l.top}, ` : ''}${l.sets}×${l.reps}${l.pct ? ` @ ${targetText(Math.round(l.pct), l.reps, mode)}` : ''}`;
+const setLine = (l, mode) => `${l.n} ${l.top ? `1 @ RPE ${l.top}, ` : ''}${setsText(l, '×')}${l.pct ? ` @ ${targetText(Math.round(l.pct), l.reps, mode)}` : ''}`;
 
 export function planView(coach, today) {
   const data = coach.__data();

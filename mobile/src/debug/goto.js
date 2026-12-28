@@ -22,10 +22,11 @@ const never = () => false; // always load the lifter: the day has to be right
 const home = ['tab-Home'];
 const plan = ['tab-Workout', 'wk-p-edit', '…plan-screen'];
 // The first day of the week that can still be changed, unfolded and opened.
-const tapEnd = async (end) => { const { testIDs, press } = require('./drive'); const id = testIDs().filter((t) => t.startsWith('de-') && t.endsWith(end)).pop(); if (!id) throw new Error(`Couldn’t find ${end} on this screen.`); await press(id); };
+const tapEnd = async (end) => { const { testIDs, press } = require('./drive'); const id = testIDs().filter((t) => t.startsWith('ed-') && t.endsWith(end)).pop(); if (!id) throw new Error(`Couldn’t find ${end} on this screen.`); await press(id); };
 // A program that isn't the running one, by the end of its testID; the last one there.
 const tapProg = async (end) => { const { testIDs, press } = require('./drive'); const id = testIDs().filter((t) => /^prog-card-/.test(t) && testIDs().includes(`prog-${t.slice(10)}${end}`)).pop(); if (!id) throw new Error('No such program here.'); await press(`prog-${id.slice(10)}${end}`); };
-const unfold = () => tapEnd('-open');
+const cell = async () => { const { testIDs, press } = require('./drive'); await press(testIDs().filter((t) => /^ed-.*-w-0$/.test(t)).pop()); };
+const menu = () => tapEnd('-menu');
 const openDay = async () => { const { testIDs, press } = require('./drive'); for (const id of testIDs().filter((t) => /^plan-day-[A-Z]\d*$/.test(t))) { await press(id); await pause(320); const e = testIDs().find((t) => t.startsWith('plan-edit-')); if (e) return press(e); } throw new Error('No day left to change this week.'); };
 const free = [() => require('./acts').routines(), 'tab-Workout', 'wk-free'];
 const programs = [...plan, 'plan-switch', '…programs-page'];
@@ -105,8 +106,8 @@ export const PAGES = [
     ['Summary, first workout', { who: 'new', need: never, path: summary() }],
     ['Summary, ended early', { who: 'train', need: never, path: [() => half(), ...home, 'hero-see', '…keep-going'] }],
     ['Keep going after the end', { who: 'train', need: never, path: [() => half(), ...home, 'hero-see', 'keep-going', '…workout-session', '…log-next'] }],
-    ['Summary of a free session', { who: 'train', need: never, path: ['tab-Workout', 'wk-free', 'wk-r-add', '…lib-sheet', 'lib-search=Leg curl', 'lib-Leg curl', 'lib-add', 'wk-r-start', '…workout-session', () => pause(1600), 'cell-w-0-0', 'key-4', 'key-0', 'key-done', 'end-top', '?end-top', '…finish-view'] }],
-    ['Free session, no routines yet', { who: 'train', need: never, path: ['tab-Workout', 'wk-free', '…wk-r-add'] }],
+    ['Summary of a free session', { who: 'train', need: never, path: ['tab-Workout', 'wk-free', 'edit-add', '…lib-sheet', 'lib-search=Leg curl', 'lib-Leg curl', 'lib-add', 'edit-update', '…workout-session', () => pause(1600), 'cell-w-0-0', 'key-4', 'key-0', 'key-done', 'end-top', '?end-top', '…finish-view'] }],
+    ['Free session, no routines yet', { who: 'train', need: never, path: ['tab-Workout', 'wk-free', '…edit-add'] }],
     ['Free session, your routines', { who: 'train', need: never, path: [...free, '…wk-routines'] }],
     ['Change a routine', { who: 'train', need: never, path: [...free, '~wk-r-', 'wk-r-edit', '…wk-routine'] }],
     ['New routine', { who: 'train', need: never, path: [...free, 'wk-r-new', '…wk-routine'] }],
@@ -135,11 +136,14 @@ export const PAGES = [
     ['Your plan, meet far away', { who: 'meet20', need: never, path: plan }],
     ['Your plan, no meet', { who: 'off', need: offs, path: plan }],
     ['Edit a day', { who: 'train', need: any, path: day }],
-    ['Edit a day, a lift unfolded', { who: 'train', need: never, path: [...day, unfold, '…kg-input'] }],
-    ['Keep these changes? (pop-up)', { who: 'train', need: any, path: [...day, () => tapEnd('-plus'), 'day-edit-back', '…keep-sheet'] }],
-    ['Taper week question (pop-up)', { who: 'taper', need: never, path: [...day, () => tapEnd('-plus'), '…taper-sheet'] }],
-    ['Add lifts to a day', { who: 'train', need: any, path: [...day, 'de-add', '…lib-sheet'] }],
-    ['Swap a lift in a day', { who: 'train', need: never, path: [...day, unfold, () => tapEnd('-swap'), '…lib-sheet'] }],
+    ['Edit a day, number pad', { who: 'train', need: never, path: [...day, cell, '…keypad'] }],
+    ['Keep these changes? (pop-up)', { who: 'train', need: any, path: [...day, () => tapEnd('-more'), 'edit-update', '…keep-sheet'] }],
+    ['Discard changes? (pop-up)', { who: 'train', need: any, path: [...day, () => tapEnd('-more'), 'edit-cancel', '…discard-sheet'] }],
+    ['A lift’s menu (pop-up)', { who: 'train', need: any, path: [...day, menu, '…edit-menu'] }],
+    ['A lift’s own note (pop-up)', { who: 'train', need: any, path: [...day, menu, 'edit-note', '…edit-note-sheet'] }],
+    ['Taper week question (pop-up)', { who: 'taper', need: never, path: [...day, () => tapEnd('-more'), '…taper-sheet'] }],
+    ['Add lifts to a day', { who: 'train', need: any, path: [...day, 'edit-add', '…lib-sheet'] }],
+    ['Swap a lift in a day', { who: 'train', need: never, path: [...day, menu, 'edit-swap', '…lib-sheet'] }],
     ['Plan settings', { who: 'train', need: any, path: [...plan, 'plan-settings', '…plan-settings-page'] }],
     ['Advanced', { who: 'train', need: any, path: [...plan, 'plan-settings', 'ps-advanced', '…advanced-page'] }],
     ['Move the meet', { who: 'train', need: meet, path: [...plan, 'plan-settings', 'ps-meet', '…move-page'] }],
@@ -161,7 +165,7 @@ export const PAGES = [
     ['Create a program: days a week', { who: 'train', need: any, path: [...programs, 'programs-create', '…own-days'] }],
     ['Create a program: the week', { who: 'train', need: any, path: ownDay }],
     ['Create a program: a day', { who: 'train', need: any, path: [...ownDay, 'own-day-0', '…own-day'] }],
-    ['Create a program: a lift unfolded', { who: 'train', need: any, path: [...ownDay, 'own-day-0', 'own-lift-0', '…own-swap'] }],
+    ['Create a program: a day, number pad', { who: 'train', need: any, path: [...ownDay, 'own-day-0', '…own-day', () => tapEnd('-r-0'), '…keypad'] }],
     ['Create a program: meet date (pop-up)', { who: 'train', need: any, path: [...ownDay, 'own-meet', '…own-sheet'] }],
     ['Save your program? (pop-up)', { who: 'train', need: any, path: [...ownDay, 'own-week-more', 'own-build-back', '…own-leave'] }],
     ['Edit your own program', { who: 'own', need: own, path: [...plan, 'plan-settings', '…own-build'] }],

@@ -120,25 +120,19 @@ describe('Build my own routine', () => {
     await press('wk-r-new');
     // Not kept until it has a lift (the redesign, 2026-12-28); then the picker takes several.
     expect(store.get().profile.routines).toHaveLength(1);
-    await press('wk-r-add');
+    await press('edit-add');
     expect(screen.getByTestId('lib-add').props.accessibilityState).toMatchObject({ disabled: true });
     await fireEvent.changeText(screen.getByTestId('lib-search'), 'barbell curl');
     await press('lib-Barbell curl');
     await fireEvent.changeText(screen.getByTestId('lib-search'), 'pushdown');
     await press('lib-Triceps pushdown');
     await press('lib-add');
-    const r = store.get().profile.routines[1];
-    expect(r.ex.map((e) => e.n)).toEqual(['Barbell curl', 'Triceps pushdown']);
-    expect(r.ex[0]).toMatchObject({ sets: 3, reps: '8–12' });
-
     await fireEvent.changeText(screen.getByTestId('wk-r-name'), 'Arms');
-    await fireEvent(screen.getByTestId('wk-r-name'), 'blur');
-    expect(store.get().profile.routines[1].name).toBe('Arms');
-
-    // Sets for one lift: its row unfolds.
-    await press('wk-r-lift-0');
-    await press('wk-r-sets-up');
-    expect(store.get().profile.routines[1].ex[0].sets).toBe(4);
+    await press('ed-Barbell curl-more');
+    expect(store.get().profile.routines).toHaveLength(1); // a copy until Save
+    await press('edit-update');
+    const r = store.get().profile.routines[1];
+    expect(r).toMatchObject({ name: 'Arms', ex: [{ n: 'Barbell curl', sets: 4, reps: '8–12' }, { n: 'Triceps pushdown', sets: 3 }] });
 
     await press('wk-r-start');
 
@@ -170,12 +164,12 @@ describe('Build my own routine', () => {
   test('Empty workout → pick lifts → finish → Save as a routine', async () => {
     const store = await openApp();
     await press('wk-free'); // no routines yet: straight to an empty workout
-    await press('wk-r-add');
+    await press('edit-add');
     await fireEvent.changeText(screen.getByTestId('lib-search'), 'back squat');
     await press('lib-Squat');
     await press('lib-add');
     expect(listRoutines(store.get())).toEqual([]); // not in the list until kept
-    await press('wk-r-start');
+    await press('edit-update');
     await skipFeel();
     await advance(2500);
     await fireEvent.changeText(screen.getByTestId('w-0-0'), '225');
@@ -193,11 +187,11 @@ describe('Build my own routine', () => {
   test('Empty workout with Not now: the workout stays in history, no routine is kept', async () => {
     const store = await openApp();
     await press('wk-free'); // no routines yet: straight to an empty workout
-    await press('wk-r-add');
+    await press('edit-add');
     await fireEvent.changeText(screen.getByTestId('lib-search'), 'back squat');
     await press('lib-Squat');
     await press('lib-add');
-    await press('wk-r-start');
+    await press('edit-update');
     await skipFeel();
     await advance(2500);
     await fireEvent.changeText(screen.getByTestId('w-0-0'), '225');

@@ -16,6 +16,7 @@ import { cardModel } from './logic';
 import { rpeAt, weightFor } from '../coach/rpeChart';
 import { blockAt, isBuilder } from '../program/builder';
 import { isRoutineKey } from '../routines/logic';
+import { aimSpan, eachOf, setsText } from '../program/each';
 import { targetText } from '../plan/targets';
 import { planOf } from '../plan/view';
 
@@ -208,6 +209,8 @@ export function tagline(coach, x, rows) {
   if (!reps) return work.length === 1 ? '1 set' : `${work.length} sets`;
   const pr = coach.__data().profile || {};
   const said = pr.targets === 'pct' || pr.targets === 'both' || (x.own && x.pct);
+  // Sets that differ: only what they share, the table has the rest.
+  if (eachOf(x)) return `${setsText(x)}${x.pct ? ` @ ${aimSpan(x, 'pct')}%` : ''}${x.orig ? ` · swapped from ${x.orig}` : ''}`;
   const r0 = work[0] || rows[0];
   const at = x.pct && said ? targetText(x.pct, x.reps, x.own && !pr.targets ? 'pct' : 'both') : x.pct ? `${rpeAt(x.pct, coach.repsFor(x, 0)) || (r0 && r0.phE)}` : `${r0 ? r0.phE : coach.rpeFor(x)}`;
   const line = `${sets} × ${reps}`;

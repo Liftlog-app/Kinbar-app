@@ -10,6 +10,7 @@
 // Heavy squat and deadlift days sit at least 48 h apart; the other lower days stay light
 // (4+ reps, under 80 %), so they never count as heavy. The last peak week has the last heavy
 // single, 7-10 days out; the meet week only practises the opener.
+import { eachOf } from '../program/each';
 import { addDays, mondayOf, weeksOut } from './rules';
 
 const copy = (o) => JSON.parse(JSON.stringify(o));
@@ -305,6 +306,7 @@ export function toEx(l) {
   else if (l.rpe) Object.assign(e, { tgt: 'rpe', rpe: l.rpe });
   if (l.note) e.note = l.note;
   if (l.top) e.top = l.top;
+  if (eachOf(l)) e.each = l.each; // sets that differ (program/each.js)
   return e;
 }
 

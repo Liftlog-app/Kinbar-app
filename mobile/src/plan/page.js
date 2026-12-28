@@ -9,6 +9,7 @@ import { isOwn, ownView } from '../program/own';
 import { blockAt, planEntry } from '../program/builder';
 import { RULES, addDays, dayNum, mondayOf, weeksOut } from './rules';
 import { lifeModel } from './life';
+import { aimSpan, eachOf, setsText } from '../program/each';
 import { rpeText, targetsOf } from './targets';
 import { buildSpec, planOf, planView } from './view';
 
@@ -28,6 +29,13 @@ export function planRows(l, mode, unit) {
   const effort = pct ? rpeAt(pct, parseInt(String(l.reps), 10) || 1) : 0;
   const rpe = pct ? rpeText(pct, l.reps) : l.rpe ? `RPE ${l.rpe}` : '';
   const right = l.kg > 0 ? { kg: `${num(l.kg)} ${unit}` } : pct && mode !== 'rpe' ? { kg: `${num(pct)}%` } : { kg: rpe.replace(' or less', ''), soft: true };
+  if (eachOf(l)) {
+    const kg = aimSpan(l, 'kg', num);
+    const at = aimSpan(l, 'pct', num);
+    const e = aimSpan(l, 'rpe', num);
+    out.push({ n: l.n, sets: setsText(l), ...(kg ? { kg: `${kg} ${unit}` } : at ? { kg: `${at}%` } : { kg: e ? `RPE ${e}` : '', soft: true }) });
+    return out;
+  }
   out.push({ n: l.top ? '' : l.n, sets: `${l.sets} × ${l.reps}${pct && mode !== 'rpe' && !l.own && effort >= 6 ? ` @ ${effort}` : ''}`, ...right });
   return out;
 }

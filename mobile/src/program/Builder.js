@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { Keyboard, Pressable, ScrollView, TextInput, View, useWindowDimensions } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
@@ -6,29 +6,28 @@ import { fonts, useTheme } from '../theme';
 import { boxOf } from '../device/box';
 import { buzz } from '../device/haptics';
 import { Pop } from '../components/Pop';
-import { Card, Down, Line, Push, ROW_PRESS } from '../home/parts';
-import { useTabSpace } from '../navigation/GlassTabBar';
-import { PCTS, REPS, RPES, SETS } from '../onboard/Own';
-import { BOXED, Wheel } from '../onboard/Wheel';
+import { Card, Line, Push, ROW_PRESS } from '../home/parts';
 import { useFace } from '../onboard/skFont';
 import { monthOf, monthsBetween, plural, fullD, shortD } from '../onboard/model';
 import { C, Chevron, EASE, T } from '../onboard/parts';
 import { clamp01, usePageMove } from '../plan/move';
-import { AddRow, Choice, Dots, EDGE, FIELD, Fold, GoRow, Leaving, Orb, Page, Quiet, SheetRows, Sign } from '../plan/parts';
+import { AddRow, Choice, Dots, FIELD, GoRow, Orb, Page, SheetRows, Sign } from '../plan/parts';
 import { addDays } from '../plan/rules';
 import { Top } from '../workout/LogSheets';
 import { rowName, useStill } from '../workout/TabCards';
 import { useLand } from '../workout/land';
-import { LiftPop, swapAsk } from './LiftPop';
+import { LiftEditor } from '../edit/LiftEditor';
+import { shift } from '../edit/numbers';
+import { setsOf, withSets } from './each';
+import { swapAsk } from './LiftPop';
 import { MAX_BLOCKS, MAX_DAYS, MAX_WEEKS, WEEK_DAYS, compName, draftWeeks, edit, liftBase, renamed, setTarget, weekDraft } from './own';
 
 // Build your own program, from the interactive design. One question first (days a week) gives a full
-// week to change; then the week, and a day's lifts on wheels. What is typed and picked lives in a
+// week to change; then the week, and a day's lifts in the lift editor. What is typed and picked lives in a
 // draft (own.js) that PlanFlow holds; nothing is saved until Save.
 const slideIn = (x) => ({ animationName: { from: { opacity: 0, transform: [{ translateX: x }] }, to: { opacity: 1, transform: [{ translateX: 0 }] } }, animationDuration: 280, animationTimingFunction: EASE });
 const FADE = { animationName: { from: { opacity: 0 }, to: { opacity: 1 } }, animationDuration: 280, animationTimingFunction: EASE };
 const NOPE = { animationName: { '0%': { transform: [{ translateX: 0 }] }, '25%': { transform: [{ translateX: -6 }] }, '75%': { transform: [{ translateX: 6 }] }, '100%': { transform: [{ translateX: 0 }] } }, animationDuration: 140, animationIterationCount: 3 };
-const aim = (e) => `${e.sets} × ${e.reps} at ${e.tgt === 'pct' ? `${e.pct}%` : `RPE ${e.rpe}`}`;
 
 // A day of the week: its first lift, the rest under it.
 function DayRow({ d, i, onPress, testID }) {
@@ -311,192 +310,76 @@ function Dates({ today, meet, open, onPick, onClose }) {
 }
 
 // ---------- one day ----------
-const withIt = (list, v) => (v == null || list.includes(v) ? list : typeof v === 'number' ? [...list, v].sort((a, b) => a - b) : [...list, v]);
-
-// The three wheels of a lift, and how its weight is set: % of your max, or how hard it should be.
-function Aim({ e, onEdit }) {
-  const still = useStill();
-  const pct = e.tgt === 'pct';
-  const base = liftBase(e.n);
-  const [reps] = useState(() => withIt(REPS, String(e.reps)));
-  const [sets] = useState(() => withIt(SETS, +e.sets));
-  const aims = useMemo(() => (pct ? withIt(PCTS, e.pct) : withIt(RPES, e.rpe)), [e.tgt]); // eslint-disable-line react-hooks/exhaustive-deps
-  const mem = useRef(null); // the other way, as you left it, while this one hasn't changed since
-  const flip = (tgt) => {
-    const now = pct ? e.pct : e.rpe;
-    const old = mem.current;
-    const next = old && old.at === now && old.reps === e.reps ? { ...e, tgt, [tgt === 'pct' ? 'pct' : 'rpe']: old.v } : setTarget(e, tgt);
-    mem.current = { v: now, at: tgt === 'pct' ? next.pct : next.rpe, reps: e.reps };
-    onEdit(() => next);
-  };
-  const wheel = (title, wide, w) => (
-    <View style={{ flex: wide }}>
-      <T c={C.soft} num="proportional" center style={{ marginBottom: 4 }} importantForAccessibility="no">{title}</T>
-      <View style={{ height: 132, borderRadius: 16, backgroundColor: FIELD }}>
-        {w}
-        <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, borderRadius: 16, borderWidth: 1, borderColor: EDGE }} />
-      </View>
-    </View>
-  );
-  return (
-    <>
-      <View style={{ flexDirection: 'row', gap: 8 }}>
-        {wheel('Sets', 1, <Wheel look={BOXED} values={sets} value={+e.sets} label="Sets" onPick={(v) => onEdit((x) => ({ ...x, sets: v }))} still={still} order={0} testID="wheel-sets" />)}
-        {wheel('Reps', 1, <Wheel look={BOXED} values={reps} value={String(e.reps)} label="Reps" onPick={(v) => onEdit((x) => ({ ...x, reps: v }))} still={still} order={1} testID="wheel-reps" />)}
-        {wheel(pct ? '% of max' : 'RPE', 1.15, <Wheel key={e.tgt} look={BOXED} values={aims} value={pct ? e.pct : e.rpe} format={(v) => (pct ? `${v}%` : String(v))} label={pct ? `Percent of your ${base ? base.toLowerCase() : ''} max` : 'RPE'} onPick={(v) => onEdit((x) => (x.tgt === 'pct' ? { ...x, pct: v } : { ...x, rpe: v }))} still={still} order={mem.current ? 0 : 2} testID="wheel-target" />)}
-      </View>
-      {pct && base && base !== e.n ? <T s={12} c={C.soft} num="proportional" style={{ marginTop: 8, textAlign: 'right' }} testID="own-base">{`% of your ${base.toLowerCase()} max`}</T> : null}
-      {base ? <Choice h={44} r={22} items={[['pct', '% of max'], ['rpe', 'RPE']]} value={e.tgt} onPick={flip} label="Target" prefix="own-tgt-" style={{ marginTop: 12 }} /> : null}
-    </>
-  );
-}
-
-function LiftRow({ e, i, open, gone, onGone, fresh, glide, onOpen, onEdit, onSwap, onUp, onRemove, box }) {
-  const still = useStill();
-  const name = rowName(e.n);
-  return (
-    <Animated.View style={glide && !still ? { animationName: { from: { transform: [{ translateY: glide }] }, to: { transform: [{ translateY: 0 }] } }, animationDuration: 280, animationTimingFunction: EASE } : null}>
-      <Leaving gone={gone} onGone={onGone} fresh={fresh}>
-        <View ref={box} collapsable={false} style={{ marginHorizontal: -16, paddingHorizontal: 16, backgroundColor: C.card }}>
-          {i ? <Line /> : null}
-          <Pressable onPress={() => { buzz(10); onOpen(e.n); }} accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={`${name}, ${aim(e)}`} testID={`own-lift-${i}`} style={{ minHeight: 60, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-            <T s={16} w={600} lh={22} num="proportional" style={{ flex: 1 }}>{name}</T>
-            <T c={C.soft} num="proportional" testID={`own-line-${i}`}>{aim(e)}</T>
-            <Down open={open} />
-          </Pressable>
-          <Fold open={open}>
-            <View style={{ paddingBottom: 16 }}>
-              <Aim e={e} onEdit={onEdit} />
-              <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
-                <Quiet label="Swap" onPress={onSwap} testID={open ? 'own-swap' : undefined} style={{ flex: 1 }} />
-                {i ? <Quiet label="Move up" onPress={onUp} testID={open ? 'own-up' : undefined} style={{ flex: 1 }} /> : null}
-                <Quiet label="Remove" onPress={onRemove} testID={open ? 'own-remove' : undefined} style={{ flex: 1 }} />
-              </View>
-            </View>
-          </Fold>
-        </View>
-      </Leaving>
-    </Animated.View>
-  );
-}
-
-// solo: opened from the plan page, and saved from here. start: 'add' opens the lift list.
-//   onDone()     the button;  onCopy() onRemoveDay()
-//   train        'now' | 'here': the day can be started, now or instead of the next one, while
-//                nothing is changed;  onStart(b)
-export function Day({ coach, data, d, put, bi, di, solo, dirty, start, train, back, fly, say, onBack, onDone, onCopy, onRemoveDay, onStart }) {
-  const { height } = useWindowDimensions();
-  const tabs = useTabSpace();
-  const still = useStill();
+const SAY = { Squat: 'squat', 'Bench press': 'bench', Deadlift: 'deadlift' };
+// A day's lifts in the one lift editor: reps, and how the weight is set (% of your max, or how hard it
+// should be). Tapping that column's name switches it for the lift.
+// dirty: this day has changed since it opened. isNew: it was just added. start: 'add' opens the lift list.
+//   onDone() the button;  onDrop() Cancel;  onCopy() onRemoveDay()
+export function Day({ coach, data, store, d, put, bi, di, dirty, start, fly, guard, say, hush, onDone, onDrop, onCopy, onRemoveDay }) {
   const days = d.blocks[bi].days;
   const { ex } = days[di];
-  const [open, setOpen] = useState(null);
-  const [ask, setAsk] = useState(null);
-  const [fresh, setFresh] = useState([]);
-  const [going, setGoing] = useState(null);
-  const [glide, setGlide] = useState({});
-  const count = useRef(0);
-  const boxes = useRef({});
-  const scroll = useRef(null);
-  const at = useRef(0);
+  const mem = useRef({}); // a lift's other target, as you left it, while this one hasn't changed since
   const title = useLand({ knock: 16 });
+  const latest = useRef(d);
+  latest.current = d;
   const has = ex.map((e) => e.n);
-  useEffect(() => {
-    if (start !== 'add') return undefined;
-    const x = setTimeout(() => setAsk({ title: `Lifts for day ${di + 1}`, has: [] }), still ? 0 : 460);
-    return () => clearTimeout(x);
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const box = (n) => (boxes.current[n] = boxes.current[n] || React.createRef());
-  const undo = (was) => () => { setOpen(null); setGlide({}); put(was); };
-  const unfold = (n) => {
-    setFresh([]);
-    setGlide({});
-    setOpen(open === n ? null : n);
-    if (open === n) return;
-    setTimeout(() => {
-      const b = boxOf(box(n), 0);
-      const over = b ? b.y + b.h + 12 - (height - tabs - 50) : 0;
-      if (over > 0 && scroll.current) scroll.current.scrollTo({ y: at.current + over, animated: !still });
-    }, still ? 0 : 300);
-  };
-  const up = (i) => {
-    const a = boxOf(box(ex[i].n), 0);
-    const b = boxOf(box(ex[i - 1].n), 0);
-    count.current += 1;
-    const odd = count.current * 0.001; // the same move twice still plays
-    setGlide(a && b ? { [ex[i].n]: a.y - b.y + odd, [ex[i - 1].n]: -a.h - odd } : {});
-    setFresh([]);
-    put(edit.moveUp(d, bi, di, i));
-  };
-  const picked = (v) => {
-    const { swap } = ask;
-    setAsk(null);
-    if (swap) {
-      const n = compName(v);
-      if (has.includes(n)) return;
-      const i = has.indexOf(swap);
-      put(edit.lift(d, bi, di, i, (e) => renamed(e, n)));
-      setOpen(n);
-      return;
-    }
-    const names = v.map(compName);
-    setFresh(names);
-    setOpen(null);
-    put(edit.addLifts(d, bi, di, names));
-  };
-  const removed = (i) => {
-    setGoing(null);
-    put(edit.removeLift(d, bi, di, i));
-    say(`${rowName(ex[i].n)} removed`, undo(d));
+  const lifts = ex.map((e) => {
+    const pct = e.tgt === 'pct';
+    const base = liftBase(e.n);
+    const head = pct ? (base && base !== e.n ? `% of ${SAY[base]} max` : '% of max') : 'RPE';
+    return { n: e.n, swap: true, del: true, cols: [{ f: 'r', head: 'Reps', edit: true }, { f: pct ? 'p' : 'e', head, edit: true, flip: !base ? '' : pct ? 'RPE' : 'percent of max' }], sets: setsOf(e, pct ? 'pct' : 'rpe') };
+  });
+  const lift = (i, fn) => put((now) => edit.lift(now, bi, di, i, fn));
+  const flip = (i) => {
+    const e = ex[i];
+    const old = mem.current[e.n];
+    const next = old && old.at === JSON.stringify(e) ? old.e : setTarget(e, e.tgt === 'pct' ? 'rpe' : 'pct');
+    mem.current[e.n] = { e, at: JSON.stringify(next) };
+    lift(i, () => next);
   };
   const other = [];
-  if (days.length < MAX_DAYS && ex.length) other.push(['Copy this day', () => { onCopy(); setOpen(null); setFresh([]); if (scroll.current) scroll.current.scrollTo({ y: 0, animated: false }); title.land(); }, 'own-day-copy']);
+  if (days.length < MAX_DAYS && ex.length) other.push(['Copy this day', () => { onCopy(); title.land(); }, 'own-day-copy']);
   if (days.length > 1) other.push(['Remove this day', onRemoveDay, 'own-day-remove']);
-  const begin = solo && !dirty && train;
   return (
-    <View style={{ flex: 1 }} collapsable={false}>
-      <Page
-        back={back}
-        onBack={onBack}
-        fly={fly && { ...fly, s: 14 }}
-        headAt={{ x: 0, y: 0, s: 28 }}
-        head={<Animated.View style={[{ alignSelf: 'flex-start', transformOrigin: 'left' }, title.thing]}><T s={28} w={800} lh={31} ls={-0.04} accessibilityRole="header" testID="own-day-title">{`Day ${di + 1}`}</T></Animated.View>}
-        testID="own-day"
-        scroll={scroll}
-        onScroll={(x) => { at.current = x.nativeEvent.contentOffset.y; }}
-        dock={begin ? <Push key="go" top={0} lime={train === 'now'} label={train === 'now' ? 'Start session' : 'Train today instead'} onPress={(b) => onStart(b)} testID="own-start" /> : <Push key="done" top={0} label={solo ? 'Save changes' : 'Done'} onPress={onDone} testID={solo ? 'own-save' : 'own-day-done'} />}
-      >
-        <Animated.View style={title.card}>
-          <Card style={{ paddingVertical: 0, overflow: 'hidden' }}>
-            {ex.map((e, i) => (
-              <LiftRow
-                key={`${di}-${e.n}`}
-                e={e}
-                i={i}
-                open={open === e.n}
-                gone={going === e.n}
-                onGone={() => removed(i)}
-                fresh={fresh.includes(e.n)}
-                glide={glide[e.n]}
-                onOpen={unfold}
-                onEdit={(fn) => put((now) => edit.lift(now, bi, di, i, fn))}
-                onSwap={() => setAsk({ ...swapAsk(coach, e.n, { has }), swap: e.n })}
-                onUp={() => up(i)}
-                onRemove={() => { setOpen(null); setGoing(e.n); }}
-                box={box(e.n)}
-              />
-            ))}
-            <AddRow label="Add lifts" plus={false} line={false} onPress={() => setAsk({ title: ex.length ? 'Add lifts' : `Lifts for day ${di + 1}`, has })} testID="own-add-lifts" />
-          </Card>
-        </Animated.View>
-        {other.length ? (
-          <Card style={{ marginTop: 12, paddingVertical: 0, overflow: 'hidden' }}>
-            {other.map(([label, go, id], i) => <GoRow key={id} first={!i} title={label} onPress={go} testID={id}><View /></GoRow>)}
-          </Card>
-        ) : null}
-      </Page>
-      <LiftPop ask={ask} coach={coach} data={data} onPick={picked} onClose={() => setAsk(null)} />
-    </View>
+    <LiftEditor
+      key={di}
+      coach={coach}
+      data={data}
+      store={store}
+      lifts={lifts}
+      dirty={dirty}
+      guard={guard}
+      say={say}
+      hush={hush}
+      onDrop={onDrop}
+      onSave={onDone}
+      undoTo={() => { const was = latest.current; return () => put(was); }}
+      on={{
+        sets: (i, sets) => lift(i, (e) => withSets(e, sets)),
+        move: (a, b) => put((now) => edit.ex(now, bi, di, (l) => shift(l, a, b))),
+        remove: (i) => put((now) => edit.removeLift(now, bi, di, i)),
+        swap: (i, v) => lift(i, (e) => renamed(e, compName(v))),
+        add: (names) => put((now) => edit.addLifts(now, bi, di, names.map(compName))),
+        flip,
+      }}
+      ask={{
+        add: () => ({ title: ex.length ? 'Add lifts' : `Lifts for day ${di + 1}`, has }),
+        swap: (i) => swapAsk(coach, ex[i].n, { has }),
+      }}
+      adding={start === 'add' && !ex.length}
+      after={other.length ? (
+        <Card style={{ paddingVertical: 0, overflow: 'hidden' }}>
+          {other.map(([label, go, id], i) => <GoRow key={id} first={!i} title={label} onPress={go} testID={id}><View /></GoRow>)}
+        </Card>
+      ) : null}
+      page={{
+        top: 24,
+        testID: 'own-day',
+        fly: fly && { ...fly, s: 14 },
+        headAt: { x: 0, y: 0, s: 28 },
+        head: <Animated.View style={[{ alignSelf: 'flex-start', transformOrigin: 'left' }, title.thing]}><T s={28} w={800} lh={31} ls={-0.04} accessibilityRole="header" testID="own-day-title">{`Day ${di + 1}`}</T></Animated.View>,
+      }}
+    />
   );
 }
 

@@ -8,6 +8,7 @@
 // A run's day keys are new each time it starts over, so old workouts never tick off new days.
 // A paused program (profile.plans) can also have fin: the date it was finished.
 import { pctOfMax, rpeAt } from '../coach/rpeChart';
+import { aimSpan, eachOf, setsText } from './each';
 import { compile, planMax, totalWeeks, blockAt } from './builder';
 import { addDays } from '../plan/rules';
 import { targetText, targetsOf } from '../plan/targets';
@@ -48,8 +49,10 @@ export function newLift(n, at = 0) {
 export function renamed(e, n) {
   const base = liftBase(n);
   if (e.tgt !== 'pct' || (base && base === liftBase(e.n))) return { ...e, n };
-  return { ...e, n, tgt: 'rpe', rpe: rpeFrom(e.pct, e.reps) };
+  return { ...inRpe(e), n };
 }
+// The same effort as an RPE, set by set where they differ.
+const inRpe = (e) => ({ ...e, tgt: 'rpe', rpe: rpeFrom(e.pct || 70, e.reps), ...(eachOf(e) ? { each: e.each.map(({ pct, ...s }) => ({ ...s, rpe: rpeFrom(pct || 70, s.r) })) } : null) });
 const half = (v) => Math.round(v * 2) / 2;
 export const rpeFrom = (pct, reps) => Math.min(10, Math.max(6, half(rpeAt(pct, parseInt(reps, 10) || 5) || 7)));
 
@@ -119,9 +122,9 @@ const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 // % ↔ RPE, starting from the same effort.
 export function setTarget(e, tgt) {
   if (tgt === e.tgt) return e;
-  const reps = parseInt(e.reps, 10) || 5;
-  if (tgt === 'rpe') return { ...e, tgt, rpe: rpeFrom(e.pct || 70, reps) };
-  return { ...e, tgt, pct: clamp(Math.round((pctOfMax(reps, e.rpe || 8) * 100) / 2.5) * 2.5, 40, 100) };
+  if (tgt === 'rpe') return inRpe(e);
+  const pct = (reps, rpe) => clamp(Math.round((pctOfMax(parseInt(reps, 10) || 5, rpe || 8) * 100) / 2.5) * 2.5, 40, 100);
+  return { ...e, tgt, pct: pct(e.reps, e.rpe), ...(eachOf(e) ? { each: e.each.map(({ rpe, ...s }) => ({ ...s, pct: pct(s.r, rpe) })) } : null) };
 }
 
 export const draftWeeks = (d) => d.blocks.reduce((a, b) => a + b.weeks, 0);
@@ -129,7 +132,7 @@ export const draftWeeks = (d) => d.blocks.reduce((a, b) => a + b.weeks, 0);
 export const draftGap = (d) => d.blocks.findIndex((b) => !b.days.some((x) => x.ex.length));
 
 // "Squat 5×5 @ 70%" · the target only when it was set
-export const liftLine = (e, mode = 'pct') => `${e.n} ${e.sets}×${e.reps}${e.tgt === 'pct' && e.pct ? ` @ ${targetText(e.pct, e.reps, mode)}` : e.rpe ? ` @ RPE ${e.rpe}` : ''}`;
+export const liftLine = (e, mode = 'pct') => (eachOf(e) ? `${e.n} ${setsText(e, '×')}${e.tgt === 'pct' ? ` @ ${aimSpan(e, 'pct')}%` : e.rpe ? ` @ RPE ${aimSpan(e, 'rpe')}` : ''}` : `${e.n} ${e.sets}×${e.reps}${e.tgt === 'pct' && e.pct ? ` @ ${targetText(e.pct, e.reps, mode)}` : e.rpe ? ` @ RPE ${e.rpe}` : ''}`);
 
 // Draft → program. old: the program being edited, whose days keep their keys (this week's done
 // days stay done) and which keeps its place in the weeks. now: the block that is running; where
@@ -172,7 +175,7 @@ export function withBase(e) {
   const { base, ...x } = e; // eslint-disable-line no-unused-vars
   if (x.tgt === 'pct') {
     const b = liftBase(x.n);
-    return b ? { ...x, base: b } : { ...x, tgt: 'rpe', rpe: rpeFrom(x.pct, x.reps) };
+    return b ? { ...x, base: b } : inRpe(x);
   }
   return x;
 }

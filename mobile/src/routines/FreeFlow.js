@@ -6,43 +6,49 @@ import { RoutineEdit } from './RoutineEdit';
 import { addRoutine, editRoutine, listRoutines, removeRoutine, routineById, routineKey } from './logic';
 import { undoOf } from '../workout/edits';
 
+// What Update compares: the name and the lifts.
+const markOf = ({ name, ex }) => JSON.stringify({ name, ex });
+
 // Free session, over the Workout tab: the list -> a routine's lifts, or an empty workout. With no
-// routines yet it opens on the empty workout. A routine saves as you change it; a new one is only
-// kept once it has a lift, and an empty workout only when you start it.
+// routines yet it opens on the empty workout. What you change is a copy until Update saves it; an
+// empty workout is only kept once you start it.
 export function FreeFlow({ coach, data, store, clock, today, from, front, live, onBack, onCover, onReveal, onStart, onLive }) {
+  const guard = useRef(null); // the editor asks before it lets you go
   const [none] = useState(() => !listRoutines(data).length);
   const blank = (temp) => addRoutine(store.get(), { name: temp ? 'Quick workout' : `Routine ${listRoutines(store.get()).length + 1}`, temp }).routine;
-  const nav = usePages({ first: none ? ['new', { fly: from }] : ['list', { fly: from }], front, onBack, onCover, onReveal });
+  const nav = usePages({ first: none ? ['new', { fly: from }] : ['list', { fly: from }], front, ask: (p) => p.page !== 'list' && !!guard.current && guard.current(), onBack, onCover, onReveal });
   const { push, pop, say, toast } = nav;
-  const [draft, setDraft] = useState(() => (none ? blank(true) : null)); // not saved yet
+  const copy = (r, isNew) => ({ r, isNew, was: markOf(r) });
+  const [draft, setDraft] = useState(() => (none ? copy(blank(true), true) : null)); // the one being edited
   const [sel, setSel] = useState(null);
-  const latest = useRef(null);
-  latest.current = draft;
   const make = (temp, fly) => {
-    const r = blank(temp);
-    setDraft(r);
-    push(temp ? 'new' : 'edit', { id: r.id, isNew: true, fly });
+    setDraft(copy(blank(temp), true));
+    push(temp ? 'new' : 'edit', { fly });
   };
-  // fn: the routine changed. Read from the store each time, so two quick taps both count.
-  const put = useStable((id, fn) => {
-    const now = store.get();
-    if (routineById(now, id)) return store.putProfile(editRoutine(now, id, fn));
-    if (!latest.current || latest.current.id !== id) return undefined; // deleted meanwhile
-    const next = fn(latest.current);
-    if (!next.temp && next.ex.length) {
-      setDraft(null);
-      setSel(id);
-      return store.putProfile({ routines: [...((now.profile || {}).routines || []), next] });
-    }
-    latest.current = next;
-    return setDraft(next);
-  });
-  const start = async (id, box) => {
+  const put = useStable((fn) => setDraft((d) => ({ ...d, r: fn(d.r) })));
+  const begin = (id, box) => {
     toast.hide();
-    // Only one unsaved empty workout at a time.
-    const now = store.get();
-    if (!routineById(now, id)) await store.putProfile({ routines: [...((now.profile || {}).routines || []).filter((r) => !r.temp), latest.current] });
     onStart(routineKey(id), box ? { button: box } : null);
+  };
+  const save = async (box) => {
+    const { r, isNew } = draft;
+    const now = store.get();
+    const all = (now.profile || {}).routines || [];
+    if (r.temp) {
+      if (live) return say('Finish your workout first');
+      // Only one unsaved empty workout at a time.
+      await store.putProfile({ routines: [...all.filter((x) => !x.temp), r] });
+      return begin(r.id, box);
+    }
+    const old = routineById(now, r.id);
+    if (!isNew && !old) return pop();
+    const name = r.name.trim().slice(0, 40) || (old || JSON.parse(draft.was)).name;
+    const patch = isNew ? { routines: [...all, { ...r, name }] } : editRoutine(now, r.id, (q) => ({ ...q, name, ex: r.ex }));
+    const was = undoOf(now.profile, patch);
+    setSel(r.id);
+    pop('list');
+    say(`${name} ${isNew ? 'saved' : 'updated'}`, () => store.putProfile(was));
+    return store.putProfile(patch);
   };
   const del = (id) => {
     const now = store.get();
@@ -57,7 +63,7 @@ export function FreeFlow({ coach, data, store, clock, today, from, front, live, 
     store.putProfile(patch);
   };
   const name = live ? live[1].dn || 'Workout' : null;
-  const draw = (p, i) => {
+  const draw = (p) => {
     if (p.page === 'list') {
       return (
         <FreeList
@@ -70,34 +76,35 @@ export function FreeFlow({ coach, data, store, clock, today, from, front, live, 
           fly={p.fly}
           onBack={nav.back}
           onPick={setSel}
-          onEdit={(id, fly, add) => { setSel(id); push('edit', { id, fly, start: add ? 'add' : null }); }}
+          onEdit={(id, fly, add) => { setSel(id); setDraft(copy(routineById(store.get(), id), false)); push('edit', { fly, start: add ? 'add' : null }); }}
           onEmpty={(b) => make(true, b)}
           onNew={(b) => make(false, b)}
-          onStart={start}
+          onStart={begin}
           onLive={onLive}
         />
       );
     }
-    const r = routineById(data, p.id) || (draft && (!p.id || draft.id === p.id) ? draft : null);
-    if (!r) return null;
+    if (!draft) return null;
+    const { r, isNew, was } = draft;
     return (
       <RoutineEdit
         coach={coach}
         clock={clock}
         data={data}
+        store={store}
         r={r}
-        put={(fn) => put(r.id, fn)}
+        put={put}
+        dirty={markOf(r) !== was}
         temp={!!r.temp}
-        isNew={p.isNew}
+        isNew={isNew}
         start={p.start}
         fly={p.fly}
-        back={i ? 'Free session' : 'Workout'}
-        live={name}
+        guard={guard}
         say={say}
-        onBack={nav.back}
-        onStart={(b) => start(r.id, b)}
+        hush={toast.hide}
+        onDrop={() => pop()}
+        onSave={save}
         onDelete={() => del(r.id)}
-        onLive={onLive}
       />
     );
   };

@@ -13,7 +13,7 @@ import { blankResult, resultModel, resultPatch } from '../src/meet/model';
 import { addOwnPatch, resumePlanPatch } from '../src/program/plans';
 import { draftOf, edit, emptyDraft, setTarget, toProgram, weekDraft } from '../src/program/own';
 import { liftWeights } from '../src/routines/weights';
-import { withKg } from '../src/routines/logic';
+import { withLift } from '../src/routines/logic';
 import { isOver } from '../test-utils/layers';
 import { closeFocus } from '../src/workout/nav';
 
@@ -298,12 +298,20 @@ describe('your own programs', () => {
     await press('own-day-0');
     await press('own-day-copy');
     expect(text('own-day-title')).toBe(`Day ${n + 1}`); // the copy opens
-    await press('own-day-done');
+    await press('edit-cancel');
+    await press('discard-go');
+    expect(has(`own-day-${n}`)).toBe(false); // Cancel takes the copy back too
+    await press('own-day-0');
+    await press('own-day-copy');
+    await press('edit-update');
     expect(has(`own-day-${n}`)).toBe(true);
     await press('own-day-0');
-    await press('own-lift-1');
-    await press('own-up');
-    await press('own-day-done');
+    await fireEvent(screen.getByTestId('ed-Bench press-name'), 'accessibilityAction', { nativeEvent: { actionName: 'moveUp' } });
+    await press('ed-Squat-flip');
+    expect(has('ed-Squat-e-0')).toBe(true);
+    await press('ed-Squat-flip'); // and straight back: the same numbers
+    expect(has('ed-Squat-p-0')).toBe(true);
+    await press('edit-update');
     expect(text('own-day-0')).toMatch(/^Day 1Bench/);
     await press(`own-day-${n}`);
     await press('own-day-remove');
@@ -354,9 +362,9 @@ describe('free sessions', () => {
   const clock = () => at(START);
 
   test('your own weight on a routine lift: on the page, in the log, and in the other unit', async () => {
-    const r = withKg(RT[0], 1, 80);
+    const r = withLift(RT[0], 1, { kg: 80 });
     const p = { ...setUp(), routines: [r] };
-    expect(liftWeights(coachAt(START, p), clock, r)[1]).toEqual({ w: 80 });
+    expect(liftWeights(coachAt(START, p), clock, r)[1]).toEqual({ w: 80, kg: '80 kg' });
     const lb = convertUnits({ profile: p, sessions: {} }, 'lb').profile;
     expect(lb.routines[0].ex[1].kg).toBeGreaterThan(170);
     expect(lb.routines[0].ex[0].kg).toBeUndefined();

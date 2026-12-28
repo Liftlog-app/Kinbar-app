@@ -244,11 +244,11 @@ describe('in the app', () => {
     await press('programs-create');
     await press('own-empty');
     await press('own-day-0');
-    await press('own-add-lifts');
+    await press('edit-add');
     await fireEvent.changeText(screen.getByTestId('lib-search'), 'Squat');
     await press('lib-Squat');
     await press('lib-add');
-    await press('own-day-done');
+    await press('edit-update');
     await press('own-save');
     expect(store.get().profile.program.kinbar).toBeTruthy(); // saved, not started
     const { pid } = store.get().profile.plans[0];
@@ -298,7 +298,11 @@ describe('in the app', () => {
     expect(text('plan-week-sub')).toMatch(/^Volume/);
     await press(`plan-day-${p.program.days[0].k}`);
     await press(`plan-edit-${p.program.days[0].k}`);
-    expect(has('own-start')).toBe(true);
+    // Opened from the plan page, Update saves it.
+    const first = store.get().profile.program.blocks[0].days[p.program.days[0].k][0];
+    await press(`ed-${first.n}-more`);
+    await press('edit-update');
+    expect(store.get().profile.program.blocks[0].days[p.program.days[0].k][0].sets).toBe(+first.sets + 1);
   });
 
   test('finished: the card, then Run it again', async () => {

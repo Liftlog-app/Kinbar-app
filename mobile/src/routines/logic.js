@@ -1,9 +1,11 @@
 import { appNow } from '../device/clock';
+import { eachOf, withoutKg } from '../program/each';
 
 // Routines (Nheil, 2026-12-04): your own workouts, not in a program. Do any of them, any
 // time, in any order, as often as you like. They live in profile.routines (a new field):
 //   [{ id, name, ex: [{ n, sets, reps, kg? }], at, temp? }]
 // kg: a weight of your own on that lift, in the app's unit; without it Kinbar picks.
+// each: its sets one by one, when they differ (program/each.js).
 // A routine's sessions are saved like any other workout, with s = "r-<id>", so the coach
 // (suggestions, plateaus, ghosts, records) works on them unchanged: it looks up each lift by
 // name across all sessions. Routines never touch program weeks: weekDone and nextDay only
@@ -26,7 +28,7 @@ export const routineFor = (data, k) => (isRoutineKey(k) ? routineById(data, idOf
 // The coach's plan for a routine day: its lifts with no RPE target (the coach's default).
 export function routinePlan(data, k) {
   const r = routineFor(data, k);
-  return r ? (r.ex || []).map((e) => ({ n: e.n, sets: +e.sets || DEFAULT_SETS, reps: e.reps || DEFAULT_REPS, rpe: null, ...(+e.kg > 0 ? { kg: +e.kg } : null) })) : [];
+  return r ? (r.ex || []).map((e) => ({ n: e.n, sets: +e.sets || DEFAULT_SETS, reps: e.reps || DEFAULT_REPS, rpe: null, ...(+e.kg > 0 ? { kg: +e.kg } : null), ...(eachOf(e) ? { each: e.each } : null) })) : [];
 }
 
 const logged = (d) => !!(d && d.ex && Object.keys(d.ex).length && d.live !== true);
@@ -90,16 +92,11 @@ export const withLifts = (r, names) => {
   const have = new Set(r.ex.map((e) => e.n));
   return { ...r, ex: [...r.ex, ...names.filter((n) => !have.has(n) && have.add(n)).map((n) => ({ n, sets: DEFAULT_SETS, reps: DEFAULT_REPS }))] };
 };
+// more: a new n, sets, reps or a whole entry (withSets).
 export const withLift = (r, i, more) => ({ ...r, ex: r.ex.map((e, j) => (j === i ? { ...e, ...more } : e)) });
-export const withKg = (r, i, v) => ({ ...r, ex: r.ex.map((e, j) => { if (j !== i) return e; const { kg, ...x } = e; return v > 0 ? { ...x, kg: v } : x; }) }); // eslint-disable-line no-unused-vars
 // Another lift in its place: your own weight was for the old one.
-export const withSwap = (r, i, n) => withKg(withLift(r, i, { n }), i, null);
+export const withSwap = (r, i, n) => ({ ...r, ex: r.ex.map((e, j) => (j === i ? withoutKg({ ...e, n }) : e)) });
 export const without = (r, i) => ({ ...r, ex: r.ex.filter((_, j) => j !== i) });
-export const withMove = (r, from, to) => {
-  const ex = [...r.ex];
-  ex.splice(to, 0, ...ex.splice(from, 1));
-  return { ...r, ex };
-};
 export const addLifts = (data, id, names) => editRoutine(data, id, (r) => withLifts(r, names));
 export const renameLift = (data, id, from, to) =>
   editRoutine(data, id, (r) => {

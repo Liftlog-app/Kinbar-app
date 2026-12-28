@@ -169,17 +169,17 @@ test('Block plan → a day → add a set, swap, undo; the workout uses it', asyn
   await fireEvent.press(screen.getByTestId('plan-day-A'));
   await fireEvent.press(screen.getByTestId('plan-edit-A'));
   expect(screen.getByTestId('day-edit')).toBeTruthy();
-  expect(screen.queryByTestId('de-Squat-swap')).toBeNull();
+  expect(screen.queryByTestId('ed-Squat-w-0')).toBeNull();
   const sets = () => store.get().profile.program.blocks[0].days.A.find((x) => x.n === 'Squat').sets;
   const before = store.get().profile.program.blocks[0].days.A.find((x) => x.n === 'Squat').sets;
-  await fireEvent.press(screen.getByTestId('de-Squat-plus'));
+  await fireEvent.press(screen.getByTestId('ed-Squat-more'));
   expect(sets()).toBe(before); // nothing is saved until you leave
-  await fireEvent.press(screen.getByTestId('de-Leg curl-open'));
-  await fireEvent.press(screen.getByTestId('de-Leg curl-swap'));
+  await fireEvent.press(screen.getByTestId('ed-Leg curl-menu'));
+  await fireEvent.press(screen.getByTestId('edit-swap'));
   await fireEvent.press(screen.getByTestId('lib-Nordic curl'));
   await act(async () => jest.advanceTimersByTime(500));
-  expect(screen.getByTestId('de-Nordic curl')).toBeTruthy();
-  await fireEvent.press(screen.getByTestId('day-edit-back'));
+  expect(screen.getByTestId('ed-Nordic curl')).toBeTruthy();
+  await fireEvent.press(screen.getByTestId('edit-update'));
   await fireEvent.press(screen.getByTestId('keep-today'));
   await act(async () => jest.advanceTimersByTime(500));
   expect(sets()).toBe(before + 1);

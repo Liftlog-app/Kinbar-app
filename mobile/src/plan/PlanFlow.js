@@ -44,15 +44,15 @@ export function PlanFlow({ coach, data, store, clock, today, start, from, shots,
   const own = isOwn(pr.program); // a program you built is running
   const none = !own && !planOf(pr); // an older kind of program: only Your programs
   // The program being built or changed: { d, was (as it was, for "changed"), pid (null: a new one),
-  // bi (the block shown), di and solo (a day opened from the plan page), from, start }.
+  // bi (the block shown), di and solo (a day opened from the plan page), from,
+  // day: { d, di, mark } the program as it was when the day opened, for Cancel }.
   const [work, setWork] = useState(() => (start === 'edit' && own ? draftFor(pr.program) : null));
   const dirty = !!work && JSON.stringify(work.d) !== work.was;
   const [leave, setLeave] = useState(false);
   const ask = (p) => {
-    if (p.page === 'day' && guard.current) return guard.current() || true;
+    if ((p.page === 'day' || p.page === 'bday') && guard.current) return guard.current() || true;
     if (p.page === 'attempts' || p.page === 'results') return !!(pad.current && pad.current.shut());
-    if (!work || (p.page !== 'build' && p.page !== 'bday')) return false;
-    if (p.page === 'bday' && !work.solo) return doneDay() || true;
+    if (!work || p.page !== 'build') return false;
     if (dirty) setLeave(true);
     return dirty;
   };
@@ -176,8 +176,10 @@ export function PlanFlow({ coach, data, store, clock, today, start, from, shots,
     setWork({ d, was: JSON.stringify(d), pid: null, bi: 0, from: box || null });
     push('build', { how: box ? 'swap' : 'rise' });
   };
-  const goDay = (di, box, add) => {
-    setWork((w) => ({ ...w, di }));
+  const opened = (d, di, was = d) => ({ d: was, di, mark: JSON.stringify(d) });
+  // was: the program before a day was added to it.
+  const goDay = (di, box, add, was) => {
+    setWork((w) => ({ ...w, di, day: opened(w.d, di, was) }));
     push('bday', { fly: box, start: add ? 'add' : null });
   };
   // Back to the week. A day left empty isn't kept.
@@ -186,6 +188,11 @@ export function PlanFlow({ coach, data, store, clock, today, start, from, shots,
     if (!d.blocks[bi].days[di].ex.length && d.blocks[bi].days.length > 1) putD(edit.removeDay(d, bi, di));
     pop();
   }
+  // Cancel: the day as it was, also after you copied or removed one.
+  const dropDay = () => {
+    setWork((w) => ({ ...w, d: w.day.d, di: Math.min(w.day.di, w.day.d.blocks[w.bi].days.length - 1) }));
+    pop();
+  };
   const removeDay = () => {
     const { d, bi, di } = work;
     putD(edit.removeDay(d, bi, di));
@@ -232,7 +239,7 @@ export function PlanFlow({ coach, data, store, clock, today, start, from, shots,
     if (d.live) onDay(d.k);
     else if (own) {
       if (busy(pr.program.pid)) return;
-      setWork({ ...draftFor(pr.program), bi: d.bi, di: d.di, solo: true, train: d.here && !live ? (d.now ? 'now' : 'here') : null, k: d.k });
+      setWork({ ...draftFor(pr.program), bi: d.bi, di: d.di, solo: true, day: opened(draftOf(pr.program), d.di) });
       push('bday', { fly });
     }
     else push('day', { day: d, fly });
@@ -264,7 +271,6 @@ export function PlanFlow({ coach, data, store, clock, today, start, from, shots,
             if (text) say(text, undo);
             else toast.hide();
           }}
-          onStart={(at) => onDay(p.day.k, at)}
         />
       );
       case 'attempts': return <AttemptsScreen ref={pad} coach={coach} store={store} today={today} meet={meet} back={label} onBack={goBack} say={say} shots={p.shots} />;
@@ -291,7 +297,7 @@ export function PlanFlow({ coach, data, store, clock, today, start, from, shots,
           say={say}
           onBack={goBack}
           onDay={(di, box) => goDay(di, box, !work.d.blocks[work.bi].days[di].ex.length)}
-          onAddDay={() => { const di = work.d.blocks[work.bi].days.length; putD(edit.addDay(work.d, work.bi)); goDay(di, null, true); }}
+          onAddDay={() => { const di = work.d.blocks[work.bi].days.length; putD(edit.addDay(work.d, work.bi)); goDay(di, null, true, work.d); }}
           onSave={saveOwn}
         />
       );
@@ -299,25 +305,24 @@ export function PlanFlow({ coach, data, store, clock, today, start, from, shots,
         <Day
           coach={coach}
           data={data}
+          store={store}
           d={work.d}
           put={putD}
           bi={work.bi}
           di={work.di}
-          solo={work.solo}
-          dirty={dirty}
+          dirty={JSON.stringify(work.d) !== work.day.mark}
           start={p.start}
-          train={work.train}
-          back={work.solo ? 'Program' : work.d.name}
           fly={p.fly}
+          guard={guard}
           say={say}
-          onBack={goBack}
-          onDone={work.solo ? saveOwn : goBack}
+          hush={toast.hide}
+          onDone={work.solo ? saveOwn : doneDay}
+          onDrop={dropDay}
           onCopy={() => { const n = work.d.blocks[work.bi].days.length; setWork((w) => ({ ...w, d: edit.copyDay(w.d, w.bi, w.di), di: n })); say(`Copied to day ${n + 1}`); }}
           onRemoveDay={removeDay}
-          onStart={(b) => onDay(work.k, b ? { button: b } : null)}
         />
       );
-      default: return <PlanScreen coach={coach} data={data} today={today} now={clock} from={from} onBack={goBack} onEdit={openDay} onSettings={() => (own ? editOwn(pr.program.pid) : push('settings'))} onSwitch={() => push('programs')} onMove={() => push('move')} onAttempts={() => push('attempts')} onResults={() => push('results', { how: 'fade' })} />;
+      default: return <PlanScreen coach={coach} data={data} today={today} now={clock} from={from} onBack={goBack} onEdit={openDay} onTrain={(k, b) => onDay(k, b ? { button: b } : null)} onSettings={() => (own ? editOwn(pr.program.pid) : push('settings'))} onSwitch={() => push('programs')} onMove={() => push('move')} onAttempts={() => push('attempts')} onResults={() => push('results', { how: 'fade' })} />;
     }
   };
 

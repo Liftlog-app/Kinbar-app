@@ -54,8 +54,9 @@ function convertSession(s, from, to, at) {
   return changed ? { ...out, updated: at } : s;
 }
 
-// A list of lifts: your own weight on one (kg) and its weekly step (inc).
-const exIn = (list, from, to) => (Array.isArray(list) ? list.map((e) => (isObj(e) ? { ...e, ...(+e.inc > 0 ? { inc: convertWeight(e.inc, from, to) } : {}), ...(+e.kg > 0 ? { kg: convertWeight(e.kg, from, to) } : {}) } : e)) : list);
+// A list of lifts: your own weight on one (kg), or on each of its sets, and its weekly step (inc).
+const kgIn = (list, from, to) => list.map((s) => (isObj(s) && +s.kg > 0 ? { ...s, kg: convertWeight(s.kg, from, to) } : s));
+const exIn = (list, from, to) => (Array.isArray(list) ? list.map((e) => (isObj(e) ? { ...e, ...(+e.inc > 0 ? { inc: convertWeight(e.inc, from, to) } : {}), ...(+e.kg > 0 ? { kg: convertWeight(e.kg, from, to) } : {}), ...(Array.isArray(e.each) ? { each: kgIn(e.each, from, to) } : {}) } : e)) : list);
 function convertProgram(p, from, to) {
   if (!isObj(p) || !Array.isArray(p.blocks)) return p;
   return {
@@ -74,7 +75,7 @@ function convertPlan(s, from, to) {
   if (!isObj(s)) return s;
   return {
     ...s,
-    ...(Array.isArray(s.edits) ? { edits: s.edits.map((e) => (isObj(e) && e.op === 'kg' && +e.v > 0 ? { ...e, v: convertWeight(e.v, from, to) } : e)) } : {}),
+    ...(Array.isArray(s.edits) ? { edits: s.edits.map((e) => (isObj(e) && e.op === 'kg' && +e.v > 0 ? { ...e, v: convertWeight(e.v, from, to) } : isObj(e) && e.op === 'rows' && Array.isArray(e.v) ? { ...e, v: kgIn(e.v, from, to) } : e)) } : {}),
     ...(s.prev ? { prev: convertPlan(s.prev, from, to) } : {}),
   };
 }
