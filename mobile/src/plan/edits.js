@@ -2,6 +2,7 @@
 // plan recipe (profile.plan.edits), so every rebuild of the plan puts them back.
 //   { week, k, scope, op, ... }  week = plan week number, k = day, scope 'today' | 'on'
 //   op swap { lift, n } | sets { lift, sets } | reps { lift, reps } | add { n } | remove { lift } | order { names }
+//      kg { lift, v }  your own weight on an accessory, in the app's unit (null: Kinbar picks again)
 // "From now on" is this day in this and later weeks. Sets and reps on a main or second lift stop at
 // the end of the block, because the next block has its own. The comp lifts can't
 // be swapped or removed.
@@ -39,6 +40,11 @@ function editLifts(lifts, e, sameBlock) {
     if (l.slot !== 'acc' && !sameBlock) return lifts;
     return lifts.map((x) => (x === l ? { ...x, reps: e.reps } : x));
   }
+  if (e.op === 'kg') {
+    if (l.slot !== 'acc') return lifts;
+    const { kg, ...rest } = l; // eslint-disable-line no-unused-vars
+    return lifts.map((x) => (x === l ? (+e.v > 0 ? { ...rest, kg: +e.v } : rest) : x));
+  }
   if (l.slot === 'main') return lifts;
   if (e.op === 'swap') return lifts.some((x) => x.n === e.n) ? lifts : lifts.map((x) => (x === l ? swapped(x, e.n) : x));
   if (e.op === 'remove') return lifts.filter((x) => x !== l);
@@ -47,7 +53,7 @@ function editLifts(lifts, e, sameBlock) {
 
 // A second lift's weight is a % of its comp lift, which only makes sense for a variation of
 // that lift. Anything else (a dumbbell or machine press, say) goes by RPE instead.
-function swapped(l, n) {
+function swapped({ kg, ...l }, n) { // eslint-disable-line no-unused-vars
   if (!l.pct || (FAMILY[l.base] || []).includes(n)) return { ...l, n };
   const { pct, base, ...rest } = l;
   return { ...rest, n, rpe: 7 };

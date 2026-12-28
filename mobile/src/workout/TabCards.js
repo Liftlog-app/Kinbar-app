@@ -9,6 +9,8 @@ import { OUT4 } from '../onboard/frame';
 import { C, Chevron, EASE, T } from '../onboard/parts';
 import { Card, Label, Line, PRESS, Push, Row, TapCard } from '../home/parts';
 import { signed } from '../home/today';
+import { useLanding } from '../plan/move';
+import { useLand } from './land';
 import { showName } from '../program/liftLibrary';
 
 // The cards of the Workout tab, measured from the interactive Workout design: your plan with its
@@ -90,11 +92,20 @@ export const PlanCard = React.memo(function PlanCard({ plan, at: want, week, fro
     from += len;
     return p;
   });
+  // What you picked on a page of the plan lands here: a block's name under the bar, or the meet's date.
+  const bar = useRef(null);
+  const [hide, setHide] = useState('');
+  const land = useLand();
+  const spot = (id) => ({ on: front, onHide: (h) => setHide(h ? id : ''), onLand: () => land.land(48) });
+  const block = useLanding('wk-block', spot('block'));
+  const meet = useLanding('wk-meet', spot('meet'));
+  const [, title, date] = /^(.*?)(\w{3} \d+)?$/.exec(plan.name);
   const right = week == null ? plan.right : plan.right.replace(/^Week \d+/, `Week ${week}`);
   return (
-    <TapCard onPress={onPress} accessibilityLabel={`${plan.name}, ${right}. Open the plan`} testID="wk-p-edit">
+    <Animated.View style={land.card}>
+    <TapCard onPress={() => onPress(boxOf(bar, width))} accessibilityLabel={`${plan.name}, ${right}. Open the plan`} testID="wk-p-edit">
       <Row>
-        <T s={16} w={600} lh={22} numberOfLines={1} style={{ flexShrink: 1 }} testID="wk-p-name">{plan.name}</T>
+        <View ref={meet} collapsable={false} style={{ flexShrink: 1 }}><T s={16} w={600} lh={22} numberOfLines={1} testID="wk-p-name">{title}{date ? <T s={16} w={600} lh={22} c={hide === 'meet' ? 'transparent' : C.ink}>{date}</T> : null}</T></View>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <T testID="wk-p-week">{right}</T>
           <Chevron />
@@ -102,18 +113,21 @@ export const PlanCard = React.memo(function PlanCard({ plan, at: want, week, fro
       </Row>
       {plan.blocks.length ? (
         <>
-          <View style={{ flexDirection: 'row', gap: GAP, marginTop: 16 }}>
+          <View ref={bar} collapsable={false} style={{ flexDirection: 'row', gap: GAP, marginTop: 16 }}>
             {pieces.map((p, i) => <Piece key={i} from={p.from} len={p.len} w={p.len * one} at={at} last={plan.last} />)}
           </View>
           <View style={{ height: 16 * Math.max(1, fontScale), marginTop: 8 }}>
             {namesFor(plan.blocks, one, inner, Math.max(1, fontScale)).map((b) => (
-              <T key={b.i} s={12} lh={16} num="proportional" c={pieces[b.i].on ? C.ink : C.mute} numberOfLines={1} style={[{ position: 'absolute' }, b.last ? { right: 0 } : { left: b.x }]}>{b.name}</T>
+              <View key={b.i} ref={pieces[b.i].on ? block : undefined} collapsable={false} style={[{ position: 'absolute' }, b.last ? { right: 0 } : { left: b.x }]}>
+                <T s={12} lh={16} num="proportional" c={pieces[b.i].on ? C.ink : C.mute} numberOfLines={1} style={{ opacity: hide === 'block' && pieces[b.i].on ? 0 : 1 }}>{b.name}</T>
+              </View>
             ))}
           </View>
         </>
       ) : null}
       {plan.prep ? <T c={C.soft} style={{ marginTop: 8 }} testID="wk-prep">Meet prep starts this week.</T> : null}
     </TapCard>
+    </Animated.View>
   );
 });
 

@@ -60,7 +60,9 @@ const Row = React.memo(function Row({ coach, x, note, added, at, one, open, onPi
 //   one    a tap picks and closes (swap, match); otherwise ticks add up and one button adds them
 //   has    lifts already there       cur   the one being swapped      sug   names to put first
 //   own    names typed in before     onPick(names) or onPick(name)
-export function LiftSheet({ coach, title, one = false, has = [], cur, sug, own = [], onPick, onClose }) {
+//   only   just these, no search: a second lift stays in its family. It is as tall as its list.
+//   top    [name, note]: the lift the plan has here, first in the list
+export function LiftSheet({ coach, title, one = false, has = [], cur, sug, only, top, own = [], onPick, onClose }) {
   const t = useTheme();
   const still = useReducedMotion();
   const [cat, setCat] = useState('Suggested');
@@ -79,6 +81,7 @@ export function LiftSheet({ coach, title, one = false, has = [], cur, sug, own =
   const typed = q.trim();
   const isHere = (n) => has.some((h) => plain(h) === plain(n));
   const parts = useMemo(() => {
+    if (only) return [['', only.map((n) => liftOf(n) || { n, equip: 'Barbell' })]];
     if (typed) {
       const hits = search(typed, mine);
       const mineToo = typed[0].toUpperCase() + typed.slice(1);
@@ -87,9 +90,10 @@ export function LiftSheet({ coach, title, one = false, has = [], cur, sug, own =
     if (cat !== 'Suggested') return [['', LIB[cat]]];
     const seen = new Set([cur, ...has]);
     const take = (names) => names.map((n) => liftOf(n) || { n, equip: 'Your own lift' }).filter((x) => !seen.has(x.n) && seen.add(x.n));
+    const first = top ? [['', take([top[0]]).map((x) => ({ ...x, note: top[1] }))]] : [];
     const alt = sug ? take(sug) : [];
-    if (alt.length) return [['', alt], ['Your own', take([...mine].reverse())]];
-    const out = [];
+    if (alt.length) return [['', [...first.flatMap((p) => p[1]), ...alt]], ['Your own', take([...mine].reverse())]];
+    const out = [...first];
     if (!one && !has.length) {
       out.push(['Competition lifts', take(COMP)]);
       const m = groupOf(picks.find((n) => COMP.includes(n)));
@@ -101,7 +105,7 @@ export function LiftSheet({ coach, title, one = false, has = [], cur, sug, own =
     }
     out.push(['Your own', take([...mine].reverse())], ['Popular', take(POPULAR)]);
     return out;
-  }, [typed, cat, mine, has, cur, sug, one, picks]);
+  }, [typed, cat, mine, has, cur, sug, only, top, one, picks]);
 
   const pick = (n) => {
     if (one) onPick(n);
@@ -118,12 +122,12 @@ export function LiftSheet({ coach, title, one = false, has = [], cur, sug, own =
   };
   const n = picks.length;
   return (
-    <View style={{ flex: 1 }} testID="lift-library">
+    <View style={only ? null : { flex: 1 }} testID="lift-library">
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 44 }}>
-        <T s={20} w={800} lh={28} ls={-0.03} accessibilityRole="header" numberOfLines={1} style={{ flex: 1 }}>{title}</T>
+        <T s={20} w={700} lh={26} ls={-0.02} accessibilityRole="header" numberOfLines={1} style={{ flex: 1 }}>{title}</T>
         <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" testID="lib-close" style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: C.seg, alignItems: 'center', justifyContent: 'center' }}><X /></Pressable>
       </View>
-      <View style={{ marginTop: 8, height: 52, borderRadius: 16, backgroundColor: '#0a0a0a', borderWidth: focus ? 2 : 1, borderColor: focus ? C.ink : '#62625e', flexDirection: 'row', alignItems: 'center', paddingLeft: 16 }}>
+      {only ? null : <View style={{ marginTop: 8, height: 52, borderRadius: 16, backgroundColor: '#0a0a0a', borderWidth: focus ? 2 : 1, borderColor: focus ? C.ink : '#62625e', flexDirection: 'row', alignItems: 'center', paddingLeft: 16 }}>
         <Svg width={18} height={18} viewBox="0 0 18 18"><Circle cx={8} cy={8} r={6} fill="none" stroke={C.mute} strokeWidth={2} /><Path d="M12.5 12.5L16 16" stroke={C.mute} strokeWidth={2} strokeLinecap="round" /></Svg>
         <TextInput
           value={q}
@@ -142,8 +146,8 @@ export function LiftSheet({ coach, title, one = false, has = [], cur, sug, own =
           style={[{ flex: 1, height: 48, marginLeft: 12, padding: 0, color: C.ink, fontSize: 16 }, t.fontsLoaded ? { fontFamily: fonts.medium } : null]}
         />
         {q ? <Pressable onPress={() => setQ('')} accessibilityRole="button" accessibilityLabel="Clear search" testID="lib-clear" style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><X size={12} color={C.soft} /></Pressable> : null}
-      </View>
-      <ScrollView ref={rail} horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" onLayout={(e) => { railW.current = e.nativeEvent.layout.width; }} style={{ flexGrow: 0, marginTop: 12, marginHorizontal: -24 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 24 }}>
+      </View>}
+      {only ? null : <ScrollView ref={rail} horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" onLayout={(e) => { railW.current = e.nativeEvent.layout.width; }} style={{ flexGrow: 0, marginTop: 12, marginHorizontal: -24 }} contentContainerStyle={{ gap: 8, paddingHorizontal: 24 }}>
         {['Suggested', ...GROUPS].map((c) => {
           const on = !typed && c === cat;
           return (
@@ -152,13 +156,13 @@ export function LiftSheet({ coach, title, one = false, has = [], cur, sug, own =
             </Pressable>
           );
         })}
-      </ScrollView>
-      <ScrollView ref={list} style={{ flex: 1, marginTop: 8, marginHorizontal: -24 }} contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: 16 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+      </ScrollView>}
+      <ScrollView ref={list} style={{ flex: only ? undefined : 1, flexShrink: 1, marginTop: 8, marginHorizontal: -24 }} contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: only ? 0 : 16 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <Animated.View key={typed ? 'search' : cat} style={!dir || still ? null : { animationName: { from: { opacity: 0, transform: [{ translateX: dir * 24 }] }, to: { opacity: 1, transform: [{ translateX: 0 }] } }, animationDuration: 280, animationTimingFunction: EASE }}>
           {parts.filter((p) => p[1].length).map(([head, xs], i) => (
             <View key={head || i}>
               {head ? <T w={600} lh={20} c={C.soft} style={{ paddingTop: i ? 16 : 8, paddingBottom: 4 }}>{head}</T> : null}
-              {xs.map((x) => <Row key={x.n} coach={coach} x={x} added={isHere(x.n)} at={picks.indexOf(x.n)} one={one} open={open === x.n} onPick={pick} onOpen={(k) => setOpen((o) => (o === k ? null : k))} />)}
+              {xs.map((x) => <Row key={x.n} coach={coach} x={x} note={x.note} added={isHere(x.n)} at={picks.indexOf(x.n)} one={one} open={open === x.n} onPick={pick} onOpen={(k) => setOpen((o) => (o === k ? null : k))} />)}
             </View>
           ))}
         </Animated.View>

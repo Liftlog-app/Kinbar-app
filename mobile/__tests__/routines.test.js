@@ -117,12 +117,12 @@ describe('Build my own routine', () => {
     await press('wk-free'); // with a routine saved, Free session lists them
     await press('wk-r-new');
     // The picker opens straight away, in multi-select mode.
-    expect(screen.getByTestId('pick-add').props.accessibilityState).toMatchObject({ disabled: true });
-    await fireEvent.changeText(screen.getByTestId('pick-search'), 'barbell curl');
-    await press('pick-ex-Barbell curl');
-    await fireEvent.changeText(screen.getByTestId('pick-search'), 'pushdown');
-    await press('pick-ex-Triceps pushdown');
-    await press('pick-add');
+    expect(screen.getByTestId('lib-add').props.accessibilityState).toMatchObject({ disabled: true });
+    await fireEvent.changeText(screen.getByTestId('lib-search'), 'barbell curl');
+    await press('lib-Barbell curl');
+    await fireEvent.changeText(screen.getByTestId('lib-search'), 'pushdown');
+    await press('lib-Triceps pushdown');
+    await press('lib-add');
     const r = store.get().profile.routines[1];
     expect(r.ex.map((e) => e.n)).toEqual(['Barbell curl', 'Triceps pushdown']);
     expect(r.ex[0]).toMatchObject({ sets: 3, reps: '8–12' });
@@ -165,9 +165,9 @@ describe('Build my own routine', () => {
   test('Empty workout → pick lifts → finish → Save as a routine', async () => {
     const store = await openApp();
     await press('wk-free');
-    await fireEvent.changeText(screen.getByTestId('pick-search'), 'back squat');
-    await press('pick-ex-Back squat');
-    await press('pick-add');
+    await fireEvent.changeText(screen.getByTestId('lib-search'), 'back squat');
+    await press('lib-Squat');
+    await press('lib-add');
     expect(listRoutines(store.get())).toEqual([]); // not in the list until kept
     await press('wk-r-start');
     await skipFeel();
@@ -187,9 +187,9 @@ describe('Build my own routine', () => {
   test('Empty workout with Not now: the workout stays in history, no routine is kept', async () => {
     const store = await openApp();
     await press('wk-free');
-    await fireEvent.changeText(screen.getByTestId('pick-search'), 'back squat');
-    await press('pick-ex-Back squat');
-    await press('pick-add');
+    await fireEvent.changeText(screen.getByTestId('lib-search'), 'back squat');
+    await press('lib-Squat');
+    await press('lib-add');
     await press('wk-r-start');
     await skipFeel();
     await advance(2500);
@@ -201,7 +201,7 @@ describe('Build my own routine', () => {
     await press('wk-discard-routine');
     const d = store.get();
     expect(d.profile.routines).toEqual([]);
-    expect(Object.values(d.sessions).some((s) => s.dn === 'Quick workout' && s.ex['Back squat'])).toBe(true);
+    expect(Object.values(d.sessions).some((s) => s.dn === 'Quick workout' && s.ex.Squat)).toBe(true);
     expect(screen.getByTestId('wk-home')).toBeTruthy();
   });
 

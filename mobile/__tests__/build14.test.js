@@ -167,21 +167,28 @@ test('Block plan → a day → add a set, swap, undo; the workout uses it', asyn
   await fireEvent.press(screen.getByTestId('tab-Workout'));
   await fireEvent.press(screen.getByTestId('wk-p-edit'));
   await fireEvent.press(screen.getByTestId('plan-day-A'));
+  await fireEvent.press(screen.getByTestId('plan-edit-A'));
   expect(screen.getByTestId('day-edit')).toBeTruthy();
   expect(screen.queryByTestId('de-Squat-swap')).toBeNull();
+  const sets = () => store.get().profile.program.blocks[0].days.A.find((x) => x.n === 'Squat').sets;
   const before = store.get().profile.program.blocks[0].days.A.find((x) => x.n === 'Squat').sets;
   await fireEvent.press(screen.getByTestId('de-Squat-plus'));
-  expect(store.get().profile.program.blocks[0].days.A.find((x) => x.n === 'Squat').sets).toBe(before + 1);
+  expect(sets()).toBe(before); // nothing is saved until you leave
+  await fireEvent.press(screen.getByTestId('de-Leg curl-open'));
   await fireEvent.press(screen.getByTestId('de-Leg curl-swap'));
-  await fireEvent.press(screen.getByTestId('swap-scope-today'));
-  await fireEvent.changeText(screen.getByTestId('swap-custom'), 'Nordic curl');
-  await fireEvent.press(screen.getByTestId('swap-go'));
+  await fireEvent.press(screen.getByTestId('lib-Nordic curl'));
+  await act(async () => jest.advanceTimersByTime(500));
+  expect(screen.getByTestId('de-Nordic curl')).toBeTruthy();
+  await fireEvent.press(screen.getByTestId('day-edit-back'));
+  await fireEvent.press(screen.getByTestId('keep-today'));
+  await act(async () => jest.advanceTimersByTime(500));
+  expect(sets()).toBe(before + 1);
   const b = () => store.get().profile.program.blocks.map((x) => x.days.A.map((y) => y.n));
   expect(b()[0]).toContain('Nordic curl');
   expect(b()[1]).toContain('Leg curl');
-  await fireEvent.press(screen.getByTestId('de-undo'));
+  await fireEvent.press(screen.getByTestId('toast-action')); // Undo
   expect(b()[0]).toContain('Leg curl');
-  await fireEvent.press(screen.getByTestId('day-edit-back'));
+  expect(sets()).toBe(before);
   expect(screen.getByTestId('plan-day-A')).toBeTruthy();
 });
 

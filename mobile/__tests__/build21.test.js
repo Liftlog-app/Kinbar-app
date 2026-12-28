@@ -244,9 +244,9 @@ describe('in the app', () => {
     await press('switch-create');
     await press('own-day-0-0');
     await press('own-add-lift');
-    await fireEvent.changeText(screen.getByTestId('pick-search'), 'Squat');
-    await press('pick-ex-Back squat');
-    await press('pick-add');
+    await fireEvent.changeText(screen.getByTestId('lib-search'), 'Squat');
+    await press('lib-Squat');
+    await press('lib-add');
     await press('own-day-done');
     await press('own-save');
     expect(store.get().profile.program.kinbar).toBeTruthy();
@@ -290,8 +290,9 @@ describe('in the app', () => {
     await press('own-leave-stay');
     await press('own-save');
     expect(store.get().profile.program.blocks[0].weeks).toBe(3);
-    expect(text('plan-sub')).toBe('Week 2 of 4 · Volume');
+    expect(text('plan-week-sub')).toMatch(/^Volume/);
     await press(`plan-day-${p.program.days[0].k}`);
+    await press(`plan-edit-${p.program.days[0].k}`);
     expect(has('own-start')).toBe(true);
   });
 

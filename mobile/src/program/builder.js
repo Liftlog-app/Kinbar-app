@@ -100,6 +100,7 @@ export function planEntry(e, wi) {
   if (e.inc > 0) x.inc = e.inc;
   if (e.base) x.base = e.base;
   if (e.top) x.top = e.top;
+  if (e.kg > 0) x.kg = e.kg;
   return x;
 }
 
@@ -250,6 +251,8 @@ const COMP_LIFT = /^(squat|bench press|deadlift)$/i;
 // { w, why } for exercises whose rule sets the weight, else null (Kinbar coach / RPE).
 export function ruleWeight(coach, x, last) {
   const u = coach.unit();
+  // A weight you set on an accessory (Edit a day). After a kg/lb switch it lands on a real plate.
+  if (x.kg > 0) return { w: Math.abs(x.kg * 4 - Math.round(x.kg * 4)) < 0.02 ? Math.round(x.kg * 4) / 4 : coach.roundW(x.kg, x.n), why: 'the weight you set' };
   if (x.pct > 0) {
     // Kinbar's plans (src/plan/meet.js): a variation's % is of its comp lift (base), and
     // before any logged sets the max is the one given in setup (profile.maxes).

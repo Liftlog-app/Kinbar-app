@@ -181,19 +181,19 @@ describe('meet far away (18, 33)', () => {
     await openApp(START, far);
     await press('tab-Workout');
     await press('wk-p-edit');
-    expect(has('plan-blocks-off')).toBe(true);
-    expect(has('plan-chart')).toBe(false);
-    await press('plan-block-5');
-    expect(has('plan-bar-6')).toBe(true);
+    expect(screen.getByTestId('plan-group-build').props.accessibilityState).toMatchObject({ expanded: true });
+    expect(screen.getByTestId('plan-group-prep').props.accessibilityState).toMatchObject({ expanded: false });
+    await press('plan-block-5'); // the week card goes to that block
+    expect(screen.getByTestId('plan-week-title').props.children).toBe('Week 5');
     await press('plan-attempts'); // not open yet
     expect(has('att-mode-bold')).toBe(false);
     screen.unmount();
     await openApp('2027-02-02', far);
     await press('tab-Workout');
     await press('wk-p-edit');
-    expect(has('plan-chart')).toBe(true);
-    expect(has('plan-bar-9')).toBe(true);
-    expect(has('plan-bar-8')).toBe(false);
+    expect(screen.getByTestId('plan-group-build').props.accessibilityState).toMatchObject({ expanded: false });
+    expect(screen.getByTestId('plan-group-prep').props.accessibilityState).toMatchObject({ expanded: true });
+    expect(screen.getByTestId('plan-week-sub').props.children).toMatch(/^Volume/);
   });
 });
 
@@ -296,13 +296,15 @@ describe('the meet has passed (20, 29)', () => {
     expect(afterMeetPatch(c, '2027-01-20').plan.rec).toBeUndefined();
   });
 
-  test('the meet moved: Move date opens on a date ahead and rebuilds', async () => {
+  test('the meet moved: the date starts empty, a day ahead is picked, the plan is rebuilt', async () => {
     expect(shiftMeet('2026-12-26', 1, '2026-12-28')).toBe('2027-01-02');
     const store = await openApp('2026-12-28', p);
     await press('ask-move');
     await press('ask-go');
-    await press('move-plus');
-    await press('move-rebuild');
+    await press('move-go'); // nothing picked yet
+    expect(store.get().profile.plan.meet).toBe('2026-12-26');
+    await press(screen.getAllByTestId(/^setup-day-/).find((d) => !(d.props.accessibilityState || {}).disabled && d.props.testID > 'setup-day-2026-12-31').props.testID);
+    await press('move-go');
     const pr = store.get().profile;
     expect(pr.plan.kind).toBe('meet');
     expect(pr.plan.meet > '2026-12-28').toBe(true);
@@ -325,7 +327,7 @@ describe('where you are, and a block that ends (14)', () => {
   const off = setUp({ kind: 'off' }, '2026-11-30');
   test('Home line: weeks to the meet, or block and week', () => {
     const m = setUp({ meet: '2027-02-13' });
-    expect(whereLine(coachAt(START, { profile: m, sessions: {} }), START)).toBe('10 weeks to meet');
+    expect(whereLine(coachAt(START, { profile: m, sessions: {} }), START)).toBe('11 weeks to meet');
     expect(whereLine(coachAt('2027-02-08', { profile: m, sessions: {} }), '2027-02-08')).toBe('Meet week');
     expect(whereLine(coachAt('2027-02-13', { profile: m, sessions: {} }), '2027-02-13')).toBe('Meet day');
     expect(whereLine(coachAt('2026-12-09', { profile: off, sessions: {} }), '2026-12-09')).toBe('Hypertrophy · week 2 of 5');

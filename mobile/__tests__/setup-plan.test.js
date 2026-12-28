@@ -136,7 +136,7 @@ test('a new lifter goes through setup and lands on Home with the plan running', 
   expect(screen.getByTestId('max-Squat')).toBeTruthy();
 });
 
-test('Your plan opens the meet plan (08): bars per week, pick a week, this week\'s days', async () => {
+test('Your plan opens the meet plan: how long to go, its blocks, one week at a time', async () => {
   globalThis.__kinbarTest = false;
   const store = createStore({ storage: memStorage(), now: () => Date.now() });
   await store.load();
@@ -148,13 +148,16 @@ test('Your plan opens the meet plan (08): bars per week, pick a week, this week\
   await fireEvent.press(screen.getByTestId('tab-Workout'));
   await fireEvent.press(screen.getByTestId('wk-p-edit'));
   expect(screen.getByTestId('plan-title').props.children).toBe('Meet plan');
-  expect(screen.getByTestId('plan-sub').props.children).toBe('Sat 13 Feb · 11 wk');
-  expect(screen.getByTestId('plan-bar-11')).toBeTruthy();
-  expect(screen.getByTestId('plan-week-title').props.children).toBe('Week 1 · Volume');
-  expect(screen.getByTestId('plan-day-A-status').props.children).toBe('Next');
-  await fireEvent.press(screen.getByTestId('plan-bar-10'));
-  expect(screen.getByTestId('plan-week-title').props.children).toBe('Week 10 · Peak');
-  await fireEvent.press(screen.getByTestId('plan-lift-Bench'));
+  expect(screen.getByTestId('plan-meet-date').props.children).toBe('Feb 13');
+  expect(screen.getByTestId('plan-count').props.children).toBe('11');
+  expect(screen.getByTestId('plan-week-title').props.children).toBe('This week');
+  expect(screen.getByTestId('plan-week-sub').props.children).toMatch(/^Volume/);
+  expect(screen.getByTestId('plan-day-A-status').props.children).toBe('Today');
+  await fireEvent.press(screen.getByTestId('plan-block-8'));
+  expect(screen.getByTestId('plan-week-title').props.children).toBe('Week 8');
+  expect(screen.getByTestId('plan-week-sub').props.children).toMatch(/^Peak/);
+  await fireEvent.press(screen.getByTestId('plan-tops'));
+  expect(screen.getByTestId('plan-top-Bench')).toBeTruthy();
   await fireEvent.press(screen.getByTestId('plan-back'));
   expect(screen.getByTestId('wk-up-next')).toBeTruthy();
 });

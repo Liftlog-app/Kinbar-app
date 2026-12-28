@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Image, Keyboard, Pressable, ScrollView, TextInput, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { Label, Line, Push } from '../home/parts';
+import { LOOK } from '../components/Pop';
 import { Sheet } from '../onboard/frame';
 import { C, T } from '../onboard/parts';
 import { fonts } from '../theme';
@@ -14,13 +15,12 @@ const Shut = ({ onPress, testID }) => (
     <Svg width={14} height={14} viewBox="0 0 14 14"><Path d="M1.5 1.5l11 11M12.5 1.5l-11 11" stroke={C.ink} strokeWidth={2} strokeLinecap="round" /></Svg>
   </Pressable>
 );
-const Top = ({ title, onClose }) => (
+export const Top = ({ title, onClose }) => (
   <View style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
     <T s={20} w={700} lh={26} num="proportional" accessibilityRole="header" style={{ flex: 1 }}>{title}</T>
     <Shut onPress={onClose} testID="sheet-close" />
   </View>
 );
-const LOOK = { inMs: 280, outMs: 240, bg: C.card, padTop: 16, dim: 0.7, exit: 'heavy' };
 
 export const RemoveSheet = React.forwardRef(function RemoveSheet({ title, label, onRemove, onClosed }, ref) {
   return (

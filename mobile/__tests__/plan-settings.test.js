@@ -117,19 +117,19 @@ async function openPlan(profile) {
   return store;
 }
 
-test('⚙ Plan settings → Meet date → Move date: +2 weeks, Rebuild plan, the plan has 13 weeks', async () => {
+test('⚙ Plan settings → Meet date → two weeks later → Move meet: the plan has 13 weeks', async () => {
   const store = await openPlan(started());
   await fireEvent.press(screen.getByTestId('plan-settings'));
   expect(screen.getByTestId('plan-settings-page')).toBeTruthy();
-  expect(screen.getByTestId('ps-meet-value').props.children).toBe('Sat 13 Feb · Move ›');
+  expect(screen.getByTestId('ps-meet-value').props.children).toBe('Feb 13');
   await fireEvent.press(screen.getByTestId('ps-meet'));
-  expect(screen.getByTestId('move-rebuild').props.accessibilityState).toMatchObject({ disabled: true });
-  await fireEvent.press(screen.getByTestId('move-plus'));
-  await fireEvent.press(screen.getByTestId('move-plus'));
-  expect(screen.getByTestId('move-dates').props.children).toBe('Sat 13 Feb → Sat 27 Feb');
-  await fireEvent.press(screen.getByTestId('move-rebuild'));
-  expect(screen.getByTestId('plan-sub').props.children).toBe('Sat 27 Feb · 13 wk');
-  expect(screen.getByTestId('plan-bar-13')).toBeTruthy();
+  await fireEvent.press(screen.getByTestId('move-go')); // the same day: nothing to move
+  expect(screen.getByTestId('move-page')).toBeTruthy();
+  await fireEvent.press(screen.getByTestId('setup-day-2027-02-27'));
+  expect(screen.getByTestId('move-weeks').props.children).toBe('13 weeks');
+  await fireEvent.press(screen.getByTestId('move-go'));
+  expect(screen.getByTestId('plan-meet-date').props.children).toBe('Feb 27');
+  expect(screen.getByTestId('plan-count').props.children).toBe('13');
   expect(store.get().profile.plan.meet).toBe('2027-02-27');
   // days a week from settings: applies at once
   await fireEvent.press(screen.getByTestId('plan-settings'));
@@ -187,10 +187,10 @@ test('off-season ⚙ → End block early → pick Hypertrophy → Start: the pla
   jest.setSystemTime(new Date(2027, 0, 20, 18).getTime());
   const store = await openPlan(started('off'));
   await fireEvent.press(screen.getByTestId('plan-settings'));
-  expect(screen.getByTestId('ps-end-value').props.children).toBe('Strength · week 3 of 4 ›');
+  expect(screen.getByTestId('ps-end-value').props.children).toBe('Strength');
   await fireEvent.press(screen.getByTestId('ps-end'));
   expect(screen.getByTestId('nb-start')).toBeTruthy();
-  expect(screen.getByText('Start Peak & test block')).toBeTruthy();
+  expect(screen.getByText('Start Peak & test')).toBeTruthy();
   await fireEvent.press(screen.getByTestId('nb-opt-hyp'));
   await fireEvent.press(screen.getByTestId('nb-start'));
   expect(store.get().profile.plan.next).toEqual({ k: 'hyp', at: 7 });

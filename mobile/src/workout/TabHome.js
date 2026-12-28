@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Card, Label, Push } from '../home/parts';
@@ -11,7 +11,7 @@ import { tabModel, weekModel } from './tab';
 
 // The Workout tab, from the interactive Workout design: your plan, the week (or the card the plan
 // needs first), and Free session. What it says is worked out in tab.js.
-export const TabHome = React.memo(function TabHome({ coach, data, store, now, front, flash, fresh, onFresh, onSession, onLive, onPage, onSee, onGoOn, onFree }) {
+export const TabHome = React.memo(function TabHome({ coach, data, store, now, front, flash, news, fresh, onFresh, onSession, onLive, onPage, onSee, onGoOn, onFree }) {
   const insets = useSafeAreaInsets();
   const tabSpace = useTabSpace();
   const { height } = useWindowDimensions();
@@ -35,7 +35,17 @@ export const TabHome = React.memo(function TabHome({ coach, data, store, now, fr
   const isFresh = !!(fresh && shown && shown.days.some((d) => d.id === fresh));
   const scroll = useRef(null);
   const page = useStable(onPage);
-  const openPlan = useStable(() => onPage());
+  const openPlan = useStable((bar) => onPage(undefined, { from: bar }));
+  // Something changed on a page of the plan: it says so here, and Undo brings that page back.
+  useLayoutEffect(() => {
+    if (!news) return;
+    if (scroll.current && scroll.current.scrollTo) scroll.current.scrollTo({ y: 0, animated: false });
+    toast.show(news.text, 'Undo', () => {
+      toast.hide();
+      store.putProfile(news.undo);
+      onPage(news.page, { first: news.first });
+    });
+  }, [news]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // On a short phone a long session puts its button under the tab bar: a copy stands above the bar
   // until the real one is on the screen (the design keeps the button there the same way).

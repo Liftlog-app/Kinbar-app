@@ -21,6 +21,11 @@ const never = () => false; // always load the lifter: the day has to be right
 
 const home = ['tab-Home'];
 const plan = ['tab-Workout', 'wk-p-edit', '…plan-screen'];
+// The first day of the week that can still be changed, unfolded and opened.
+const tapEnd = async (end) => { const { testIDs, press } = require('./drive'); const id = testIDs().filter((t) => t.startsWith('de-') && t.endsWith(end)).pop(); if (!id) throw new Error(`Couldn’t find ${end} on this screen.`); await press(id); };
+const unfold = () => tapEnd('-open');
+const openDay = async () => { const { testIDs, press } = require('./drive'); for (const id of testIDs().filter((t) => /^plan-day-[A-Z]\d*$/.test(t))) { await press(id); await pause(320); const e = testIDs().find((t) => t.startsWith('plan-edit-')); if (e) return press(e); } throw new Error('No day left to change this week.'); };
+const day = [...plan, openDay, '…day-edit'];
 const history = ['tab-More', 'more-History', '…screen-History'];
 const settings = ['tab-More', 'more-settings', '…settings-page'];
 // Start is a different button when the plan has something to say first (back after a break).
@@ -85,16 +90,16 @@ export const PAGES = [
     ['A stalled lift in the log', { who: 'off', need: never, path: [...inside, '…lnote-3-btn'] }],
     ['A great day: chance at a PR', { who: 'train', need: never, path: [...great, '…lnote-0-btn'] }],
     ['Every set in, not finished', { who: 'train', need: never, path: [...home, () => allSets(), '…finish'] }],
-    ['Swap a lift', { who: 'train', need: never, path: [...inside, 'lswap-0', '…swap-sheet'] }],
+    ['Swap a lift', { who: 'train', need: never, path: [...inside, 'lswap-0', '…lib-sheet'] }],
     ['How to do this lift', { who: 'train', need: never, path: [...inside, 'lname-0', '…cues-sheet'] }],
-    ['Add a lift during a workout', { who: 'train', need: never, path: [...inside, 'focus-add', '…ex-picker'] }],
+    ['Add a lift during a workout', { who: 'train', need: never, path: [...inside, 'focus-add', '…lib-sheet'] }],
     ['Workout done', { who: 'train', need: never, path: [...home, () => allSets(), 'finish', '…finish-view'] }],
     ['Summary, harder than planned', { who: 'train', need: never, path: summary('hard') }],
     ['Summary, week done', { who: 'last', need: never, path: summary() }],
     ['Summary, first workout', { who: 'new', need: never, path: summary() }],
     ['Summary, ended early', { who: 'train', need: never, path: [() => half(), ...home, 'hero-see', '…keep-going'] }],
     ['Keep going after the end', { who: 'train', need: never, path: [() => half(), ...home, 'hero-see', 'keep-going', '…workout-session', '…log-next'] }],
-    ['Summary of a free session', { who: 'train', need: never, path: ['tab-Workout', 'wk-free', '…ex-picker', 'pick-search=Leg curl', '~pick-ex-', 'pick-add', 'wk-r-start', '…workout-session', () => pause(1600), 'cell-w-0-0', 'key-4', 'key-0', 'key-done', 'end-top', '?end-top', '…finish-view'] }],
+    ['Summary of a free session', { who: 'train', need: never, path: ['tab-Workout', 'wk-free', '…lib-sheet', 'lib-search=Leg curl', 'lib-Leg curl', 'lib-add', 'wk-r-start', '…workout-session', () => pause(1600), 'cell-w-0-0', 'key-4', 'key-0', 'key-done', 'end-top', '?end-top', '…finish-view'] }],
     ['Free session', { who: 'train', need: any, path: ['tab-Workout', 'wk-free'] }],
   ]],
   // What the Workout tab shows on particular days.
@@ -117,13 +122,25 @@ export const PAGES = [
   ]],
   ['Plan', [
     ['Your plan', { who: 'train', need: any, path: plan }],
-    ['Edit a day', { who: 'train', need: any, path: [...plan, '~plan-day-', '…day-edit'] }],
+    ['Your plan, meet week', { who: 'ready', need: never, path: plan }],
+    ['Your plan, meet far away', { who: 'meet20', need: never, path: plan }],
+    ['Your plan, no meet', { who: 'off', need: offs, path: plan }],
+    ['Edit a day', { who: 'train', need: any, path: day }],
+    ['Edit a day, a lift unfolded', { who: 'train', need: never, path: [...day, unfold, '…kg-input'] }],
+    ['Keep these changes? (pop-up)', { who: 'train', need: any, path: [...day, () => tapEnd('-plus'), 'day-edit-back', '…keep-sheet'] }],
+    ['Taper week question (pop-up)', { who: 'taper', need: never, path: [...day, () => tapEnd('-plus'), '…taper-sheet'] }],
+    ['Add lifts to a day', { who: 'train', need: any, path: [...day, 'de-add', '…lib-sheet'] }],
+    ['Swap a lift in a day', { who: 'train', need: never, path: [...day, unfold, () => tapEnd('-swap'), '…lib-sheet'] }],
     ['Plan settings', { who: 'train', need: any, path: [...plan, 'plan-settings', '…plan-settings-page'] }],
     ['Advanced', { who: 'train', need: any, path: [...plan, 'plan-settings', 'ps-advanced', '…advanced-page'] }],
     ['Move the meet', { who: 'train', need: meet, path: [...plan, 'plan-settings', 'ps-meet', '…move-page'] }],
-    ['Attempts', { who: 'train', need: meet, path: [...plan, 'plan-attempts', '…attempts-page'] }],
+    ['Attempts', { who: 'taper', need: never, path: [...plan, 'plan-attempts', '…attempts-page'] }],
     ['Meet results', { who: 'taper', need: never, path: [...plan, 'plan-results', '…results-page'] }],
+    ['Meet date, none set yet', { who: 'off', need: offs, path: [...plan, 'plan-settings', 'ps-meet', '…move-page'] }],
     ['Next block', { who: 'off', need: offs, path: [...plan, 'plan-settings', 'ps-end', '…next-page'] }],
+    ['Next block, when a block is done', { who: 'block', need: never, path: [...work, 'life-next', '…next-page'] }],
+    ['Next block, after a meet', { who: 'recdone', need: never, path: [...work, 'life-skip', '…next-page'] }],
+    ['The meet moved', { who: 'after', need: never, path: ['ask-move', 'ask-go', '…move-page'] }],
     ['Your programs (pop-up)', { who: 'train', need: any, path: [...plan, 'plan-switch', '…switch-sheet'] }],
     ['All programs', { who: 'paused', need: two, path: [...plan, 'plan-switch', 'switch-all', '…programs-page'] }],
     ['Build my own', { who: 'train', need: any, path: [...plan, 'plan-switch', 'switch-create', '…own-build'] }],

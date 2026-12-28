@@ -56,7 +56,7 @@ function convertSession(s, from, to, at) {
 
 function convertProgram(p, from, to) {
   if (!isObj(p) || !Array.isArray(p.blocks)) return p;
-  const exList = (list) => (Array.isArray(list) ? list.map((e) => (isObj(e) && +e.inc > 0 ? { ...e, inc: convertWeight(e.inc, from, to) } : e)) : list);
+  const exList = (list) => (Array.isArray(list) ? list.map((e) => (isObj(e) ? { ...e, ...(+e.inc > 0 ? { inc: convertWeight(e.inc, from, to) } : {}), ...(+e.kg > 0 ? { kg: convertWeight(e.kg, from, to) } : {}) } : e)) : list);
   return {
     ...p,
     blocks: p.blocks.map((b) => {
@@ -68,6 +68,16 @@ function convertProgram(p, from, to) {
   };
 }
 
+// Weights you set on accessories (plan/edits.js), also in the recipes a changed plan keeps.
+function convertPlan(s, from, to) {
+  if (!isObj(s)) return s;
+  return {
+    ...s,
+    ...(Array.isArray(s.edits) ? { edits: s.edits.map((e) => (isObj(e) && e.op === 'kg' && +e.v > 0 ? { ...e, v: convertWeight(e.v, from, to) } : e)) } : {}),
+    ...(s.prev ? { prev: convertPlan(s.prev, from, to) } : {}),
+  };
+}
+
 // The whole saved data with every weight in `to`, and profile.unit set to it.
 export function convertUnits(data, to, at = appNow()) {
   const from = data.profile && data.profile.unit === 'kg' ? 'kg' : 'lb';
@@ -76,6 +86,8 @@ export function convertUnits(data, to, at = appNow()) {
   if (from === to) return { ...data, profile };
   profile.program = convertProgram(profile.program, from, to);
   if (profile.program === undefined) delete profile.program;
+  if (profile.plan) profile.plan = convertPlan(profile.plan, from, to);
+  if (Array.isArray(profile.plans)) profile.plans = profile.plans.map((x) => (isObj(x) && x.program ? { ...x, program: convertProgram(x.program, from, to) } : x));
   // The setup maxes and bodyweight are typed in the app's unit, so they convert too.
   const conv = (v) => (+v > 0 ? Math.round((from === 'lb' ? +v / 2.20462 : +v * 2.20462) * 100) / 100 : v);
   if (profile.maxes) profile.maxes = Object.fromEntries(Object.entries(profile.maxes).map(([k, v]) => [k, conv(v)]));
