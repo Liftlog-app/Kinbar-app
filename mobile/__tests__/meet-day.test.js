@@ -3,7 +3,7 @@ import App from '../App';
 import { createStore } from '../src/data';
 import { createCoach } from '../src/coach';
 import { resetRestTimer } from '../src/workout/appRest';
-import { attemptsModel, blankResult, bump, liftFacts, resultModel, resultPatch, suggest } from '../src/meet/model';
+import { attemptsModel, blankResult, liftFacts, maxesToBeat, resultModel, resultPatch, savedResult, suggest, useWeight } from '../src/meet/model';
 import { defaults, setupPatch } from '../src/setup/model';
 
 // Attempts (13) and Meet results (15).
@@ -62,8 +62,8 @@ describe('attempts', () => {
   });
 
   test('changing one attempt pushes the later ones up; a big 3rd warns', () => {
-    expect(bump([180, 190, 200], 1, 1, 'kg')).toEqual([180, 192.5, 200]);
-    expect(bump([180, 182.5, 185], 0, 1, 'kg')).toEqual([182.5, 182.5, 185]);
+    expect(useWeight([180, 190, 200], 1, 192.5)).toEqual([180, 192.5, 200]);
+    expect(useWeight([180, 182.5, 185], 0, 187.5)).toEqual([187.5, 187.5, 187.5]);
     const c = coachWith({ maxes: MAXES, unit: 'kg' });
     const m = attemptsModel(c, TODAY, { mode: 'normal', edits: { Squat: [180, 195, 215] } });
     expect(m.lifts[0].warnings.join(' ')).toMatch(/3rd 215 is more than 2.5% over your best/);
@@ -106,22 +106,36 @@ test('meet week: Attempts and Meet day · results from the Meet plan; saved earl
   await fireEvent.press(screen.getByTestId('plan-attempts'));
   expect(screen.getByTestId('att-Squat-2-w').props.children).toBe('202.5');
   await fireEvent.press(screen.getByTestId('att-Squat-2'));
-  await fireEvent.press(screen.getByTestId('att-Squat-plus'));
+  expect(screen.getByTestId('keypad-label')).toHaveTextContent(/^Squat 3rd · 446.5 lb$/);
+  await fireEvent.press(screen.getByTestId('key-plus'));
+  expect(screen.getByTestId('keypad-value').props.children).toBe('205');
+  await fireEvent.press(screen.getByTestId('key-done'));
+  expect(screen.queryByTestId('keypad')).toBeNull();
   expect(screen.getByTestId('att-Squat-2-w').props.children).toBe('205');
   expect(store.get().profile.attempts).toMatchObject({ meet: '2026-12-12', edits: { Squat: [180, 192.5, 205] } });
+  expect(screen.getByTestId('att-hint').props.children).toBe('Normal, with your changes.');
   await fireEvent.press(screen.getByTestId('att-mode-bold'));
   expect(store.get().profile.attempts.edits).toEqual({});
+  expect(screen.queryByTestId('att-hint')).toBeNull();
+  await fireEvent.press(screen.getByTestId('toast-action'));
+  expect(store.get().profile.attempts).toMatchObject({ mode: 'normal', edits: { Squat: [180, 192.5, 205] } });
   await fireEvent.press(screen.getByTestId('attempts-page-back'));
 
   await fireEvent.press(screen.getByTestId('plan-results'));
   await fireEvent.press(screen.getByTestId('res-Squat-2'));
-  await fireEvent.press(screen.getByTestId('res-nolift'));
-  expect(screen.getByTestId('res-Squat-2-mark').props.children).toBe('✕');
-  expect(screen.getByTestId('res-meta').props.children).toMatch(/8 of 9 good/);
+  expect(screen.getByTestId('res-Squat-2').props.accessibilityLabel).toMatch(/no lift/);
+  await fireEvent.press(screen.getByTestId('res-scores'));
+  expect(screen.getByTestId('res-good').props.children).toBe('8 of 9');
   await fireEvent.press(screen.getByTestId('res-save'));
   expect(store.get().profile.meets[0].date).toBe('2026-12-12');
   expect(screen.queryByTestId('plan-setup')).toBeNull();
   expect(screen.getByTestId('plan-attempts')).toBeTruthy();
+  expect(store.get().profile.plan.kind).toBe('meet'); // before meet day the plan goes on
+  await fireEvent.press(screen.getByTestId('toast-action'));
+  expect(store.get().profile.meets || []).toHaveLength(0);
+  // What was marked is still there after Undo.
+  await fireEvent.press(screen.getByTestId('plan-results'));
+  expect(screen.getByTestId('res-Squat-2').props.accessibilityLabel).toMatch(/no lift/);
 });
 
 describe('after the meet', () => {

@@ -31,11 +31,11 @@ export function setText(r, unit) {
 const TONE = { gain: C.gain, drop: C.drop };
 
 // A key or a round button that gives a little under the thumb.
-function Key({ style, bg = '#242424', press = '#3a3a3a', onPress, label, testID, children, quiet }) {
+function Key({ style, bg = '#242424', press = '#3a3a3a', onPress, label, testID, children, hard = 10 }) {
   const [down, setDown] = useState(false);
   return (
     <Animated.View style={[{ backgroundColor: down ? press : bg, transform: [{ translateY: down ? 1 : 0 }, { scale: down ? 0.96 : 1 }], transitionProperty: ['transform', 'backgroundColor'], transitionDuration: [90, 100], transitionTimingFunction: 'ease-out' }, style]}>
-      <Pressable onPressIn={() => { if (!quiet) buzz(10); setDown(true); }} onPressOut={() => setDown(false)} onPress={onPress} accessibilityRole="button" accessibilityLabel={label} testID={testID} style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+      <Pressable onPressIn={() => { if (hard) buzz(hard); setDown(true); }} onPressOut={() => setDown(false)} onPress={onPress} accessibilityRole="button" accessibilityLabel={label} testID={testID} style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
         {children}
       </Pressable>
     </Animated.View>
@@ -66,18 +66,33 @@ function Drain({ T: R, now }) {
 }
 
 // ---------- number pad ----------
-const FIELD = [['w', 1.5], ['r', 1], ['e', 1]];
-function Pad({ pad, card, row, coach, unit, step, small, on }) {
-  const val = boxText({ ...row, w: pad.w !== '' ? pad.w : row.w }, pad, 'w');
-  const plates = pad.f === 'w' ? perSide(coach, card.x.n, val.v ?? val.hint) : '';
-  const key = (k) => {
+// The sixteen keys. onKey gets '0'-'9', 'dot', 'del', 'minus', 'plus', 'next' or 'done'. doneBuzz: how
+// hard the lime one buzzes as it goes down; 0 when what it does has a buzz of its own.
+export function Keys({ step, small, onKey, done, doneBuzz = 0 }) {
+  const face = (k) => {
     if (k === 'minus' || k === 'plus') return <T w={600} num="proportional" maxFontSizeMultiplier={1.2}>{`${k === 'minus' ? '−' : '+'}${step}`}</T>;
     if (k === 'next') return <T w={600} maxFontSizeMultiplier={1.2}>Next</T>;
     if (k === 'done') return <Svg width={22} height={22} viewBox="0 0 20 20"><Path d="M4.5 10.5l3.8 3.8 7.2-8.3" fill="none" stroke={C.onLime} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" /></Svg>;
     if (k === 'del') return <Svg width={22} height={16} viewBox="0 0 22 16"><Path d="M7 1.5h13.5v13H7L1.5 8zM11 5.5l5 5M16 5.5l-5 5" fill="none" stroke={C.ink} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" /></Svg>;
     return <T s={20} w={700} maxFontSizeMultiplier={1.2}>{k === 'dot' ? '.' : k}</T>;
   };
-  const say = { minus: `Minus ${step}`, plus: `Plus ${step}`, next: 'Next', done: row.done ? 'Save set' : 'Log set', del: 'Delete', dot: 'Point' };
+  const say = { minus: `Minus ${step}`, plus: `Plus ${step}`, next: 'Next', done, del: 'Delete', dot: 'Point' };
+  return (
+    <View style={{ marginTop: 12, gap: small ? 4 : 8 }}>
+      {[['1', '2', '3', 'minus'], ['4', '5', '6', 'plus'], ['7', '8', '9', 'next'], ['dot', '0', 'del', 'done']].map((r) => (
+        <View key={r[0]} style={{ flexDirection: 'row', gap: small ? 4 : 8 }}>
+          {r.map((k) => (
+            <Key key={k} hard={k === 'done' ? doneBuzz : 10} onPress={() => onKey(k)} label={say[k] || k} testID={`key-${k}`} bg={k === 'done' ? C.lime : '#242424'} press={k === 'done' ? C.lime : '#3a3a3a'} style={{ flex: 1, height: small ? 44 : 48, borderRadius: 16 }}>{face(k)}</Key>
+          ))}
+        </View>
+      ))}
+    </View>
+  );
+}
+const FIELD = [['w', 1.5], ['r', 1], ['e', 1]];
+function Pad({ pad, card, row, coach, unit, step, small, on }) {
+  const val = boxText({ ...row, w: pad.w !== '' ? pad.w : row.w }, pad, 'w');
+  const plates = pad.f === 'w' ? perSide(coach, card.x.n, val.v ?? val.hint) : '';
   return (
     <View testID="keypad">
       <View style={{ marginTop: -12, minHeight: 44, flexDirection: 'row', alignItems: 'center' }}>
@@ -101,15 +116,7 @@ function Pad({ pad, card, row, coach, unit, step, small, on }) {
           );
         })}
       </View>
-      <View style={{ marginTop: 12, gap: small ? 4 : 8 }}>
-        {[['1', '2', '3', 'minus'], ['4', '5', '6', 'plus'], ['7', '8', '9', 'next'], ['dot', '0', 'del', 'done']].map((r) => (
-          <View key={r[0]} style={{ flexDirection: 'row', gap: small ? 4 : 8 }}>
-            {r.map((k) => (
-              <Key key={k} quiet={k === 'done'} onPress={() => on.key(k)} label={say[k] || k} testID={`key-${k}`} bg={k === 'done' ? C.lime : '#242424'} press={k === 'done' ? C.lime : '#3a3a3a'} style={{ flex: 1, height: small ? 44 : 48, borderRadius: 16 }}>{key(k)}</Key>
-            ))}
-          </View>
-        ))}
-      </View>
+      <Keys step={step} small={small} onKey={on.key} done={row.done ? 'Save set' : 'Log set'} />
     </View>
   );
 }

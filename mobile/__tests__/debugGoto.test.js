@@ -14,6 +14,8 @@ test('every page, pop-up and setup step opens', async () => {
   expect(at('Squat page')).toContain('lift-page');
   expect(at('Attempts')).toContain('attempts-page');
   expect(at('Meet results')).toContain('results-page');
+  expect(at('Attempts, number pad')).toContain('keypad');
+  expect(at('Your programs')).toContain('programs-page');
   expect(at('Number pad for a set')).toContain('keypad');
   expect(at('Meet very soon (pop-up)')).toContain('short-sheet');
   expect(at('7 Bodyweight')).toContain('step-weight');

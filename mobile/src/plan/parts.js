@@ -24,8 +24,9 @@ export const DockCtx = createContext(() => {});
 // headAt: { x, y, s } where the words stand in a head of your own, and their size: they travel too.
 // solid: the dock is there from the start (the page before had one in its place). plain: the body
 // takes care of its own way in.
+// room: more space under the body, for a number pad. onBlank: a tap next to everything.
 // under: what stands behind such a head and doesn't travel.
-export function Page({ back, onBack, title, sub, head, headAt, under, children, dock, dockH = 50, testID, scroll, onScroll, fly, top = 16, solid, plain }) {
+export function Page({ back, onBack, title, sub, head, headAt, under, children, dock, dockH = 50, testID, scroll, onScroll, fly, top = 16, solid, plain, room, onBlank }) {
   const insets = useSafeAreaInsets();
   const tabs = useTabSpace();
   const tell = useContext(DockCtx);
@@ -56,8 +57,9 @@ export function Page({ back, onBack, title, sub, head, headAt, under, children, 
         keyboardShouldPersistTaps="handled"
         automaticallyAdjustKeyboardInsets
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingTop: insets.top, paddingHorizontal: 24, paddingBottom: tabs + 16 + (dock ? dockH : 0) }}
+        contentContainerStyle={{ flexGrow: 1, paddingTop: insets.top, paddingHorizontal: 24, paddingBottom: room || tabs + 16 + (dock ? dockH : 0) }}
       >
+        <Blank onPress={onBlank}>
         <Animated.View style={m.parts}><Back label={back} onPress={onBack} testID={`${testID}-back`} /></Animated.View>
         {head ? (
           <View>
@@ -71,6 +73,7 @@ export function Page({ back, onBack, title, sub, head, headAt, under, children, 
         )}
         {sub ? <Animated.View style={m.parts}><T c={C.soft} num="proportional" style={{ marginTop: 4 }} testID={`${testID}-sub`}>{sub}</T></Animated.View> : null}
         {plain ? <View style={{ marginTop: top }}>{children}</View> : <Animated.View style={m.parts}><Animated.View style={[{ marginTop: top }, m.rise]}>{children}</Animated.View></Animated.View>}
+        </Blank>
       </ScrollView>
       {dock ? (
         <Animated.View collapsable={false} style={[{ position: 'absolute', left: 0, right: 0, bottom: 0 }, solid ? m.back : m.parts]}>
@@ -80,6 +83,8 @@ export function Page({ back, onBack, title, sub, head, headAt, under, children, 
     </View>
   );
 }
+
+const Blank = ({ onPress, children }) => (onPress ? <Pressable accessible={false} onPress={onPress} style={{ flexGrow: 1 }}>{children}</Pressable> : children);
 
 export const Back = ({ label, onPress, testID }) => (
   <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={`Back to ${label}`} testID={testID} style={{ alignSelf: 'flex-start', height: 44, flexDirection: 'row', alignItems: 'center', gap: 8, paddingRight: 16 }}>

@@ -76,8 +76,8 @@ export const Chevron = ({ dir = 'right', color = C.mute, w = 7, h = 12, sw = 1.8
   </Svg>
 );
 
-// Segmented control with a sliding white thumb.
-export function Seg({ items, value, onPick, label, prefix, h = 44, r = h / 2, inner = r - 4, size = 14, weight = 600, bg = C.seg, idle = C.soft, ms = 250, style }) {
+// Segmented control with a sliding white thumb. again: the picked one can be tapped again.
+export function Seg({ items, value, onPick, label, prefix, h = 44, r = h / 2, inner = r - 4, size = 14, weight = 600, bg = C.seg, idle = C.soft, ms = 250, again, style }) {
   const n = items.length;
   const at = Math.max(0, items.findIndex(([v]) => v === value));
   return (
@@ -88,7 +88,7 @@ export function Seg({ items, value, onPick, label, prefix, h = 44, r = h / 2, in
           <Pressable
             key={v}
             onPress={() => {
-              if (v === value) return;
+              if (v === value && !again) return;
               tap();
               onPick(v);
             }}

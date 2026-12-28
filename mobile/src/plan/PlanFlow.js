@@ -1,10 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
-import Animated from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useWindowDimensions } from 'react-native';
 import { boxOf } from '../device/box';
-import { useTheme } from '../theme';
-import { Text } from '../components';
 import { useTabSpace } from '../navigation/GlassTabBar';
 import { longD, shortD } from '../onboard/model';
 import { PlanSetup } from '../setup/PlanSetup';
@@ -15,7 +11,7 @@ import { Advanced } from './Advanced';
 import { NextBlock } from './NextBlock';
 import { MeetDate } from './MeetDate';
 import { DayEdit } from './DayEdit';
-import { flyTo, usePageMove } from './move';
+import { flyTo } from './move';
 import { Pages, usePages } from './pages';
 import { changePatch, planLive, programsModel, startsMonday } from './settings';
 import { addOwnPatch, againPatch, blockOf, changeOwnPatch, deletePatch, findOwn, renamePatch, resumePlanPatch } from '../program/plans';
@@ -24,6 +20,7 @@ import { Day, Days, LeaveSheet, Week } from '../program/Builder';
 import { Programs } from '../program/Programs';
 import { afterMeetPatch, lifeModel, ownMeetDone } from './life';
 import { planOf } from './view';
+import { num } from '../home/today';
 import { AttemptsScreen, ResultsScreen } from '../meet/MeetScreens';
 
 // The plan and the pages off it, one over the other over the Workout tab:
@@ -38,9 +35,10 @@ const draftFor = (p) => { const d = draftOf(p); return { d, was: JSON.stringify(
 // What takes a patch back.
 const before = (pr, patch) => Object.fromEntries(Object.keys(patch).map((k) => [k, pr[k]]));
 
-// from: the Workout card's bar, which travels. first: what a page opens on after Undo. onCover: the
+// from: the Workout card's bar, which travels. shots: the attempts on that card, which travel too. first: what a page opens on after Undo. onCover: the
 // tab behind is hidden. onReveal(news): it is about to be seen again; news is what it should say.
-export function PlanFlow({ coach, data, store, clock, today, start, from, first, front, onBack, onDay, onCover, onReveal }) {
+export function PlanFlow({ coach, data, store, clock, today, start, from, shots, first, front, onBack, onDay, onCover, onReveal }) {
+  const pad = useRef(null); // the number pad of the attempts and the results: Back closes it first
   const guard = useRef(null); // Edit a day asks before it lets you go
   const pr = coach.__data().profile || {};
   const own = isOwn(pr.program); // a program you built is running
@@ -52,12 +50,13 @@ export function PlanFlow({ coach, data, store, clock, today, start, from, first,
   const [leave, setLeave] = useState(false);
   const ask = (p) => {
     if (p.page === 'day' && guard.current) return guard.current() || true;
+    if (p.page === 'attempts' || p.page === 'results') return !!(pad.current && pad.current.shut());
     if (!work || (p.page !== 'build' && p.page !== 'bday')) return false;
     if (p.page === 'bday' && !work.solo) return doneDay() || true;
     if (dirty) setLeave(true);
     return dirty;
   };
-  const first1 = start === 'setup' ? null : start === 'edit' && own ? ['build', { meet: true }] : none ? ['programs'] : [start && start !== 'edit' ? start : 'plan', { how: !start && from ? 'bar' : 'rise' }];
+  const first1 = start === 'setup' ? null : start === 'edit' && own ? ['build', { meet: true }] : none ? ['programs'] : [start && start !== 'edit' ? start : 'plan', { how: !start && from ? 'bar' : start === 'results' ? 'fade' : 'rise', shots }];
   const nav = usePages({ first: first1, front, ask, onBack, onCover, onReveal });
   const { pages, setPages, top, push, pop, back: goBack, say, toast, count } = nav;
   const tabs = useTabSpace();
@@ -67,6 +66,9 @@ export function PlanFlow({ coach, data, store, clock, today, start, from, first,
   const [nope, setNope] = useState(null); // the block that still needs a lift
   const nameBox = useRef(null);
   const meet = own ? pr.program.meet : (pr.plan || {}).meet;
+  // The results of a meet that is already logged can be changed while its recovery lasts.
+  const after = !own && !meet ? (pr.plan || {}).after : null;
+  const raced = meet || ((pr.meets || []).some((x) => x.date === after) ? after : null);
   const planName = own ? pr.program.name : 'Plan';
   const put = (patch) => store.putProfile(patch);
   useEffect(() => {
@@ -80,7 +82,8 @@ export function PlanFlow({ coach, data, store, clock, today, start, from, first,
   const plan = own || none ? null : planOf(pr);
   const isGone = (p) => {
     if (p.leaving || p.page === 'plan' || p.page === 'programs' || OWN.includes(p.page)) return false;
-    if (p.page === 'results' || p.page === 'attempts') return !meet;
+    if (p.page === 'results') return !raced;
+    if (p.page === 'attempts') return !meet;
     if (p.page === 'day') return !(plan && plan.weeks[p.day.week - 1] && plan.weeks[p.day.week - 1].days.some((d) => d.k === p.day.k));
     return !plan;
   };
@@ -122,6 +125,20 @@ export function PlanFlow({ coach, data, store, clock, today, start, from, first,
       pop('plan');
       say(text, () => put(was));
     }
+  };
+  // A meet's results. Logged on or after meet day, the recovery week is next (or your own program goes
+  // on without a date); before it, or once more later on, only the results change.
+  const saveMeet = (patch, box) => {
+    const over = meet && today >= meet;
+    const next = !over ? {} : own ? ownMeetDone(coach) : afterMeetPatch(coach, today);
+    const all = { ...patch, ...next };
+    const was = before(pr, all);
+    if (box && !own) flyTo({ to: 'wk-total', key: `${raced}|${count.current++}`, text: num(patch.meets[0].total), from: box, s: 40, w: 800, lh: 44, ls: -0.04, size: 40, max: height - tabs });
+    if (!over && pages.indexOf(top) > 0) {
+      pop();
+      say('Results saved', () => put(was));
+    } else pop('tab', { text: 'Results saved', undo: was, page: 'results' });
+    put(all);
   };
   // ---------- your programs ----------
   const busy = (pid) => !!planLive(coach) && own && pid === pr.program.pid && (say('Finish your workout first'), true);
@@ -250,24 +267,9 @@ export function PlanFlow({ coach, data, store, clock, today, start, from, first,
           onStart={(at) => onDay(p.day.k, at)}
         />
       );
-      case 'attempts': return <AttemptsScreen coach={coach} store={store} today={today} meet={meet} Page={Page} back={label} onBack={goBack} />;
+      case 'attempts': return <AttemptsScreen ref={pad} coach={coach} store={store} today={today} meet={meet} back={label} onBack={goBack} say={say} shots={p.shots} />;
       case 'results': return (
-        <ResultsScreen
-          coach={coach}
-          store={store}
-          today={today}
-          meet={meet}
-          Page={Page}
-          back={label}
-          onBack={goBack}
-          onSaved={async () => {
-            // Logged on or after meet day: the recovery week is next (29).
-            if (today < meet) return pop();
-            // Leave this page first: the new plan has no meet for it to show.
-            onBack('Meet saved.');
-            return put(own ? ownMeetDone(coach) : afterMeetPatch(coach, today));
-          }}
-        />
+        <ResultsScreen ref={pad} coach={coach} store={store} today={today} meet={raced} back={label} onBack={goBack} onSave={saveMeet} next={own ? 'Your program goes on. New maxes are saved too.' : 'Next is an easy recovery week, then you pick your next block. New maxes are saved too.'} />
       );
       case 'programs': return <Programs coach={coach} data={data} today={today} back={label} pick={pick} onPick={setPick} onBack={goBack} onGo={goProgram} onEdit={editOwn} onRename={renameOwn} onDelete={deleteOwn} onCreate={() => push('days')} onKinbar={() => setSetup(true)} />;
       case 'days': return <Days back={label} programs={programsModel(coach, today).rows.filter((x) => x.own)} onBack={goBack} onUse={startNew} onEmpty={() => startNew(emptyDraft('My program'))} onCopy={(pid) => { const d = draftOf(findOwn(coach, pid)); startNew({ ...d, name: `${d.name} 2`.slice(0, 30) }); }} />;
@@ -315,7 +317,7 @@ export function PlanFlow({ coach, data, store, clock, today, start, from, first,
           onStart={(b) => onDay(work.k, b ? { button: b } : null)}
         />
       );
-      default: return <PlanScreen coach={coach} data={data} today={today} now={clock} from={from} onBack={goBack} onEdit={openDay} onSettings={() => (own ? editOwn(pr.program.pid) : push('settings'))} onSwitch={() => push('programs')} onMove={() => push('move')} onAttempts={() => push('attempts')} onResults={() => push('results')} />;
+      default: return <PlanScreen coach={coach} data={data} today={today} now={clock} from={from} onBack={goBack} onEdit={openDay} onSettings={() => (own ? editOwn(pr.program.pid) : push('settings'))} onSwitch={() => push('programs')} onMove={() => push('move')} onAttempts={() => push('attempts')} onResults={() => push('results', { how: 'fade' })} />;
     }
   };
 
@@ -346,29 +348,5 @@ export function PlanFlow({ coach, data, store, clock, today, start, from, first,
         />
       ) : null}
     </>
-  );
-}
-
-// The frame of the pages that keep their older look for now: attempts, results, all programs.
-function Page({ back, onBack, title, children, footer, testID }) {
-  const t = useTheme();
-  const L = t.layout;
-  const insets = useSafeAreaInsets();
-  const tabSpace = useTabSpace();
-  const m = usePageMove();
-  return (
-    <View style={{ flex: 1 }} testID={testID} collapsable={false}>
-      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: t.colors.bg }, m.back]} />
-      <Animated.View style={[{ flex: 1 }, m.parts]}>
-        <ScrollView contentContainerStyle={{ paddingHorizontal: L.edge, paddingTop: insets.top + 8, paddingBottom: 32 + tabSpace, gap: L.between }}>
-          <Pressable onPress={onBack} accessibilityRole="button" accessibilityLabel={`Back to ${back}`} testID={`${testID}-back`} hitSlop={8} style={{ minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' }}>
-            <Text variant="body" tone="muted">{`‹ ${back}`}</Text>
-          </Pressable>
-          <Text variant="title" accessibilityRole="header">{title}</Text>
-          {children}
-          {footer ? <View style={{ marginTop: 12 }}>{footer}</View> : null}
-        </ScrollView>
-      </Animated.View>
-    </View>
   );
 }

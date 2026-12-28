@@ -82,11 +82,11 @@ export function attemptsModel(coach, today, saved = {}) {
     const flags = [];
     if (f.recentBest > 0 && picked[0] > f.recentBest) {
       const use = down(f.recentBest, s);
-      flags.push({ i: 0, w: picked[0], use, text: `${picked[0]} is more than you’ve lifted in the last ${RULES.attemptWeeks} weeks (${f.recentBest}).` });
+      flags.push({ i: 0, w: picked[0], use, text: `Your opener is more than you’ve lifted in the last ${RULES.attemptWeeks} weeks.` });
     }
     const cap = thirdCap(f.best, s);
     if (f.best > 0 && picked[2] > cap) {
-      flags.push({ i: 2, w: picked[2], use: cap, text: `${picked[2]} is ${Math.round((picked[2] / f.best - 1) * 100)}% over your best (${f.best}).` });
+      flags.push({ i: 2, w: picked[2], use: cap, text: `Your 3rd is ${Math.max(3, Math.round((picked[2] / f.best - 1) * 100))}% over your best.` });
     }
     // The opener was held down by the 3-week rule.
     const locked = f.recentBest > 0 && !(saved.edits && saved.edits[label]) && picked[0] < down(f.max * (MODES[mode] || MODES.normal)[0], s);
@@ -105,17 +105,7 @@ export function scoresOf(pr, unit, total) {
   return { dots: Math.round(dots(sex, kgBw, kgTotal) * 10) / 10, gl: Math.round(ipfGL({ sex, bw: kgBw, total: kgTotal }) * 10) / 10 };
 }
 
-// Change one attempt by a step; later attempts are pushed up so they never go below it.
-export function bump(att, i, dir, unit) {
-  const s = stepOf(unit);
-  const out = att.slice();
-  out[i] = Math.max(s, out[i] + dir * s);
-  for (let j = i + 1; j < 3; j++) out[j] = Math.max(out[j], out[i]);
-  for (let j = i - 1; j >= 0; j--) out[j] = Math.min(out[j], out[i]);
-  return out;
-}
-
-// "Use 245": that attempt at the suggested weight; the ones before it never go above it.
+// One attempt at another weight; the ones before it never go above it, the later ones never below.
 export const useWeight = (att, i, w) => att.map((x, j) => (j === i ? w : j < i ? Math.min(x, w) : Math.max(x, w)));
 
 // ---------- results ----------
@@ -126,25 +116,60 @@ export function blankResult(att) {
 }
 
 // Best good attempt per lift, the total (0 when a lift has no good attempt: bombed out),
-// good count, and the PR against earlier meets.
+// good count, and the PR against earlier meets (which may have been saved in the other unit).
 export function resultModel(pr, unit, lifts) {
-  const best = Object.fromEntries(LIFTS.map(([label]) => [label, Math.max(0, ...(lifts[label] || []).filter((a) => a.good).map((a) => +a.w || 0))]));
-  const bombed = LIFTS.some(([label]) => !best[label]);
-  const total = bombed ? 0 : LIFTS.reduce((t, [label]) => t + best[label], 0);
-  const good = LIFTS.reduce((n, [label]) => n + (lifts[label] || []).filter((a) => a.good).length, 0);
-  const prev = (pr.meets || []).reduce((m, x) => Math.max(m, +x.total || 0), 0);
-  return { best, bombed, total, good, prev, pr: prev > 0 && total > prev ? total - prev : null, ...scoresOf(pr, unit, total) };
+  const made = (label) => (lifts[label] || []).filter((a) => a.good && +a.w > 0);
+  const best = Object.fromEntries(LIFTS.map(([label]) => [label, Math.max(0, ...made(label).map((a) => +a.w))]));
+  const out = (LIFTS.find(([label]) => !best[label]) || [null])[0];
+  const total = out ? 0 : LIFTS.reduce((t, [label]) => t + best[label], 0);
+  const good = LIFTS.reduce((n, [label]) => n + made(label).length, 0);
+  const prev = (pr.meets || []).reduce((m, x) => Math.max(m, inUnit(+x.total || 0, x.unit, unit)), 0);
+  return { best, bombed: !!out, out, total, good, prev, pr: prev > 0 && total > prev ? Math.round((total - prev) * 10) / 10 : null, ...scoresOf(pr, unit, total) };
+}
+const inUnit = (v, from, to) => (!from || from === to ? v : Math.round((to === 'lb' ? v / LB : v * LB) * 10) / 10);
+
+// The meet as it was saved, in the unit used now, or null.
+export function savedResult(pr, unit, date) {
+  const old = (pr.meets || []).find((x) => x.date === date);
+  if (!old || !old.lifts) return null;
+  return Object.fromEntries(LIFTS.map(([label]) => [label, [0, 1, 2].map((i) => {
+    const a = (old.lifts[label] || [])[i] || { w: 0, good: false };
+    return { ...a, w: inUnit(+a.w || 0, old.unit, unit) };
+  })]));
+}
+// The maxes from before this meet was saved: saving it again starts from them, so a lift corrected
+// to a miss doesn't leave its weight behind. A max that has changed since stays.
+function maxesBefore(pr, unit, date) {
+  const old = (pr.meets || []).find((x) => x.date === date);
+  const maxes = { ...(pr.maxes || {}) };
+  if (!old || !old.was || old.unit !== unit) return maxes;
+  for (const [label, [was, to]] of Object.entries(old.was)) if (+maxes[label] === to) maxes[label] = was;
+  return maxes;
+}
+// What a lift has to beat to be a new max: your max now, or the one from before this meet was saved.
+export function maxesToBeat(coach, today, date) {
+  const pr = coach.__data().profile || {};
+  const old = (pr.meets || []).find((x) => x.date === date);
+  return Object.fromEntries(LIFTS.map(([label, name]) => {
+    const w = old && old.unit === coach.unit() && old.was && old.was[label];
+    return [label, w ? +w[0] || 0 : liftFacts(coach, label, name, today).max];
+  }));
 }
 
 // Saving a result: it joins profile.meets (newest first), and a lift done on the platform
-// raises the setup max when it is heavier (tested maxes).
+// raises the setup max when it is heavier (tested maxes). was: [before, after] of the maxes raised.
 export function resultPatch(pr, unit, meet, lifts) {
-  const m = resultModel(pr, unit, lifts);
-  const entry = { date: meet.date, name: meet.name || 'Meet', bw: +pr.bw || null, unit, lifts, total: m.total, dots: m.dots, gl: m.gl };
-  const maxes = { ...(pr.maxes || {}) };
-  for (const [label] of LIFTS) if (m.best[label] > (+maxes[label] || 0)) maxes[label] = m.best[label];
-  const meets = [entry, ...(pr.meets || []).filter((x) => x.date !== meet.date)];
-  return { meets, maxes, maxSrc: 'tested', maxAt: meet.date };
+  const others = (pr.meets || []).filter((x) => x.date !== meet.date);
+  const m = resultModel({ ...pr, meets: others }, unit, lifts);
+  const maxes = maxesBefore(pr, unit, meet.date);
+  const was = {};
+  for (const [label] of LIFTS) {
+    if (!(m.best[label] > (+maxes[label] || 0))) continue;
+    was[label] = [maxes[label] == null ? null : maxes[label], m.best[label]];
+    maxes[label] = m.best[label];
+  }
+  const entry = { date: meet.date, name: meet.name || 'Meet', bw: +pr.bw || null, unit, lifts, total: m.total, dots: m.dots, gl: m.gl, was };
+  return { meets: [entry, ...others], maxes, maxSrc: 'tested', maxAt: meet.date };
 }
 
 // ---------- after the meet ----------
