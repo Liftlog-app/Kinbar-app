@@ -80,6 +80,21 @@ function convertPlan(s, from, to) {
   };
 }
 
+// A number typed in `from`, in the other unit.
+const typedIn = (v, from) => (+v > 0 ? Math.round((from === 'lb' ? +v / 2.20462 : +v * 2.20462) * 100) / 100 : v);
+// A profile with the maxes you gave, and the ones before them (maxLog), in `to`.
+export function maxesIn(pr, to) {
+  const from = pr.unit === 'kg' ? 'kg' : 'lb';
+  if (from === to) return pr;
+  const all = (m) => Object.fromEntries(Object.entries(m).map(([k, v]) => [k, typedIn(v, from)]));
+  return {
+    ...pr,
+    unit: to,
+    ...(pr.maxes ? { maxes: all(pr.maxes) } : {}),
+    ...(Array.isArray(pr.maxLog) ? { maxLog: pr.maxLog.map((x) => (isObj(x) && isObj(x.maxes) ? { ...x, maxes: all(x.maxes) } : x)) } : {}),
+  };
+}
+
 // The whole saved data with every weight in `to`, and profile.unit set to it.
 export function convertUnits(data, to, at = appNow()) {
   const from = data.profile && data.profile.unit === 'kg' ? 'kg' : 'lb';
@@ -92,8 +107,8 @@ export function convertUnits(data, to, at = appNow()) {
   if (Array.isArray(profile.plans)) profile.plans = profile.plans.map((x) => (isObj(x) && x.program ? { ...x, program: convertProgram(x.program, from, to) } : x));
   if (Array.isArray(profile.routines)) profile.routines = profile.routines.map((r) => (isObj(r) ? { ...r, ex: exIn(r.ex, from, to) } : r));
   // The setup maxes and bodyweight are typed in the app's unit, so they convert too.
-  const conv = (v) => (+v > 0 ? Math.round((from === 'lb' ? +v / 2.20462 : +v * 2.20462) * 100) / 100 : v);
-  if (profile.maxes) profile.maxes = Object.fromEntries(Object.entries(profile.maxes).map(([k, v]) => [k, conv(v)]));
+  const conv = (v) => typedIn(v, from);
+  Object.assign(profile, maxesIn({ ...profile, unit: from }, to));
   if (profile.bw) profile.bw = conv(profile.bw);
   delete profile.attempts; // picked in the old unit's plates; suggested again in the new one
   const sessions = {};

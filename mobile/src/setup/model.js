@@ -7,6 +7,8 @@
 // and the plan itself as the running program (src/plan/meet.js toProgram).
 import { addDays, mondayOf, weeksOut } from '../plan/rules';
 import { buildBlockPlan, buildMeetPlan, toProgram } from '../plan/meet';
+import { maxesIn } from '../data/units';
+import { keepMaxes } from '../program/builder';
 import { startPlanPatch } from '../program/plans';
 import { toProgram as ownProgram } from '../program/own';
 
@@ -91,6 +93,7 @@ export function setupPatch(coach, a, today) {
     maxes: { Squat: num(a.maxes.Squat), Bench: num(a.maxes.Bench), Deadlift: num(a.maxes.Deadlift) },
     maxSrc: a.maxSrc,
     maxAt: today,
+    ...keepMaxes(maxesIn(coach.__data().profile || {}, a.unit), today),
     comp: { ...a.comp },
     sex: a.sex,
     plan: !plan ? (had && had.kind !== 'own' ? had : { kind: 'own', start: today }) : { kind: plan.kind, start: today, ...(plan.meet ? { meet: plan.meet, split: true } : {}), daysPerWeek: a.days, comp: { ...a.comp }, len: a.len },

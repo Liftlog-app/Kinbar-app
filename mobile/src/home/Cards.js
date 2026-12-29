@@ -85,7 +85,7 @@ function TotalCard({ top, unit, moment, width, tall }) {
         {top.to ? <Unit>{unit}</Unit> : null}
       </View>
       <T w={600} num="proportional" c={ink} style={{ marginTop: 8 }} testID="total-delta">{top.sub}</T>
-      {top.to ? <HeroLine V={top.line} color={ink} width={width} height={height} moment={moment} label={top.line ? `Estimated total from ${num(top.line[0])} to ${num(top.to)} ${unit} this block` : 'No trend yet. It starts with your first heavy sets'} /> : null}
+      {top.to ? <HeroLine V={top.line} color={ink} width={width} height={height} moment={moment} label={top.line ? `Estimated total from ${num(top.line[0])} to ${num(top.to)} ${unit} since you started` : 'No trend yet. It starts with your first heavy sets'} /> : null}
       <Animated.View
         style={{ height: open ? h : 0, opacity: open ? 1 : 0, overflow: 'hidden', transitionProperty: ['height', 'opacity'], transitionDuration: [280, open ? 240 : 200], transitionTimingFunction: EASE }}
         accessibilityElementsHidden={!open}
@@ -117,12 +117,12 @@ export const LiftsCard = React.memo(function LiftsCard({ lifts, unit, gains, mom
     <Card style={{ paddingBottom: 0, overflow: 'hidden' }} testID="lifts-card">
       <Row style={{ marginBottom: 4 }}>
         <Label>{`Est. maxes · ${unit}`}</Label>
-        <T s={12} lh={17} c={C.mute} testID="rough-note">{rough ? 'Confirmed by 2 heavy sets' : 'This block'}</T>
+        <T s={12} lh={17} c={C.mute} testID="rough-note">{rough ? 'Confirmed by 2 heavy sets' : 'Since you started'}</T>
       </Row>
       {lifts.map((l, i) => {
         const d = (gains && gains[l.label]) || 0;
         const about = l.check ? 'about ' : '';
-        const say = l.max ? `${l.label}, ${about}${num(l.max)} ${unit}${l.check ? `, ${l.check.n} of ${l.check.of} heavy sets` : ''}${l.check && !l.delta ? '' : `, ${signed(l.delta)} this block`}` : `${l.label}, not logged yet`;
+        const say = l.max ? `${l.label}, ${about}${num(l.max)} ${unit}${l.check ? `, ${l.check.n} of ${l.check.of} heavy sets` : ''}${l.check && !l.delta ? '' : `, ${signed(l.delta)} since you started`}` : `${l.label}, not logged yet`;
         const inside = (
           <>
             <T s={16} w={600} lh={22} numberOfLines={1} style={{ flex: 1 }}>{l.label}</T>

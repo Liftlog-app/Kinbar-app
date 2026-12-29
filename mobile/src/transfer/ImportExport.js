@@ -9,6 +9,7 @@ import { imported, MAX_LIFTS, maxDetails, meetsCsv, planImport, readFile, setLin
 import { pickText, shareText } from './files';
 import { appNow } from '../device/clock';
 import { Modal } from '../components/Modal';
+import { keepMaxes } from '../program/builder';
 
 const n1 = (n) => n.toLocaleString('en-US');
 
@@ -181,7 +182,7 @@ export function ImportExport({ coach, store, data, back = 'Settings', guess, onC
                   {labels.map((k) => (
                     <Text key={k} variant="caption" style={{ marginTop: 8, color: c.textSoft }}>{`${k} ${best[k].v} ${u} (plan uses ${pr.maxes[k] || '—'}), from ${setLine(best[k], u, u, today)}`}</Text>
                   ))}
-                  <Pressable onPress={() => run(async () => { await store.putProfile({ maxes: { ...pr.maxes, ...Object.fromEntries(labels.map((k) => [k, best[k].v])) }, maxSrc: 'est', maxAt: today }); setMsg('Your plan now uses these maxes.'); })} accessibilityRole="button" testID="impx-use" style={{ minHeight: 44, marginTop: 12, borderRadius: 999, borderWidth: 1, borderColor: c.border, alignItems: 'center', justifyContent: 'center' }}>
+                  <Pressable onPress={() => run(async () => { await store.putProfile({ maxes: { ...pr.maxes, ...Object.fromEntries(labels.map((k) => [k, best[k].v])) }, maxSrc: 'est', maxAt: today, ...keepMaxes(pr, today) }); setMsg('Your plan now uses these maxes.'); })} accessibilityRole="button" testID="impx-use" style={{ minHeight: 44, marginTop: 12, borderRadius: 999, borderWidth: 1, borderColor: c.border, alignItems: 'center', justifyContent: 'center' }}>
                     <Text variant="bodyStrong">Use these maxes</Text>
                   </Pressable>
                 </Card>
