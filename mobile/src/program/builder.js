@@ -156,10 +156,31 @@ export function bestMax(coach, name) {
 }
 
 // The max given in setup (profile.maxes: { Squat, Bench, Deadlift }, in the app's unit).
-export function seedMax(coach, name) {
-  const m = (coach.__data().profile || {}).maxes || {};
+const seedIn = (maxes, name) => {
   const key = /squat/i.test(name) ? 'Squat' : /bench/i.test(name) ? 'Bench' : /deadlift/i.test(name) ? 'Deadlift' : null;
-  return (key && +m[key]) || 0;
+  return (key && +(maxes || {})[key]) || 0;
+};
+export const seedMax = (coach, name) => seedIn((coach.__data().profile || {}).maxes, name);
+
+// Giving new maxes (setup again, a meet result, "Use these maxes") starts them over from that day.
+// profile.maxLog keeps the ones before: [{ at, maxes, src }], oldest first, so your progress since
+// the start doesn't. The patch to save along with the new maxes; at: the day they count from.
+export function keepMaxes(pr, at) {
+  const old = maxSince(pr);
+  const log = (pr.maxLog || []).filter((x) => x.at < at);
+  if (old && old < at && Object.values(pr.maxes || {}).some((v) => +v > 0) && !log.some((x) => x.at === old)) log.push({ at: old, maxes: { ...pr.maxes }, src: pr.maxSrc || 'tested' });
+  return log.length || pr.maxLog ? { maxLog: log } : {};
+}
+// Every max given for a lift, oldest first, each good until the next one:
+// [{ at, until, seed, guess, meet }]. meet: it was lifted on the platform, not typed.
+export function maxTimes(coach, name) {
+  const pr = coach.__data().profile || {};
+  const now = maxSince(pr);
+  const all = [...(pr.maxLog || []).filter((x) => x.at < now), { at: now, maxes: pr.maxes, src: pr.maxSrc }];
+  const met = new Set((pr.meets || []).filter((m) => m.was).map((m) => m.date));
+  return all
+    .map((x, i) => ({ at: x.at, until: i + 1 < all.length ? all[i + 1].at : '', seed: seedIn(x.maxes, name), guess: x.src === 'est', meet: met.has(x.at) }))
+    .filter((x) => x.seed > 0);
 }
 
 // The max a plan's % sets are taken from (Kinbar's plans, Nheil 2026-12-21: a light 6-rep
@@ -188,32 +209,35 @@ export function planMax(coach, name, todaySets, lite, upTo) {
   return c && !c.ok ? Math.min(seed, m) : m;
 }
 
-// The same max as planMax, after every session logged here, oldest first: [{ id, date, v }].
+// The same max as planMax, after every session logged here, oldest first: [{ id, date, v, ok }].
+// ok: not a guess (any more). time: one of maxTimes, for maxes from before the ones in use.
 // Home and the lift pages draw it. Null without a setup max.
-export function maxSeries(coach, name) {
-  const seed = seedMax(coach, name);
+export function maxSeries(coach, name, time) {
+  const seed = time ? time.seed : seedMax(coach, name);
   if (!seed) return null;
   const data = coach.__data();
   const pr = data.profile || {};
   const ids = new Map(Object.entries(data.sessions || {}).map(([id, d]) => [d, id]));
-  const ss = maxSessions(coach, name, coach.iso(coach.today()));
+  const ss = maxSessions(coach, name, coach.iso(coach.today()), time);
   const bests = [seed, ...ss.map((d) => liteBest(d, name, sessionBest((d.ex[name] || []).filter((x) => +x.e > 0 && counts(x)))))];
   const ups = [0, ...ss.map((d) => jumpOn(pr, d.date))];
-  const guess = pr.maxSrc === 'est';
+  const guess = time ? time.guess : pr.maxSrc === 'est';
   let proof = 0;
   return ss.map((d, i) => {
     if (!(d.lite && d.lite.includes(name))) proof += d.ex[name].filter(confirms).length;
     const m = steadyMax(bests.slice(0, i + 2), ups.slice(0, i + 2));
-    return { id: ids.get(d), date: d.date, v: guess && proof < CONFIRM_SETS ? Math.min(seed, m) : m };
+    const ok = !guess || proof >= CONFIRM_SETS;
+    return { id: ids.get(d), date: d.date, v: ok ? m : Math.min(seed, m), ok };
   });
 }
 
 // The sessions logged here with a lift since its max was given, oldest first.
-function maxSessions(coach, name, upTo) {
+function maxSessions(coach, name, upTo, time) {
   const today = coach.iso(coach.today());
-  const since = maxSince(coach.__data().profile || {});
+  const since = time ? time.at : maxSince(coach.__data().profile || {});
+  const until = time && time.until;
   return Object.values(coach.__data().sessions || {})
-    .filter((d) => d && !d.live && !d.src && (upTo ? d.date <= upTo : d.date < today) && d.date >= since && d.ex && (d.ex[name] || []).length)
+    .filter((d) => d && !d.live && !d.src && (upTo ? d.date <= upTo : d.date < today) && d.date >= since && (!until || d.date < until) && d.ex && (d.ex[name] || []).length)
     .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : (a.updated || 0) - (b.updated || 0)));
 }
 

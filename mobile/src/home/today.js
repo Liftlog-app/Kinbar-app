@@ -11,7 +11,7 @@ import { liftDays, whereLine } from '../plan/life';
 import { active, spotName } from '../coach/pain';
 import { LIFTS, bentoModel } from './bento';
 import { heroModel } from './logic';
-import { DAYS, blockChange, blockStart, dayText, dow, gainOf, half, liftPoints, logged, recordIn } from './lifts';
+import { DAYS, changeSince, dayText, dow, gainOf, half, liftPoints, logged, progressOf, recordIn } from './lifts';
 
 export const num = (v) => String(Math.round(v * 100) / 100);
 export const signed = (d) => `${d > 0 ? '+' : d < 0 ? '−' : ''}${num(Math.abs(d))}`;
@@ -105,6 +105,15 @@ function nextUp(coach, today) {
   return { k: d.k, name: d.n, date, when: date && date > today ? whenText(today, date) : '' };
 }
 
+// Years of training days in a graph a phone wide: 60 of them are enough. The first and the last two
+// stay, so it still starts, ends and grows where it should.
+const MOST = 60;
+export function thin(V) {
+  if (V.length <= MOST) return V;
+  const n = V.length - 2;
+  return [...Array.from({ length: MOST - 1 }, (_, i) => V[Math.round((i * n) / (MOST - 2))]), V[V.length - 1]];
+}
+
 export function homeModel(coach, now) {
   const today = coach.iso(coach.today());
   const data = coach.__data();
@@ -112,7 +121,6 @@ export function homeModel(coach, now) {
   const u = coach.unit();
   const b = bentoModel(coach);
   const hero = heroModel(coach, now);
-  const start = blockStart(coach, today);
   const here = Object.entries(data.sessions || {}).filter(([, d]) => logged(d) && !d.src);
   const isNew = !here.length;
 
@@ -120,23 +128,24 @@ export function homeModel(coach, now) {
   const lifts = LIFTS.map(([label]) => {
     const points = liftPoints(coach, label);
     const m = b.maxes.find((x) => x.label === label);
-    const ch = blockChange(points, start);
+    const ch = changeSince(points);
     return { label, points, max: m.max, delta: ch ? ch.delta : 0, was: ch ? ch.was : null, check: m.check && !m.check.ok ? m.check : null, confirmed: !!(m.check && m.check.ok), opens: points.some((p) => p.id) };
   });
   const from = lifts.every((l) => l.max) ? half(lifts.reduce((a, l) => a + l.was, 0)) : null;
-  // The total after each training day of the block, from where it began.
+  // The total after each training day since the start.
   let line = null;
   if (b.total) {
     const at = lifts.map((l) => l.was);
     line = [from];
     const days = {};
-    lifts.forEach((l, i) => l.points.forEach((p) => { if (p.id && p.date >= start) (days[p.date] = days[p.date] || []).push([i, half(p.v)]); }));
+    lifts.forEach((l, i) => progressOf(l.points).forEach((p) => { if (p.id) (days[p.date] = days[p.date] || []).push([i, half(p.v)]); }));
     for (const d of Object.keys(days).sort()) {
       for (const [i, v] of days[d]) at[i] = v;
       line.push(half(at.reduce((a, v) => a + v, 0)));
     }
     if (line.length === 1) line.push(b.total);
     line[line.length - 1] = b.total;
+    line = thin(line);
   }
 
   // ---------- today's session ----------
@@ -182,10 +191,10 @@ export function homeModel(coach, now) {
   if (state === 'record') top = { kind: 'record', cap: `Heaviest ${done.rec.label.toLowerCase()} ever`, from: done.rec.from, to: done.rec.to, sub: `+${num(done.rec.to - done.rec.from)} ${u} on your old best` };
   else if (state === 'done' && up[1] > 0) {
     const l = lifts.find((x) => x.label === up[0]);
-    const vals = [l.was, ...l.points.filter((p) => p.id && p.date >= start).map((p) => half(p.v))];
+    const vals = thin(l.points.map((p) => half(p.v)));
     top = { kind: 'gain', cap: `${up[0]} max`, from: 0, to: up[1], sub: b.total ? `Your total is now ${num(b.total)} ${u}` : '', line: vals.slice(0, -1), next: vals[vals.length - 1] };
   } else {
-    const plain = !b.total ? 'Log squat, bench and deadlift' : isNew || (!totalDelta && b.rough) ? 'From your setup' : `${signed(totalDelta)} ${u} this block`;
+    const plain = !b.total ? 'Log squat, bench and deadlift' : isNew || (!totalDelta && b.rough) ? 'From your setup' : `${signed(totalDelta)} ${u} since you started`;
     top = { kind: 'total', cap: 'Est. total', to: b.total, rough: b.rough, sub: plain, delta: isNew ? 0 : totalDelta, line: isNew ? null : line, scores: b.scores };
   }
 

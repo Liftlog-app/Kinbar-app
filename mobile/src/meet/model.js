@@ -8,7 +8,7 @@
 import { liftMax } from '../coach/maxes';
 import { e1 } from '../coach/rpeChart';
 import { RULES, addDays, checkAttempts, thirdCap } from '../plan/rules';
-import { maxCheck, planMax, seedMax } from '../program/builder';
+import { keepMaxes, maxCheck, planMax, seedMax } from '../program/builder';
 import { LB, dots, ipfGL, toKg } from '../plan/scores';
 
 export const LIFTS = [['Squat', 'Squat'], ['Bench', 'Bench press'], ['Deadlift', 'Deadlift']];
@@ -169,7 +169,7 @@ export function resultPatch(pr, unit, meet, lifts) {
     maxes[label] = m.best[label];
   }
   const entry = { date: meet.date, name: meet.name || 'Meet', bw: +pr.bw || null, unit, lifts, total: m.total, dots: m.dots, gl: m.gl, was };
-  return { meets: [entry, ...others], maxes, maxSrc: 'tested', maxAt: meet.date };
+  return { meets: [entry, ...others], maxes, maxSrc: 'tested', maxAt: meet.date, ...keepMaxes(pr, meet.date) };
 }
 
 // ---------- after the meet ----------

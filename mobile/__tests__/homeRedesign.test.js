@@ -5,10 +5,12 @@ import { createStore } from '../src/data';
 import { createCoach } from '../src/coach';
 import { buzz } from '../src/device/haptics';
 import { lineAt } from '../src/home/HeroLine';
-import { N, liftPage, recordIn } from '../src/home/lifts';
+import { N, changeSince, half, liftPage, liftPoints, recordIn } from '../src/home/lifts';
 import { stepAt, timeline } from '../src/home/moment';
 import { SEEN_KEY } from '../src/home/seen';
-import { homeModel } from '../src/home/today';
+import { homeModel, thin } from '../src/home/today';
+import { convertUnits } from '../src/data/units';
+import { resultPatch } from '../src/meet/model';
 import { addDays } from '../src/plan/rules';
 import { maxSeries, planMax } from '../src/program/builder';
 import { defaults, setupPatch } from '../src/setup/model';
@@ -58,7 +60,7 @@ afterEach(() => {
 });
 
 describe('what Home says', () => {
-  test('a day to train: this week, the block’s change and where the plan is', () => {
+  test('a day to train: this week, the change since the start and where the plan is', () => {
     const m = model(TODAY, trained(TODAY));
     expect(m.state).toBe('today');
     expect(m.session.k).toBe('A');
@@ -122,19 +124,92 @@ describe('the maxes over time', () => {
     const c = coachAt(TODAY, { profile: P, sessions: trained(TODAY, DONE) });
     const p = liftPage(c, 'Squat', TODAY);
     const now = model(TODAY, trained(TODAY, DONE)).lifts[0].max;
-    expect(p.ranges.map((r) => r.name)).toEqual(['Block', '3M', '6M', '1Y', 'All']);
+    expect(p.ranges.map((r) => r.name)).toEqual(['1M', '3M', '6M', '1Y', 'All']);
     for (const r of p.ranges) {
       expect(r.vals).toHaveLength(N);
       expect(Math.round(r.vals[N - 1] * 2) / 2).toBe(now);
       expect(r.vals.every((v) => v >= r.scale[0] && v <= r.scale[1])).toBe(true);
       expect(r.marks.every((m) => m.at >= 0 && m.at < N)).toBe(true);
     }
-    expect(p.ranges[0].words).toBe('this block');
+    expect(p.ranges[0].words).toBe('in 1 month');
+    expect(p.ranges[0].days).toBe(30);
+    expect(p.ranges[0].ticks.map((t) => t[1])).toEqual(['Nov 21', 'Dec 1', 'Dec 11']);
+    // Everything since you started is the number Home shows.
+    expect(p.ranges[4].delta).toBe(model(TODAY, trained(TODAY, DONE)).lifts[0].delta);
     expect(p.ranges[3].words).toBe('since you started'); // five weeks are not a year
     expect(p.heavy).toEqual({ w: 212.5, sub: '1 rep · December 21' });
     expect(p.top[0]).toMatchObject({ w: 212.5, r: 1, date: TODAY });
     expect(p.third.w).toBeGreaterThan(200);
     expect(liftPage(coachAt(TODAY, { profile: { unit: 'kg' }, sessions: {} }), 'Squat', TODAY)).toBeNull();
+  });
+});
+
+describe('what you gained since the start', () => {
+  const single = (d, w, e = 8, n = 'Squat') => session(d, 'A', { [n]: [{ w: String(w), r: '1', e }] });
+  const squat = (p, ss, d = TODAY) => {
+    const c = coachAt(d, { profile: p, sessions: ss });
+    return { pts: liftPoints(c, 'Squat'), ...changeSince(liftPoints(c, 'Squat')), all: liftPage(c, 'Squat', d).ranges[4] };
+  };
+  const again = (p, ss, maxes, d, maxSrc = 'tested') => {
+    const c = coachAt(d, { profile: p, sessions: ss });
+    return { ...p, ...setupPatch(c, { ...defaults(c, d), maxes: { ...defaults(c, d).maxes, ...maxes }, maxSrc }, d) };
+  };
+  const first = { ...single('2026-11-17', 207.5), ...single('2026-11-24', 210), ...single('2026-12-01', 212.5) };
+
+  test('a new program or a new max keeps what you gained, and typing is no gain', () => {
+    const a = squat(P, first, '2026-12-05');
+    expect(a.delta).toBeGreaterThan(0);
+    // Setup again, with a heavier max typed in.
+    const p2 = again(P, first, { Squat: '240' }, '2026-12-07');
+    expect(p2.maxLog).toEqual([{ at: START, maxes: P.maxes, src: 'tested' }]);
+    const b = squat(p2, first, '2026-12-08');
+    expect(b.now).toBe(240);
+    expect(b.delta).toBe(a.delta);
+    expect(b.all.delta).toBe(a.delta);
+    // What you lift from then on is added to it.
+    const more = { ...first, ...single('2026-12-10', 230, 7) };
+    const c = squat(p2, more);
+    expect(c.delta).toBeCloseTo(a.delta + (c.now - 240), 5);
+    // Home says the same, for the total too.
+    const m = model(TODAY, more, p2);
+    expect(m.lifts[0].delta).toBe(c.delta);
+    expect(m.top.sub).toBe(`+${c.delta} kg since you started`);
+    expect(m.top.to - m.top.line[0]).toBe(c.delta);
+  });
+  test('a workout from before the new max stays as it was then', () => {
+    const p2 = again(P, first, { Squat: '240' }, '2026-12-07');
+    const old = squat(P, first).pts.map((p) => [p.date, p.v]);
+    expect(squat(p2, first).pts.slice(0, old.length).map((p) => [p.date, p.v])).toEqual(old);
+  });
+  test('a meet result was lifted, so it counts', () => {
+    const lifts = { Squat: [{ w: 230, good: true }] };
+    const patch = resultPatch({ ...P }, 'kg', { date: '2026-12-12' }, lifts);
+    const p2 = { ...P, ...patch };
+    expect(squat(p2, first)).toMatchObject({ now: 230, delta: 15 });
+  });
+  test('a guess counts from the session that confirmed it', () => {
+    const guess = profileOf({ maxSrc: 'est' });
+    const low = { ...single('2026-11-17', 160), ...single('2026-11-24', 160) };
+    const one = squat(guess, single('2026-11-17', 160));
+    expect(one.delta).toBeLessThan(0); // still a guess: the drop shows
+    const two = squat(guess, low);
+    expect(two.pts[1].skip).toBe(true);
+    expect(two.delta).toBe(half(half(two.pts[2].v) - half(two.pts[1].v)));
+    expect(two.all.delta).toBe(two.delta);
+  });
+  test('switching kg and lb converts the older maxes too', () => {
+    const p2 = again(P, first, { Squat: '240' }, '2026-12-07');
+    const lb = convertUnits({ profile: p2, sessions: first }, 'lb').profile;
+    expect(lb.maxLog[0].maxes.Squat).toBeCloseTo(215 * 2.20462, 1);
+    const c = coachAt('2026-12-07', { profile: P, sessions: {} });
+    expect(setupPatch(c, { ...defaults(c, '2026-12-07'), unit: 'lb' }, '2026-12-07').maxLog[0].maxes.Squat).toBeCloseTo(215 * 2.20462, 1);
+  });
+  test('years of workouts still draw a short line that starts and ends right', () => {
+    const V = Array.from({ length: 700 }, (_, i) => i);
+    const t = thin(V);
+    expect(t).toHaveLength(60);
+    expect([t[0], t[58], t[59]]).toEqual([0, 698, 699]);
+    expect(thin([1, 2])).toEqual([1, 2]);
   });
 });
 
@@ -240,7 +315,7 @@ describe('on the screen', () => {
     expect(text('lift-title')).toBe('Squat');
     const max = text('lift-number');
     expect(max).toBe(String(model(TODAY, trained(TODAY, DONE)).lifts[0].max));
-    expect(text('lift-delta')).toMatch(/^\+[\d.]+ kg this block$/);
+    expect(text('lift-delta')).toMatch(/^\+[\d.]+ kg in 1 month$/);
     await press('range-3');
     expect(text('lift-delta')).toMatch(/since you started$/);
     // A finger on the left edge reads the first day; lifting it goes back to today.
