@@ -1,3 +1,4 @@
+import { Keyboard } from 'react-native';
 import { render, screen, fireEvent, act, within } from '@testing-library/react-native';
 import App from '../App';
 import { createStore, STORAGE_KEY } from '../src/data';
@@ -123,7 +124,12 @@ describe('Build my own routine', () => {
     await press('edit-add');
     expect(screen.getByTestId('lib-add').props.accessibilityState).toMatchObject({ disabled: true });
     await fireEvent.changeText(screen.getByTestId('lib-search'), 'barbell curl');
+    // Picking a lift puts the keyboard away: it lay over the Add button (build 35).
+    const away = jest.spyOn(Keyboard, 'dismiss');
     await press('lib-Barbell curl');
+    expect(away).toHaveBeenCalled();
+    away.mockRestore();
+    expect(screen.getByTestId('lib-add').props.accessibilityState).toMatchObject({ disabled: false });
     await fireEvent.changeText(screen.getByTestId('lib-search'), 'pushdown');
     await press('lib-Triceps pushdown');
     await press('lib-add');

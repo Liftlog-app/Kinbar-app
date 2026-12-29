@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, TextInput, View } from 'react-native';
+import { Keyboard, Pressable, ScrollView, TextInput, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { fonts, useTheme } from '../theme';
@@ -108,6 +108,8 @@ export function LiftSheet({ coach, title, one = false, has = [], cur, sug, only,
   }, [typed, cat, mine, has, cur, sug, only, top, one, picks]);
 
   const pick = (n) => {
+    // On a phone the keyboard can lie over the Add button, and a pop-up isn't always told it is up.
+    Keyboard.dismiss();
     if (one) onPick(n);
     else setPicks((p) => (p.includes(n) ? p.filter((x) => x !== n) : [...p, n]));
   };
