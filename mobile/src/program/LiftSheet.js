@@ -6,7 +6,7 @@ import { fonts, useTheme } from '../theme';
 import { tap } from '../device/haptics';
 import { cuesFor } from '../workout/cues';
 import { ExercisePhoto } from '../workout/parts';
-import { Btn, C, EASE, T } from '../onboard/parts';
+import { C, EASE, T } from '../onboard/parts';
 import { COMP, GOES, GROUPS, LIB, POPULAR, groupOf, known, labelOf, liftOf, plain, search } from './liftLibrary';
 import { useReducedMotion } from '../device/motion';
 
@@ -57,7 +57,7 @@ const Row = React.memo(function Row({ coach, x, note, added, at, one, open, onPi
 });
 
 // The one pop-up that adds, swaps or matches a lift. It fills the sheet it is put in.
-//   one    a tap picks and closes (swap, match); otherwise ticks add up and one button adds them
+//   one    a tap picks and closes (swap, match); otherwise ticks add up and Add, top right, adds them
 //   has    lifts already there       cur   the one being swapped      sug   names to put first
 //   own    names typed in before     onPick(names) or onPick(name)
 //   only   just these, no search: a second lift stays in its family. It is as tall as its list.
@@ -126,8 +126,25 @@ export function LiftSheet({ coach, title, one = false, has = [], cur, sug, only,
   return (
     <View style={only ? null : { flex: 1 }} testID="lift-library">
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 44 }}>
-        <T s={20} w={700} lh={26} ls={-0.02} accessibilityRole="header" numberOfLines={1} style={{ flex: 1 }}>{title}</T>
-        <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" testID="lib-close" style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: C.seg, alignItems: 'center', justifyContent: 'center' }}><X /></Pressable>
+        {one ? (
+          <>
+            <T s={20} w={700} lh={26} ls={-0.02} accessibilityRole="header" numberOfLines={1} style={{ flex: 1 }}>{title}</T>
+            <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" testID="lib-close" style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: C.seg, alignItems: 'center', justifyContent: 'center' }}><X /></Pressable>
+          </>
+        ) : (
+          // Cancel and Add on top, like Cancel and Update in the editor. At the bottom the button
+          // could not be seen on a phone (builds 35 and 36).
+          <>
+            <Pressable onPress={onClose} accessibilityRole="button" testID="lib-close" style={{ height: 48, paddingRight: 16, justifyContent: 'center' }}>
+              <T s={16} w={600} maxFontSizeMultiplier={1.3}>Cancel</T>
+            </Pressable>
+            <Pressable disabled={!n} onPress={() => { tap(); onPick(picks); }} accessibilityRole="button" accessibilityState={{ disabled: !n }} testID="lib-add" style={{ height: 48, justifyContent: 'center' }}>
+              <View style={{ minHeight: 40, borderRadius: 20, paddingHorizontal: 20, justifyContent: 'center', backgroundColor: n ? C.lime : C.key }}>
+                <T s={16} w={600} c={n ? C.onLime : '#a5a5a0'} maxFontSizeMultiplier={1.3}>{n ? `Add ${n} lift${n > 1 ? 's' : ''}` : 'Add lifts'}</T>
+              </View>
+            </Pressable>
+          </>
+        )}
       </View>
       {only ? null : <View style={{ marginTop: 8, height: 52, borderRadius: 16, backgroundColor: '#0a0a0a', borderWidth: focus ? 2 : 1, borderColor: focus ? C.ink : '#62625e', flexDirection: 'row', alignItems: 'center', paddingLeft: 16 }}>
         <Svg width={18} height={18} viewBox="0 0 18 18"><Circle cx={8} cy={8} r={6} fill="none" stroke={C.mute} strokeWidth={2} /><Path d="M12.5 12.5L16 16" stroke={C.mute} strokeWidth={2} strokeLinecap="round" /></Svg>
@@ -159,7 +176,7 @@ export function LiftSheet({ coach, title, one = false, has = [], cur, sug, only,
           );
         })}
       </ScrollView>}
-      <ScrollView ref={list} style={{ flex: only ? undefined : 1, flexShrink: 1, marginTop: 8, marginHorizontal: -24 }} contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: only ? 0 : 16 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+      <ScrollView ref={list} style={{ flex: only ? undefined : 1, flexShrink: 1, marginTop: 8, marginHorizontal: -24 }} contentContainerStyle={{ paddingHorizontal: 24, paddingBottom: only ? 0 : 24 }} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
         <Animated.View key={typed ? 'search' : cat} style={!dir || still ? null : { animationName: { from: { opacity: 0, transform: [{ translateX: dir * 24 }] }, to: { opacity: 1, transform: [{ translateX: 0 }] } }, animationDuration: 280, animationTimingFunction: EASE }}>
           {parts.filter((p) => p[1].length).map(([head, xs], i) => (
             <View key={head || i}>
@@ -169,7 +186,6 @@ export function LiftSheet({ coach, title, one = false, has = [], cur, sug, only,
           ))}
         </Animated.View>
       </ScrollView>
-      {one ? null : <Btn label={n ? `Add ${n} lift${n > 1 ? 's' : ''}` : 'Add lifts'} off={!n} disabled={!n} onPress={() => onPick(picks)} testID="lib-add" style={{ marginTop: 8 }} />}
     </View>
   );
 }
