@@ -11,6 +11,7 @@ import { maxesIn } from '../data/units';
 import { keepMaxes } from '../program/builder';
 import { startPlanPatch } from '../program/plans';
 import { toProgram as ownProgram } from '../program/own';
+import { maxCheck, planMax } from '../program/builder';
 
 export const DOW = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -24,15 +25,32 @@ export const COMP_CHOICES = {
 };
 export const LENGTHS = [[60, '60 min'], [75, '75 min'], [90, '90+']];
 
+// Your maxes as they stand now, to start setup from: what you've lifted since the last setup counts.
+// Today's workouts are left out, because the new plan reads those again itself. A guess that heavy
+// sets have confirmed isn't one any more, but only when all of them are: they share one answer.
+function maxesNow(coach) {
+  const pr = coach.__data().profile || {};
+  const name = { Squat: 'Squat', Bench: 'Bench press', Deadlift: 'Deadlift' };
+  const given = Object.keys(name).filter((k) => +((pr.maxes || {})[k]) > 0);
+  const now = (k) => {
+    const was = +pr.maxes[k];
+    const v = planMax(coach, name[k]);
+    return String(Math.abs(v - was) < 0.01 ? was : Math.round(v * 2) / 2);
+  };
+  const sure = given.length > 0 && given.every((k) => (maxCheck(coach, name[k]) || { ok: true }).ok);
+  return {
+    maxes: Object.fromEntries(Object.keys(name).map((k) => [k, given.includes(k) ? now(k) : ''])),
+    maxSrc: sure ? 'tested' : pr.maxSrc || 'est',
+  };
+}
+
 export function defaults(coach, today) {
   const pr = coach.__data().profile || {};
-  const m = pr.maxes || {};
   return {
     kind: 'meet',
     meet: addDays(mondayOf(today), 7 * 10 + 5), // a Saturday, 11 weeks counting this one
     unit: pr.unit || 'kg',
-    maxes: { Squat: m.Squat ? String(m.Squat) : '', Bench: m.Bench ? String(m.Bench) : '', Deadlift: m.Deadlift ? String(m.Deadlift) : '' },
-    maxSrc: pr.maxSrc || 'est',
+    ...maxesNow(coach),
     comp: { squat: 'high', bench: 'medium', dl: 'conv', ...(pr.comp || {}) },
     days: (pr.plan && pr.plan.daysPerWeek) || 4,
     len: (pr.plan && pr.plan.len) || 75,
