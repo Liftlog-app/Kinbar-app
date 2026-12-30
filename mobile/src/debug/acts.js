@@ -463,7 +463,7 @@ export async function failedBackup(mode) {
   await W.edit(async (store) => { await store.putProfile({ dbg: realNow() % 1000 }); }); // something to back up
   await W.setState({ net: mode });
   world.account().sync();
-  await walk(['tab-More', 'more-settings', '…settings-page']);
+  await walk(['tab-More', 'more-settings', '…settings-page', 'settings-account', '…account-page']);
   return null;
 }
 // The same workout changed on two phones: here a minute ago, there just now. The newest wins.
@@ -499,7 +499,34 @@ export async function badFile(id) {
   await W.setState({ file: FILES.find(([k]) => k === id)[2] });
   await W.rebuild();
   await walk(['tab-More', 'more-settings', '…settings-page', 'settings-impx', '…import-export']);
-  return 'Tap “Strong”: it opens this file.';
+  return 'Tap Strong, then Choose file: it opens this file.';
+}
+// A believable export from Strong: half a year of training that ended two weeks ago, with two lifts
+// Kinbar doesn't know. bare: from an older Strong, which doesn't say whether it is kg or lb.
+function strongText(bare) {
+  const out = [`Date,Workout Name,Duration,Exercise Name,Set Order,${bare ? 'Weight' : 'Weight (kg)'},Reps,Distance,Seconds,Notes,Workout Notes,RPE`];
+  const c = createCoach({ now: appNow });
+  const end = addDays(c.iso(c.today()), -14);
+  for (let i = 25; i >= 0; i--) {
+    const f = (25 - i) / 25;
+    [['Squat day', 'Squat (Barbell)', 140 + 25 * f, 'Incline DB press 30°', 24], ['Bench day', 'Bench Press (Barbell)', 95 + 12.5 * f, 'Machine crunch (cable)', 35], ['Pull day', 'Deadlift (Barbell)', 165 + 25 * f, 'Lat Pulldown (Cable)', 60]].forEach(([name, main, w, other, o], j) => {
+      const at = `${addDays(end, -7 * i + 2 * j - 5)} 17:30:00,${name},1h 5m`;
+      for (let k = 1; k <= 3; k++) out.push(`${at},${main},${k},${Math.round(w / 2.5) * 2.5},3,0,0,,,8`);
+      for (let k = 1; k <= 3; k++) out.push(`${at},${other},${k},${o},10,0,0,,,`);
+    });
+  }
+  return out.join('\n');
+}
+export async function strongFile(bare = false) {
+  await W.setState({ file: { name: 'strong.csv', text: strongText(bare) } });
+  await W.rebuild();
+}
+export async function openFile(bare) {
+  await undoPoint('Import file');
+  if (!(data().profile || {}).program) await W.load(snapOf(await lifter('train')));
+  await strongFile(bare);
+  await walk(['tab-More', 'more-settings', '…settings-page', 'settings-impx', '…import-export', 'impx-strong', 'impx-choose', '…import-page']);
+  return null;
 }
 
 // ---------- account ----------

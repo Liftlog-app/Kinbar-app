@@ -1,4 +1,4 @@
-import { render, screen, fireEvent } from '@testing-library/react-native';
+import { act, render, screen, fireEvent } from '@testing-library/react-native';
 import App from '../App';
 import { createStore } from '../src/data';
 import { createCoach } from '../src/coach';
@@ -160,12 +160,14 @@ describe('after the meet', () => {
     expect(screen.getByTestId('home-meet')).toBeTruthy();
     expect(screen.getByTestId('home-meet-pr').props.children).toBe('+27.5 kg meet PR');
     await fireEvent.press(screen.getByTestId('tab-More'));
-    expect(screen.getByTestId('more-meets-detail').props.children).toBe('2 meets');
+    expect(screen.getByTestId('more-meets-count').props.children).toBe('2');
+    expect(screen.getByTestId('more-meets-detail').props.children).toBe('results');
     await fireEvent.press(screen.getByTestId('more-meets'));
     expect(screen.getByTestId('meets-page')).toBeTruthy();
     expect(screen.getByTestId('meet-0')).toBeTruthy();
     expect(screen.getByTestId('meet-1')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('meets-back'));
+    await act(async () => { jest.advanceTimersByTime(600); });
     expect(screen.queryByTestId('meets-page')).toBeNull();
   });
 });

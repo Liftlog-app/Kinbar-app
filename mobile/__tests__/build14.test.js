@@ -216,8 +216,11 @@ test('More → Settings: bodyweight, bar, plates and rest save', async () => {
   await fireEvent.changeText(screen.getByTestId('set-bw'), '89.4');
   await fireEvent(screen.getByTestId('set-bw'), 'blur');
   await fireEvent.press(screen.getByTestId('set-sex-F'));
+  await fireEvent.press(screen.getByTestId('set-bar'));
   await fireEvent.press(screen.getByTestId('set-bar-15'));
+  await fireEvent.press(screen.getByTestId('set-plate'));
   await fireEvent.press(screen.getByTestId('set-plate-0.5'));
+  await fireEvent.press(screen.getByTestId('set-main'));
   await fireEvent.press(screen.getByTestId('set-main-240'));
   await fireEvent.press(screen.getByTestId('set-rest-sound'));
   const pr = store.get().profile;

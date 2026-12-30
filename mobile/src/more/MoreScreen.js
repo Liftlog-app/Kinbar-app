@@ -132,7 +132,7 @@ export function MoreScreen({ tab, now = appNow }) {
     }
   };
   return (
-    <View testID={`screen-${tab.name}`} collapsable={false} style={{ flex: 1, backgroundColor: '#000' }}>
+    <View testID={`screen-${tab.name}`} collapsable={false} style={{ flex: 1, backgroundColor: '#000000' }}>
       <View collapsable={false} style={{ flex: 1, opacity: flow && under === 'gone' ? 0 : 1 }} pointerEvents={flow ? 'none' : 'auto'} accessibilityElementsHidden={!!flow} importantForAccessibility={flow ? 'no-hide-descendants' : 'auto'}>
         <Held hold={!onScreen || (!!flow && under !== 'back')}><Pages nav={pages} draw={draw} /></Held>
       </View>

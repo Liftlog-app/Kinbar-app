@@ -42,6 +42,10 @@ const raced = (d) => (pr(d).meets || []).length > 0;
 const findMeet = async () => { const { testIDs, press } = require('./drive'); for (let i = 0; i < 24; i++) { const id = testIDs().find((t) => t.startsWith('hw-meet-')); if (id) return press(id); await press('hist-prev'); await pause(320); } throw new Error('No meet in History.'); };
 const oldMeet = [...history, findMeet, '…hist-workout'];
 const settings = ['tab-More', 'more-settings', '…settings-page'];
+const account = [...settings, 'settings-account', '…account-page'];
+const transfer = [...settings, 'settings-impx', '…import-export'];
+const strong = (bare) => [() => require('./acts').strongFile(bare), ...transfer, 'impx-strong', 'impx-choose', '…import-page'];
+const added = [...strong(), 'impx-go', '…impx-last'];
 // Start is a different button when the plan has something to say first (back after a break).
 const start = ['tab-Workout', 'wk-p-start', '?feel-start', '…workout-session'];
 const work = ['tab-Workout', '…wk-home'];
@@ -201,10 +205,22 @@ export const PAGES = [
   ['More and Settings', [
     ['More', { who: 'train', need: any, path: ['tab-More'] }],
     ['Meets', { who: 'raced', need: raced, path: ['tab-More', 'more-meets', '…meets-page'] }],
+    ['Next meet, from Meets', { who: 'train', need: meet, path: ['tab-More', 'more-meets', '…meets-page', 'meets-next', '…plan-screen'] }],
+    ['A past meet, from Meets', { who: 'raced', need: raced, path: ['tab-More', 'more-meets', '…meets-page', 'meet-0', '…hist-workout'] }],
     ['Settings', { who: 'train', need: any, path: settings }],
-    ['Import and export', { who: 'train', need: any, path: [...settings, 'settings-impx', '…import-export'] }],
-    ['Delete account (question)', { who: 'train', need: any, path: [...settings, 'delete-account', '…delete-ask'] }],
-    ['Delete all data (question)', { who: 'train', need: any, path: [...settings, 'wipe', '…wipe-ask'] }],
+    ['Settings: rest timer unfolded', { who: 'train', need: any, path: [...settings, 'set-main', '…set-main-180'] }],
+    ['Import and export', { who: 'train', need: any, path: transfer }],
+    ['Import: choose a file (pop-up)', { who: 'train', need: any, path: [...transfer, 'impx-strong', '…impx-choose'] }],
+    ['Import: what’s in the file', { who: 'train', need: any, path: strong() }],
+    ['Import: match a lift', { who: 'train', need: any, path: [...strong(), '~impx-match-', '…lib-sheet'] }],
+    ['Import: estimated maxes', { who: 'train', need: any, path: [...strong(), 'impx-maxes-row', '…impx-found-Squat'] }],
+    ['Import: file without kg or lb', { who: 'train', need: any, path: [...strong(true), '…impx-unit-kg'] }],
+    ['Import done', { who: 'train', need: never, path: [...added, 'impx-last-row', '…impx-undo'] }],
+    ['Remove an import (pop-up)', { who: 'train', need: never, path: [...added, 'impx-last-row', 'impx-undo', '…impx-remove'] }],
+    ['Same file again', { who: 'train', need: never, path: [...added, 'impx-strong', 'impx-choose', '…impx-all-here'] }],
+    ['Account', { who: 'train', need: any, path: account }],
+    ['Delete account (question)', { who: 'train', need: any, path: [...account, 'delete-account', '…delete-ask'] }],
+    ['Delete all data (question)', { who: 'train', need: any, path: [...account, 'wipe', '…wipe-ask'] }],
   ]],
   ['Login and setup', [
     ['Login', { who: 'out', path: ['…login'] }],
