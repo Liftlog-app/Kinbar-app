@@ -85,16 +85,17 @@ describe('S2 app icon and splash', () => {
     expect(pngSize(config.icon)).toEqual([1024, 1024]);
     expect(pngSize(config.android.adaptiveIcon.foregroundImage)).toEqual([1024, 1024]);
     expect(pngSize(config.android.adaptiveIcon.monochromeImage)).toEqual([1024, 1024]);
-    expect(config.android.adaptiveIcon.backgroundColor).toBe('#0B0C0E');
+    expect(pngSize(config.android.adaptiveIcon.backgroundImage)).toEqual([1024, 1024]);
+    expect(config.android.adaptiveIcon.backgroundColor).toBe('#0A0A0B');
   });
 
-  test('splash shows the mark on Iron in dark mode and on Chalk in light mode', () => {
+  test('splash shows the mark on the app\'s black, in light mode too', () => {
     const entry = config.plugins.find((p) => Array.isArray(p) && p[0] === 'expo-splash-screen');
     expect(entry).toBeTruthy();
     const opts = entry[1];
-    expect(opts.backgroundColor).toBe('#FFFFFF');
-    expect(opts.dark.backgroundColor).toBe('#0B0C0E');
-    for (const img of [opts.image, opts.dark.image]) expect(pngSize(img)).toEqual([1024, 1024]);
+    expect(opts.backgroundColor).toBe('#000000');
+    expect(opts.dark).toBeUndefined();
+    expect(pngSize(opts.image)).toEqual([1024, 1024]);
     expect(opts.imageWidth).toBeGreaterThanOrEqual(150);
   });
 });

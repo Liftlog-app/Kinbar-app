@@ -1,6 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
-<polygon points="512,203 700,390 620,470 512,361 404,470 324,390" fill="#FFFFFF"/>
-<rect x="132" y="606" width="760" height="76" rx="8" fill="#FFFFFF"/>
-<rect x="196" y="496" width="124" height="296" rx="12" fill="#FFFFFF"/>
-<rect x="704" y="496" width="124" height="296" rx="12" fill="#FFFFFF"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><g transform="translate(50 50) scale(1) translate(-51.5 -49.5) rotate(15 52 50)"><path d="M36.2 3 C51 10.5 68.5 26 72 41 L46.5 50.6 L70.5 56.2 C67.4 65.6 61.5 71.6 55.2 75.2 L49.8 74.4 L53 78.6 C48.2 82.8 43.4 85.4 39.2 86.8 C38.5 90.4 37.3 94 35.5 98 L33.8 98 C34.3 86 34.6 44 36.2 3 Z" fill="#FFFFFF"/></g></svg>

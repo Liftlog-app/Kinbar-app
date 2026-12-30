@@ -1,12 +1,10 @@
-// Renders the Kinbar "Progress bar" mark into the app icon, Android adaptive icon
-// layers, splash images, favicon and assets/kinbar-mark.svg.
+// Renders the Kinbar feather into the app icon, Android adaptive icon layers, splash
+// images, notification icon, favicon and assets/kinbar-mark.svg.
 //
-// The mark is flat: one solid brand colour per asset (Chalk on Iron, Iron on Chalk),
-// no gradient. To keep it sharp at every size, the geometry is drawn as polygons with
-// tight corners and every horizontal/vertical edge is snapped to whole output pixels
-// (symmetrically around the centre, so the mark stays mirror-even).
-// Modelled on the simplest top fitness/utility app icons: one colour, few bold parts,
-// high contrast, readable as a 16 px favicon.
+// The look is "Soft depth" (Nheil 2026-12-29): the feather fades from white to silver on a
+// charcoal backdrop, with a soft shadow. The splash sits on the app's pure black, so it has
+// no backdrop or shadow. Android tints the monochrome and notification icons itself, so
+// those are flat white. Inside the app use `Feather` in src/components/Bento.js.
 //
 // The PNGs in assets/ are committed, so this only needs to run when the mark changes:
 //   cd mobile && node scripts/make-brand-assets.js
@@ -14,95 +12,41 @@
 const fs = require('fs');
 const path = require('path');
 
-const IRON = '#0B0C0E';
-const CHALK = '#FFFFFF';
+// Same path as `Feather` in Bento.js: a 100 box, tilted 15°.
+const FEATHER = 'M36.2 3 C51 10.5 68.5 26 72 41 L46.5 50.6 L70.5 56.2 C67.4 65.6 61.5 71.6 55.2 75.2 L49.8 74.4 L53 78.6 C48.2 82.8 43.4 85.4 39.2 86.8 C38.5 90.4 37.3 94 35.5 98 L33.8 98 C34.3 86 34.6 44 36.2 3 Z';
 
-// Mark geometry (1024 box), simplified for legibility at tiny sizes: one plate per side,
-// a heavier bar, and a 45° chevron (45° edges render as clean pixel stairs) with a clear
-// gap above the plates so the parts never merge at 16–48 px. Visual centre is (512, 500).
-const CX = 512;
-const CY = 500;
-// Chevron: centreline 364,418 → 512,270 → 660,418, 112 wide, mitred apex, square-cut feet.
-const CHEVRON = { apex: [512, 270], foot: [660, 418], width: 112 };
-// Bar and plates. r is a small corner radius (in 1024 units) that keeps edges crisp.
-const RECTS = [
-  { x: 132, y: 594, w: 760, h: 76, r: 8 }, // bar
-  { x: 196, y: 484, w: 124, h: 296, r: 12 }, // plates
-  { x: 704, y: 484, w: 124, h: 296, r: 12 },
-];
+const DEFS = `<defs>
+<radialGradient id="back" gradientUnits="userSpaceOnUse" cx="50" cy="40" r="75"><stop offset="0" stop-color="#34363A"/><stop offset="1" stop-color="#0A0A0B"/></radialGradient>
+<linearGradient id="silver" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#B9BCC2"/></linearGradient>
+<filter id="soft" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="3"/></filter>
+</defs>`;
 
-// Snap a coordinate to whole pixels, rounding away from the centre so both halves match.
-function snap(v, c) {
-  const d = v - c;
-  return c + Math.sign(d) * Math.round(Math.abs(d));
-}
+// Android crops an adaptive icon's 108 dp layers to the middle 72 dp (at most), so its
+// layers draw the same 100 box with a quarter of the box extra on every side.
+const FULL = [0, 0, 100, 100];
+const ADAPTIVE = [-25, -25, 150, 150];
 
-const n = (v) => +v.toFixed(2);
+const feather = (fill, scale) => `<g transform="translate(50 50) scale(${scale}) translate(-51.5 -49.5) rotate(15 52 50)"><path d="${FEATHER}" fill="${fill}"/></g>`;
 
-// Returns the mark as SVG paths in output pixel space for a canvas of `size` px.
-function markPaths(size, scale, fill) {
-  const k = (size / 1024) * scale;
-  const ox = size / 2;
-  const oy = size / 2;
-  const X = (x) => ox + (x - CX) * k;
-  const Y = (y) => oy + (y - CY) * k;
-  const sx = (x) => snap(X(x), ox);
-  const sy = (y) => snap(Y(y), oy);
-
-  const rects = RECTS.map(({ x, y, w, h, r }) => {
-    const x0 = sx(x);
-    const x1 = sx(x + w);
-    const y0 = sy(y);
-    const y1 = sy(y + h);
-    const rr = r * k >= 0.75 ? n(r * k) : 0; // below a pixel, square corners read sharper
-    return `<rect x="${x0}" y="${y0}" width="${x1 - x0}" height="${y1 - y0}"${rr ? ` rx="${rr}"` : ''} fill="${fill}"/>`;
-  });
-
-  // Chevron outline: offset the centreline by half the width, mitre the apex,
-  // cut the feet square to the arms. Feet are snapped to the pixel grid.
-  const [ax, ay] = CHEVRON.apex;
-  const [fx, fy] = CHEVRON.foot;
-  const hw = CHEVRON.width / 2;
-  const dx = fx - ax;
-  const dy = fy - ay;
-  const len = Math.hypot(dx, dy);
-  const nx = dy / len; // outward normal of the right arm (points up and right)
-  const ny = -dx / len;
-  const slope = dy / dx;
-  const outerApexY = ay + hw * ny - (hw * nx) * slope; // outer edges meet on x = ax
-  const innerApexY = ay - hw * ny + (hw * nx) * slope;
-  const rOuterFoot = [fx + hw * nx, fy + hw * ny];
-  const rInnerFoot = [fx - hw * nx, fy - hw * ny];
-  const pts = [
-    [ax, outerApexY],
-    rOuterFoot,
-    rInnerFoot,
-    [ax, innerApexY],
-    [2 * ax - rInnerFoot[0], rInnerFoot[1]],
-    [2 * ax - rOuterFoot[0], rOuterFoot[1]],
-  ].map(([x, y]) => `${n(sx(x))},${n(sy(y))}`);
-  const chevron = `<polygon points="${pts.join(' ')}" fill="${fill}"/>`;
-
-  return [chevron, ...rects].join('\n');
-}
-
-function svg({ size = 1024, bg, fill, scale }) {
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}">
-${bg ? `<rect width="${size}" height="${size}" fill="${bg}"/>\n` : ''}${markPaths(size, scale, fill)}
+function svg({ size = 1024, box = FULL, back, fill, shadow, scale = 0.68 }) {
+  const [x, y, w, h] = box;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box.join(' ')}" width="${size}" height="${size}">
+${DEFS}
+${back ? `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="url(#back)"/>\n` : ''}${shadow ? `<g transform="translate(2.5 4)" filter="url(#soft)" opacity="0.75">${feather('#000000', scale)}</g>\n` : ''}${fill ? feather(fill, scale) : ''}
 </svg>
 `;
 }
 
-// Android 12+ splash icons are cropped to a centre circle the same way, so splash uses 0.62.
-// Android adaptive icons crop to the inner 66% circle: the mark (760×589 at scale 1,
-// diagonal ~962) at 0.6 has a ~577 px diagonal, inside the 676 px safe circle.
+const SILVER = 'url(#silver)';
 const ASSETS = [
-  { file: 'icon.png', size: 1024, bg: IRON, fill: CHALK, scale: 0.82 },
-  { file: 'android-icon-foreground.png', size: 1024, fill: CHALK, scale: 0.6 }, // on Iron
-  { file: 'android-icon-monochrome.png', size: 1024, fill: CHALK, scale: 0.6 },
-  { file: 'splash-icon.png', size: 1024, fill: CHALK, scale: 0.62 }, // on Iron (dark)
-  { file: 'splash-icon-light.png', size: 1024, fill: IRON, scale: 0.62 }, // on Chalk (light)
-  { file: 'favicon.png', size: 48, bg: IRON, fill: CHALK, scale: 0.94 }, // no mask, so fill more of it
+  { file: 'icon.png', back: true, shadow: true, fill: SILVER },
+  { file: 'android-icon-background.png', box: ADAPTIVE, back: true },
+  { file: 'android-icon-foreground.png', box: ADAPTIVE, shadow: true, fill: SILVER },
+  { file: 'android-icon-monochrome.png', box: ADAPTIVE, fill: '#FFFFFF' },
+  { file: 'splash-icon.png', fill: SILVER, scale: 0.62 }, // Android 12+ crops it to a circle
+  { file: 'splash-icon-light.png', fill: '#0A0A0B', scale: 0.62 }, // on light, inside the app only
+  { file: 'notification-icon.png', size: 96, fill: '#FFFFFF', scale: 0.9 },
+  { file: 'favicon.png', size: 48, back: true, fill: '#FFFFFF', scale: 0.9 },
 ];
 
 async function main() {
@@ -111,12 +55,13 @@ async function main() {
   const page = await browser.newPage({ deviceScaleFactor: 1 });
   const out = path.join(__dirname, '..', 'assets');
   for (const a of ASSETS) {
-    await page.setViewportSize({ width: a.size, height: a.size });
-    await page.setContent(`<html><body style="margin:0;background:transparent">${svg(a)}</body></html>`);
+    const size = a.size || 1024;
+    await page.setViewportSize({ width: size, height: size });
+    await page.setContent(`<html><body style="margin:0;background:transparent">${svg(a).replace('<svg ', '<svg style="display:block" ')}</body></html>`);
     await page.locator('svg').screenshot({ path: path.join(out, a.file), omitBackground: true });
     console.log('wrote', a.file);
   }
-  fs.writeFileSync(path.join(out, 'kinbar-mark.svg'), svg({ fill: CHALK, scale: 1 }));
+  fs.writeFileSync(path.join(out, 'kinbar-mark.svg'), `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">${feather('#FFFFFF', 1)}</svg>\n`);
   await browser.close();
 }
 
