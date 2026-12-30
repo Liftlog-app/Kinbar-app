@@ -13,7 +13,7 @@ import { LoginGate } from './src/onboard/LoginGate';
 import { bindHaptics } from './src/device/haptics';
 import { bindRestSound, getRestTimer, useRestTicker } from './src/workout/appRest';
 
-// Keep the native splash (Progress bar mark) up until fonts and saved data are ready, then fade it out.
+// Keep the native splash (the feather) up until fonts and saved data are ready, then fade it out.
 SplashScreen.preventAutoHideAsync().catch(() => {});
 if (!isRunningInExpoGo()) SplashScreen.setOptions({ duration: 250, fade: true }); // not supported in Expo Go
 

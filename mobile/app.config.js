@@ -29,7 +29,8 @@ module.exports = {
       package: id,
       versionCode: build,
       adaptiveIcon: {
-        backgroundColor: '#0B0C0E',
+        backgroundColor: '#0A0A0B',
+        backgroundImage: './assets/android-icon-background.png',
         foregroundImage: './assets/android-icon-foreground.png',
         monochromeImage: './assets/android-icon-monochrome.png',
       },
@@ -45,16 +46,15 @@ module.exports = {
     },
     web: { favicon: './assets/favicon.png' },
     plugins: [
-      // Rest-over notification: white Progress bar mark in the status bar, Kinbar red accent.
+      // Rest-over notification: white feather in the status bar, Kinbar red accent.
       ['expo-notifications', { icon: './assets/notification-icon.png', color: '#d8342c' }],
       [
         'expo-splash-screen',
         {
-          // Progress bar mark, matching the phone's light or dark setting.
-          image: './assets/splash-icon-light.png',
-          backgroundColor: '#FFFFFF',
+          // The feather on the app's pure black, whatever the phone's setting (the app is dark only).
+          image: './assets/splash-icon.png',
+          backgroundColor: '#000000',
           imageWidth: 200,
-          dark: { image: './assets/splash-icon.png', backgroundColor: '#0B0C0E' },
         },
       ],
     ],
