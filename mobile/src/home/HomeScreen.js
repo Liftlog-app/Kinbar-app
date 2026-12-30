@@ -162,7 +162,7 @@ export function HomeScreen({ now = appNow }) {
       openDay(day, false);
     }
   });
-  const seeMonth = useCallback(() => openHistory({}), [openHistory]);
+  const seeMonth = useCallback((from) => openHistory({ from }), [openHistory]);
   const openLift = useStable((label) => {
     const page = liftPage(coach, label, td);
     if (page) setLift(page);

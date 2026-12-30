@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import React, { useMemo, useRef, useState } from 'react';
+import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme';
@@ -16,6 +16,8 @@ import { meetSummary } from '../meet/model';
 import { MeetCard } from '../meet/MeetCards';
 import { SettingsPage } from './SettingsPage';
 import { appNow } from '../device/clock';
+import { boxOf } from '../device/box';
+import { askHistory } from '../history/nav';
 import { Modal } from '../components/Modal';
 
 // More tab, "Simplest" (Nheil, 2026-12-03): no lines and no icon chips. A big light
@@ -26,6 +28,8 @@ export function MoreScreen({ tab, now = () => appNow() }) {
   const insets = useSafeAreaInsets();
   const tabSpace = useTabSpace();
   const nav = useNavigation();
+  const hist = useRef(null);
+  const { width } = useWindowDimensions();
   const { data, error } = useData();
   const store = useStore();
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -59,7 +63,7 @@ export function MoreScreen({ tab, now = () => appNow() }) {
         contentContainerStyle={{ paddingHorizontal: t.layout.edge, paddingTop: insets.top + t.space.lg, paddingBottom: t.space.xxl + tabSpace, gap: t.layout.between }}
       >
         <Text variant="hero" accessibilityRole="header" style={{ marginBottom: t.space.xs }}>{tab.title}</Text>
-        {MORE_LINKS.map((l) => link(l.name, l.title, detail[l.name], () => nav.navigate(l.name)))}
+        {MORE_LINKS.map((l) => <View key={l.name} ref={l.name === 'History' ? hist : undefined} collapsable={false}>{link(l.name, l.title, detail[l.name], () => { if (l.name === 'History') askHistory({ on: 'More', from: boxOf(hist, width) }); nav.navigate(l.name); })}</View>)}
         {link('meets', 'Meets', meetsLine(data.profile), () => setMeetsOpen(true))}
 
         {link('settings', 'Settings', `${unit} · rest timer · gym · data`, () => setSettingsOpen(true))}

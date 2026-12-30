@@ -101,7 +101,7 @@ const edge = [
   { id: 'e-lb', title: 'Pounds', on: () => unit() === 'lb', run: () => A.units('lb') },
   { group: 'Empty lists' },
   { id: 'e-nohist', title: 'Empty history', run: async () => { await A.loadLifter('new'); await A.goTo({ ...page('Calendar'), need: () => true }); return null; } },
-  { id: 'e-norec', title: 'No records', run: async () => { await A.loadLifter('new'); await A.goTo({ ...page('Records'), need: () => true }); return null; } },
+  { id: 'e-norec', title: 'No records', sub: 'A first workout still going', run: async () => { await A.halfway({ who: 'new' }); await A.goTo({ need: () => true, path: [...page('Records').path, '…rec-empty'] }); return null; } },
   { id: 'e-nomeets', title: 'No meets', run: async () => { await A.loadLifter('new'); await A.goTo({ ...page('Meets'), need: () => true }); return null; } },
   { group: 'Odd dates' },
   { id: 'e-dst', title: 'The night the clocks change', sub: '23:30 the evening before', time: A.toClockChange },

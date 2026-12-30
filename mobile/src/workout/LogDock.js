@@ -93,13 +93,14 @@ export function Keys({ step, small, onKey, done, doneBuzz = 0, quiet, range }) {
   );
 }
 const FIELD = [['w', 1.5], ['r', 1], ['e', 1]];
-function Pad({ pad, card, row, coach, unit, step, small, on }) {
+// title and fields: for a past workout or meet (History), where only some of it is typed.
+function Pad({ pad, card, row, coach, unit, step, small, on, title, fields, done }) {
   const val = boxText({ ...row, w: pad.w !== '' ? pad.w : row.w }, pad, 'w');
   const plates = pad.f === 'w' ? perSide(coach, card.x.n, val.v ?? val.hint) : '';
   return (
     <View testID="keypad">
       <View style={{ marginTop: -12, minHeight: 44, flexDirection: 'row', alignItems: 'center' }}>
-        <T c={C.soft} num="proportional" numberOfLines={1} testID="keypad-label" style={{ flex: 1 }}>{`${card.x.n} · ${setName(row, false)}${plates ? ` · each side ${plates}` : ''}`}</T>
+        <T c={C.soft} num="proportional" numberOfLines={1} testID="keypad-label" style={{ flex: 1 }}>{`${title || `${card.x.n} · ${setName(row, false)}`}${plates ? ` · each side ${plates}` : ''}`}</T>
         {row.done ? (
           <Pressable onPress={on.del} accessibilityRole="button" accessibilityLabel="Remove set" testID="key-trash" style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}>
             <Svg width={18} height={18} viewBox="0 0 18 18"><Path d="M2.5 4.5h13M7 4.5v-2h4v2M4 4.5l.8 11h8.4l.8-11" fill="none" stroke={C.drop} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" /></Svg>
@@ -108,7 +109,7 @@ function Pad({ pad, card, row, coach, unit, step, small, on }) {
         <Pressable onPress={on.close} accessibilityRole="button" accessibilityLabel="Close number pad" testID="key-close" style={{ width: 44, height: 44, marginRight: -12, alignItems: 'center', justifyContent: 'center' }}><Chev /></Pressable>
       </View>
       <View style={{ flexDirection: 'row', gap: 8, marginTop: 8 }}>
-        {FIELD.map(([f, grow]) => {
+        {FIELD.filter(([f]) => !fields || fields.includes(f)).map(([f, grow]) => {
           const b = boxText(row, pad, f);
           const at = pad.f === f;
           return (
@@ -119,13 +120,13 @@ function Pad({ pad, card, row, coach, unit, step, small, on }) {
           );
         })}
       </View>
-      <Keys step={step} small={small} onKey={on.key} done={row.done ? 'Save set' : 'Log set'} />
+      <Keys step={step} small={small} onKey={on.key} done={done || (row.done ? 'Save set' : 'Log set')} doneBuzz={done ? 10 : 0} />
     </View>
   );
 }
 
 // ---------- the block itself ----------
-// what: { kind: 'log' | 'rest' | 'pad' | 'end', … }. onHeight tells the list how much it covers.
+// what: { kind: 'log' | 'rest' | 'pad' | 'end' | 'own', … } (own: body, whatever stands on it). onHeight tells the list how much it covers.
 export const LogDock = React.forwardRef(function LogDock({ what, coach, unit, timer, now, still, bottom, onHeight, on }, ref) {
   const { width, height } = useWindowDimensions();
   const small = height <= 700;
@@ -158,7 +159,8 @@ export const LogDock = React.forwardRef(function LogDock({ what, coach, unit, ti
     </Row>
   ) : null;
   let body = null;
-  if (what.kind === 'pad') body = <Pad pad={what.pad} card={card} row={row} coach={coach} unit={unit} step={what.step} small={small} on={on} />;
+  if (what.kind === 'pad') body = <Pad pad={what.pad} card={card} row={row} coach={coach} unit={unit} step={what.step} small={small} on={on} title={what.title} fields={what.fields} done={what.done} />;
+  else if (what.kind === 'own') body = what.body;
   else if (what.kind === 'rest') {
     const time = (d, id) => <Key onPress={() => timer.adjust(d)} label={`15 seconds ${d < 0 ? 'less' : 'more'}`} testID={id} press="#333333" style={{ width: 52, height: 48, borderRadius: 24 }}><T w={600} num="proportional" maxFontSizeMultiplier={1.2}>{d < 0 ? '−15' : '+15'}</T></Key>;
     body = (

@@ -1,5 +1,6 @@
 import { createCoach } from '../src/coach';
 import { homeModel } from '../src/home/today';
+import { historyOf, monthModel, recordsModel, workoutModel } from '../src/history/logic';
 import { liftPoints } from '../src/home/lifts';
 import { addDays, dayNum } from '../src/plan/rules';
 import { planMax } from '../src/program/builder';
@@ -89,6 +90,20 @@ async function run({ start, days, answers }) {
             const max = half(planMax(next2, n));
             expect([day, label, half(h2.lifts.find((l) => l.label === label).max)]).toEqual([day, label, max]);
             if (p.length) expect([day, label, half(p[p.length - 1].v)]).toEqual([day, label, max]);
+          }
+          // History: today's workout is there, a record is a max nobody had seen before, and the
+          // best est. max in Records is the top of the lift page's line.
+          const hd = store.get();
+          const x = historyOf(coach, hd).by[end.id];
+          expect([day, monthModel(coach, hd, day.slice(0, 7), day).cells.find((z) => z && z.date === day).ids]).toEqual([day, [end.id]]);
+          expect(workoutModel(coach, hd, end.id, day).lifts.map((l) => l.n)).toEqual(Object.keys(hd.sessions[end.id].ex));
+          const top = recordsModel(coach, hd, day, 'max').big;
+          for (const [label, n] of [['Squat', 'Squat'], ['Bench', 'Bench press'], ['Deadlift', 'Deadlift']]) {
+            const p = liftPoints(coach, label);
+            const mine = p.filter((q) => q.id && hd.sessions[q.id]);
+            const r = top.find((q) => q.k === n);
+            if (r && mine.length && !(hd.profile.meets || []).length) expect([day, label, r.v]).toEqual([day, label, half(Math.max(...mine.map((q) => q.v)))]);
+            if (x.pr[n] === 'max') expect([day, label, x.max[n] >= Math.max(...p.filter((q) => q.id !== end.id).map((q) => q.v))]).toEqual([day, label, true]);
           }
           seen.sessions++;
         }

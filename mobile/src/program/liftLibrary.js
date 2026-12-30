@@ -125,6 +125,8 @@ export const liftOf = (n) => BY[n] || null;
 export const groupOf = (n) => GROUPS.find((g) => LIB[g].some((x) => x.n === n || x.label === n)) || null;
 // The name to show for a lift in a program.
 export const showName = (n) => (BY[n] ? labelOf(BY[n]) : n);
+// The same in a list, where the bench press is just Bench.
+export const rowName = (n) => (n === 'Bench press' ? 'Bench' : showName(n));
 
 export const COMP = ['Squat', 'Bench press', 'Deadlift'];
 

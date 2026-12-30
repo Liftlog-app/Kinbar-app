@@ -20,7 +20,7 @@
 import { editProgram } from './logic';
 import { eachOf } from './each';
 import { weightFor } from '../coach/rpeChart';
-import { CONFIRM_SETS, confirms, jumpOn, liteBest, counts, sessionBest, steadyMax } from '../coach/maxes';
+import { CONFIRM_SETS, confirms, jumpOn, liteBest, counts, orderOf, sessionBest, steadyMax } from '../coach/maxes';
 
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const copy = (o) => JSON.parse(JSON.stringify(o));
@@ -238,7 +238,7 @@ function maxSessions(coach, name, upTo, time) {
   const until = time && time.until;
   return Object.values(coach.__data().sessions || {})
     .filter((d) => d && !d.live && !d.src && (upTo ? d.date <= upTo : d.date < today) && d.date >= since && (!until || d.date < until) && d.ex && (d.ex[name] || []).length)
-    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : (a.updated || 0) - (b.updated || 0)));
+    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : orderOf(a) - orderOf(b)));
 }
 
 // A guessed setup max (wireframe 21): { n: heavy sets so far, of, ok: confirmed }. null when

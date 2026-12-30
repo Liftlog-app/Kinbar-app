@@ -4,6 +4,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-na
 import { scheduleOnRN } from 'react-native-worklets';
 import { boxOf } from '../device/box';
 import { OUT4 } from '../onboard/frame';
+import { Grow } from '../workout/Grow';
 import { useStill } from '../workout/TabCards';
 
 // How the plan's pages come and go, from the interactive design. Each page sits in a Layer with two
@@ -80,6 +81,22 @@ export const Layer = React.forwardRef(function Layer({ how = 'rise', dir = 0, co
   return (
     <Animated.View collapsable={false} pointerEvents={covered ? 'none' : 'auto'} accessibilityElementsHidden={!!covered} importantForAccessibility={covered ? 'no-hide-descendants' : 'auto'} style={[StyleSheet.absoluteFill, { opacity: covered === 'gone' ? 0 : 1 }]}>
       <Move.Provider value={move}>{children}</Move.Provider>
+    </Animated.View>
+  );
+});
+
+// A page that opens out of what you tapped (from: its place, { x, y, w, h }; without one it fades in).
+// Its parts stand still inside it.
+export const GrowLayer = React.forwardRef(function GrowLayer({ from, covered, onOpen, children }, ref) {
+  const still = useStill();
+  const t = useSharedValue(1);
+  const none = useSharedValue(0);
+  const move = useMemo(() => ({ t, out: none, side: none, bar: false, swap: false, plain: true, still }), [t, none, still]);
+  const grow = useRef(null);
+  useImperativeHandle(ref, () => ({ leave: (then) => grow.current.leave(then), enter: () => {} }), []);
+  return (
+    <Animated.View collapsable={false} pointerEvents={covered ? 'none' : 'auto'} accessibilityElementsHidden={!!covered} importantForAccessibility={covered ? 'no-hide-descendants' : 'auto'} style={[StyleSheet.absoluteFill, { opacity: covered === 'gone' ? 0 : 1 }]}>
+      <Grow ref={grow} from={from} onOpen={onOpen}><Move.Provider value={move}>{children}</Move.Provider></Grow>
     </Animated.View>
   );
 });

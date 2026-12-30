@@ -118,7 +118,8 @@ function SwipeTabNavigator({ id, initialRouteName, backBehavior, children, scree
             </View>
           ))}
         </Animated.ScrollView>
-        {hidden ? <View style={[StyleSheet.absoluteFill, { backgroundColor: t.colors.bg }]}>{descriptors[hidden.key].render()}</View> : null}
+        {/* History draws its own black: it grows out of what was tapped, over the tab, and fades back to it. */}
+        {hidden ? <View collapsable={false} style={[StyleSheet.absoluteFill, hidden.name === 'History' ? null : { backgroundColor: t.colors.bg }]}>{descriptors[hidden.key].render()}</View> : null}
         </View>
         {tabBar({ state, navigation, descriptors, bar, scrollX, pageW: W, page, blurTarget })}
       </View>

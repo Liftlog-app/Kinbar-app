@@ -111,7 +111,7 @@ export async function goTo(page) {
 async function walk(path) {
   const ids = (id) => has(id);
   ids.list = testIDs;
-  await follow(path.map((s) => (['workout', 'paused'].includes(s) ? async () => { await pause(300); await press(resolve(s, data(), ids)); } : s)));
+  await follow(path.map((s) => (s === 'paused' ? async () => { await pause(300); await press(resolve(s, data(), ids)); } : s)));
 }
 export const home = () => walk(['tab-Home']);
 
@@ -401,8 +401,8 @@ export async function units(u) {
   await W.edit((store) => store.setUnit(u));
   return `Everything is in ${u} now.`;
 }
-export async function halfway({ kill, midnight } = {}) {
-  const made = await lifter('train');
+export async function halfway({ kill, midnight, who = 'train' } = {}) {
+  const made = await lifter(who);
   const b = await bench(made.data, made.at);
   const day = b.ready().iso(new Date(made.at));
   const start = midnight ? at(day, 23, 40) : made.at;
