@@ -158,6 +158,7 @@ test('Your plan opens the meet plan: how long to go, its blocks, one week at a t
   await fireEvent.press(screen.getByTestId('plan-block-8'));
   expect(screen.getByTestId('plan-week-title').props.children).toBe('Week 8');
   expect(screen.getByTestId('plan-week-sub').props.children).toMatch(/^Peak/);
+  await fireEvent.press(screen.getByTestId('plan-all'));
   await fireEvent.press(screen.getByTestId('plan-tops'));
   expect(screen.getByTestId('plan-top-Bench')).toBeTruthy();
   await fireEvent.press(screen.getByTestId('plan-back'));

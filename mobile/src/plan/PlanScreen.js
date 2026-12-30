@@ -1,13 +1,13 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
-import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, Path } from 'react-native-svg';
+import { Deck } from '../components/Deck';
 import { boxOf } from '../device/box';
 import { buzz } from '../device/haptics';
 import { Card, Down, Label, Line, Push, ROW_PRESS } from '../home/parts';
 import { useTabSpace } from '../navigation/GlassTabBar';
-import { OUT4 } from '../onboard/frame';
 import { C, Chevron, T, useStable } from '../onboard/parts';
 import { rowName, useStill } from '../workout/TabCards';
 import { useLand } from '../workout/land';
@@ -75,12 +75,6 @@ function Road({ blocks, open, onOpen, onBlock }) {
   );
 }
 
-const Arrow = ({ dir, off, onPress, label, testID }) => (
-  <Pressable disabled={off} onPress={() => { buzz(10); onPress(); }} accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled: off }} testID={testID} style={({ pressed }) => ({ width: 44, height: 44, borderRadius: 22, backgroundColor: pressed ? '#333' : '#242424', alignItems: 'center', justifyContent: 'center', opacity: off ? 0.35 : 1 })}>
-    <Chevron dir={dir} color={C.ink} w={8} h={14} />
-  </Pressable>
-);
-
 const LiftRow = ({ r, first }) => {
   const more = !r.n;
   return (
@@ -94,7 +88,8 @@ const LiftRow = ({ r, first }) => {
 };
 
 // A day of the week: tap it and its lifts unfold under it.
-const DayRow = React.memo(function DayRow({ d, open, onOpen, onEdit, onTrain }) {
+const DayRow = React.memo(function DayRow({ d, side, open, onOpen, onEdit, onTrain }) {
+  const id = (x) => `${x}${side ? '-side' : ''}`;
   const name = useRef(null);
   const { width } = useWindowDimensions();
   const rows = useMemo(() => (open ? d.rows() : null), [open, d]);
@@ -103,19 +98,19 @@ const DayRow = React.memo(function DayRow({ d, open, onOpen, onEdit, onTrain }) 
   return (
     <View style={{ marginHorizontal: -16, paddingHorizontal: 16 }}>
       <Line />
-      <Pressable onPress={() => { buzz(10); onOpen(d.k); }} accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={`${d.small}, ${d.name}${d.done ? ', done' : d.tag ? `, ${d.tag.toLowerCase()}` : ''}`} testID={`plan-day-${d.k}`} style={{ minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+      <Pressable onPress={() => { buzz(10); onOpen(d.k); }} accessibilityRole="button" accessibilityState={{ expanded: open }} accessibilityLabel={`${d.small}, ${d.name}${d.done ? ', done' : d.tag ? `, ${d.tag.toLowerCase()}` : ''}`} testID={id(`plan-day-${d.k}`)} style={{ minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         <T c={C.soft} num="proportional" numberOfLines={1} style={{ width: /^Day/.test(d.small) ? 44 : 36 }}>{d.small}</T>
         <View style={{ flex: 1, alignItems: 'flex-start', paddingVertical: 4 }}>
-          <View ref={name} collapsable={false}><T s={16} w={600} num="proportional" numberOfLines={2} testID={`plan-day-${d.k}-name`}>{d.name}</T></View>
+          <View ref={name} collapsable={false}><T s={16} w={600} num="proportional" numberOfLines={2} testID={id(`plan-day-${d.k}-name`)}>{d.name}</T></View>
         </View>
-        {d.done ? <Tick size={16} /> : d.tag ? <T w={600} num="proportional" testID={`plan-day-${d.k}-status`}>{d.tag}</T> : null}
+        {d.done ? <Tick size={16} /> : d.tag ? <T w={600} num="proportional" testID={id(`plan-day-${d.k}-status`)}>{d.tag}</T> : null}
         <Down open={open} />
       </Pressable>
       <Fold open={open}>
-        <View style={{ paddingBottom: 16 }} testID={`plan-lifts-${d.k}`}>
+        <View style={{ paddingBottom: 16 }} testID={id(`plan-lifts-${d.k}`)}>
           {(keep.current || []).map((r, i) => <LiftRow key={i} r={r} first={!i} />)}
-          {d.edit || d.live ? <Push top={12} h={44} s={14} lime={false} label={d.live ? 'Back to the workout' : 'Edit this day'} onPress={() => onEdit(d, boxOf(name, width))} testID={`plan-edit-${d.k}`} /> : null}
-          {onTrain && d.edit && d.here && !d.now ? <Push top={8} h={44} s={14} lime={false} label="Train today instead" onPress={(b) => onTrain(d.k, b)} testID={`plan-train-${d.k}`} /> : null}
+          {d.edit || d.live ? <Push top={12} h={44} s={14} lime={false} label={d.live ? 'Back to the workout' : 'Edit this day'} onPress={() => onEdit(d, boxOf(name, width))} testID={id(`plan-edit-${d.k}`)} /> : null}
+          {onTrain && d.edit && d.here && !d.now ? <Push top={8} h={44} s={14} lime={false} label="Train today instead" onPress={(b) => onTrain(d.k, b)} testID={id(`plan-train-${d.k}`)} /> : null}
         </View>
       </Fold>
     </View>
@@ -156,29 +151,28 @@ const FootRow = ({ title, open, onPress, testID }) => (
   </View>
 );
 
-// The week you look at. This week shows the workout that is up; the rest unfolds around it with
-// "All 4 days". Any other week, and a week with nothing left, shows every day.
-const Week = React.memo(function Week({ week, cur, N, openK, tops, all, still, onWeek, onOpen, onTops, onAll, onEdit, onTrain, onLayout, back }) {
-  const o = useSharedValue(1);
-  const was = useRef(week.i);
-  useEffect(() => {
-    if (was.current === week.i) return;
-    was.current = week.i;
-    if (still) return;
-    o.set(0);
-    o.set(withTiming(1, { duration: 280, easing: OUT4 }));
-  }, [week.i, o, still]);
-  const fade = useAnimatedStyle(() => ({ opacity: o.get() }));
-  const up = week.here && week.days.length > 2 ? week.days.findIndex((d) => d.tag) : -1;
-  const days = (list) => list.map((d) => <DayRow key={`${week.i}-${d.k}`} d={d} open={openK === d.k} onOpen={onOpen} onEdit={onEdit} onTrain={onTrain} />);
+// The day a folded week shows: the one that is up, else the last one done; another week its first.
+const dayUp = (week) => {
+  const n = week.days.length;
+  if (n < 2) return -1;
+  const up = week.days.findIndex((d) => d.tag);
+  return up >= 0 ? up : week.here ? n - 1 : 0;
+};
+
+// One week: a workout, and the rest unfolds around it with "All 4 days". Every week starts out the
+// same height, so a swipe never changes the size. side: a neighbour, only there to be seen.
+const Week = React.memo(function Week({ week, N, side, openK, tops, all, still, onHome, onOpen, onTops, onAll, onEdit, onTrain, back }) {
+  const id = (x) => `${x}${side ? '-side' : ''}`;
+  const up = dayUp(week);
+  const days = (list) => list.map((d) => <DayRow key={d.k} d={d} side={side} open={!side && openK === d.k} onOpen={onOpen} onEdit={onEdit} onTrain={onTrain} />);
   const fold = (inside) => <View style={{ marginHorizontal: -16 }}><Fold grows open={all}><View style={{ paddingHorizontal: 16 }}>{inside}</View></Fold></View>;
   const heavy = week.tops.length && week.days.length ? (
     <>
-      <FootRow title="Heaviest sets, % of max" open={tops} onPress={onTops} testID="plan-tops" />
+      <FootRow title="Heaviest sets, % of max" open={tops} onPress={onTops} testID={id('plan-tops')} />
       <Fold open={tops}>
         <View style={{ paddingBottom: 8 }}>
           {week.tops.map(([n, p]) => (
-            <View key={n} style={{ minHeight: 36, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }} testID={`plan-top-${n}`}>
+            <View key={n} style={{ minHeight: 36, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }} testID={id(`plan-top-${n}`)}>
               <T c={C.soft}>{n}</T>
               <Pct v={p} still={still} />
             </View>
@@ -188,37 +182,42 @@ const Week = React.memo(function Week({ week, cur, N, openK, tops, all, still, o
     </>
   ) : null;
   return (
-    <Card onLayout={onLayout} testID="plan-week" style={{ paddingBottom: 0, overflow: 'hidden' }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <View style={{ flex: 1 }} accessibilityLiveRegion="polite">
-          <T s={20} w={700} lh={26} ls={-0.02} accessibilityRole="header" testID="plan-week-title">{week.title}</T>
-          <T c={C.soft} num="proportional" testID="plan-week-sub">{week.sub}</T>
+    <Card testID={id('plan-week')} style={{ minHeight: WEEK_H, paddingBottom: 0, overflow: 'hidden' }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 46 }}>
+        <View style={{ flex: 1 }} accessibilityLiveRegion={side ? 'none' : 'polite'}>
+          <T s={20} w={700} lh={26} ls={-0.02} accessibilityRole="header" testID={id('plan-week-title')}>{week.title}</T>
+          <T c={C.soft} num="proportional" numberOfLines={1} adjustsFontSizeToFit testID={id('plan-week-sub')}>{week.sub}</T>
         </View>
-        <Arrow dir="left" off={!week.i} onPress={() => onWeek(week.i - 1)} label="Week before" testID="plan-week-prev" />
-        <Arrow dir="right" off={week.i >= N - 1} onPress={() => onWeek(week.i + 1)} label="Week after" testID="plan-week-next" />
+        {week.here ? <T c={C.soft} lh={26} testID={id('plan-week-of')} style={{ alignSelf: 'flex-start' }}>{`${week.n} of ${N}`}</T> : (
+          <Pressable onPress={onHome} accessibilityRole="button" accessibilityLabel={`Back to ${back.toLowerCase()}`} testID={id('plan-week-back')} style={({ pressed }) => ({ height: 44, borderRadius: 22, paddingHorizontal: 16, justifyContent: 'center', backgroundColor: pressed ? '#333' : '#242424' })}>
+            <T w={600} num="proportional">{back}</T>
+          </Pressable>
+        )}
       </View>
-      <Animated.View style={[{ marginTop: 12 }, fade]}>
+      <View style={{ marginTop: 12 }}>
         {up < 0 ? <>{days(week.days)}{heavy}</> : (
           <>
             {up ? fold(days(week.days.slice(0, up))) : null}
             {days([week.days[up]])}
-            {fold(<>{days(week.days.slice(up + 1))}{heavy}</>)}
-            <FootRow title={`All ${week.days.length} days`} open={all} onPress={onAll} testID="plan-all" />
+            {up < week.days.length - 1 || heavy ? fold(<>{days(week.days.slice(up + 1))}{heavy}</>) : null}
+            <FootRow title={`All ${week.days.length} days`} open={all} onPress={onAll} testID={id('plan-all')} />
           </>
         )}
         {week.days.length ? null : <T c={C.soft} style={{ paddingBottom: 16 }}>Rest, no sessions.</T>}
-        {week.here ? null : <FootRow title={back} onPress={() => onWeek(cur)} testID="plan-week-back" />}
-      </Animated.View>
+      </View>
     </Card>
   );
 });
+const WEEK_H = 178;
+// The page's margin, where the week next door peeks in: a tap there goes to it.
+const sideTap = { position: 'absolute', top: 0, bottom: 0, width: 24 };
 
 // from: where the bar on the Workout card is ({ y }), or null.
 export function PlanScreen({ coach, data, today, now, from, back = 'Workout', onBack, onEdit, onTrain, onSettings, onSwitch, onMove, onAttempts, onResults }) {
   const insets = useSafeAreaInsets();
   const tabs = useTabSpace();
   const still = useStill();
-  const { height } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const v = useMemo(() => planPage(coach, today, now()), [coach, data, today, now]); // eslint-disable-line react-hooks/exhaustive-deps
   const [sel, setSel] = useState(v ? v.cur : 0);
   const [openK, setOpenK] = useState(null);
@@ -236,7 +235,11 @@ export function PlanScreen({ coach, data, today, now, from, back = 'Workout', on
     if (all) setAll(false);
   }
   const at = v ? Math.max(0, Math.min(v.N - 1, sel)) : 0;
-  const week = useMemo(() => (v ? v.week(at) : null), [v, at]);
+  // Each week is worked out once, when it first comes near.
+  const week = useMemo(() => { const kept = {}; return (i) => { kept[i] = kept[i] || v.week(i); return kept[i]; }; }, [v]);
+  const deck = useRef(null);
+  const turn = useStable((i) => { if (deck.current) { buzz(10); deck.current.go(i); } });
+  const home = useStable(() => turn(v.cur));
   const scroll = useRef(null);
   const place = useRef({ week: 0, stack: 0, y: 0 });
   const go = useStable((i) => { setSel(i); setOpenK(null); });
@@ -245,7 +248,7 @@ export function PlanScreen({ coach, data, today, now, from, back = 'Workout', on
     go(b.from);
     setRoad(false);
     const p = place.current;
-    const tall = Math.min(440, 88 + 52 * (v.week(b.from).days.length + 2));
+    const tall = all ? Math.min(440, 88 + 52 * (v.week(b.from).days.length + 2)) : WEEK_H;
     const over = p.stack + p.week - ROAD_H * (v.blocks.length - 1) + tall - p.y - (height - tabs);
     if (over > 0 && scroll.current) scroll.current.scrollTo({ y: p.y + over, animated: !still });
   });
@@ -298,7 +301,19 @@ export function PlanScreen({ coach, data, today, now, from, back = 'Workout', on
   ) : null;
   const weekCard = (
     <Animated.View key="week" style={parts} onLayout={(e) => { place.current.week = e.nativeEvent.layout.y; }}>
-      <Week week={week} cur={v.cur} back={v.next ? 'Back to next week' : 'Back to this week'} N={v.N} openK={openK} tops={tops} all={all} still={still} onWeek={go} onAll={flipAll} onOpen={open} onTops={flip} onEdit={edit} onTrain={free ? train : null} />
+      <Deck
+        ref={deck}
+        i={at}
+        n={v.N}
+        step={width - 48 + 8}
+        inset={24}
+        onPick={go}
+        testID="plan-deck"
+        render={(i, front) => <Week week={week(i)} side={!front} back={v.next ? 'Next week' : 'This week'} N={v.N} openK={openK} tops={tops} all={all} still={still} onHome={home} onAll={flipAll} onOpen={open} onTops={flip} onEdit={edit} onTrain={free ? train : null} />}
+      >
+        {at > 0 ? <Pressable onPress={() => turn(at - 1)} accessibilityRole="button" accessibilityLabel="Week before" testID="plan-week-prev" style={[sideTap, { left: 0 }]} /> : null}
+        {at < v.N - 1 ? <Pressable onPress={() => turn(at + 1)} accessibilityRole="button" accessibilityLabel="Week after" testID="plan-week-next" style={[sideTap, { right: 0 }]} /> : null}
+      </Deck>
     </Animated.View>
   );
   return (

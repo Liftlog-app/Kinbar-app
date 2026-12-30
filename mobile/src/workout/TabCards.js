@@ -1,20 +1,22 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, View, useWindowDimensions } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
+import { Deck } from '../components/Deck';
 import { boxOf } from '../device/box';
 import { buzz } from '../device/haptics';
 import { useReducedMotion } from '../device/motion';
 import { OUT4 } from '../onboard/frame';
-import { C, Chevron, EASE, T } from '../onboard/parts';
-import { Card, Label, Line, PRESS, Push, Row, TapCard } from '../home/parts';
+import { C, Chevron, T, useStable } from '../onboard/parts';
+import { Card, Down, Label, Line, PRESS, Push, Row, TapCard } from '../home/parts';
 import { signed } from '../home/today';
 import { useLanding } from '../plan/move';
+import { Fold } from '../plan/parts';
 import { useLand } from './land';
 import { rowName } from '../program/liftLibrary';
 
 // The cards of the Workout tab, measured from the interactive Workout design: your plan with its
-// bar, the week with a page for each day, and Free session.
+// bar, the week as a stack of its workouts, and Free session.
 export const Title = ({ style, ...p }) => <T s={28} w={800} lh={31} ls={-0.04} accessibilityRole="header" textBreakStrategy="balanced" style={[{ marginTop: 4 }, style]} {...p} />;
 // The design's short names; the bench is just "Bench" here, as on Home.
 export { rowName };
@@ -92,6 +94,9 @@ export const PlanCard = React.memo(function PlanCard({ plan, at: want, week, fro
     from += len;
     return p;
   });
+  // Only the block you're in is named, where its piece of the bar begins.
+  const here = pieces.findIndex((p) => p.on);
+  const left = here < 0 ? 0 : pieces[here].from * one + GAP * here;
   // What you picked on a page of the plan lands here: a block's name under the bar, the
   // meet's date, or a program's name.
   const bar = useRef(null);
@@ -119,11 +124,11 @@ export const PlanCard = React.memo(function PlanCard({ plan, at: want, week, fro
             {pieces.map((p, i) => <Piece key={i} from={p.from} len={p.len} w={p.len * one} at={at} last={plan.last} />)}
           </View>
           <View style={{ height: 16 * Math.max(1, fontScale), marginTop: 8 }}>
-            {namesFor(plan.blocks, one, inner, Math.max(1, fontScale)).map((b) => (
-              <View key={b.i} ref={pieces[b.i].on ? block : undefined} collapsable={false} style={[{ position: 'absolute' }, b.last ? { right: 0 } : { left: b.x }]}>
-                <T s={12} lh={16} num="proportional" c={pieces[b.i].on ? C.ink : C.mute} numberOfLines={1} style={{ opacity: hide === 'block' && pieces[b.i].on ? 0 : 1 }}>{b.name}</T>
+            {here < 0 ? null : (
+              <View ref={block} collapsable={false} style={[{ position: 'absolute' }, left + pieces[here].name.length * 6.6 * Math.max(1, fontScale) > inner ? { right: 0 } : { left }]}>
+                <T s={12} lh={16} num="proportional" numberOfLines={1} testID="wk-p-block" style={{ opacity: hide === 'block' ? 0 : 1 }}>{pieces[here].name}</T>
               </View>
-            ))}
+            )}
           </View>
         </>
       ) : null}
@@ -135,10 +140,12 @@ export const PlanCard = React.memo(function PlanCard({ plan, at: want, week, fro
 
 // ---------- lifts ----------
 const mark = (gain) => (gain > 0 ? C.gain : C.drop);
-export function Lifts({ rows, live, min, unit }) {
+// from: the first row's place in the whole list, for its line.
+export function Lifts({ rows, live, unit, from = 0 }) {
   return (
-    <View style={{ marginTop: 12, minHeight: min }}>
-      {rows.map((r, i) => {
+    <View style={{ marginTop: from ? 0 : 12 }}>
+      {rows.map((r, j) => {
+        const i = from + j;
         const more = !r.n;
         const ok = live && r.done === r.of && r.of > 0;
         const part = live && !ok && r.done > 0;
@@ -191,64 +198,118 @@ function DayTick({ on, draw }) {
   );
 }
 
-function Days({ days, sel, up, fresh, onPick }) {
-  const { width } = useWindowDimensions();
-  const n = days.length;
-  const many = n > 4;
-  const s = many && width <= 380 ? 12 : 14;
+// The days of the week as dots: the one you look at is the long one, finished ones are brighter.
+// They are a button too: the next workout.
+function Dots({ days, at, onNext, testID }) {
   return (
-    <View accessibilityLabel="Day" style={{ marginTop: 12, backgroundColor: '#0a0a0a', borderRadius: 20, padding: 4 }}>
-      <View style={{ flexDirection: 'row' }}>
-        <Animated.View style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: `${100 / n}%`, borderRadius: 16, backgroundColor: C.ink, transform: [{ translateX: `${sel * 100}%` }], transitionProperty: 'transform', transitionDuration: 280, transitionTimingFunction: EASE }} />
-        {days.map((d, i) => {
-          const on = i === sel;
-          return (
-            <Pressable
-              key={d.k}
-              onPress={() => { if (!on) { buzz(10); onPick(i); } }}
-              accessibilityRole="button"
-              accessibilityState={{ selected: on }}
-              accessibilityLabel={`${d.long}, ${d.name}${d.done ? ', done' : i === up ? ', up next' : ''}`}
-              testID={`wk-day-${d.k}`}
-              style={{ flex: 1, minHeight: 52, alignItems: 'center', justifyContent: 'center' }}
-            >
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                <T s={12} lh={16} num="proportional" c={on ? '#000' : C.soft} numberOfLines={1} maxFontSizeMultiplier={1.3}>{d.small}</T>
-                {d.done ? <DayTick key={`${d.id}-${fresh}`} on={on} draw={!!fresh && d.id === fresh} /> : null}
-              </View>
-              <T s={s} w={600} lh={20} c={on ? '#000' : C.soft} numberOfLines={1} maxFontSizeMultiplier={1.2}>{many && d.short === 'Deadlift' ? 'Dead' : d.short}</T>
-            </Pressable>
-          );
-        })}
-      </View>
-    </View>
+    <Pressable onPress={onNext} accessibilityRole="button" accessibilityLabel={`Workout ${at + 1} of ${days.length}. Next one`} testID={testID} style={{ height: 44, marginVertical: -12, marginRight: -16, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+      {days.map((d, i) => <View key={d.k} style={{ width: i === at ? 18 : 6, height: 6, borderRadius: 3, backgroundColor: i === at ? C.ink : d.done ? C.soft : '#4a4a48' }} />)}
+    </Pressable>
   );
 }
 
-// fresh: the workout you just finished. Its day stands there first, gets its tick, and 700 ms
-// later the week moves on to the next one (onMoved: also to the next week).
+// Two lifts say what a day is; the rest unfolds. Not when that would hide only one, and not when
+// you're on one of the rest. Returns the row the fold starts at, or 0.
+export function foldAt(rows, live) {
+  const starts = rows.map((r, i) => (r.n ? i : -1)).filter((i) => i >= 0);
+  if (starts.length < 4) return 0;
+  return live && rows.slice(starts[2]).some((r) => r.done > 0 && r.done < r.of) ? 0 : starts[2];
+}
+const MORE_H = 44;
+// How tall a day's card is, from what is on it. All cards of a week are as tall as the tallest one,
+// so a swipe never changes the size (Nheil 2026-12-30).
+export function cardHeight(b, open, scale = 1) {
+  const rows = (l) => l.reduce((h, r) => h + (r.n ? 36 : 16), 0);
+  const cut = foldAt(b.rows, b.act === 'live');
+  const lifts = cut ? rows(open ? b.rows : b.rows.slice(0, cut)) + MORE_H : rows(b.rows);
+  return 32 + 20 + 4 + 31 * scale + (b.meta ? 4 + 20 * scale : 0) + (b.act === 'live' ? 16 : 0) + 12 + lifts + 62;
+}
+
+// One day of the week. front: it is the card in front; its neighbours look the same, but their names
+// for the tests end in -side and nothing on them can be touched.
+const DayCard = React.memo(function DayCard({ b, days, at, front, fresh, open, low, unit, coach, now, back, onMore, onNext, onStart, onLive, onSee, onGoOn, onBack, onTitle }) {
+  const id = (x) => (front ? x : `${x}-side`);
+  const live = b.act === 'live';
+  const cut = foldAt(b.rows, live);
+  const more = cut ? b.rows.slice(cut).filter((r) => r.n).length : 0;
+  return (
+    <View testID={id(`wk-card-${b.k}`)} style={{ minHeight: low, borderRadius: 24, borderWidth: 1, borderColor: '#333331', backgroundColor: C.card, padding: 15 }}>
+      <Row style={{ minHeight: 20 }}>
+        <Label testID={id('wk-up-cap')}>{b.cap}</Label>
+        {days.length > 1 ? <Dots days={days} at={at} onNext={onNext} testID={id('wk-dots')} /> : null}
+      </Row>
+      <View onLayout={(e) => onTitle(b.k, e.nativeEvent.layout.height)} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 }}>
+        <Title testID={id('wk-p-next-name')} style={{ marginTop: 0, flexShrink: 1 }}>{b.title}</Title>
+        {b.act === 'see' ? (
+          <View testID={id('wk-done')} style={{ width: 20, height: 20, borderRadius: 10, backgroundColor: C.ink, alignItems: 'center', justifyContent: 'center' }}>
+            <DayTick key={fresh || ''} on draw={!!fresh && b.id === fresh} />
+          </View>
+        ) : null}
+      </View>
+      {b.meta ? (
+        <Row style={{ marginTop: 4 }}>
+          <T c={C.mute} testID={id('wk-meta')}>{b.meta}</T>
+          {live ? <Clock coach={coach} start={b.start} now={now} testID={id('wk-clock')} /> : null}
+        </Row>
+      ) : null}
+      {live ? <Track at={b.of ? b.sets / b.of : 0} /> : null}
+      <Lifts rows={cut ? b.rows.slice(0, cut) : b.rows} unit={unit} live={live} />
+      {cut ? (
+        <>
+          <Fold open={open}><Lifts rows={b.rows.slice(cut)} from={cut} unit={unit} live={live} /></Fold>
+          <Pressable onPress={onMore} accessibilityRole="button" accessibilityState={{ expanded: open }} testID={id('wk-more')} style={{ height: MORE_H, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+            <Line />
+            <T w={600} num="proportional" c="#a5a5a0">{open ? 'Show less' : `+${more} more`}</T>
+            <Down open={open} />
+          </Pressable>
+        </>
+      ) : null}
+      <View style={{ flexGrow: 1 }} />
+      {b.act === 'start' ? <Push top={12} play label="Start session" onPress={onStart} testID={id('wk-p-start')} />
+        : live ? <Push top={12} label={b.label} onPress={onLive} testID={id('wk-live')} />
+        : b.act === 'see' && b.more ? (
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <View style={{ flex: 1 }}><Push top={12} lime={false} label="See the session" onPress={() => onSee(b.id)} testID={id('wk-see')} /></View>
+            <View style={{ flex: 1 }}><Push top={12} lime={false} label="Keep going" onPress={onGoOn} testID={id('wk-keep-going')} /></View>
+          </View>
+        )
+        : b.act === 'see' ? <Push top={12} lime={false} label="See the session" onPress={() => onSee(b.id)} testID={id('wk-see')} />
+        : b.act === 'early' ? <Push top={12} lime={false} label="Train today instead" onPress={onStart} testID={id('wk-early')} />
+        : <Push top={12} lime={false} label={back} onPress={onBack} testID={id('wk-back-day')} />}
+    </View>
+  );
+});
+
+// The week as a stack of cards, one for each workout: swipe, or tap the dots.
+// fresh: the workout you just finished. Its card stands there first, gets its tick, and 700 ms
+// later the next one comes up (onMoved: also when that is in the next week).
 // main: a ref that gets the lime button (what it says and does) and onMain is told when it changes,
 // for the copy TabHome keeps on the screen of a short phone. onSize: the card's place on the page.
-export function WeekCard({ week, coach, now, fresh, onMoved, onStart, onLive, onSee, onGoOn, main, onMain, onSize, children }) {
+export function WeekCard({ week, coach, now, fresh, onMoved, onStart, onLive, onSee, onGoOn, main, onMain, onSize }) {
   const still = useStill();
   const card = useRef(null);
-  const { width } = useWindowDimensions();
+  const deck = useRef(null);
+  const { width, fontScale } = useWindowDimensions();
   const at = Math.max(0, fresh ? week.days.findIndex((d) => d.id === fresh) : week.up >= 0 ? week.up : week.days.length - 1);
-  const [pick, setPick] = useState(null); // { of, i }: a day you tapped, while the week stays as it is
-  const of = `${week.W}|${week.up}|${week.count}|${fresh || ''}`;
-  const sel = pick && pick.of === of && week.days[pick.i] ? pick.i : at;
-  const o = useSharedValue(1);
-  const was = useRef(sel);
-  const fade = useAnimatedStyle(() => ({ opacity: o.get() }));
-  useEffect(() => {
-    if (was.current === sel) return;
-    was.current = sel;
-    if (still) return;
-    o.set(0);
-    o.set(withTiming(1, { duration: 240, easing: OUT4 }));
-  }, [sel, o, still]);
+  const [pick, setPick] = useState(null); // { of, i }: a day you swiped to, while the week stays as it is
+  const same = `${week.W}|${week.up}|${week.count}|`;
+  const of = `${same}${fresh || ''}`;
+  const sel = pick && (pick.of === of || pick.of === same) && week.days[pick.i] ? pick.i : at;
+  const [open, setOpen] = useState(false);
   const moved = useRef(onMoved);
   moved.current = onMoved;
+  // A swipe, a tap on the dots, or the week moving on by itself has come to rest.
+  const picked = useStable((i) => {
+    setPick({ of: same, i });
+    if (fresh) moved.current();
+  });
+  const n = week.days.length;
+  const turn = useStable(() => { if (deck.current) { buzz(10); deck.current.go((sel + 1) % n, 1); } });
+  const home = useStable(() => { if (deck.current) deck.current.go(week.up >= 0 ? week.up : at); });
+  const on = useStable(() => {
+    if (week.up >= 0 && week.up !== sel && deck.current) deck.current.go(week.up, 1);
+    else moved.current();
+  });
   useEffect(() => {
     if (!fresh) return undefined;
     if (still) {
@@ -256,49 +317,46 @@ export function WeekCard({ week, coach, now, fresh, onMoved, onStart, onLive, on
       return undefined;
     }
     const a = setTimeout(() => buzz(16), 360);
-    const b = setTimeout(() => moved.current(), 1060);
+    const b = setTimeout(on, 1060);
     return () => { clearTimeout(a); clearTimeout(b); };
-  }, [fresh, still]);
-  const b = week.body(sel);
-  const go = useCallback((fn, lime) => (btn) => {
-    const box = boxOf(card, width);
-    fn(b.k, { card: box, button: btn, lime });
-  }, [b.k, width]);
+  }, [fresh, still, on]);
+  const bodies = useMemo(() => week.days.map((_, i) => week.body(i)), [week]);
+  const b = bodies[sel];
+  const go = (fn, lime) => (btn) => fn(b.k, { card: boxOf(card, width), button: btn, lime });
   const lime = b.act === 'start' ? 'Start session' : b.act === 'live' ? b.label : '';
   if (main) main.current = lime ? go(b.act === 'live' ? onLive : onStart, true) : null;
   useEffect(() => { if (onMain) onMain(lime); }, [lime, onMain]);
+  // A long name on two lines makes its card taller, and so all of them.
+  const [titles, setTitles] = useState({});
+  const title = useStable((k, h) => { if (h > 0 && titles[k] !== h) setTitles((x) => ({ ...x, [k]: h })); });
+  const scale = Math.max(1, fontScale);
+  const low = Math.max(...bodies.map((x) => cardHeight(x, open, scale) + Math.max(0, (titles[x.k] || 0) - 31 * scale)));
+  const flip = useStable(() => { buzz(10); setOpen(!open); });
+  const start = useStable((btn) => go(onStart, b.act === 'start')(btn));
+  const resume = useStable((btn) => go(onLive, true)(btn));
+  const goOn = useStable((btn) => onGoOn(b.id, { card: boxOf(card, width), button: btn, lime: false }));
+  const see = useStable((x) => onSee(x));
   return (
-    <Card ref={card} collapsable={false} onLayout={onSize} testID="wk-up-next">
-      <Row style={{ minHeight: 20 }}>
-        <Label>{week.cap}</Label>
-        <T testID="wk-count">{week.count}</T>
-      </Row>
-      <Days days={week.days} sel={sel} up={week.up} fresh={fresh} onPick={(i) => { if (fresh) moved.current(); setPick({ of: fresh ? `${week.W}|${week.up}|${week.count}|` : of, i }); }} />
-      <Animated.View style={[{ marginTop: 16 }, fade]}>
-        <Row style={{ minHeight: 20 }}>
-          <Label testID="wk-up-cap">{b.cap}</Label>
-          {b.act === 'live' ? <Clock coach={coach} start={b.start} now={now} testID="wk-clock" /> : null}
-        </Row>
-        <Title testID="wk-p-next-name">{b.title}</Title>
-        {b.meta ? <T c={C.mute} style={{ marginTop: 4 }} testID="wk-meta">{b.meta}</T> : null}
-        {b.act === 'live' ? <Track at={b.of ? b.sets / b.of : 0} /> : null}
-        <Lifts rows={b.rows} unit={coach.unit()} live={b.act === 'live'} min={week.recovery ? 108 : 164} />
-        {b.act === 'start' ? <Push top={12} play label="Start session" onPress={go(onStart, true)} testID="wk-p-start" />
-          : b.act === 'live' ? <Push top={12} label={b.label} onPress={go(onLive, true)} testID="wk-live" />
-          : b.act === 'see' && b.more ? (
-            <View style={{ flexDirection: 'row', gap: 8 }}>
-              <View style={{ flex: 1 }}><Push top={12} lime={false} label="See the session" onPress={() => onSee(b.id)} testID="wk-see" /></View>
-              <View style={{ flex: 1 }}><Push top={12} lime={false} label="Keep going" onPress={go((_, at) => onGoOn(b.id, at), false)} testID="wk-keep-going" /></View>
-            </View>
-          )
-          : b.act === 'see' ? <Push top={12} lime={false} label="See the session" onPress={() => onSee(b.id)} testID="wk-see" />
-          : b.act === 'early' ? <Push top={12} lime={false} label="Train today instead" onPress={go(onStart, false)} testID="wk-early" />
-          : <Push top={12} lime={false} label={week.back || 'Back to today'} onPress={() => setPick({ of, i: week.up >= 0 ? week.up : at })} testID="wk-back-day" />}
-      </Animated.View>
-      {children}
-    </Card>
+    <View ref={card} collapsable={false} onLayout={onSize} testID="wk-up-next" style={{ zIndex: 0, marginBottom: n > 2 ? 16 : n > 1 ? 8 : 0 }}>
+      <Deck
+        ref={deck}
+        stack
+        loop
+        i={sel}
+        n={n}
+        step={width}
+        onPick={picked}
+        tag={week.W}
+        testID="wk-deck"
+        render={(i, front) => <DayCard b={bodies[i]} days={week.days} at={i} front={front} fresh={fresh} open={open} low={low} unit={coach.unit()} coach={coach} now={now} back={week.back || 'Back to today'} onMore={flip} onNext={turn} onStart={start} onLive={resume} onSee={see} onGoOn={goOn} onBack={home} onTitle={title} />}
+      >
+        {n > 2 ? <View style={[edge, { left: 24, right: 24, bottom: -16, opacity: 0.65 }]} /> : null}
+        {n > 1 ? <View style={[edge, { left: 12, right: 12, bottom: -8 }]} /> : null}
+      </Deck>
+    </View>
   );
 }
+const edge = { position: 'absolute', top: 20, borderRadius: 24, borderWidth: 1, borderColor: '#4a4a47', backgroundColor: '#2a2a28' };
 
 // ---------- free sessions ----------
 export function FreeLive({ free, onLive }) {
