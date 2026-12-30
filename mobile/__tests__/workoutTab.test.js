@@ -17,6 +17,8 @@ const press = async (id, ms = 300) => {
   await D.T.act(async () => { D.T.fireEvent.press(el); await wait(ms); });
 };
 const has = (id) => !!s.queryAllByTestId(id).length;
+// The week is a stack of cards: turn it with the dots until this day is in front.
+const toDay = async (k) => { for (let i = 0; i < 7 && !s.queryByTestId(`wk-card-${k}`); i++) await press('wk-dots', 400); if (!s.queryByTestId(`wk-card-${k}`)) throw new Error(`No card for ${k}`); };
 const flat = (c) => (Array.isArray(c) ? c.map(flat).join('') : c == null || c === false ? '' : typeof c === 'object' ? flat(c.props.children) : String(c));
 const words = (id) => flat(last(id).props.children);
 const live = () => Object.values(D.W.world.store().get().sessions).filter((x) => x.live);
@@ -58,7 +60,7 @@ describe('the week', () => {
     await on('train');
     expect(words('wk-p-name')).toMatch(/^Meet plan · /);
     expect(words('wk-p-week')).toMatch(/^Week 6 of \d+$/);
-    expect(words('wk-count')).toMatch(/^\d of 4 done$/);
+    expect(last('wk-dots').props.accessibilityLabel).toMatch(/^Workout \d of 4\. /);
     expect(words('wk-up-cap')).toBe('Today');
     expect(has('wk-meta')).toBe(false); // the lifts under it say it all
     expect(has('wk-p-start')).toBe(true);
@@ -67,10 +69,10 @@ describe('the week', () => {
 
   test('another day can be looked at, not started, and there is a way back', async () => {
     const today = words('wk-p-next-name');
-    await press('wk-day-D');
+    await toDay('D');
     expect(words('wk-p-next-name')).not.toBe(today);
     expect(has('wk-p-start')).toBe(false);
-    await press('wk-back-day');
+    await press('wk-back-day', 400);
     expect(words('wk-p-next-name')).toBe(today);
     expect(live()).toEqual([]);
   });
@@ -89,9 +91,10 @@ describe('the week', () => {
     await on('train');
     await D.run('a-workout');
     await press('tab-Workout', 500);
-    expect(words('wk-count')).toMatch(/^2 of 4 done$/);
+    expect(last('wk-up-cap').props.children).not.toMatch(/^Done/);
     expect(has('wk-see')).toBe(false); // the week has moved on to the next day
-    await press('wk-day-B');
+    await toDay('B');
+    expect(has('wk-done')).toBe(true);
     expect(words('wk-up-cap')).toMatch(/^Done/);
     await press('wk-see', 600);
     expect(has('finish-title')).toBe(true);
@@ -359,7 +362,7 @@ describe('special cards', () => {
     expect(words('life-meet-total')).toMatch(/^\d/);
     expect(has('life-see-results')).toBe(true);
     await on('recovery');
-    expect(words('wk-count')).toMatch(/of 3 done$/);
+    expect(last('wk-dots').props.accessibilityLabel).toMatch(/ of 3\. /);
     expect(has('life-after')).toBe(true);
     await on('recdone');
     expect(words('life-recovery-title')).toBe('Recovery done');

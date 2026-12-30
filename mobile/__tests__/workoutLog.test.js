@@ -250,7 +250,7 @@ describe('ending', () => {
     expect(has('keep-going')).toBe(true);
     await press('finish-done', 400);
     await press('tab-Workout', 300);
-    await press('wk-day-B');
+    for (let i = 0; i < 7 && !has('wk-card-B'); i++) await press('wk-dots', 400);
     await press('wk-see', 300);
     expect(words('finish-facts')).toBe(facts);
     await press('finish-done', 400);

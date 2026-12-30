@@ -125,7 +125,7 @@ describe('the plan page', () => {
     expect(v(START, setUp({ meet: '2027-05-15' })).blocks.length).toBeGreaterThan(5);
   });
 
-  test('this week shows the workout that is up; All days unfolds the rest, other weeks show every day', async () => {
+  test('this week shows the workout that is up; All days unfolds the rest, in every week', async () => {
     await openApp(START, setUp());
     await press('wk-p-edit');
     const ids = () => screen.queryAllByTestId(/^plan-day-[A-Z]$/).map((e) => e.props.testID);
@@ -139,19 +139,23 @@ describe('the plan page', () => {
     await act(async () => jest.advanceTimersByTime(800));
     expect(ids()).toEqual(['plan-day-A']);
     await press('plan-week-next');
+    expect(ids()).toEqual(['plan-day-A']); // the same size as this week
+    expect(has('plan-all')).toBe(true);
+    await press('plan-all');
     expect(ids()).toHaveLength(4);
-    expect(has('plan-all')).toBe(false);
+    await press('plan-all');
+    await act(async () => jest.advanceTimersByTime(800));
     await press('plan-week-back');
     expect(ids()).toEqual(['plan-day-A']);
   });
 
-  test('the arrows go week by week and stop at both ends; Back closes it', async () => {
+  test('the edges go week by week and stop at both ends; Back closes it', async () => {
     await openApp(START, setUp());
     await press('wk-p-edit');
-    expect(off('plan-week-prev')).toBe(true);
+    expect(has('plan-week-prev')).toBe(false);
     await press('plan-week-next');
     expect(words('plan-week-title')).toBe('Week 2');
-    for (let i = 0; i < 12 && !off('plan-week-next'); i++) await press('plan-week-next');
+    for (let i = 0; i < 12 && has('plan-week-next'); i++) await press('plan-week-next');
     expect(words('plan-week-sub')).toMatch(/^Taper/);
     expect(await phoneBack()).toBe(true);
     expect(has('plan-screen')).toBe(false);
