@@ -156,7 +156,7 @@ export const Sheet = React.forwardRef(function Sheet({ children, onClosed, inMs 
           state.current = 'open';
           t.set(still ? 1 : withTiming(1, { duration: inMs, easing: OUT4 }));
         }}
-        style={[{ position: 'absolute', left: 0, right: 0, bottom: 0, maxHeight: room ? room - insets.top - 16 : '92%', height: height && room ? room * height : undefined, backgroundColor: bg, borderTopLeftRadius: 24, borderTopRightRadius: 24, borderWidth: 1, borderBottomWidth: 0, borderColor: C.chip, paddingHorizontal: 24, paddingTop: padTop, paddingBottom: padBottom + insets.bottom }, box]}
+        style={[{ position: 'absolute', left: 0, right: 0, bottom: 0, maxHeight: room ? room - insets.top - 16 : '92%', height: height ? `${height * 100}%` : undefined, backgroundColor: bg, borderTopLeftRadius: 24, borderTopRightRadius: 24, borderWidth: 1, borderBottomWidth: 0, borderColor: C.chip, paddingHorizontal: 24, paddingTop: padTop, paddingBottom: padBottom + insets.bottom }, box]}
       >
         {children}
       </Animated.View>
