@@ -7,7 +7,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useTheme } from '../theme';
 import { Text } from '../components';
 import { PlaceholderScreen } from '../screens/PlaceholderScreen';
-import { MoreScreen } from '../screens/MoreScreen';
+import { MoreScreen } from '../more/MoreScreen';
 import { WorkoutScreen } from '../workout/WorkoutScreen';
 import { HomeScreen } from '../home/HomeScreen';
 import { HistoryScreen } from '../history/HistoryScreen';

@@ -28,8 +28,9 @@ export const DockCtx = createContext(() => {});
 // room: more space under the body, for a number pad. onBlank: a tap next to everything.
 // under: what stands behind such a head and doesn't travel. bar: Cancel and Update (edit/Bar.js), in
 // place of Back; it stays at the top while the page scrolls (barH: how tall it is).
+// fill: the body is at least as tall as the page, so it can put something at the bottom.
 // lead: in place of Back. aside: buttons on the right of it. backID: Back's own testID.
-export function Page({ back, onBack, title, sub, head, headAt, under, children, dock, dockH = 50, testID, scroll, onScroll, fly, top = 16, solid, plain, room, onBlank, bar, barH = BAR_H, lead, aside, backID }) {
+export function Page({ back, onBack, title, sub, head, headAt, under, children, dock, dockH = 50, testID, scroll, onScroll, fly, top = 16, solid, plain, room, onBlank, bar, barH = BAR_H, lead, aside, backID, fill }) {
   const insets = useSafeAreaInsets();
   const tabs = useTabSpace();
   const tell = useContext(DockCtx);
@@ -80,7 +81,7 @@ export function Page({ back, onBack, title, sub, head, headAt, under, children, 
           </Animated.View>
         )}
         {sub ? <Animated.View style={m.parts}><T c={C.soft} num="proportional" style={{ marginTop: 4 }} testID={`${testID}-sub`}>{sub}</T></Animated.View> : null}
-        {plain ? <View style={{ marginTop: top }}>{children}</View> : <Animated.View style={m.parts}><Animated.View style={[{ marginTop: top }, m.rise]}>{children}</Animated.View></Animated.View>}
+        {plain ? <View style={{ marginTop: top }}>{children}</View> : <Animated.View style={[fill ? GROWS : null, m.parts]}><Animated.View style={[{ marginTop: top }, fill ? GROWS : null, m.rise]}>{children}</Animated.View></Animated.View>}
         </Blank>
       </ScrollView>
       {bar ? <Animated.View collapsable={false} style={[{ position: 'absolute', left: 0, right: 0, top: 0, paddingTop: insets.top, backgroundColor: '#000' }, m.light]}>{bar}</Animated.View> : null}
@@ -93,6 +94,7 @@ export function Page({ back, onBack, title, sub, head, headAt, under, children, 
   );
 }
 
+const GROWS = { flexGrow: 1 };
 const Blank = ({ onPress, children }) => (onPress ? <Pressable accessible={false} onPress={onPress} style={{ flexGrow: 1 }}>{children}</Pressable> : children);
 
 export const Back = ({ label, onPress, testID }) => (
@@ -161,7 +163,8 @@ export const Head = ({ title, right, bad, testID, style }) => (
 export const Choice = ({ style, ...p }) => <Seg h={52} r={24} inner={20} bg={FIELD} ms={280} style={style} {...p} />;
 
 // A row to the card's edges: name on the left, a word and an arrow on the right.
-export function GoRow({ title, side, onPress, first, testID, h = 52, soft, label, big, children }) {
+// ink: another colour for the name (red for what deletes).
+export function GoRow({ title, side, onPress, first, testID, h = 52, soft, label, big, ink, children }) {
   const off = !onPress;
   return (
     <Pressable
@@ -173,7 +176,7 @@ export function GoRow({ title, side, onPress, first, testID, h = 52, soft, label
       style={({ pressed }) => ({ minHeight: h, marginHorizontal: -16, paddingHorizontal: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, backgroundColor: pressed ? ROW_PRESS : 'transparent' })}
     >
       {first ? null : <Line />}
-      <T s={big ? 16 : 14} w={600} num="proportional" c={off && soft ? C.soft : C.ink}>{title}</T>
+      <T s={big ? 16 : 14} w={600} num="proportional" c={ink || (off && soft ? C.soft : C.ink)}>{title}</T>
       {children || (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 }}>
           {side ? <T c={C.soft} num="proportional" numberOfLines={1} style={{ flexShrink: 1 }} testID={testID ? `${testID}-value` : undefined}>{side}</T> : null}
@@ -190,7 +193,7 @@ export function FoldRow({ title, side, open, onPress, first, testID, children, h
       {first ? null : <Line />}
       <Pressable onPress={() => { buzz(10); onPress(); }} accessibilityRole="button" accessibilityState={{ expanded: open }} testID={testID} style={{ minHeight: h, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
         {left}
-        <T s={big ? 16 : 14} w={soft ? 500 : 600} c={soft ? C.soft : C.ink} num="proportional" style={{ flex: 1 }}>{title}</T>
+        {typeof title === 'string' ? <T s={big ? 16 : 14} w={soft ? 500 : 600} c={soft ? C.soft : C.ink} num="proportional" style={{ flex: 1 }}>{title}</T> : <View style={{ flex: 1 }}>{title}</View>}
         {typeof side === 'string' ? <T c={C.soft} num="proportional">{side}</T> : side}
         <Down open={open} />
       </Pressable>
@@ -226,7 +229,10 @@ export function Leaving({ gone, onGone, fresh, apart, children }) {
   const h = useRef(0);
   const [z, setZ] = useState(null);
   useEffect(() => {
-    if (!gone) return undefined;
+    if (!gone) {
+      setZ(null); // back before it was away: it stands there again
+      return undefined;
+    }
     if (still || !h.current) {
       onGone();
       return undefined;

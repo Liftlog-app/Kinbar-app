@@ -150,9 +150,11 @@ export function useLanding(id, { onHide, onLand, on = true, text }) {
 }
 export const FlyOver = React.memo(function FlyOver({ Text }) {
   const [f, setF] = React.useState(null);
+  // The newest one draws: More has its own while a page of the plan is open over it.
   useEffect(() => {
+    const was = draw;
     draw = setF;
-    return () => { if (draw === setF) draw = null; job = null; };
+    return () => { if (draw === setF) draw = was; job = null; };
   }, []);
   return f ? <Flying key={f.key} f={f} Text={Text} onDone={() => setF(null)} /> : null;
 });

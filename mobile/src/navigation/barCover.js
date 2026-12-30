@@ -9,4 +9,12 @@ export function coverBar(next) {
   on = next;
   subs.forEach((fn) => fn());
 }
+// More can have a page of the plan open over it, with the same number pad.
+let more = false;
+export function coverMore(next) {
+  if (more === next) return;
+  more = next;
+  subs.forEach((fn) => fn());
+}
+export const useMoreCovered = () => useSyncExternalStore((fn) => { subs.add(fn); return () => subs.delete(fn); }, () => more, () => more);
 export const useBarCovered = () => useSyncExternalStore((fn) => { subs.add(fn); return () => subs.delete(fn); }, () => on, () => on);

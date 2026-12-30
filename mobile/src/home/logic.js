@@ -191,9 +191,3 @@ export function reportModel(coach, RW) {
       })),
   };
 }
-
-// More tab (Nheil, 2026-12-03): the short detail beside History.
-export function moreModel(coach) {
-  const n = logged(coach).length;
-  return { history: `${n} workout${n === 1 ? '' : 's'}` };
-}

@@ -188,7 +188,7 @@ const Week = React.memo(function Week({ week, N, openK, tops, still, onWeek, onO
 });
 
 // from: where the bar on the Workout card is ({ y }), or null.
-export function PlanScreen({ coach, data, today, now, from, onBack, onEdit, onTrain, onSettings, onSwitch, onMove, onAttempts, onResults }) {
+export function PlanScreen({ coach, data, today, now, from, back = 'Workout', onBack, onEdit, onTrain, onSettings, onSwitch, onMove, onAttempts, onResults }) {
   const insets = useSafeAreaInsets();
   const tabs = useTabSpace();
   const still = useStill();
@@ -272,7 +272,7 @@ export function PlanScreen({ coach, data, today, now, from, onBack, onEdit, onTr
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: '#000' }, isBar ? black : m.back]} />
       <ScrollView ref={scroll} onLayout={measure} onScroll={(e) => { place.current.y = e.nativeEvent.contentOffset.y; far.set(place.current.y > 40 ? 1 : 0); }} scrollEventThrottle={32} showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingTop: insets.top, paddingHorizontal: 24, paddingBottom: tabs + 16 }}>
         <Animated.View style={m.parts}>
-          <Back label="Workout" onPress={onBack} testID="plan-back" />
+          <Back label={back} onPress={onBack} testID="plan-back" />
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
             <Pressable onPress={() => { buzz(10); onSwitch(); }} accessibilityRole="button" accessibilityLabel="Your programs" testID="plan-switch" style={{ minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 }}>
               <T s={28} w={800} lh={31} ls={-0.04} numberOfLines={1} accessibilityRole="header" testID="plan-title" style={{ flexShrink: 1 }}>{v.title}</T>

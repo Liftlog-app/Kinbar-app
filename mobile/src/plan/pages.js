@@ -70,6 +70,7 @@ export function Pages({ nav, draw }) {
           <Kind
             key={p.key}
             from={p.from}
+            ready={p.ready}
             ref={(r) => { if (r) layers.current[p.key] = r; else delete layers.current[p.key]; }}
             how={p.how}
             dir={p.how === 'slide' ? 1 : 0}

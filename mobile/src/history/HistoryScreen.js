@@ -14,7 +14,7 @@ import { Records } from './Records';
 import { Search } from './Search';
 import { docWith, dropMeet, liftsOf, meetPatch, profileBefore } from './edit';
 import { historyOf, monthModel, recordsModel, rowModel, searchModel, shiftMonth, startMonth, workoutModel, ymOf } from './logic';
-import { takeHistory } from './nav';
+import { leaveNote, takeHistory } from './nav';
 import { readHistSeen, saveHistSeen } from './seen';
 
 // History, from the interactive design (#history): the month, a workout or meet, Records and Search.
@@ -31,7 +31,7 @@ export function HistoryScreen({ tab, now = appNow }) {
   const today = coach.iso(coach.today());
   const [asked] = useState(() => takeHistory() || { on: 'More' });
   const on = asked.on || 'Home';
-  const [m, setM] = useState(() => startMonth(coach, data, today));
+  const [m, setM] = useState(() => asked.month || startMonth(coach, data, today));
   const [mode, setMode] = useState('heavy');
   const [q, setQ] = useState({ text: '', pick: '', max: 30 });
   const [ghost, setGhost] = useState(null); // the row of a workout just deleted
@@ -48,7 +48,7 @@ export function HistoryScreen({ tab, now = appNow }) {
     onCover: () => setReady(true),
     onReveal: () => {},
   });
-  const { push, pop, back, say } = pages;
+  const { push, pop, back, say, top, setPages, layers } = pages;
 
   // The first look after a workout: its day lands on the calendar.
   useEffect(() => {
@@ -122,8 +122,17 @@ export function HistoryScreen({ tab, now = appNow }) {
     setM(ymOf(x.date));
     setLanding(null);
     if (!still) setGhost({ row, at, go: false });
-    pop(hasMonth ? 'month' : undefined);
-    if (!hasMonth) return;
+    if (hasMonth) pop('month');
+    else if (asked.row) {
+      // Opened from Meets: its row closes there, with Undo.
+      leaveNote({ text: `${x.name} deleted`, undo, row: asked.row });
+      pop();
+      return;
+    } else {
+      // Opened straight from another tab: the calendar comes in under it, for the Undo.
+      setPages([{ key: `month${++count}`, page: 'month', how: 'grow' }, { ...top, leaving: true }]);
+      layers.current[top.key].leave(() => setPages((ps) => ps.filter((p) => p.key !== top.key)));
+    }
     say(`${x.name} deleted`, () => {
       undo();
       setGhost(null);
@@ -136,7 +145,7 @@ export function HistoryScreen({ tab, now = appNow }) {
   });
   const noGhost = useCallback(() => setGhost(null), []);
 
-  const under = (i) => { const p = pages.pages[i - 1]; return !p ? on : p.page === 'records' ? 'Records' : p.page === 'search' ? 'Search' : 'History'; };
+  const under = (i) => { const p = pages.pages[i - 1]; return !p ? asked.back || on : p.page === 'records' ? 'Records' : p.page === 'search' ? 'Search' : 'History'; };
   const draw = (p, i) => {
     if (p.page === 'workout') {
       const w = workoutModel(coach, data, p.id, today);
