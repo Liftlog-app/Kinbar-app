@@ -5,7 +5,7 @@ import { createStore } from '../src/data';
 import { createCoach } from '../src/coach';
 import { buzz } from '../src/device/haptics';
 import { lineAt } from '../src/home/HeroLine';
-import { N, changeSince, half, liftPage, liftPoints, recordIn } from '../src/home/lifts';
+import { N, changeSince, half, liftPage, liftPoints, recordIn, scaleOf } from '../src/home/lifts';
 import { stepAt, timeline } from '../src/home/moment';
 import { SEEN_KEY } from '../src/home/seen';
 import { homeModel, thin } from '../src/home/today';
@@ -119,6 +119,17 @@ describe('the maxes over time', () => {
       }
     }
     expect(maxSeries(coachAt(TODAY, { profile: { unit: 'kg' }, sessions: {} }), 'Squat')).toBeNull();
+  });
+  test('the scale beside the graph never has numbers on top of each other', () => {
+    for (let lo = 0; lo <= 900; lo += 45) {
+      for (const up of [0, 0.5, 1, 3, 7, 12, 30, 60, 90, 104, 106, 150, 300, 635, 900, 2000]) {
+        const [from, to, step] = scaleOf([lo, lo + up]);
+        const room = (178 * step) / (to - from); // between two numbers, on a graph with 178 for the line
+        expect([lo, up, room >= 24]).toEqual([lo, up, true]);
+        expect(lo >= from && lo + up <= to).toBe(true);
+      }
+    }
+    expect(scaleOf([255, 890])[2]).toBe(200); // Nheil's phone, build 38: it had 26 numbers
   });
   test('a lift page: every range ends on today’s max and says only what it knows', () => {
     const c = coachAt(TODAY, { profile: P, sessions: trained(TODAY, DONE) });

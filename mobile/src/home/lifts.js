@@ -158,11 +158,13 @@ function ticksOf(first, last) {
   return out.filter((_, i) => i % few === 0);
 }
 
-// The scale beside the graph: [from, to, step].
+// The scale beside the graph: [from, to, step]. Never more than five or six numbers, however far
+// the max moved: 25 at a time was too close together from about 200 up.
+const STEPS = [1, 2, 2.5, 5, 10, 20, 25, 50, 100, 200, 250, 500];
 export function scaleOf(vals, more = []) {
   const lo = Math.min(...vals);
   const hi = Math.max(...vals, ...more);
-  const step = [1, 2, 2.5, 5, 10, 20].find((s) => (hi - lo) / s <= 4.2) || 25;
+  const step = STEPS.find((s) => (hi - lo) / s <= 4.2) || 1000;
   return [Math.floor(lo / step) * step - step * 0.15, Math.max(hi, Math.floor(hi / step) * step) + step * 0.1, step];
 }
 
