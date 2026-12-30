@@ -175,7 +175,8 @@ export const LiftChart = React.forwardRef(function LiftChart({ page, range, intr
       line.setAlphaf(t);
       fill.setColor(kit.text);
       fill.setAlphaf(t);
-      for (let y = Math.ceil(d[0] / d[2]) * d[2]; y <= d[1] + 0.01; y += d[2]) {
+      // Coming from a much wider range the new steps would lie on top of each other: wait for room.
+      if ((d[1] - d[0]) / d[2] <= 7) for (let y = Math.ceil(d[0] / d[2]) * d[2]; y <= d[1] + 0.01; y += d[2]) {
         const yy = yAt(y, d);
         c.drawLine(0, yy, w - 4, yy, line);
         if (font) {
