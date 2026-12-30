@@ -54,7 +54,7 @@ export function readFile(text) {
     ? { date: col('start_time'), end: col('end_time'), title: col('title'), ex: col('exercise_title'), type: col('set_type'), kg: col('weight_kg'), lb: col('weight_lbs', 'weight_lb'), w: -1, r: col('reps'), e: col('rpe'), dur: -1 }
     : { date: col('date'), end: -1, title: col('workout name'), ex: col('exercise name'), type: col('set order'), kg: col('weight (kg)', 'weight (kgs)'), lb: col('weight (lb)', 'weight (lbs)'), w: col('weight'), r: col('reps'), e: col('rpe'), dur: col('duration', 'duration (sec)', 'duration (min)'), wu: col('weight unit') };
   const wCol = c.kg >= 0 ? c.kg : c.lb >= 0 ? c.lb : c.w;
-  if (c.date < 0 || c.ex < 0 || c.r < 0 || wCol < 0) return { error: 'This doesn’t look like a Strong or Hevy export. Pick the CSV file that app made.' };
+  if (c.date < 0 || c.ex < 0 || c.r < 0 || wCol < 0) return { error: 'This doesn’t look like a Strong or Hevy export. Pick the CSV file that app made.', kind: 'other' };
   let unit = c.kg >= 0 ? 'kg' : c.lb >= 0 ? 'lb' : null;
   if (!unit && c.wu >= 0) {
     const u = (rows.slice(1).map((r) => r[c.wu]).find(Boolean) || '').toLowerCase();
@@ -208,16 +208,34 @@ export function meetsCsv(profile) {
 
 export const imported = (data) => Object.keys(data.sessions || {}).filter((id) => data.sessions[id] && data.sessions[id].src);
 
-// Take every imported workout out again (wrong file or unit). Your own workouts stay.
-export function withoutImport(data, now) {
-  const ids = imported(data);
+// Takes imported workouts out again: all of them, or `ids` when an import is undone. last: what the
+// profile then says was imported last. Your own workouts stay.
+export function withoutImport(data, now, ids = imported(data), last) {
   const sessions = { ...data.sessions };
   const del = { ...(data.del || {}) };
   for (const id of ids) {
+    if (!sessions[id]) continue;
+    del[id] = Math.max(now, sessions[id].updated || 0);
     delete sessions[id];
-    del[id] = now;
   }
   const profile = { ...(data.profile || {}) };
-  delete profile.lastImport;
+  if (last) profile.lastImport = last;
+  else delete profile.lastImport;
   return { ...data, profile, sessions, del };
+}
+// What Remove took out, back in place.
+export function putImportBack(data, sessions, last) {
+  return undelete({ ...data, profile: { ...(data.profile || {}), ...(last ? { lastImport: last } : {}) }, sessions: { ...data.sessions, ...sessions } }, Object.keys(sessions));
+}
+
+// The maxes your workouts point to, when they are not the plan's: [{ k, was, v }]. Only for a week
+// after an import, so it doesn't stand there for good.
+export function newMaxes(data, today) {
+  const { maxes, lastImport } = data.profile || {};
+  if (!maxes || !lastImport || !imported(data).length) return [];
+  const left = new Date(`${today}T00:00:00Z`) - new Date(`${lastImport.date}T00:00:00Z`);
+  if (!(left < 7 * 864e5)) return [];
+  const best = maxDetails(data.sessions, today);
+  const list = Object.keys(best).map((k) => ({ k, was: +maxes[k] || 0, v: best[k].v }));
+  return list.some((x) => Math.abs(x.v - x.was) >= 1) ? list : [];
 }

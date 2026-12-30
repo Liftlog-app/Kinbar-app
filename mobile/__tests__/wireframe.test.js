@@ -58,5 +58,6 @@ test('More (16): History and Settings; no glow', async () => {
   expect(screen.queryByTestId('more-programs')).toBeNull();
   await fireEvent.press(screen.getByTestId('more-settings'));
   expect(screen.getByTestId('units-kg')).toBeTruthy();
+  await fireEvent.press(screen.getByTestId('settings-account'));
   expect(screen.getByTestId('wipe')).toBeTruthy();
 });

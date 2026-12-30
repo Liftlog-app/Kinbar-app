@@ -3,7 +3,7 @@ import App from '../App';
 import { createStore } from '../src/data';
 import { createAccount } from '../src/account';
 import { resetRestTimer } from '../src/workout/appRest';
-import { backupLine } from '../src/screens/AccountCard';
+import { backupState, lastBackup } from '../src/more/logic';
 import Storage from 'expo-sqlite/kv-store';
 import { AGE_KEY } from '../src/onboard/age';
 import { fakeCloud, fakeGoogle, memStorage } from '../test-utils/cloud';
@@ -366,18 +366,23 @@ describe('Settings > Account', () => {
     await act(async () => { await p.account.sync(); });
     await press('tab-More');
     await press('more-settings');
+    await press('settings-account');
     return { ...p, cloud };
   };
   test('shows the last backup; log out backs up first and warns when it can’t', async () => {
     const p = await inApp();
     expect(text('account-email')).toBe('ann@test.invalid');
+    expect(text('account-backup')).toBe('Backed up');
+    await press('account-when');
     expect(text('account-backup')).toBe('Last backup just now');
     p.cloud.offline(true);
     await act(async () => { await p.store.putSession('s9', { date: '2026-12-21', ex: {}, updated: T0 }); });
     await press('logout');
     await act(async () => {});
     expect(has('logout-ask')).toBe(true);
-    await press('logout-cancel');
+    await press('sheet-close');
+    await act(async () => { await jest.advanceTimersByTimeAsync(600); });
+    expect(has('logout-ask')).toBe(false);
     expect(p.account.snapshot().user).toBeTruthy();
     p.cloud.offline(false);
     await press('logout');
@@ -389,7 +394,9 @@ describe('Settings > Account', () => {
   test('delete account asks first, then everything is gone and login shows', async () => {
     const p = await inApp();
     await press('delete-account');
-    await press('delete-cancel');
+    await press('sheet-close');
+    await act(async () => { await jest.advanceTimersByTimeAsync(600); });
+    expect(has('delete-ask')).toBe(false);
     expect(p.cloud.users.ann).toBeTruthy();
     await press('delete-account');
     await press('delete-confirm');
@@ -400,8 +407,10 @@ describe('Settings > Account', () => {
   });
   test('the backup line', () => {
     const now = T0 + 5 * 6e4;
-    expect(backupLine({ last: T0 }, 0, now)).toBe('Last backup 5 min ago');
-    expect(backupLine({ last: T0, error: 'offline' }, 1, now)).toMatch(/No internet/);
-    expect(backupLine({ last: 0, error: 'auth' }, 1, now)).toMatch(/^Log in again/);
+    expect(lastBackup({ last: T0 }, now)).toBe('Last backup 5 min ago');
+    expect(backupState({ last: T0 }, 0)).toEqual({ text: 'Backed up', ok: true });
+    expect(backupState({ last: T0 }, 1).text).toBe('Backing up…');
+    expect(backupState({ last: T0, error: 'offline' }, 1)).toEqual({ text: 'Offline. Backs up when you’re back.' });
+    expect(backupState({ last: 0, error: 'auth' }, 1)).toEqual({ text: 'Backup paused' });
   });
 });

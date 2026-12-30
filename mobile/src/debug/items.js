@@ -112,6 +112,8 @@ const edge = [
   ...NET.map(([k, t]) => ({ id: `e-net-${k}`, title: t, on: () => st().net === k, run: () => (k === 'ok' ? A.net(k) : A.failedBackup(k)) })),
   { id: 'e-conflict', title: 'Backup conflict', sub: 'The same workout changed on two phones', run: A.conflict },
   ...LOGIN.slice(1).map(([k, t]) => ({ id: `e-login-${k}`, title: `Failed login: ${t.toLowerCase()}`, run: () => A.loginFails(k) })),
+  { id: 'e-file-good', title: 'Import file from Strong', sub: 'Half a year of workouts, two lifts to match', run: () => A.openFile(false) },
+  { id: 'e-file-bare', title: 'Import file without kg or lb', run: () => A.openFile(true) },
   ...A.FILES.map(([k, t]) => ({ id: `e-file-${k}`, title: t, run: () => A.badFile(k) })),
 ];
 const unit = () => ((world.store() && world.store().get().profile) || {}).unit || 'lb';

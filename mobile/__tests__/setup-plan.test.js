@@ -173,13 +173,16 @@ test('More → Delete all data asks once, wipes everything and starts setup agai
   await screen.findByTestId('screen-Home');
   await fireEvent.press(screen.getByTestId('tab-More'));
   await fireEvent.press(screen.getByTestId('more-settings'));
+  await fireEvent.press(screen.getByTestId('settings-account'));
   await fireEvent.press(screen.getByTestId('wipe'));
-  await fireEvent.press(screen.getByTestId('wipe-cancel'));
+  await fireEvent.press(screen.getByTestId('sheet-close'));
+  await act(async () => { jest.advanceTimersByTime(600); });
+  expect(screen.queryByTestId('wipe-ask')).toBeNull();
   expect(store.get().profile.plan).toBeTruthy();
   globalThis.__kinbarNoSetup = false;
   await fireEvent.press(screen.getByTestId('wipe'));
   await fireEvent.press(screen.getByTestId('wipe-confirm'));
-  await act(async () => {});
+  await act(async () => { jest.advanceTimersByTime(600); });
   expect(store.get().profile.plan).toBeUndefined();
   expect(Object.keys(store.get().sessions)).toHaveLength(0);
   expect(screen.getByTestId('plan-setup')).toBeTruthy();

@@ -230,3 +230,23 @@ export function search(q, own = []) {
 }
 // Is this text already a lift, so it can't be added as your own?
 export const known = (q, own = []) => !plain(q) || !!NICK[plain(q)] || !!SAME[plain(q)] || [...ALL.flatMap((x) => [x.n, labelOf(x)]), ...own].some((n) => plain(n) === plain(q));
+// No lift has every word ("Incline DB press 30°"): the ones that share the most of them.
+const TOOL = ['barbell', 'dumbbell', 'machine', 'cable', 'smith', 'kettlebell', 'band', 'bodyweight', 'ez', 'bar'];
+function nearest(raw) {
+  const t = [...new Set(plain(raw).split(' ').flatMap((w) => (NICK[w] || w).split(' ')))].filter((w) => w.length > 1 && !/^\d+$/.test(w));
+  const scored = ALL.map((x, i) => {
+    const name = plain(labelOf(x)).split(' ');
+    const tool = plain(x.equip).split(' ');
+    const hit = t.filter((w) => name.some((v) => v.startsWith(w)));
+    const what = hit.filter((w) => !TOOL.includes(w)).length;
+    return { x, i, n: what ? what * 2 + (hit.length - what) + t.filter((w) => !hit.includes(w) && tool.includes(w)).length : 0 };
+  }).sort((a, b) => b.n - a.n || a.i - b.i);
+  const top = scored[0].n;
+  return top < 3 ? [] : scored.filter((s) => s.n >= Math.max(3, top - 2)).map((s) => s.x);
+}
+// The lifts a strange name from a file most likely means, then ones like the first of them.
+export function guesses(raw) {
+  const found = search(raw);
+  const hits = (found.length ? found : nearest(raw)).slice(0, 5).map(labelOf);
+  return hits.length ? [...new Set([...hits, ...likeOf(hits[0])])].slice(0, 6) : null;
+}

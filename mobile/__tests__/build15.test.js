@@ -251,21 +251,25 @@ describe('import and export', () => {
     await fireEvent.press(screen.getByTestId('settings-impx'));
     files.pickText.mockResolvedValue({ name: 'x.csv', text: 'nope\n1' });
     await fireEvent.press(screen.getByTestId('impx-strong'));
-    expect(await screen.findByText(/doesn’t look like/)).toBeTruthy();
+    await fireEvent.press(screen.getByTestId('impx-choose'));
+    expect(await screen.findByText('This isn’t a workout export from Strong.')).toBeTruthy();
     files.pickText.mockResolvedValue({ name: 'strong.csv', text: STRONG.replace(',180,3,', ',210,3,') });
-    await fireEvent.press(screen.getByTestId('impx-strong'));
+    await fireEvent.press(screen.getByText('Choose another file'));
     await fireEvent.press(await screen.findByTestId('impx-unit-kg'));
     expect(screen.getByTestId('impx-match-Zercher Thing')).toBeTruthy();
     await fireEvent.press(screen.getByTestId('impx-go'));
-    expect(await screen.findByText('2 workouts added to History.')).toBeTruthy();
+    expect(await screen.findByText('2 workouts added to History')).toBeTruthy();
     expect(Object.keys(store.get().sessions)).toHaveLength(2);
     await fireEvent.press(screen.getByTestId('impx-use'));
     expect(store.get().profile.maxes.Squat).toBeGreaterThan(220);
     expect(store.get().profile.maxAt).toBe(TODAY);
     await fireEvent.press(screen.getByTestId('impx-out-workouts'));
     expect(files.shareText).toHaveBeenCalledWith(`kinbar-workouts-${TODAY}.csv`, expect.stringMatching(/Squat,1,210,3,8/));
+    await fireEvent.press(screen.getByTestId('impx-last-row'));
     await fireEvent.press(screen.getByTestId('impx-undo'));
-    await fireEvent.press(screen.getByTestId('impx-undo'));
+    expect(Object.keys(store.get().sessions)).toHaveLength(2); // it asks first
+    await fireEvent.press(screen.getByTestId('impx-remove'));
+    await act(async () => { jest.advanceTimersByTime(600); });
     expect(store.get().sessions).toEqual({});
   });
   test('setup: an import fills the maxes in the picked unit and keeps the weights right', async () => {

@@ -74,7 +74,7 @@ test('More shows where you are next to History, with no lines', async () => {
   await fireEvent.press(screen.getByTestId('tab-More'));
   expect(screen.queryByTestId('more-mist')).toBeNull(); // no glow in the bento look
   expect(screen.queryByTestId('more-programs')).toBeNull();
-  expect(screen.getByTestId('more-History-detail').props.children).toBe('0 workouts');
+  expect(screen.getByTestId('more-History-detail').props.children).toBe('No workouts yet');
   const st = StyleSheet.flatten(screen.getByTestId('more-History').props.style);
   expect(st.borderBottomWidth || 0).toBe(0);
 });
@@ -83,10 +83,10 @@ test('the Units switch saves lb or kg to the profile', async () => {
   const store = await openApp();
   await fireEvent.press(screen.getByTestId('tab-More'));
   await fireEvent.press(screen.getByTestId('more-settings'));
-  expect(screen.getByTestId('units-lb').props.accessibilityState.selected).toBe(true);
+  expect(screen.getByTestId('units-lb').props.accessibilityState.checked).toBe(true);
   await fireEvent.press(screen.getByTestId('units-kg'));
   expect(store.get().profile.unit).toBe('kg');
-  expect(screen.getByTestId('units-kg').props.accessibilityState.selected).toBe(true);
+  expect(screen.getByTestId('units-kg').props.accessibilityState.checked).toBe(true);
   await fireEvent.press(screen.getByTestId('units-lb'));
   expect(store.get().profile.unit).toBe('lb');
 });

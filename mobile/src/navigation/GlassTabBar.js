@@ -10,7 +10,8 @@ import { useData } from '../data';
 import { createCoach } from '../coach';
 import { useFocus } from '../workout/nav';
 import { MiniBar } from '../workout/MiniBar';
-import { useBarCovered } from './barCover';
+import { useBarCovered, useMoreCovered } from './barCover';
+import { tabAgain } from './again';
 
 // Bento tab bar (Nheil, 2026-12-19): a solid dark pill floating above the bottom edge
 // (no live blur, it lagged on Android), text tabs in small spaced caps, the active one a
@@ -47,7 +48,8 @@ export function GlassTabBar({ state, navigation, descriptors, bar, scrollX, page
   const { width } = useWindowDimensions();
   const slot = compact ? SLOT_ICON : Math.min(SLOT, Math.floor((width - 48) / 3));
   const focused = state.routes[state.index];
-  const away = useBarCovered() && (focused.name === 'Workout' || focused.name === 'History');
+  const more = useMoreCovered();
+  const away = useBarCovered() && (focused.name === 'Workout' || focused.name === 'History' || (focused.name === 'More' && more));
   const n = bar.length;
   const one = n > 1;
   const pages = bar.map((_, i) => i * pageW);
@@ -93,6 +95,7 @@ export function GlassTabBar({ state, navigation, descriptors, bar, scrollX, page
                 accessibilityLabel={label}
                 accessibilityState={{ selected: active }}
                 onPress={() => {
+                  tabAgain(r.name, active);
                   if (active) return;
                   tap();
                   navigation.navigate(r.name);

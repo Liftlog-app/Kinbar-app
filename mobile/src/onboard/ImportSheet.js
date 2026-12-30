@@ -2,7 +2,7 @@ import React, { useImperativeHandle, useLayoutEffect, useMemo, useRef, useState 
 import { Pressable, ScrollView, View } from 'react-native';
 import { tap } from '../device/haptics';
 import { LiftSheet } from '../program/LiftSheet';
-import { labelOf, likeOf, search, showName } from '../program/liftLibrary';
+import { guesses, showName } from '../program/liftLibrary';
 import { MAX_LIFTS, maxDetails, planImport, readFile, setLine, toUnit, undelete, withImport } from '../transfer/model';
 import { pickText } from '../transfer/files';
 import { plural, fmtN } from './model';
@@ -147,8 +147,3 @@ export const ImportSheet = React.forwardRef(function ImportSheet({ coach, store,
     </>
   );
 });
-// The lifts a strange name most likely means, then ones like the first of them.
-function guesses(raw) {
-  const hits = search(raw).slice(0, 5).map(labelOf);
-  return hits.length ? [...new Set([...hits, ...likeOf(hits[0])])].slice(0, 6) : null;
-}

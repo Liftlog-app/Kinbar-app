@@ -11,7 +11,7 @@ import { Advanced } from './Advanced';
 import { NextBlock } from './NextBlock';
 import { MeetDate } from './MeetDate';
 import { DayEdit } from './DayEdit';
-import { flyTo } from './move';
+import { flyTo as fly } from './move';
 import { Pages, usePages } from './pages';
 import { changePatch, planLive, programsModel, startsMonday } from './settings';
 import { addOwnPatch, againPatch, blockOf, changeOwnPatch, deletePatch, findOwn, renamePatch, resumePlanPatch } from '../program/plans';
@@ -35,9 +35,10 @@ const draftFor = (p) => { const d = draftOf(p); return { d, was: JSON.stringify(
 // What takes a patch back.
 const before = (pr, patch) => Object.fromEntries(Object.keys(patch).map((k) => [k, pr[k]]));
 
-// from: the Workout card's bar, which travels. shots: the attempts on that card, which travel too. first: what a page opens on after Undo. onCover: the
+// from: the Workout card's bar, which travels. shots: the attempts on that card, which travel too. first: what a page opens on after Undo. home: it stands over another tab than Workout, which it
+// is called by (Meets), and opens out of `grow`. onCover: the
 // tab behind is hidden. onReveal(news): it is about to be seen again; news is what it should say.
-export function PlanFlow({ coach, data, store, clock, today, start, from, shots, first, front, onBack, onDay, onCover, onReveal }) {
+export function PlanFlow({ coach, data, store, clock, today, start, from, shots, first, home, grow, front, onBack, onDay, onCover, onReveal }) {
   const pad = useRef(null); // the number pad of the attempts and the results: Back closes it first
   const guard = useRef(null); // Edit a day asks before it lets you go
   const pr = coach.__data().profile || {};
@@ -56,11 +57,13 @@ export function PlanFlow({ coach, data, store, clock, today, start, from, shots,
     if (dirty) setLeave(true);
     return dirty;
   };
-  const first1 = start === 'setup' ? null : start === 'edit' && own ? ['build', { meet: true }] : none ? ['programs'] : [start && start !== 'edit' ? start : 'plan', { how: !start && from ? 'bar' : start === 'results' ? 'fade' : 'rise', shots }];
+  const first1 = start === 'setup' ? null : start === 'edit' && own ? ['build', { meet: true }] : none ? ['programs'] : [start && start !== 'edit' ? start : 'plan', { how: grow ? 'grow' : !start && from ? 'bar' : start === 'results' ? 'fade' : 'rise', from: grow, shots }];
   const nav = usePages({ first: first1, front, ask, onBack, onCover, onReveal });
   const { pages, setPages, top, push, pop, back: goBack, say, toast, count } = nav;
   const tabs = useTabSpace();
   const { height } = useWindowDimensions();
+  // What flies to the Workout tab stays where it is when that tab isn't the one behind.
+  const flyTo = (x) => { if (!home || !x.to.startsWith('wk-')) fly(x); };
   const [setup, setSetup] = useState(start === 'setup');
   const [pick, setPick] = useState(null); // the program picked on Your programs
   const [nope, setNope] = useState(null); // the block that still needs a lift
@@ -247,7 +250,7 @@ export function PlanFlow({ coach, data, store, clock, today, start, from, shots,
 
   const draw = (p, i) => {
     const under = pages[i - 1];
-    const label = !under ? 'Workout' : under.page === 'plan' ? planName : NAMES[under.page] || 'Back';
+    const label = !under ? home || 'Workout' : under.page === 'plan' ? planName : NAMES[under.page] || 'Back';
     if (isGone(p) || (none && p.page !== 'programs' && !OWN.includes(p.page))) return null;
     if ((p.page === 'build' || p.page === 'bday') && !work) return null;
     switch (p.page) {
@@ -322,7 +325,7 @@ export function PlanFlow({ coach, data, store, clock, today, start, from, shots,
           onRemoveDay={removeDay}
         />
       );
-      default: return <PlanScreen coach={coach} data={data} today={today} now={clock} from={from} onBack={goBack} onEdit={openDay} onTrain={(k, b) => onDay(k, b ? { button: b } : null)} onSettings={() => (own ? editOwn(pr.program.pid) : push('settings'))} onSwitch={() => push('programs')} onMove={() => push('move')} onAttempts={() => push('attempts')} onResults={() => push('results', { how: 'fade' })} />;
+      default: return <PlanScreen back={home || 'Workout'} coach={coach} data={data} today={today} now={clock} from={from} onBack={goBack} onEdit={openDay} onTrain={(k, b) => onDay(k, b ? { button: b } : null)} onSettings={() => (own ? editOwn(pr.program.pid) : push('settings'))} onSwitch={() => push('programs')} onMove={() => push('move')} onAttempts={() => push('attempts')} onResults={() => push('results', { how: 'fade' })} />;
     }
   };
 

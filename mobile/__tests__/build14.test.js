@@ -10,7 +10,7 @@ import { cuesFor } from '../src/workout/cues';
 import { applyEdits, keepEdits, planKeep, secondOptions } from '../src/plan/edits';
 import { changedSpec, editsPatch } from '../src/plan/settings';
 import { buildSpec } from '../src/plan/view';
-import { platesFrom } from '../src/screens/SettingsPage';
+import { platesFrom } from '../src/more/logic';
 import { defaults, setupPatch } from '../src/setup/model';
 
 // Build 14: Edit a day (23) + swap (24), How-to cues (10d), Settings (42), Why it changed (12).
@@ -216,13 +216,17 @@ test('More → Settings: bodyweight, bar, plates and rest save', async () => {
   await fireEvent.changeText(screen.getByTestId('set-bw'), '89.4');
   await fireEvent(screen.getByTestId('set-bw'), 'blur');
   await fireEvent.press(screen.getByTestId('set-sex-F'));
+  await fireEvent.press(screen.getByTestId('set-bar'));
   await fireEvent.press(screen.getByTestId('set-bar-15'));
+  await fireEvent.press(screen.getByTestId('set-plate'));
   await fireEvent.press(screen.getByTestId('set-plate-0.5'));
+  await fireEvent.press(screen.getByTestId('set-main'));
   await fireEvent.press(screen.getByTestId('set-main-240'));
   await fireEvent.press(screen.getByTestId('set-rest-sound'));
   const pr = store.get().profile;
   expect(pr).toMatchObject({ bw: 89.4, sex: 'F', gear: { kg: { bar: 15 } }, timer: { main: 240, sound: false, auto: true } });
   expect(Math.min(...pr.gear.kg.plates)).toBe(0.5);
   await fireEvent.press(screen.getByTestId('settings-back'));
+  await act(async () => { jest.advanceTimersByTime(600); });
   expect(screen.queryByTestId('settings-page')).toBeNull();
 });
