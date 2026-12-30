@@ -225,9 +225,21 @@ export function cardHeight(b, open, scale = 1) {
   return 32 + 20 + 4 + 31 * scale + (b.meta ? 4 + 20 * scale : 0) + (b.act === 'live' ? 16 : 0) + 12 + lifts + 62;
 }
 
+// Edit sits next to the day's button: a grey circle with a pencil.
+function Pencil({ label, onPress, testID }) {
+  const [down, setDown] = useState(false);
+  return (
+    <Pressable onPressIn={() => { buzz(10); setDown(true); }} onPressOut={() => setDown(false)} onPress={onPress} accessibilityRole="button" accessibilityLabel={label} testID={testID} style={{ width: 50, height: 50, borderRadius: 25, marginTop: 12, backgroundColor: down ? '#333331' : C.key, alignItems: 'center', justifyContent: 'center' }}>
+      <Svg width={20} height={20} viewBox="0 0 20 20"><Path d="M3.5 16.5l.8-3.6 9.1-9.1a1.6 1.6 0 0 1 2.3 0l.5.5a1.6 1.6 0 0 1 0 2.3l-9.1 9.1z" fill="none" stroke={C.ink} strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" /></Svg>
+    </Pressable>
+  );
+}
+
 // One day of the week. front: it is the card in front; its neighbours look the same, but their names
 // for the tests end in -side and nothing on them can be touched.
-const DayCard = React.memo(function DayCard({ b, days, at, front, fresh, open, low, unit, coach, now, back, onMore, onNext, onStart, onLive, onSee, onGoOn, onBack, onTitle }) {
+const DayCard = React.memo(function DayCard({ b, days, at, front, fresh, open, low, unit, coach, now, back, onMore, onNext, onStart, onLive, onSee, onGoOn, onBack, onTitle, onEdit }) {
+  const name = useRef(null);
+  const { width } = useWindowDimensions();
   const id = (x) => (front ? x : `${x}-side`);
   const live = b.act === 'live';
   const cut = foldAt(b.rows, live);
@@ -239,7 +251,7 @@ const DayCard = React.memo(function DayCard({ b, days, at, front, fresh, open, l
         {days.length > 1 ? <Dots days={days} at={at} onNext={onNext} testID={id('wk-dots')} /> : null}
       </Row>
       <View onLayout={(e) => onTitle(b.k, e.nativeEvent.layout.height)} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 }}>
-        <Title testID={id('wk-p-next-name')} style={{ marginTop: 0, flexShrink: 1 }}>{b.title}</Title>
+        <View ref={name} collapsable={false} style={{ flexShrink: 1 }}><Title testID={id('wk-p-next-name')} style={{ marginTop: 0 }}>{b.title}</Title></View>
         {b.act === 'see' ? (
           <View testID={id('wk-done')} style={{ width: 20, height: 20, borderRadius: 10, backgroundColor: C.ink, alignItems: 'center', justifyContent: 'center' }}>
             <DayTick key={fresh || ''} on draw={!!fresh && b.id === fresh} />
@@ -265,8 +277,7 @@ const DayCard = React.memo(function DayCard({ b, days, at, front, fresh, open, l
         </>
       ) : null}
       <View style={{ flexGrow: 1 }} />
-      {b.act === 'start' ? <Push top={12} play label="Start session" onPress={onStart} testID={id('wk-p-start')} />
-        : live ? <Push top={12} label={b.label} onPress={onLive} testID={id('wk-live')} />
+      {live ? <Push top={12} label={b.label} onPress={onLive} testID={id('wk-live')} />
         : b.act === 'see' && b.more ? (
           <View style={{ flexDirection: 'row', gap: 8 }}>
             <View style={{ flex: 1 }}><Push top={12} lime={false} label="See the session" onPress={() => onSee(b.id)} testID={id('wk-see')} /></View>
@@ -274,8 +285,16 @@ const DayCard = React.memo(function DayCard({ b, days, at, front, fresh, open, l
           </View>
         )
         : b.act === 'see' ? <Push top={12} lime={false} label="See the session" onPress={() => onSee(b.id)} testID={id('wk-see')} />
-        : b.act === 'early' ? <Push top={12} lime={false} label="Train today instead" onPress={onStart} testID={id('wk-early')} />
-        : <Push top={12} lime={false} label={back} onPress={onBack} testID={id('wk-back-day')} />}
+        : (
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <View style={{ flex: 1 }}>
+              {b.act === 'start' ? <Push top={12} play label="Start session" onPress={onStart} testID={id('wk-p-start')} />
+                : b.act === 'early' ? <Push top={12} lime={false} label="Train today instead" onPress={onStart} testID={id('wk-early')} />
+                : <Push top={12} lime={false} label={back} onPress={onBack} testID={id('wk-back-day')} />}
+            </View>
+            {onEdit ? <Pencil label={`Edit ${b.title}`} onPress={() => onEdit(b.k, boxOf(name, width))} testID={id('wk-edit')} /> : null}
+          </View>
+        )}
     </View>
   );
 });
@@ -285,7 +304,7 @@ const DayCard = React.memo(function DayCard({ b, days, at, front, fresh, open, l
 // later the next one comes up (onMoved: also when that is in the next week).
 // main: a ref that gets the lime button (what it says and does) and onMain is told when it changes,
 // for the copy TabHome keeps on the screen of a short phone. onSize: the card's place on the page.
-export function WeekCard({ week, coach, now, fresh, onMoved, onStart, onLive, onSee, onGoOn, main, onMain, onSize }) {
+export function WeekCard({ week, coach, now, fresh, onMoved, onStart, onLive, onSee, onGoOn, onEdit, main, onMain, onSize }) {
   const still = useStill();
   const card = useRef(null);
   const deck = useRef(null);
@@ -336,6 +355,7 @@ export function WeekCard({ week, coach, now, fresh, onMoved, onStart, onLive, on
   const resume = useStable((btn) => go(onLive, true)(btn));
   const goOn = useStable((btn) => onGoOn(b.id, { card: boxOf(card, width), button: btn, lime: false }));
   const see = useStable((x) => onSee(x));
+  const change = useStable((k, box) => onEdit(k, box));
   return (
     <View ref={card} collapsable={false} onLayout={onSize} testID="wk-up-next" style={{ zIndex: 0, marginBottom: n > 2 ? 16 : n > 1 ? 8 : 0 }}>
       <Deck
@@ -348,7 +368,7 @@ export function WeekCard({ week, coach, now, fresh, onMoved, onStart, onLive, on
         onPick={picked}
         tag={week.W}
         testID="wk-deck"
-        render={(i, front) => <DayCard b={bodies[i]} days={week.days} at={i} front={front} fresh={fresh} open={open} low={low} unit={coach.unit()} coach={coach} now={now} back={week.back || 'Back to today'} onMore={flip} onNext={turn} onStart={start} onLive={resume} onSee={see} onGoOn={goOn} onBack={home} onTitle={title} />}
+        render={(i, front) => <DayCard b={bodies[i]} days={week.days} at={i} front={front} fresh={fresh} open={open} low={low} unit={coach.unit()} coach={coach} now={now} back={week.back || 'Back to today'} onMore={flip} onNext={turn} onStart={start} onLive={resume} onSee={see} onGoOn={goOn} onBack={home} onTitle={title} onEdit={onEdit && week.up >= 0 ? change : null} />}
       >
         {n > 2 ? <View style={[edge, { left: 24, right: 24, bottom: -16, opacity: 0.65 }]} /> : null}
         {n > 1 ? <View style={[edge, { left: 12, right: 12, bottom: -8 }]} /> : null}

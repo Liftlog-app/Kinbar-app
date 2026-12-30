@@ -168,7 +168,7 @@ export function WorkoutScreen({ now = appNow, restTimer }) {
           {page.free ? (
             <FreeFlow {...shared} from={page.fly} live={live} onStart={(d, at) => open(d, true, at)} onLive={(b) => onLive(null, b ? { button: b } : null)} />
           ) : (
-            <PlanFlow {...shared} start={page.page} from={page.from} shots={page.shots} first={page.first} onDay={(d, at) => (live && live[1].s === d ? openLive(d) : open(d, true, at))} />
+            <PlanFlow {...shared} start={page.page} from={page.from} shots={page.shots} first={page.first} day={page.day} onDay={(d, at) => (live && live[1].s === d ? openLive(d) : open(d, true, at))} />
           )}
         </View>
       ) : null}

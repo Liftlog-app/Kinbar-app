@@ -147,6 +147,7 @@ export const PAGES = [
     ['Your plan, meet far away', { who: 'meet20', need: never, path: plan }],
     ['Your plan, no meet', { who: 'off', need: offs, path: plan }],
     ['Edit a day', { who: 'train', need: any, path: day }],
+    ['Edit a day, from the Workout tab', { who: 'train', need: never, path: ['tab-Workout', 'wk-edit', '…day-edit'] }],
     ['Edit a day, number pad', { who: 'train', need: never, path: [...day, cell, '…keypad'] }],
     ['Keep these changes? (pop-up)', { who: 'train', need: any, path: [...day, () => tapEnd('-more'), 'edit-update', '…keep-sheet'] }],
     ['Discard changes? (pop-up)', { who: 'train', need: any, path: [...day, () => tapEnd('-more'), 'edit-cancel', '…discard-sheet'] }],
