@@ -3,7 +3,7 @@ import { DAY_INK } from '../theme/tokens';
 import { hooks } from '../program/builder';
 import { isRoutineKey, routineFor, routinePlan } from '../routines/logic';
 import { e1 as chartE1, weightFor } from './rpeChart';
-import { liftMax } from './maxes';
+import { liftMax, orderOf } from './maxes';
 import { fixNote } from './notes';
 import { stalledFor } from './stall';
 import { active, painLift } from './pain';
@@ -90,7 +90,7 @@ export function createCoach(ctx = {}) {
     const tds = all.filter((d) => d.date === todayIso);
     const td = tds.find((d) => d.live === true) || tds[0];
     if (td && (td.live || core.sW(td) >= W)) return td.s;
-    const last = all.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : (b.updated || 0) - (a.updated || 0)))[0];
+    const last = all.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : orderOf(b) - orderOf(a)))[0];
     // A new week begins with its first day: one missed last week is skipped, not carried over
     // (a missed Saturday made Monday look like a rest day).
     const fresh = own(p) && last && core.sW(last) < W;

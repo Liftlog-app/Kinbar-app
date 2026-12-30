@@ -27,8 +27,9 @@ export const DockCtx = createContext(() => {});
 // takes care of its own way in.
 // room: more space under the body, for a number pad. onBlank: a tap next to everything.
 // under: what stands behind such a head and doesn't travel. bar: Cancel and Update (edit/Bar.js), in
-// place of Back; it stays at the top while the page scrolls.
-export function Page({ back, onBack, title, sub, head, headAt, under, children, dock, dockH = 50, testID, scroll, onScroll, fly, top = 16, solid, plain, room, onBlank, bar }) {
+// place of Back; it stays at the top while the page scrolls (barH: how tall it is).
+// lead: in place of Back. aside: buttons on the right of it. backID: Back's own testID.
+export function Page({ back, onBack, title, sub, head, headAt, under, children, dock, dockH = 50, testID, scroll, onScroll, fly, top = 16, solid, plain, room, onBlank, bar, barH = BAR_H, lead, aside, backID }) {
   const insets = useSafeAreaInsets();
   const tabs = useTabSpace();
   const tell = useContext(DockCtx);
@@ -40,7 +41,7 @@ export function Page({ back, onBack, title, sub, head, headAt, under, children, 
   }, [on, dockH, tell]);
   const at = useRef(null);
   const { x: hx, y: hy, s: hs } = headAt || { x: 0, y: 0, s: 28 };
-  const home = { x: 24 + hx, y: insets.top + (bar ? BAR_H + 4 : 44) + hy };
+  const home = { x: 24 + hx, y: insets.top + (bar ? barH + 4 : 44) + hy };
   const { t, out, still } = m;
   const fs = (fly && fly.s) || 16;
   const travel = useAnimatedStyle(() => {
@@ -62,7 +63,12 @@ export function Page({ back, onBack, title, sub, head, headAt, under, children, 
         contentContainerStyle={{ flexGrow: 1, paddingTop: insets.top, paddingHorizontal: 24, paddingBottom: room || tabs + 16 + (dock ? dockH : 0) }}
       >
         <Blank onPress={onBlank}>
-        {bar ? <View style={{ height: BAR_H + 4 }} /> : <Animated.View style={m.parts}><Back label={back} onPress={onBack} testID={`${testID}-back`} /></Animated.View>}
+        {bar ? <View style={{ height: barH + 4 }} /> : (
+          <Animated.View style={[aside ? { flexDirection: 'row', justifyContent: 'space-between', gap: 8 } : null, m.parts]}>
+            {lead || <Back label={back} onPress={onBack} testID={backID || `${testID}-back`} />}
+            {aside ? <View style={{ flexDirection: 'row', gap: 8 }}>{aside}</View> : null}
+          </Animated.View>
+        )}
         {head ? (
           <View>
             {under ? <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, m.parts]}>{under}</Animated.View> : null}
@@ -97,7 +103,8 @@ export const Back = ({ label, onPress, testID }) => (
 );
 
 // Opens and closes by its own height. What is inside is only there while it is open or closing.
-export function Fold({ open, children, testID }) {
+// bleed: how far what is inside may stick out at the sides without being cut off.
+export function Fold({ open, children, testID, bleed = 0 }) {
   const still = useStill();
   const [h, setH] = useState(0);
   const [here, setHere] = useState(open);
@@ -117,7 +124,7 @@ export function Fold({ open, children, testID }) {
       accessibilityElementsHidden={!open}
       importantForAccessibility={open ? 'auto' : 'no-hide-descendants'}
       pointerEvents={open ? 'auto' : 'none'}
-      style={{ height: open ? h : 0, opacity: open && h ? 1 : 0, overflow: 'hidden', transitionProperty: ['height', 'opacity'], transitionDuration: [ms, ms ? (open ? 240 : 200) : 0], transitionTimingFunction: EASE }}
+      style={{ marginHorizontal: -bleed, height: open ? h : 0, opacity: open && h ? 1 : 0, overflow: 'hidden', transitionProperty: ['height', 'opacity'], transitionDuration: [ms, ms ? (open ? 240 : 200) : 0], transitionTimingFunction: EASE }}
     >
       <View style={{ position: 'absolute', left: 0, right: 0, top: 0 }} onLayout={(e) => setH(e.nativeEvent.layout.height)}>{children}</View>
     </Animated.View>
@@ -204,9 +211,9 @@ export const Rise = ({ children }) => {
   return <Animated.View style={still ? null : { animationName: { from: { opacity: 0, transform: [{ translateY: 24 }] }, to: { opacity: 1, transform: [{ translateY: 0 }] } }, animationDuration: 240, animationTimingFunction: EASE }}>{children}</Animated.View>;
 };
 // A grey button inside a card or under it, 44 px.
-export const Quiet = ({ label, onPress, testID, style, off, say }) => (
+export const Quiet = ({ label, onPress, testID, style, off, say, s }) => (
   <Pressable disabled={off} onPressIn={() => buzz(10)} onPress={onPress} accessibilityRole="button" accessibilityLabel={say || label} accessibilityState={off ? { disabled: true } : undefined} testID={testID} style={({ pressed }) => [{ height: 44, borderRadius: 22, backgroundColor: pressed ? '#333' : C.key, alignItems: 'center', justifyContent: 'center', opacity: off ? 0.35 : 1 }, style]}>
-    <T w={600} num="proportional">{label}</T>
+    <T s={s} w={600} num="proportional">{label}</T>
   </Pressable>
 );
 

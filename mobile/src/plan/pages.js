@@ -4,10 +4,10 @@ import { useTabSpace } from '../navigation/GlassTabBar';
 import { useStable } from '../onboard/parts';
 import { useToast } from '../workout/LiftOrder';
 import { Toast } from '../workout/TabCards';
-import { Held, Layer } from './move';
+import { GrowLayer, Held, Layer } from './move';
 import { DockCtx } from './parts';
 
-// Pages one over the other over the Workout tab: the plan's and the free sessions' (move.js says how
+// Pages one over the other: the plan's, the free sessions' and History's (move.js says how
 // each comes and goes). A page that is covered stays as it was, so going back finds it where you
 // left it. first: [page, more] of what it opens on, or null. ask(page): Back wants to leave it; true
 // when it is taken care of. onCover: the tab behind is hidden. onReveal(news): it is
@@ -65,9 +65,11 @@ export function Pages({ nav, draw }) {
       {pages.map((p, i) => {
         const over = pages.slice(i + 1).filter((x) => !x.leaving);
         const covered = !over.length ? false : over.some((x) => x.open || x.how === 'slide') ? 'gone' : true;
+        const Kind = p.how === 'grow' ? GrowLayer : Layer;
         return (
-          <Layer
+          <Kind
             key={p.key}
+            from={p.from}
             ref={(r) => { if (r) layers.current[p.key] = r; else delete layers.current[p.key]; }}
             how={p.how}
             dir={p.how === 'slide' ? 1 : 0}
@@ -78,7 +80,7 @@ export function Pages({ nav, draw }) {
             }}
           >
             <Docked id={p.key} onDock={setDocks}><Held hold={!!covered || !!p.leaving}>{draw(p, i)}</Held></Docked>
-          </Layer>
+          </Kind>
         );
       })}
       <View pointerEvents="box-none" collapsable={false} style={StyleSheet.absoluteFill}><Toast toast={toast.toast} bottom={tabs + ((top && docks[top.key]) || 0)} /></View>

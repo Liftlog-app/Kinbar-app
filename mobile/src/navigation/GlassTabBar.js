@@ -47,7 +47,7 @@ export function GlassTabBar({ state, navigation, descriptors, bar, scrollX, page
   const { width } = useWindowDimensions();
   const slot = compact ? SLOT_ICON : Math.min(SLOT, Math.floor((width - 48) / 3));
   const focused = state.routes[state.index];
-  const away = useBarCovered() && focused.name === 'Workout';
+  const away = useBarCovered() && (focused.name === 'Workout' || focused.name === 'History');
   const n = bar.length;
   const one = n > 1;
   const pages = bar.map((_, i) => i * pageW);

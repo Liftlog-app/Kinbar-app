@@ -252,9 +252,11 @@ export const WeekCard = React.memo(function WeekCard({ weeks, week, moment, widt
   const all = useAnimatedStyle(() => ({ opacity: turn(t.get()) }), [turn]);
   const roll = useAnimatedStyle(() => ({ transform: [{ translateY: -48 * turn(t.get()) }] }), [turn]);
   const big = full && weeks > 0;
+  const place = useRef(null);
+  const { width: W } = useWindowDimensions();
   return (
-    <Animated.View style={card}>
-      <TapCard onPress={onPress} accessibilityLabel={`${weeks ? `${weeks} week${weeks === 1 ? '' : 's'} on plan. ` : ''}${count} of ${n} sessions done this week. Open history`} testID="week-card">
+    <Animated.View ref={place} collapsable={false} style={card}>
+      <TapCard onPress={() => onPress(boxOf(place, W))} accessibilityLabel={`${weeks ? `${weeks} week${weeks === 1 ? '' : 's'} on plan. ` : ''}${count} of ${n} sessions done this week. Open history`} testID="week-card">
         <Row>
           <View style={{ flexDirection: 'row', alignItems: 'baseline' }}>
             {big ? (

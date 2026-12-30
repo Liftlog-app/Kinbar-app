@@ -91,14 +91,14 @@ test('a lift with only misses: no rep, no max, and the workout still counts', as
 
 test('History keeps a workout with only misses, and shows each miss in its place', async () => {
   const { store, coach, id, d } = await train('train', 'plan');
-  const look = async (doc) => { await store.putSession(id, doc); coach.set({ data: store.get() }); return workoutModel(coach, store.get(), id); };
+  const look = async (doc) => { await store.putSession(id, doc); coach.set({ data: store.get() }); return workoutModel(coach, store.get(), id, coach.iso(coach.today())); };
   const only = await look({ ...d, ex: { Deadlift: [] }, miss: { Deadlift: [{ k: 0, w: 200 }] } });
   expect(histRows(store.get()).some(([i]) => i === id)).toBe(true);
-  expect(only.stats.find((x) => x.k === 'Sets').v).toBe('0');
-  expect(only.lifts.map((l) => [l.n, l.pr, l.sets.map((x) => x.text)])).toEqual([['Deadlift', false, ['200 × 0']]]);
+  expect(only.head.rest).toBe('1 set'); // a miss is a set, but no weight lifted
+  expect(only.lifts.map((l) => [l.n, l.record, l.sets.map((x) => x.text)])).toEqual([['Deadlift', false, ['200 missed']]]);
   const mid = await look({ ...d, ex: { Deadlift: [{ w: 180, r: 3, e: 7 }, { w: 180, r: 3, e: 8 }] }, miss: { Deadlift: [{ k: 1, w: 200 }] } });
-  expect(mid.lifts[0].sets.map((x) => x.text)).toEqual(['180 × 3', '200 × 0', '180 × 3']);
-  expect(mid.stats.find((x) => x.k === 'Sets').v).toBe('2');
+  expect(mid.lifts[0].sets.map((x) => x.text)).toEqual(['180 × 3', '200 missed', '180 × 3']);
+  expect(mid.head.rest).toMatch(/^3 sets · 1,080 kg lifted$/);
 });
 
 test('a lighter day never lowers a max, and says so', async () => {

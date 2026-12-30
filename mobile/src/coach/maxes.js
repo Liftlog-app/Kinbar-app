@@ -61,10 +61,14 @@ export function steadyMax(bests, ups) {
   return m || null;
 }
 
+// Workouts of one day in the order they were done. Not by when they were saved last: correcting an
+// old one in History mustn't move it behind the others.
+export const orderOf = (d) => +(d && d.start) || +(d && d.updated) || 0;
+
 // The steady max for a lift from saved sessions on or before upTo (YYYY-MM-DD).
 export function liftMax(sessions, name, upTo) {
   const ss = Object.values(sessions || {})
     .filter((d) => d && d.ex && d.ex[name] && d.ex[name].length && (!upTo || d.date <= upTo))
-    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : (a.updated || 0) - (b.updated || 0)));
+    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : orderOf(a) - orderOf(b)));
   return steadyMax(ss.slice(-KEEP).map((d) => liteBest(d, name, sessionBest(d.ex[name]))));
 }

@@ -11,13 +11,13 @@ import { Card, Label, Line, PRESS, Push, Row, TapCard } from '../home/parts';
 import { signed } from '../home/today';
 import { useLanding } from '../plan/move';
 import { useLand } from './land';
-import { showName } from '../program/liftLibrary';
+import { rowName } from '../program/liftLibrary';
 
 // The cards of the Workout tab, measured from the interactive Workout design: your plan with its
 // bar, the week with a page for each day, and Free session.
 export const Title = ({ style, ...p }) => <T s={28} w={800} lh={31} ls={-0.04} accessibilityRole="header" textBreakStrategy="balanced" style={[{ marginTop: 4 }, style]} {...p} />;
 // The design's short names; the bench is just "Bench" here, as on Home.
-export const rowName = (n) => (n === 'Bench press' ? 'Bench' : showName(n));
+export { rowName };
 export const useStill = () => useReducedMotion() || globalThis.__kinbarMotion === false;
 
 // ---------- your plan ----------

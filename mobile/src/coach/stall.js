@@ -4,14 +4,14 @@
 //  - workouts with only easy sets, like most of a plan's early weeks
 //  - workouts made lighter on purpose (pain check, rough day)
 //  - imported workouts
-import { counts, sessionBest } from './maxes';
+import { counts, orderOf, sessionBest } from './maxes';
 
 const hard = (x) => +x.w > 0 && +x.r > 0 && (+x.e || +x.t || 10) >= 7;
 
 export function stalledFor(sessions, name, before) {
   const all = Object.values(sessions || {})
     .filter((d) => d && !d.src && d.date < before && d.ex && (d.ex[name] || []).length && !(d.lite && d.lite.includes(name)))
-    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : (a.updated || 0) - (b.updated || 0)));
+    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : orderOf(a) - orderOf(b)));
   // High-rep lifts never have a set that counts toward a max: any hard set will do there.
   const strong = all.filter((d) => d.ex[name].some(counts));
   const best = (strong.length ? strong : all.filter((d) => d.ex[name].some(hard))).map((d) => sessionBest(d.ex[name].filter(hard)));

@@ -79,6 +79,7 @@ jest.mock('react-native-reanimated', () => {
     },
     LinearTransition: { duration: () => ({ easing: () => undefined }) },
     FadeInDown: { duration: () => undefined },
+    FadeOut: { duration: () => undefined },
     useSharedValue: (v) => {
       const r = useRef(null);
       if (!r.current) r.current = shared(v);

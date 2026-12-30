@@ -34,6 +34,13 @@ const ownDay = [...programs, 'programs-create', '…own-days', 'own-use', '…ow
 const results = ['ask-go', '…results-page'];
 const day = [...plan, openDay, '…day-edit'];
 const history = ['tab-More', 'more-History', '…screen-History'];
+const past = [...history, '~hw-', '…hist-workout'];
+const changing = [...past, 'hist-edit', '…hist-save'];
+const holdSet = async () => { const { findAll, testIDs, pause: rest } = require('./drive'); const id = testIDs().find((t) => /^hws-.*-0$/.test(t)); findAll(id).find((p) => p.onLongPress).onLongPress(); await rest(60); };
+const raced = (d) => (pr(d).meets || []).length > 0;
+// The month with the newest meet in it, then the meet.
+const findMeet = async () => { const { testIDs, press } = require('./drive'); for (let i = 0; i < 24; i++) { const id = testIDs().find((t) => t.startsWith('hw-meet-')); if (id) return press(id); await press('hist-prev'); await pause(320); } throw new Error('No meet in History.'); };
+const oldMeet = [...history, findMeet, '…hist-workout'];
 const settings = ['tab-More', 'more-settings', '…settings-page'];
 // Start is a different button when the plan has something to say first (back after a break).
 const start = ['tab-Workout', 'wk-p-start', '?feel-start', '…workout-session'];
@@ -174,14 +181,26 @@ export const PAGES = [
   ]],
   ['History', [
     ['Calendar', { who: 'train', need: any, path: history }],
-    ['Last workout', { who: 'train', need: any, path: [...history, 'workout', '…back-History'] }],
-    ['Delete a workout (menu)', { who: 'train', need: any, path: [...history, 'workout', 'hist-menu', '…hist-menu-sheet'] }],
-    ['Records', { who: 'train', need: any, path: [...history, 'hist-records'] }],
+    ['Month total', { who: 'train', need: any, path: [...history, 'hist-count', '…hist-lifted'] }],
+    ['Last workout', { who: 'train', need: any, path: past }],
+    ['Edit a workout', { who: 'train', need: any, path: changing }],
+    ['Edit a workout: number pad', { who: 'train', need: any, path: [...changing, 'he-w-0-0', '…keypad'] }],
+    ['Edit a workout: add a lift (pop-up)', { who: 'train', need: any, path: [...changing, 'he-lift', '…lib-sheet'] }],
+    ['Remove a set (pop-up)', { who: 'train', need: any, path: [...past, holdSet, '…hist-hold-sheet'] }],
+    ['Save your changes? (pop-up)', { who: 'train', need: any, path: [...changing, 'he-add-0', 'hist-cancel-edit', '…hist-ask-sheet'] }],
+    ['Delete a workout (menu)', { who: 'train', need: any, path: [...past, 'hist-menu', '…hist-menu-sheet'] }],
+    ['Past meet', { who: 'raced', need: raced, path: oldMeet }],
+    ['Edit a past meet', { who: 'raced', need: raced, path: [...oldMeet, 'hist-edit', '…hist-save'] }],
+    ['Records', { who: 'train', need: any, path: [...history, 'hist-records', '…hist-records-page'] }],
+    ['Records: Est. max', { who: 'train', need: any, path: [...history, 'hist-records', 'rec-mode-max'] }],
+    ['Records: Most reps', { who: 'train', need: any, path: [...history, 'hist-records', 'rec-mode-reps'] }],
     ['Search', { who: 'train', need: any, path: [...history, 'hist-search', '…hist-q'] }],
+    ['Search a lift', { who: 'train', need: any, path: [...history, 'hist-search', '…hist-q', 'hist-q=squat', () => pause(120), '?hq-lift-Squat', '…hist-hits'] }],
+    ['Search: nothing found', { who: 'train', need: any, path: [...history, 'hist-search', '…hist-q', 'hist-q=zzz', '…hist-noresults'] }],
   ]],
   ['More and Settings', [
     ['More', { who: 'train', need: any, path: ['tab-More'] }],
-    ['Meets', { who: 'raced', need: (d) => (pr(d).meets || []).length > 0, path: ['tab-More', 'more-meets', '…meets-page'] }],
+    ['Meets', { who: 'raced', need: raced, path: ['tab-More', 'more-meets', '…meets-page'] }],
     ['Settings', { who: 'train', need: any, path: settings }],
     ['Import and export', { who: 'train', need: any, path: [...settings, 'settings-impx', '…import-export'] }],
     ['Delete account (question)', { who: 'train', need: any, path: [...settings, 'delete-account', '…delete-ask'] }],
@@ -219,10 +238,6 @@ export const ALL_PAGES = PAGES.flatMap(([group, items]) => items.map(([title, p]
 
 // Presses that depend on what this lifter has.
 export function resolve(step, data, has) {
-  if (step === 'workout') {
-    const ids = has.list().filter((t) => /^hw-(?!pr-)/.test(t));
-    return ids[ids.length - 1];
-  }
   if (step === 'paused') {
     const q = (pr(data).plans || [])[0];
     return q ? `switch-${q.pid}` : 'switch-all';

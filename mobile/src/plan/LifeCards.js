@@ -44,7 +44,7 @@ const Wrap = ({ dip, box, testID, children }) => (
   </Animated.View>
 );
 // Label on the left, value on the right, a hairline between rows.
-function Facts({ rows, top = 12 }) {
+export function Facts({ rows, top = 12 }) {
   return (
     <View style={{ marginTop: top }}>
       {rows.map(([label, value, id], i) => (

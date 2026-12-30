@@ -1,6 +1,6 @@
 // The three comp lifts over time, from saved workouts: what Home's rows, the graph under the big
 // number and the lift pages show. Plain functions; no drawing here.
-import { counts, liteBest, sessionBest, steadyMax } from '../coach/maxes';
+import { counts, liteBest, orderOf, sessionBest, steadyMax } from '../coach/maxes';
 import { attemptsModel } from '../meet/model';
 import { dayNum, weeksOut } from '../plan/rules';
 import { planOf } from '../plan/view';
@@ -36,7 +36,7 @@ export function liftPoints(coach, label) {
   const times = seedMax(coach, name) ? maxTimes(coach, name) : [];
   const old = Object.entries(data.sessions || {}).filter(([, d]) => logged(d) && (!times.length || d.date < times[0].at));
   const n = liftName(Object.fromEntries(old), loose, exact);
-  const ss = n ? old.filter(([, d]) => (d.ex[n] || []).length).sort(([, a], [, b]) => (a.date < b.date ? -1 : a.date > b.date ? 1 : (a.updated || 0) - (b.updated || 0))) : [];
+  const ss = n ? old.filter(([, d]) => (d.ex[n] || []).length).sort(([, a], [, b]) => (a.date < b.date ? -1 : a.date > b.date ? 1 : orderOf(a) - orderOf(b))) : [];
   const bests = ss.map(([, d]) => liteBest(d, n, sessionBest(d.ex[n])));
   const out = ss.map(([id, d], i) => ({ id, date: d.date, v: steadyMax(bests.slice(Math.max(0, i + 1 - LAST), i + 1)) })).filter((p) => p.v > 0);
   for (const time of times) {
