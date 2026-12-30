@@ -122,7 +122,27 @@ describe('the plan page', () => {
     expect(v(START, m).attempts.open).toBe(false);
     expect(v(addDays(m.plan.meet, -2), m).attempts.open).toBe(true);
     expect(v(START, setUp({ kind: 'off' })).title).toBe('Off-season plan');
-    expect(v(START, setUp({ meet: '2027-05-15' })).prep).toBeTruthy();
+    expect(v(START, setUp({ meet: '2027-05-15' })).blocks.length).toBeGreaterThan(5);
+  });
+
+  test('this week shows the workout that is up; All days unfolds the rest, other weeks show every day', async () => {
+    await openApp(START, setUp());
+    await press('wk-p-edit');
+    const ids = () => screen.queryAllByTestId(/^plan-day-[A-Z]$/).map((e) => e.props.testID);
+    expect(ids()).toEqual(['plan-day-A']);
+    expect(has('plan-tops')).toBe(false);
+    expect(has('plan-week-back')).toBe(false);
+    await press('plan-all');
+    expect(ids()).toEqual(['plan-day-A', 'plan-day-B', 'plan-day-C', 'plan-day-D']);
+    expect(has('plan-tops')).toBe(true);
+    await press('plan-all');
+    await act(async () => jest.advanceTimersByTime(800));
+    expect(ids()).toEqual(['plan-day-A']);
+    await press('plan-week-next');
+    expect(ids()).toHaveLength(4);
+    expect(has('plan-all')).toBe(false);
+    await press('plan-week-back');
+    expect(ids()).toEqual(['plan-day-A']);
   });
 
   test('the arrows go week by week and stop at both ends; Back closes it', async () => {
@@ -240,6 +260,7 @@ describe('editing a day', () => {
   test('another day of this week can be trained today, from the plan page', async () => {
     const store = await openApp(START, setUp());
     await press('wk-p-edit');
+    await press('plan-all');
     const ids = screen.getAllByTestId(/^plan-day-[A-Z]$/).map((e) => e.props.testID);
     if (!has('plan-train-B')) await press(ids[1]);
     expect(has('plan-train-A')).toBe(false); // the day that is up starts from the tab

@@ -106,11 +106,24 @@ export const Back = ({ label, onPress, testID }) => (
 
 // Opens and closes by its own height. What is inside is only there while it is open or closing.
 // bleed: how far what is inside may stick out at the sides without being cut off.
-export function Fold({ open, children, testID, bleed = 0 }) {
+// grows: something inside can unfold too, so once open the box follows its content on its own.
+export function Fold({ open, children, testID, bleed = 0, grows }) {
   const still = useStill();
   const [h, setH] = useState(0);
   const [here, setHere] = useState(open);
   const first = useRef(open); // open from the start: it stands there, it doesn't unfold
+  const [free, setFree] = useState(false);
+  const tall = useRef(0);
+  useEffect(() => {
+    if (!grows || !open === !free) return undefined;
+    if (open) {
+      const x = setTimeout(() => setFree(true), still ? 0 : 300);
+      return () => clearTimeout(x);
+    }
+    // Closing: first the height it has now, then down from there.
+    const f = requestAnimationFrame(() => setFree(false));
+    return () => cancelAnimationFrame(f);
+  }, [grows, open, free, still]);
   if (open && !here) setHere(true);
   useEffect(() => {
     if (open) return undefined;
@@ -119,16 +132,17 @@ export function Fold({ open, children, testID, bleed = 0 }) {
     return () => clearTimeout(x);
   }, [open, still]);
   if (!here && !open) return null;
-  const ms = still || (first.current && open) ? 0 : 280;
+  const held = free && !open; // the one frame before it closes
+  const ms = still || free || (first.current && open) ? 0 : 280;
   return (
     <Animated.View
       testID={testID}
       accessibilityElementsHidden={!open}
       importantForAccessibility={open ? 'auto' : 'no-hide-descendants'}
       pointerEvents={open ? 'auto' : 'none'}
-      style={{ marginHorizontal: -bleed, height: open ? h : 0, opacity: open && h ? 1 : 0, overflow: 'hidden', transitionProperty: ['height', 'opacity'], transitionDuration: [ms, ms ? (open ? 240 : 200) : 0], transitionTimingFunction: EASE }}
+      style={{ marginHorizontal: -bleed, height: free && open ? undefined : held ? tall.current : open ? h : 0, opacity: (open && h) || held ? 1 : 0, overflow: 'hidden', transitionProperty: ['height', 'opacity'], transitionDuration: [ms, ms ? (open ? 240 : 200) : 0], transitionTimingFunction: EASE }}
     >
-      <View style={{ position: 'absolute', left: 0, right: 0, top: 0 }} onLayout={(e) => setH(e.nativeEvent.layout.height)}>{children}</View>
+      <View style={free && open ? null : { position: 'absolute', left: 0, right: 0, top: 0 }} onLayout={(e) => { tall.current = e.nativeEvent.layout.height; if (!free) setH(tall.current); }}>{children}</View>
     </Animated.View>
   );
 }
