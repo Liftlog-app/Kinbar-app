@@ -290,6 +290,13 @@ test('on a short phone a long session keeps a Start button above the tab bar', a
   const size = async (height) => D.T.act(async () => { D.T.fireEvent(last('wk-up-next'), 'layout', { nativeEvent: { layout: { x: 0, y: 0, width: 312, height } } }); await wait(50); });
   await size(400);
   expect(has('wk-main-copy')).toBe(false);
+  // The plan stands above the week, also here.
+  const order = D.T.screen.getByTestId('screen-Workout');
+  const seen = [];
+  const walk = (n) => { if (!n || typeof n === 'string') return; if (n.props?.testID) seen.push(n.props.testID); (n.children || []).forEach(walk); };
+  walk(order);
+  expect(seen.indexOf('wk-p-edit')).toBeGreaterThan(-1);
+  expect(seen.indexOf('wk-p-edit')).toBeLessThan(seen.indexOf('wk-up-next'));
   await size(640);
   await press('wk-main-copy');
   expect(has('feel-sheet')).toBe(true);

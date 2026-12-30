@@ -27,7 +27,7 @@ const tapEnd = async (end) => { const { testIDs, press } = require('./drive'); c
 const tapProg = async (end) => { const { testIDs, press } = require('./drive'); const id = testIDs().filter((t) => /^prog-card-/.test(t) && testIDs().includes(`prog-${t.slice(10)}${end}`)).pop(); if (!id) throw new Error('No such program here.'); await press(`prog-${id.slice(10)}${end}`); };
 const cell = async () => { const { testIDs, press } = require('./drive'); await press(testIDs().filter((t) => /^ed-.*-w-0$/.test(t)).pop()); };
 const menu = () => tapEnd('-menu');
-const openDay = async () => { const { testIDs, press } = require('./drive'); for (const id of testIDs().filter((t) => /^plan-day-[A-Z]\d*$/.test(t))) { await press(id); await pause(320); const e = testIDs().find((t) => t.startsWith('plan-edit-')); if (e) return press(e); } throw new Error('No day left to change this week.'); };
+const openDay = async () => { const { testIDs, press } = require('./drive'); if (testIDs().includes('plan-all')) { await press('plan-all'); await pause(320); } for (const id of testIDs().filter((t) => /^plan-day-[A-Z]\d*$/.test(t))) { await press(id); await pause(320); const e = testIDs().find((t) => t.startsWith('plan-edit-')); if (e) return press(e); } throw new Error('No day left to change this week.'); };
 const free = [() => require('./acts').routines(), 'tab-Workout', 'wk-free'];
 const programs = [...plan, 'plan-switch', '…programs-page'];
 const ownDay = [...programs, 'programs-create', '…own-days', 'own-use', '…own-build'];

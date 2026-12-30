@@ -72,7 +72,7 @@ export const TabHome = React.memo(function TabHome({ coach, data, store, now, fr
 
   // On a short phone a long session puts its button under the tab bar: a copy stands above the bar
   // until the real one is on the screen (the design keeps the button there the same way).
-  const short = height <= 760;
+  const short = height <= 800;
   const press = useRef(null);
   const place = useRef({ list: 0, card: 0, y: 0 });
   const [label, setLabel] = useState('');
@@ -97,8 +97,8 @@ export const TabHome = React.memo(function TabHome({ coach, data, store, now, fr
       </Card>
     );
   const after = m.week && m.week.recovery && m.life ? <AfterCard key="after" then={m.life.then} onPage={page} /> : null;
-  // On a short phone the session comes first, so its button is on the screen.
-  const cards = height <= 800 ? [main, after, planCard] : [planCard, main, after];
+  // The plan always stands first, also on a short phone (Nheil 2026-12-30): the copy of the button covers those.
+  const cards = [planCard, main, after];
   return (
     <View style={{ flex: 1, backgroundColor: C.bg }} testID="wk-home">
       <ScrollView

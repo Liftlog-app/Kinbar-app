@@ -153,6 +153,8 @@ test('Your plan opens the meet plan: how long to go, its blocks, one week at a t
   expect(screen.getByTestId('plan-week-title').props.children).toBe('This week');
   expect(screen.getByTestId('plan-week-sub').props.children).toMatch(/^Volume/);
   expect(screen.getByTestId('plan-day-A-status').props.children).toBe('Today');
+  expect(screen.queryByTestId('plan-block-8')).toBeNull();
+  await fireEvent.press(screen.getByTestId('plan-road'));
   await fireEvent.press(screen.getByTestId('plan-block-8'));
   expect(screen.getByTestId('plan-week-title').props.children).toBe('Week 8');
   expect(screen.getByTestId('plan-week-sub').props.children).toMatch(/^Peak/);

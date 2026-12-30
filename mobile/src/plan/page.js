@@ -59,7 +59,7 @@ export function planPage(coach, today, now) {
   const blocks = v.runs.map((r, i) => {
     const b = { i, name: r.name, weeks: r.weeks, from: at, to: at + r.weeks - 1 };
     at += r.weeks;
-    return { ...b, past: cur > b.to, now: cur >= b.from && cur <= b.to, off: v.prep > 0 && b.from < v.prep, when: shortD(start(b.from)) };
+    return { ...b, past: cur > b.to, now: cur >= b.from && cur <= b.to, when: shortD(start(b.from)) };
   });
   const here = blocks.find((b) => b.now) || blocks[0];
   const rec = !own && here.name === 'Recovery';
@@ -139,10 +139,8 @@ export function planPage(coach, today, now) {
     N,
     next,
     blocks,
-    prep: v.prep ? shortD(start(v.prep)) : null,
-    inPrep: v.prep > 0 && cur >= v.prep,
     end: v.meet ? { date: longD(v.meet), short: shortD(v.meet), move: !own && !last } : null,
-    attempts: v.meet ? { open: left <= RULES.attemptWeeks, at: shortD(own ? addDays(mondayOf(v.meet), -7 * (RULES.attemptWeeks - 1)) : start(N - RULES.attemptWeeks)) } : null,
+    attempts: v.meet ? { open: left <= RULES.attemptWeeks } : null,
     results: !!v.meet && left <= 2,
     week,
   };

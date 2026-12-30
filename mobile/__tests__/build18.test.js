@@ -176,22 +176,25 @@ describe('meet far away (18, 33)', () => {
     expect(planView(coachAt(before, { profile: far, sessions: {} }), before).prep).toBe(8);
   });
 
-  test('Meet plan lists the blocks before prep, and the chart once prep starts', async () => {
+  test('Meet plan names the block you’re in; the others unfold around it, in order', async () => {
     await openApp(START, far);
     await press('tab-Workout');
     await press('wk-p-edit');
-    expect(screen.getByTestId('plan-group-build').props.accessibilityState).toMatchObject({ expanded: true });
-    expect(screen.getByTestId('plan-group-prep').props.accessibilityState).toMatchObject({ expanded: false });
-    await press('plan-block-5'); // the week card goes to that block
+    expect(screen.getByTestId('plan-road-name').props.children).toBe('Hypertrophy');
+    expect(screen.queryAllByTestId(/^plan-block-/)).toHaveLength(0);
+    await press('plan-road');
+    expect(screen.queryAllByTestId(/^plan-block-/).length).toBeGreaterThan(4);
+    await press('plan-block-5'); // the week card goes to that block, and the road closes
+    expect(screen.getByTestId('plan-road').props.accessibilityState).toMatchObject({ expanded: false });
     expect(screen.getByTestId('plan-week-title').props.children).toBe('Week 5');
-    await press('plan-attempts'); // not open yet
-    expect(has('att-mode-bold')).toBe(false);
+    expect(has('plan-attempts')).toBe(false); // not open yet
     screen.unmount();
     await openApp('2027-02-02', far);
     await press('tab-Workout');
     await press('wk-p-edit');
-    expect(screen.getByTestId('plan-group-build').props.accessibilityState).toMatchObject({ expanded: false });
-    expect(screen.getByTestId('plan-group-prep').props.accessibilityState).toMatchObject({ expanded: true });
+    expect(screen.getByTestId('plan-road-name').props.children).toBe('Volume');
+    await press('plan-road');
+    expect(screen.getByTestId('plan-block-1').props.accessibilityLabel).toMatch(/done$/);
     expect(screen.getByTestId('plan-week-sub').props.children).toMatch(/^Volume/);
   });
 });

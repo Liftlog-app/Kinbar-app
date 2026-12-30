@@ -136,6 +136,7 @@ test('⚙ Plan settings → Meet date → two weeks later → Move meet: the pla
   await fireEvent.press(screen.getByTestId('ps-days-3'));
   expect(store.get().profile.plan.daysPerWeek).toBe(3);
   await fireEvent.press(screen.getByTestId('plan-settings-page-back'));
+  await fireEvent.press(screen.getByTestId('plan-all'));
   expect(screen.getByTestId('plan-day-C')).toBeTruthy();
   expect(screen.queryByTestId('plan-day-D')).toBeNull();
 });
