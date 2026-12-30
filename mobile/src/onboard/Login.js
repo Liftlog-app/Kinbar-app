@@ -26,7 +26,7 @@ const G = () => (
 const SPLASH = 350; // the splash's fade, and the first frames of a cold start
 
 export const LOGIN_COPY = {
-  idle: ['Every set builds your total', 'Powerlifting plans that adjust to every set you log. Free for 14 days, then a subscription.'],
+  idle: ['Every set builds your total', 'Free for 14 days, then a subscription.'],
   done: ['You’re in', 'Next, tell Kinbar what you’re training for.'],
 };
 export function loginError(r) {
@@ -321,7 +321,6 @@ export const Login = React.forwardRef(function Login({ onLogin, onCode, onIn, on
         <Fade id="email" stage={stage} t={t} active={view === 'email'} style={pad}>
           <Back label="Back" onPress={() => go('start')} />
           <H>What’s your email?</H>
-          <T s={16} lh={22} c={C.soft} style={{ marginTop: 8 }}>We’ll send a 6-digit code. No password to remember.</T>
           <T c={C.mute} style={{ marginTop: 32 }}>Email</T>
           <TextInput autoFocus value={mail} onChangeText={(v) => { setMail(v); if (mailErr) { setMailErr(''); line.paint(C.ink); } }} onSubmitEditing={send} submitBehavior="submit" keyboardType="email-address" autoComplete="email" autoCapitalize="none" autoCorrect={false} spellCheck={false} returnKeyType="send" placeholder="you@example.com" placeholderTextColor="#6f6f6b" selectionColor={C.lime} maxFontSizeMultiplier={1.3} accessibilityLabel="Email" testID="email-in" style={input} />
           <View ref={rule.email} collapsable={false} style={{ height: 2, borderRadius: 1, backgroundColor: '#333' }} />

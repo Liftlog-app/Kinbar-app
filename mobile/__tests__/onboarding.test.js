@@ -46,7 +46,7 @@ test('there is no way in without a login; errors say what to do; then setup, the
   const p = await openApp(cloud);
   expect(has('login')).toBe(true);
   expect(has('screen-Home')).toBe(false);
-  expect(text('login-sub')).toBe('Powerlifting plans that adjust to every set you log. Free for 14 days, then a subscription.');
+  expect(text('login-sub')).toBe('Free for 14 days, then a subscription.');
   expect(has('login-email')).toBe(false); // codes can't be sent yet
   cloud.offline(true);
   await press('login-google');
@@ -64,7 +64,7 @@ test('there is no way in without a login; errors say what to do; then setup, the
   expect(text('setup-toast')).toBe('New account: ann@test.invalid');
   await toPlan({ maxes: MAX, bw: 92.4 });
   expect(text('setup-plan-name')).toBe('11 weeks to meet day');
-  expect(text('setup-plan-meta')).toBe('Sat, Mar 6 · 4 days a week · ~75 min');
+  expect(text('setup-plan-meta')).toBe('Sat, Mar 6');
   await press('plan-climb');
   expect(has('setup-blocks')).toBe(true);
   await press('setup-start');

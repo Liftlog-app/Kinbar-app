@@ -1,8 +1,8 @@
-// What onboarding shows from your answers: the calendar, the blocks, the heavy days and the
-// projected total. Blocks and weeks come from the app's real plan (src/plan/meet.js), so what you
+// What onboarding shows from your answers: the calendar, the blocks and the projected
+// total. Blocks and weeks come from the app's real plan (src/plan/meet.js), so what you
 // see is what you get.
 import { addDays, dayNum, mondayOf, weeksOut } from '../plan/rules';
-import { OFF_BLOCKS, dayTemplates, meetKinds } from '../plan/meet';
+import { OFF_BLOCKS, meetKinds } from '../plan/meet';
 import { LB, dots } from '../plan/scores';
 
 export const LIFTS = ['Squat', 'Bench', 'Deadlift'];
@@ -53,15 +53,6 @@ export function blocks(w) {
   }
   return out;
 }
-
-// ---------- the week: which days are heavy
-const HEAVY_LIFT = { squat: 'squat', bench: 'bench', dl: 'deadlift' };
-const heavyOf = (tpl) => {
-  const h = tpl[3].find((x) => x[1] === 'heavy');
-  return h ? HEAVY_LIFT[h[0]] : '';
-};
-export const heavyLine = (days) =>
-  `Heavy ${dayTemplates(days).filter(heavyOf).map((x) => `${heavyOf(x)} ${DAYN[x[2]]}`).join(', ')}.`;
 
 // ---------- the projection (screen 5)
 // Competing lifters add roughly 0.2 % to their total a week on average (Latella 2020, 15 years

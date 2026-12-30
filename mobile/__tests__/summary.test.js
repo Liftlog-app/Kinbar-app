@@ -115,10 +115,10 @@ test('pain takes the lift out: no max row for it', async () => {
   expect(m.maxes).toBeNull();
 });
 
-test('the last session of the week closes it and says what starts next', async () => {
+test('the last session of the week closes it', async () => {
   const { m } = await train('last', 'plan');
   expect(m.next).toBeNull();
-  expect(m.week).toMatchObject({ label: expect.stringMatching(/week/i), line: expect.any(String), next: expect.stringMatching(/starts/) });
+  expect(m.week).toMatchObject({ label: expect.stringMatching(/week/i), line: expect.any(String) });
 });
 
 test('first workout with guessed maxes: rough numbers and how many are confirmed', async () => {

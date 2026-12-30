@@ -125,7 +125,7 @@ test('a new lifter goes through setup and lands on Home with the plan running', 
   await fireEvent.press(screen.getByTestId('setup-next'));
   // the plan
   expect(screen.getByTestId('setup-plan-name').props.children).toBe('12 weeks to meet day');
-  expect(screen.getByTestId('setup-plan-meta').props.children).toBe('Sat, Feb 20 · 4 days a week · ~75 min');
+  expect(screen.getByTestId('setup-plan-meta').props.children).toBe('Sat, Feb 20');
   await fireEvent.press(screen.getByTestId('setup-start'));
   await act(async () => {});
   const pr = store.get().profile;

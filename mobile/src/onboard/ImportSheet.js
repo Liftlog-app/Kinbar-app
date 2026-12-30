@@ -113,7 +113,7 @@ export const ImportSheet = React.forwardRef(function ImportSheet({ coach, store,
                 )}
               </Card>
             ) : null}
-            <T c={C.soft} style={{ marginTop: 8 }}>Fills only the lifts you haven’t set. Change them after.</T>
+            <T c={C.soft} style={{ marginTop: 8 }}>Keeps the lifts you’ve set</T>
             <Btn label={plan.count ? `Import ${plural(plan.count, 'workout')}` : useOnly ? 'Use these maxes' : 'Nothing new to import'} off={!plan.count && !useOnly} disabled={busy || (!plan.count && !useOnly)} onPress={add} testID="impx-go" style={{ marginTop: 16 }} />
             <Quiet label="Pick another file" onPress={() => swap(() => setFile(null))} testID="impx-again" />
           </>

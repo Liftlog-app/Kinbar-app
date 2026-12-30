@@ -2,7 +2,7 @@ import React from 'react';
 import { View } from 'react-native';
 import { accCount } from '../plan/meet';
 import { COMP_CHOICES } from '../setup/model';
-import { heavyLine, plural } from './model';
+import { plural } from './model';
 import { Option, Pills, Step } from './frame';
 import { Btn, C, Card, H, Seg, T } from './parts';
 
@@ -51,7 +51,6 @@ export function Days({ days, len, onDays, onLen, onNext }) {
         </View>
         <Seg items={[[60, '60 min'], [75, '75 min'], [90, '90+ min']]} value={len} onPick={onLen} label="Session length" prefix="setup-len-" />
       </Card>
-      <T c={C.soft} style={{ marginTop: 16 }} accessibilityLiveRegion="polite" testID="setup-heavy">{heavyLine(days).replace('Heavy ', 'Heavy: ')}</T>
     </Step>
   );
 }

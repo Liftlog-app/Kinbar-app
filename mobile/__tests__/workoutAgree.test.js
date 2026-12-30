@@ -61,7 +61,6 @@ async function run({ start, days, answers }) {
       if (b.act === 'start') {
         const r = readyModel(coach, b.k, day, coach.curW());
         expect([day, r.rows.map((x) => [x.n, x.sets, x.kg])]).toEqual([day, b.rows.map((x) => [x.n, x.sets, x.kg])]);
-        expect(b.meta).toContain(`${r.sets} set`);
         const next = nextSession(store, at(day, 6));
         if (next && next.date === day) {
           expect([day, next.k]).toEqual([day, b.k]);

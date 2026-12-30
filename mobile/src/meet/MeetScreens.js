@@ -181,7 +181,7 @@ export const AttemptsScreen = React.forwardRef(function AttemptsScreen({ coach, 
           <Animated.View style={move.parts}><Heads names={ORD} t={t} /></Animated.View>
           {m.lifts.map((l, n) => {
             const flags = l.flags.filter((x) => !x.kept);
-            const note = !l.max ? 'Log a heavy set first, or type your own.' : l.locked ? 'Your opener stays at a weight you’ve lifted in the last 3 weeks.' : l.rough && !l.edited ? 'Your max is a guess, so your 3rd stops there until 2 heavy sets confirm it.' : '';
+            const note = !l.max ? 'Log a heavy set first, or type your own.' : l.rough && !l.edited ? 'Capped, max is a guess' : '';
             return (
               <View key={l.label} ref={(r) => { cards.current[l.label] = r; }} collapsable={false} style={{ paddingTop: n ? 12 : 8 }}>
                 <View ref={(r) => { pad.rows.current[l.label] = r; }} collapsable={false} style={{ flexDirection: 'row', gap: t.gap, alignItems: 'center' }}>
@@ -209,7 +209,7 @@ export const AttemptsScreen = React.forwardRef(function AttemptsScreen({ coach, 
                   })}
                 </View>
                 <Flag flag={flags[0]} label={l.label} onUse={(x) => { pad.shut(); put(l.label, x.i, x.use); }} onKeep={(x) => { pad.shut(); const k = latest().kept || {}; save({ kept: { ...k, [l.label]: { ...(k[l.label] || {}), [x.i]: x.w } } }); }} />
-                {note ? <Animated.View style={move.parts}><T c={C.soft} num="proportional" style={{ marginTop: 8 }} testID={`att-${l.label}-${!l.max ? 'none' : l.locked ? 'locked' : 'rough'}`}>{note}</T></Animated.View> : null}
+                {note ? <Animated.View style={move.parts}><T c={C.soft} num="proportional" style={{ marginTop: 8 }} testID={`att-${l.label}-${!l.max ? 'none' : 'rough'}`}>{note}</T></Animated.View> : null}
               </View>
             );
           })}
@@ -258,8 +258,8 @@ const drafts = new WeakMap();
 const entryOf = (pr, meet) => JSON.stringify((pr.meets || []).find((x) => x.date === meet) || null);
 
 // Each attempt from your attempts; tap a mark for a miss, a weight to fix it. onSave(patch, box): the
-// profile's changes and where the total stands. next: what comes after this meet.
-export const ResultsScreen = React.forwardRef(function ResultsScreen({ coach, store, today, meet, back, onBack, onSave, next }, ref) {
+// profile's changes and where the total stands.
+export const ResultsScreen = React.forwardRef(function ResultsScreen({ coach, store, today, meet, back, onBack, onSave }, ref) {
   const { width } = useWindowDimensions();
   const still = useStill();
   const t = useTable();
@@ -360,7 +360,6 @@ export const ResultsScreen = React.forwardRef(function ResultsScreen({ coach, st
           })}
         </Card>
         <Scores title="DOTS, IPF GL and good lifts" rows={[['DOTS', score(r.dots), 'res-dots'], ['IPF GL', score(r.gl), 'res-gl'], ['Good lifts', `${r.good} of 9`, 'res-good']]} none={+pr.bw > 0 ? null : NO_BW} testID="res-scores" onOpen={(o) => { pad.shut(); if (o) setTimeout(() => pad.scroll.current && pad.scroll.current.scrollToEnd({ animated: !still }), 260); }} />
-        <T c={C.soft} num="proportional" style={{ paddingHorizontal: 16, marginTop: 12 }} testID="res-next">{next}</T>
       </Page>
       <WeightPad pad={pad} step={stepOf(unit)} title={e ? `${e.label} ${SHORT[e.i]}` : ''} side={e ? other(+e.s || 0, unit) : ''} />
     </>

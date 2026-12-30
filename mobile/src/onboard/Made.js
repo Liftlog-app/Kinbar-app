@@ -213,7 +213,7 @@ export function LiftSheet({ M, a, onClose }) {
     <View testID="lift-sheet">
       <H>Lift by lift</H>
       <Card style={{ marginTop: 16 }}><Rows items={rows} /></Card>
-      <T c={C.soft} style={{ marginVertical: 16 }}>An estimate, based on how powerlifters usually progress. Your own sets decide the rest.</T>
+      <T c={C.soft} style={{ marginVertical: 16 }}>An estimate</T>
       <Btn kind="quiet" label="Done" onPress={onClose} testID="lift-sheet-ok" />
     </View>
   );
