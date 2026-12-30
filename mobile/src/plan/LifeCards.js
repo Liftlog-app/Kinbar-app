@@ -71,7 +71,7 @@ function GoRow({ title, side, onPress, last, first, testID }) {
 // One choice of two: an ink ring and a tick when picked.
 function Opt({ on, title, text, onPress, first, testID }) {
   return (
-    <Pressable onPress={() => { if (!on) { buzz(10); onPress(); } }} accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={`${title}. ${text}`} testID={testID} style={{ marginTop: first ? 12 : 8, borderRadius: 16, paddingVertical: 12, paddingHorizontal: 16, backgroundColor: '#212121' }}>
+    <Pressable onPress={() => { if (!on) { buzz(10); onPress(); } }} accessibilityRole="radio" accessibilityState={{ checked: on }} accessibilityLabel={text ? `${title}. ${text}` : title} testID={testID} style={{ marginTop: first ? 12 : 8, borderRadius: 16, paddingVertical: 12, paddingHorizontal: 16, backgroundColor: '#212121' }}>
       <Animated.View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, borderRadius: 16, borderWidth: 2, borderColor: C.ink, opacity: on ? 1 : 0, transitionProperty: 'opacity', transitionDuration: 200, transitionTimingFunction: EASE }} />
       <View style={{ minHeight: 24, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
         <T s={16} w={600} lh={22} style={{ flexShrink: 1 }}>{title}</T>
@@ -79,7 +79,7 @@ function Opt({ on, title, text, onPress, first, testID }) {
           <Svg width={20} height={20} viewBox="0 0 20 20"><Path d="M4 10.5l4 4 8-9" fill="none" stroke={C.ink} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" /></Svg>
         </Animated.View>
       </View>
-      <T c={C.soft}>{text}</T>
+      {text ? <T c={C.soft}>{text}</T> : null}
     </Pressable>
   );
 }
@@ -163,7 +163,7 @@ export function LifeCard({ life: L, coach, store, today, hero, front = true, onS
       };
       return (
         <Wrap {...w}>
-          <Top cap={dayText(life.meet)} title="How did the meet go?" text={life.own ? 'Log it to update your maxes.' : 'Log it and Kinbar sets up what’s next.'} />
+          <Top cap={dayText(life.meet)} title="How did the meet go?" />
           <Push label="Log my results" onPress={() => onPage('results')} testID="life-results" />
           <GoRow first title="The meet moved" side="Set a new date" onPress={() => onPage(life.own ? 'edit' : 'move')} testID="life-moved" />
           <GoRow last title="I didn’t compete" side={life.own ? 'Carry on' : life.late ? 'Pick a block' : 'Go to recovery'} onPress={none} testID="life-none" />
@@ -195,7 +195,7 @@ export function LifeCard({ life: L, coach, store, today, hero, front = true, onS
       const A = life.attempts || [];
       return (
         <Wrap {...w}>
-          <Top cap={on ? dayText(life.meet) : 'Meet week'} side={on || !life.days ? '' : `${life.days} day${life.days === 1 ? '' : 's'} to go`} title={on ? 'Meet day' : 'Training done'} titleID="life-meet-title" text={on ? 'No session today. Your attempts are ready.' : `Rest up until your meet on ${dayText(life.meet)}.`} />
+          <Top cap={on ? dayText(life.meet) : 'Meet week'} side={on || !life.days ? '' : `${life.days} day${life.days === 1 ? '' : 's'} to go`} title={on ? 'Meet day' : 'Training done'} titleID="life-meet-title" />
           {!A.length ? null : on ? <Attempts list={A} unit={u} spot={spot} /> : <Facts rows={A.map((a) => [`${a[0]} opener`, <View key="v" ref={spot(`${a[0]}|0`)} collapsable={false}><T w={600} num="proportional" testID={`life-opener-${a[0]}`}>{`${num(a[1])} ${u}`}</T></View>])} />}
           <Push label="See my attempts" onPress={seeAttempts} testID="life-attempts" />
         </Wrap>
@@ -205,7 +205,7 @@ export function LifeCard({ life: L, coach, store, today, hero, front = true, onS
       const r = life.result;
       return (
         <Wrap {...w}>
-          <Top cap="After the meet" title="Rest up" titleID="life-recovery-title" text="No sessions for now." />
+          <Top cap="After the meet" title="Rest up" titleID="life-recovery-title" />
           {r ? (
             <View style={{ marginTop: 16 }}>
               <Row style={{ minHeight: 20 }}><Label>Meet total</Label><T>{`${r.good} of 9 good`}</T></Row>
@@ -233,7 +233,6 @@ export function LifeCard({ life: L, coach, store, today, hero, front = true, onS
               <Title testID="life-recovery-title">Recovery done</Title>
               <View style={{ width: 24, height: 24, marginTop: 4 }}><Disc /><View style={{ position: 'absolute' }}><TickMark /></View></View>
             </View>
-            <P>Rest until your next block.</P>
             <Facts rows={[['Your next block', dayText(life.then), 'life-then']]} />
             <Push lime={false} label="Pick it now" onPress={() => onPage('next')} testID="life-skip" />
           </Wrap>
@@ -244,7 +243,7 @@ export function LifeCard({ life: L, coach, store, today, hero, front = true, onS
       return (
         <>
           <Wrap {...w}>
-            <Top cap="Recovery week" side={life.count ? life.count.count : ''} title={up ? hero.name : 'Recovery week'} titleID="life-recovery-title" text="Easy sessions, nothing above RPE 7." />
+            <Top cap="Recovery week" side={life.count ? life.count.count : ''} title={up ? hero.name : 'Recovery week'} titleID="life-recovery-title" />
             {up && !hero.doneLine ? <Push play label="Start session" onPress={start} testID="life-start" /> : null}
           </Wrap>
           <AfterCard then={life.then} onPage={onPage} />
@@ -259,14 +258,13 @@ export function LifeCard({ life: L, coach, store, today, hero, front = true, onS
       };
       return (
         <Wrap {...w}>
-          <Top cap="Welcome back" title={`You missed ${life.missed} days`} titleID="life-missed" text={life.meet ? `Your meet is still ${dayText(life.meet)}.` : life.pickUp ? 'No meet to hit, so you choose.' : ''} />
+          <Top cap="Welcome back" title={`You missed ${life.missed} days`} titleID="life-missed" />
           {life.pickUp ? (
             <>
               <View accessibilityRole="radiogroup" accessibilityLabel="How to get back in">
-                <Opt first on={pick === 'stay'} title="Stay on schedule" text={`Back in at week ${life.week}, this week.`} onPress={() => choose('stay')} testID="life-stay" />
+                <Opt first on={pick === 'stay'} title="Stay on schedule" onPress={() => choose('stay')} testID="life-stay" />
                 <Opt on={pick === 'up'} title="Pick up where you left off" text={`Back to week ${life.pickUp}. The rest moves later.`} onPress={() => choose('up')} testID="life-up" />
               </View>
-              {life.light ? <T c={C.soft} style={{ marginTop: 12 }}>Either way, the first session is a little lighter.</T> : null}
             </>
           ) : <Facts rows={(life.facts || []).map((f) => [f.label, f.value])} />}
           <Push label={`Back in at week ${wk}`} onPress={() => { if (onWeek) onWeek(null); return put((pick === 'up' && pickUpPatch(coach, today, life.last)) || { backAt: life.last }); }} testID="life-back" />

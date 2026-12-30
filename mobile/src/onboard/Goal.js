@@ -141,8 +141,8 @@ export function Calendar({ today, meet, onPick, still, min = addDays(today, 1), 
   );
 }
 
-// Why the plan looks the way it does, only when the date makes it unusual.
-export const whyLine = (w) => (w < 2 ? 'Meet week, so light work only.' : w < 6 ? 'Too short to build up. Straight to Peak.' : w > 16 ? 'Off-season blocks first, then 16 weeks of prep.' : '');
+// Why the plan looks the way it does, only when the meet is close.
+export const whyLine = (w) => (w < 2 ? 'Meet week, so light work only.' : w < 6 ? 'Too short to build up. Straight to Peak.' : '');
 
 // Meet date, nothing picked for you: the calendar opens around 11 weeks out and Next waits for a
 // day (Nheil 2026-12-27). own: the date is for your own program, so nothing is said about
@@ -182,11 +182,9 @@ export function ShortSheet({ meet, today, onOk, onClose }) {
   return (
     <View testID="short-sheet">
       <H>Short prep</H>
-      <T s={16} c={C.soft} style={{ marginTop: 8 }}>{w < 2 ? 'Your meet is this week, so Kinbar keeps you fresh: light work only.' : `${w} weeks is too short to build up, so Kinbar goes straight to peaking.`}</T>
       <Card style={{ marginTop: 16, paddingTop: 28 }}>
         <Rows items={blocks(w).map(([n, x]) => [n, plural(x, 'week')])} />
       </Card>
-      <T c={C.soft} style={{ marginTop: 16 }}>Under 6 weeks out it’s Peak and Taper only. Expect openers close to your current best.</T>
       <Btn label="Sounds good" onPress={onOk} testID="short-ok" style={{ marginTop: 24 }} />
       <Quiet label="Change date" onPress={onClose} testID="short-change" />
     </View>

@@ -278,7 +278,7 @@ export function PlanFlow({ coach, data, store, clock, today, start, from, shots,
       );
       case 'attempts': return <AttemptsScreen ref={pad} coach={coach} store={store} today={today} meet={meet} back={label} onBack={goBack} say={say} shots={p.shots} />;
       case 'results': return (
-        <ResultsScreen ref={pad} coach={coach} store={store} today={today} meet={raced} back={label} onBack={goBack} onSave={saveMeet} next={own ? 'Your program goes on. New maxes are saved too.' : 'Next is an easy recovery week, then you pick your next block. New maxes are saved too.'} />
+        <ResultsScreen ref={pad} coach={coach} store={store} today={today} meet={raced} back={label} onBack={goBack} onSave={saveMeet} />
       );
       case 'programs': return <Programs coach={coach} data={data} today={today} back={label} pick={pick} onPick={setPick} onBack={goBack} onGo={goProgram} onEdit={editOwn} onRename={renameOwn} onDelete={deleteOwn} onCreate={() => push('days')} onKinbar={() => setSetup(true)} />;
       case 'days': return <Days back={label} programs={programsModel(coach, today).rows.filter((x) => x.own)} onBack={goBack} onUse={startNew} onEmpty={() => startNew(emptyDraft('My program'))} onCopy={(pid) => { const d = draftOf(findOwn(coach, pid)); startNew({ ...d, name: `${d.name} 2`.slice(0, 30) }); }} />;

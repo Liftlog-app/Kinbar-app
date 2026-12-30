@@ -170,7 +170,6 @@ function SaveCard({ data, onSave, onType }) {
   return (
     <Card testID="finish-save">
       <Title style={{ marginTop: 0 }}>Do this again?</Title>
-      <Soft>Save it as a routine. Kinbar remembers your weights.</Soft>
       <TextInput value={name} onChangeText={setName} onFocus={onType} maxLength={40} placeholder={nextRoutineName(data)} placeholderTextColor={C.mute} accessibilityLabel="Routine name" returnKeyType="done" testID="wk-save-name" style={{ height: 48, marginTop: 12, borderRadius: 16, borderWidth: 1, borderColor: '#62625e', backgroundColor: '#0a0a0a', color: C.ink, fontFamily: fonts.medium, fontSize: 16, paddingHorizontal: 16 }} />
       <Push top={12} lime={false} label="Save as a routine" onPress={() => { Keyboard.dismiss(); setSaid(name.trim() || nextRoutineName(data)); onSave(name); }} testID="wk-save-routine" />
     </Card>
@@ -196,7 +195,6 @@ export const Summary = React.memo(function Summary({ m, end, changes, data, onKe
       <Label>{m.week.label}</Label>
       <Title>{m.week.line}</Title>
       {m.week.up ? <Soft c={C.ink}>{m.week.up}</Soft> : null}
-      <Soft>{m.week.next}</Soft>
     </Card>
   ) : m.next ? (
     <Card key="next" testID="finish-next">
@@ -209,8 +207,7 @@ export const Summary = React.memo(function Summary({ m, end, changes, data, onKe
     <Card key="plan" testID="finish-plan">
       <Label>Your plan</Label>
       <Title>{m.plan.title}</Title>
-      <Soft c={C.ink}>{m.plan.line}</Soft>
-      {m.plan.light ? <Soft>{m.plan.light}</Soft> : null}
+      {m.plan.line ? <Soft c={C.ink}>{m.plan.line}</Soft> : null}
     </Card>
   ) : null;
   const maxes = m.maxes ? <MaxCard key="maxes" m={m.maxes} unit={m.unit} clock={clock} still={still} /> : null;

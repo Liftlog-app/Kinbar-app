@@ -65,14 +65,7 @@ export function onDay(coach, date, k, W, fn) {
   }
 }
 export const planned = (coach, plan, id) => plan.filter((x) => !x.extra).map((x, i) => ({ x, c: x.skip ? null : cardModel(coach, x, i, id, null) }));
-const setCount = (list) => list.reduce((a, l) => a + (l.c ? l.c.rows.length : 0), 0);
 const linesOf = (coach, list, live) => list.flatMap((l) => rowsOf(coach, l.x, l.c, live));
-
-// "about 70 min": your own time on this day so far, else worked out from the sets.
-function minsFor(coach, k, sets) {
-  const past = sessionsOf(coach).filter(([, d]) => logged(d) && d.s === k && d.dur);
-  return past.length ? Math.max(5, Math.round(past.reduce((a, [, d]) => a + d.dur, 0) / past.length / 5) * 5) : Math.max(10, Math.round((sets * 2.6) / 5) * 5);
-}
 
 // A finished workout's lifts, from what was logged.
 export function doneRows(coach, id, d) {
@@ -206,13 +199,10 @@ function dayBody(coach, today, now, w, i) {
   return onDay(coach, today, d.k, w.W, (sid) => {
     const ease = up && !w.rest && easeToday(coach, today, sid);
     const list = planned(coach, up && !w.rest ? coach.curPlan() : coach.fullPlan(), sid);
-    const sets = setCount(list);
-    const lifts = list.filter((l) => l.c).length;
     const when = !up ? w.long(d, i) : w.rest ? (d.date ? `Up next · ${whenText(today, d.date)}` : 'Up next') : ease ? 'Today · a little lighter' : 'Today';
     return {
       ...base,
       cap: when,
-      meta: `${lifts} lift${lifts === 1 ? '' : 's'} · ${sets} sets · ${w.recovery ? 'nothing above RPE 7' : `about ${minsFor(coach, d.k, sets)} min`}`,
       rows: linesOf(coach, list),
       act: !up ? 'back' : w.rest ? 'early' : 'start',
     };
@@ -289,7 +279,6 @@ export function lifeCard(coach, today, life = lifeModel(coach, today)) {
       facts: [
         fact('You’re back in', `Week ${life.week}, ${life.block}`),
         fact('First session', life.light ? 'About 5% lighter' : 'As planned'),
-        ...(life.meet && life.light ? [fact('Peak and Taper', 'As planned')] : []),
       ],
     };
   }

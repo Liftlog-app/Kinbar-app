@@ -1,7 +1,7 @@
 // The workout summary's words and numbers, read back from the saved session, so it says the same
 // right after the workout and when it is opened again later. Drawn by Summary.js.
 import { counts, jumpOn } from '../coach/maxes';
-import { DAYS, LIFTS_OF, dayText, dow, gainOf, half, liftPoints, recordIn } from '../home/lifts';
+import { LIFTS_OF, dayText, gainOf, half, liftPoints, recordIn } from '../home/lifts';
 import { PLAN_NAME } from '../home/bento';
 import { maxProof } from '../program/builder';
 import { isRoutineKey, routineFor } from '../routines/logic';
@@ -107,7 +107,6 @@ export function sumModel(coach, id, now) {
   const comps = Object.keys(PLAN_NAME).filter((l) => names.includes(PLAN_NAME[l]));
   let rows = comps.map((l) => maxRow(coach, id, d, l)).filter(Boolean);
   // A free session only lists the lifts it could move.
-  const light = free && rows.some((r) => !real(d.ex[PLAN_NAME[r.label]]).some((x) => counts(x)));
   if (free) rows = rows.filter((r) => real(d.ex[PLAN_NAME[r.label]]).some((x) => counts(x)));
   let maxes = null;
   if (rows.length) {
@@ -151,16 +150,14 @@ export function sumModel(coach, id, now) {
   if (!free && day) {
     const w = weekDoneModel(coach, coach.sW(d));
     if (w) {
-      const c = coming(coach, today, now, coach.sW(d) + 1);
-      const when = c && c.date && c.date > today ? ` ${DAYS[dow(c.date)]}` : '';
-      week = { label: w.label, line: w.line.split(' · ')[0], up: w.line.split(' · ')[1] ? `${w.line.split(' · ')[1]} this week` : '', next: when ? w.next.replace(/ starts with /, ` starts${when} with `) : w.next };
+      week = { label: w.label, line: w.line.split(' · ')[0], up: w.line.split(' · ')[1] ? `${w.line.split(' · ')[1]} this week` : '' };
     } else {
       const c = coming(coach, today, now);
       if (c && c.k !== d.s) next = { when: c.when, name: c.name, line: firstLine(coach, c) };
     }
   } else if (free && (pr.program || pr.plan)) {
     const c = coming(coach, today, now);
-    plan = { title: c ? `${c.name} is still next` : 'Nothing moved', line: `${c && c.when ? `${c.when}. ` : ''}This session didn’t use up a day.`, light: light ? 'Sets over 6 reps don’t move your maxes.' : '' };
+    plan = { title: c ? `${c.name} is still next` : 'Nothing moved', line: (c && c.when) || '' };
   }
   return {
     id,

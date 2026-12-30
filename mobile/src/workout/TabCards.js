@@ -280,7 +280,7 @@ export function WeekCard({ week, coach, now, fresh, onMoved, onStart, onLive, on
           {b.act === 'live' ? <Clock coach={coach} start={b.start} now={now} testID="wk-clock" /> : null}
         </Row>
         <Title testID="wk-p-next-name">{b.title}</Title>
-        <T c={C.mute} style={{ marginTop: 4 }} testID="wk-meta">{b.meta}</T>
+        {b.meta ? <T c={C.mute} style={{ marginTop: 4 }} testID="wk-meta">{b.meta}</T> : null}
         {b.act === 'live' ? <Track at={b.of ? b.sets / b.of : 0} /> : null}
         <Lifts rows={b.rows} unit={coach.unit()} live={b.act === 'live'} min={week.recovery ? 108 : 164} />
         {b.act === 'start' ? <Push top={12} play label="Start session" onPress={go(onStart, true)} testID="wk-p-start" />
@@ -324,13 +324,13 @@ export function FreeRow({ done, onPress }) {
     <Pressable
       onPress={() => { buzz(10); onPress(boxOf(name, width)); }}
       accessibilityRole="button"
-      accessibilityLabel={`Free session.${done ? ` ${done} done today.` : ''} Your plan stays`}
+      accessibilityLabel={`Free session${done ? `. ${done} done today` : ''}`}
       testID="wk-free"
       style={({ pressed }) => ({ minHeight: 52, borderRadius: 24, paddingHorizontal: 16, backgroundColor: pressed ? PRESS : C.card, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 })}
     >
       <View ref={name} collapsable={false}><T s={16} w={600} lh={22}>Free session</T></View>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, flexShrink: 1 }}>
-        <T c={C.mute} numberOfLines={1} style={{ flexShrink: 1 }}>{done ? `${done} done` : 'Your plan stays'}</T>
+        {done ? <T c={C.mute} numberOfLines={1} style={{ flexShrink: 1 }}>{`${done} done`}</T> : null}
         {done ? <Svg width={16} height={16} viewBox="0 0 20 20"><Path d="M4 10.5l4 4 8-9" fill="none" stroke={C.ink} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" /></Svg> : null}
         <Chevron />
       </View>

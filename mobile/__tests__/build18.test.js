@@ -134,7 +134,6 @@ describe('meet too close (17)', () => {
     await press(`setup-day-${addDays(mondayOf(START), 26)}`);
     await press('setup-next');
     expect(has('short-sheet')).toBe(true);
-    expect(screen.getByText(/4 weeks is too short to build up/)).toBeTruthy();
     expect(within(screen.getByTestId('short-sheet')).getByText('Peak')).toBeTruthy();
     expect(within(screen.getByTestId('short-sheet')).getByText('3 weeks')).toBeTruthy();
     await press('short-change');

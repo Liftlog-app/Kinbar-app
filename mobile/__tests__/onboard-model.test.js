@@ -1,4 +1,4 @@
-import { aheadModel, blocks, fmtN, heavyLine, monthOf, planBlocks, planWeeks, suggested } from '../src/onboard/model';
+import { aheadModel, blocks, fmtN, monthOf, planBlocks, planWeeks, suggested } from '../src/onboard/model';
 import { buildBlockPlan, buildMeetPlan } from '../src/plan/meet';
 import { CURVE, N, flatPts, linePoints } from '../src/onboard/geo';
 import { classLine, typeKey } from '../src/onboard/Weight';
@@ -71,8 +71,7 @@ test('the projection climbs from today to the end, inside its likely range', () 
   expect(planBlocks(far).map((b) => b.id)).toEqual(['off', 'prep']);
 });
 
-test('the heavy days and the calendar', () => {
-  expect(heavyLine(4)).toBe('Heavy deadlift Tue, squat Thu, bench Sat.');
+test('the calendar', () => {
   expect(monthOf(TODAY, 0)).toMatchObject({ label: 'Dec', lead: 1, days: 31 });
   expect(monthOf(TODAY, 1).label).toBe('Jan 2027');
   expect(fmtN(1234.5)).toBe('1,234.5');

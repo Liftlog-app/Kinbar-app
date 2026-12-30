@@ -94,11 +94,6 @@ export function planFrom(a, today) {
   return a.kind === 'meet' ? buildMeetPlan({ ...o, meet: a.meet }) : buildBlockPlan(o);
 }
 
-export function compLine(comp) {
-  const pick = (k) => (COMP_CHOICES[k].find((x) => x[0] === comp[k]) || COMP_CHOICES[k][0])[1].toLowerCase();
-  return `Comp lifts: ${pick('squat')} · ${pick('bench')} · ${pick('dl')}`;
-}
-
 // The profile patch that saves the answers and starts the plan.
 export function setupPatch(coach, a, today) {
   // "Use your own" (28): a.own is the program from Build my own. Kinbar's plan, if there is

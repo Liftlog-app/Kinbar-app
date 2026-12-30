@@ -60,7 +60,7 @@ describe('the week', () => {
     expect(words('wk-p-week')).toMatch(/^Week 6 of \d+$/);
     expect(words('wk-count')).toMatch(/^\d of 4 done$/);
     expect(words('wk-up-cap')).toBe('Today');
-    expect(words('wk-meta')).toMatch(/^\d lifts · \d+ sets · about \d+ min$/);
+    expect(has('wk-meta')).toBe(false); // the lifts under it say it all
     expect(has('wk-p-start')).toBe(true);
     expect(has('wk-early')).toBe(false);
   });

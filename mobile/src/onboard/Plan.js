@@ -6,7 +6,7 @@ import Svg, { Defs, LinearGradient as SvgGradient, Rect, Stop } from 'react-nati
 import { scheduleOnRN } from 'react-native-worklets';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { tap } from '../device/haptics';
-import { compLine, planFrom } from '../setup/model';
+import { planFrom } from '../setup/model';
 import { BNAME, DAYN, WHAT, dow, fmtN, longD, planBlocks, plural, shortD } from './model';
 import { MAIN_TOP } from './frame';
 import { Btn, C, Card, EASE, H, T } from './parts';
@@ -197,7 +197,7 @@ export function Plan({ M, a, today, still, onStart, busy }) {
     <View style={{ flex: 1 }} testID="step-program">
       <ScrollView ref={scroll} contentContainerStyle={{ paddingTop: insets.top + MAIN_TOP, paddingHorizontal: EDGE, paddingBottom: 16 }} showsVerticalScrollIndicator={false}>
         <H lh={44} testID="setup-plan-name">{title}</H>
-        <T c={C.soft} testID="setup-plan-meta">{`${M.g === 'off' ? '' : `${longD(M.D)} · `}${a.days} days a week · ~${a.len} min`}</T>
+        {M.g === 'off' ? null : <T c={C.soft} testID="setup-plan-meta">{longD(M.D)}</T>}
         {M.W > 1 ? <Climb M={M} B={B} w={win.width} small={small} still={still} open={open} onPress={() => setOpen(!open)} label={`${title}. Show the blocks`} /> : null}
         {open ? (
           <Card style={{ marginTop: 16, paddingBottom: 4 }} testID="setup-blocks">
@@ -207,7 +207,6 @@ export function Plan({ M, a, today, still, onStart, busy }) {
             {M.prep ? (
               <View testID="setup-far">
                 <Row width={64} a={shortD(M.D)} b="Meet day" />
-                <T c={C.mute} style={{ marginTop: 4, marginBottom: 12 }}>Your meet is over 16 weeks out, so you build first. Kinbar switches to meet prep by itself and tells you.</T>
               </View>
             ) : null}
           </Card>
@@ -217,7 +216,6 @@ export function Plan({ M, a, today, still, onStart, busy }) {
             {cards.map((c, i) => <WorkoutCard key={c.k} c={c} unit={a.unit} first={!i} i={i} still={still} small={small} />)}
           </ScrollView>
         ) : null}
-        <T c={C.mute} style={{ marginTop: 16 }} testID="plan-comp">{compLine(a.comp)}</T>
       </ScrollView>
       <View style={{ paddingTop: 16, paddingHorizontal: EDGE, paddingBottom: 24 + insets.bottom, backgroundColor: C.bg }}>
         <Btn label="Start week 1" onPress={onStart} disabled={busy} testID="setup-start" />
