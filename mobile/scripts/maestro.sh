@@ -21,6 +21,18 @@ export MAESTRO_CLI_NO_ANALYTICS=1 MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED=tru
 maestro test --no-ansi --format junit --output "$out/report.xml" --test-output-dir "$out" .maestro
 code=$?
 adb logcat -d > "$out/logcat.txt" || true
+# How long each step took, so a slow or stuck one shows without opening the download.
+echo "--- the steps, in seconds"
+python3 - "$out" <<'PY'
+import glob, json, sys
+for f in sorted(glob.glob(sys.argv[1] + '/**/commands*.json', recursive=True)):
+    print(f.split('/')[-1])
+    rows = [((c.get('metadata') or {}), c.get('command') or {}) for c in json.load(open(f)) if isinstance(c, dict)]
+    for m, c in sorted(rows, key=lambda r: r[0].get('timestamp') or 0):
+        if not c: continue
+        name, what = next(iter(c.items()))
+        print(f"{(m.get('duration') or 0) / 1000:7.1f}  {m.get('status', ''):10} {name:28} {json.dumps(what)[:110]}")
+PY
 # Why it failed, in the log itself: what is on the screen now, and what the app and Android said.
 if [ $code -ne 0 ]; then
   echo "--- in front"

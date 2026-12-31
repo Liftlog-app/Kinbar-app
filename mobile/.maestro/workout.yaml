@@ -35,11 +35,14 @@ name: Train a workout
 # The first set with an RPE typed on the number pad, one harder than the plan's 6.
 - tapOn:
     id: cell-e-0-0
+    waitToSettleTimeoutMs: 500
 - tapOn:
     id: key-7
+    waitToSettleTimeoutMs: 500
 - takeScreenshot: 05-typing-rpe
 - tapOn:
     id: key-done
+    waitToSettleTimeoutMs: 500
 - assertVisible:
     id: list-sets
     text: 1 of 13 sets
@@ -49,15 +52,13 @@ name: Train a workout
 - assertVisible:
     id: rest-left
 - takeScreenshot: 06-resting
-- tapOn:
-    id: rest-skip
 
-# The rest with the big button, which logs the plan's weight, reps and RPE.
+# The rest with the big button, which logs the plan's weight, reps and RPE. On a slow emulator the
+# rest can run out by itself, so Skip is tapped only while it is there. The clocks never stand still,
+# so a tap doesn't wait long for the screen to settle.
 - repeat:
     times: 12
     commands:
-      - tapOn:
-          id: log-next
       - runFlow:
           when:
             visible:
@@ -65,6 +66,11 @@ name: Train a workout
           commands:
             - tapOn:
                 id: rest-skip
+                optional: true
+                waitToSettleTimeoutMs: 500
+      - tapOn:
+          id: log-next
+          waitToSettleTimeoutMs: 500
 - assertVisible:
     id: list-sets
     text: 13 of 13 sets
