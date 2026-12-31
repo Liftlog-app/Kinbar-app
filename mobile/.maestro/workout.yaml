@@ -1,0 +1,111 @@
+# The core loop: start a workout, log every set with an RPE, finish, and the next session is set up.
+# The lifter is always on a Tuesday (Deadlift · bench variation, 13 sets) in week 6 of a meet plan.
+appId: com.nheil.kinbar.V2
+name: Train a workout
+---
+- runFlow:
+    file: helpers/test-lifter.yaml
+    env:
+      LIFTER: train
+- takeScreenshot: 01-home
+
+- tapOn:
+    id: tab-Workout
+- assertVisible:
+    id: wk-p-next-name
+    text: Deadlift · bench variation
+- takeScreenshot: 02-workout-tab
+- tapOn:
+    id: wk-p-start
+
+- assertVisible:
+    id: feel-head
+    text: "Today: as planned"
+- takeScreenshot: 03-readiness
+- tapOn:
+    id: feel-start
+
+- extendedWaitUntil:
+    visible:
+      id: list-sets
+      text: 0 of 13 sets
+    timeout: 20000
+- takeScreenshot: 04-log
+
+# The first set with an RPE typed on the number pad, one harder than the plan's 6.
+- tapOn:
+    id: cell-e-0-0
+- tapOn:
+    id: key-7
+- takeScreenshot: 05-typing-rpe
+- tapOn:
+    id: key-done
+- assertVisible:
+    id: list-sets
+    text: 1 of 13 sets
+- assertVisible:
+    id: val-e-0-0
+    text: "7"
+- assertVisible:
+    id: rest-bar
+- takeScreenshot: 06-resting
+- tapOn:
+    id: rest-skip
+
+# The rest with the big button, which logs the plan's weight, reps and RPE.
+- repeat:
+    times: 12
+    commands:
+      - tapOn:
+          id: log-next
+      - runFlow:
+          when:
+            visible:
+              id: rest-skip
+          commands:
+            - tapOn:
+                id: rest-skip
+- assertVisible:
+    id: list-sets
+    text: 13 of 13 sets
+- takeScreenshot: 07-all-sets-logged
+- tapOn:
+    id: finish
+
+- extendedWaitUntil:
+    visible:
+      id: finish-title
+      text: Deadlift · bench variation
+    timeout: 20000
+- assertVisible:
+    id: finish-facts
+    text: .*13 sets.*
+- takeScreenshot: 08-summary
+- scrollUntilVisible:
+    element:
+      text: Heavy squat · bench
+      childOf:
+        id: finish-next
+- assertVisible:
+    text: Thursday
+    childOf:
+      id: finish-next
+- takeScreenshot: 09-summary-next
+- tapOn:
+    id: finish-done
+
+# Back on the Workout tab, the next session is up.
+- extendedWaitUntil:
+    visible:
+      id: wk-p-next-name
+      text: Heavy squat · bench
+    timeout: 20000
+- assertVisible:
+    id: wk-up-cap
+    text: Up next · Thursday
+- takeScreenshot: 10-next-session
+- tapOn:
+    id: tab-Home
+- assertVisible:
+    id: screen-Home
+- takeScreenshot: 11-home-after

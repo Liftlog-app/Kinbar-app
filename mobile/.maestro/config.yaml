@@ -1,0 +1,3 @@
+# Every .yaml in this folder is one check. helpers/ holds steps they share and is never run by itself.
+flows:
+  - "*.yaml"
