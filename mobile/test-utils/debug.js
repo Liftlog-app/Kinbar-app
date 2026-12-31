@@ -7,6 +7,7 @@ export const mockStorage = () => {
     getItem: async (k) => (mem.has(k) ? mem.get(k) : null),
     setItem: async (k, v) => void mem.set(k, v),
     removeItem: async (k) => void mem.delete(k),
+    getAllKeys: async () => [...mem.keys()],
   };
   return { __esModule: true, default: api };
 };
@@ -88,5 +89,6 @@ export async function pressAll(sections, before = {}, skip = []) {
   return { D, pages };
 }
 export function likePhone() {
+  globalThis.__kinbarHealthOk = false; // the lifters have said yes themselves
   Object.assign(globalThis, { __kinbarNoLogin: false, __kinbarNoSetup: false, __kinbarPagedFocus: false, __kinbarDetailsOpen: false });
 }

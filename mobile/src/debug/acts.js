@@ -4,6 +4,7 @@ import { createCoach } from '../coach';
 import { emptyData } from '../data/shape';
 import { appNow, realNow } from '../device/clock';
 import { painPatch } from '../coach/pain';
+import { healthPatch } from '../health/consent';
 import { homeModel } from '../home/today';
 import { attemptsModel } from '../meet/model';
 import { weeksOut, addDays, mondayOf } from '../plan/rules';
@@ -345,12 +346,18 @@ const patch = async (name, fn, path, kind = 'any') => {
   await W.edit(async (store) => { await store.putProfile(await fn(coachNow(), store)); });
   if (path) await walk(path);
 };
+const agreed = () => healthPatch(true, appNow()); // answers are only kept after a yes
+// Nobody has asked this lifter about health answers yet.
+export async function unasked() {
+  await W.edit(async (store) => { const { health, ...p } = store.get().profile || {}; await store.setProfile(p); });
+  return 'The next workout or pain check asks first.';
+}
 export async function pain(n, spot = 'knee-R') {
-  await patch(`Pain ${n} of 5`, (c) => painPatch(c, { [spot]: n }), ['tab-Home', 'pain-row', '…pain-check'], 'kinbar');
+  await patch(`Pain ${n} of 5`, (c) => ({ ...agreed(), ...painPatch(c, { [spot]: n }) }), ['tab-Home', 'pain-row', '…pain-check'], 'kinbar');
   return null;
 }
 export async function feel(n) {
-  await patch(`Readiness ${n}`, (c) => feelPatch(c.iso(c.today()), n), ['tab-Home'], 'kinbar');
+  await patch(`Readiness ${n}`, (c) => ({ ...agreed(), ...feelPatch(c.iso(c.today()), n) }), ['tab-Home'], 'kinbar');
   return n <= 2 ? 'Low readiness. Today is 1 RPE easier.' : n <= 3 ? 'A bit low. Today is half an RPE easier.' : 'High readiness. Today stays as planned.';
 }
 export async function moveMeet(weeks) {

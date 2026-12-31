@@ -7,7 +7,10 @@ import { C, T } from '../onboard/parts';
 import { Choice, FoldRow, Page, Switch } from '../plan/parts';
 import { fonts } from '../theme';
 import { BARS, MAIN, PLATES, REST, clock, platesFrom } from './logic';
-import { Group, Lands, Tap, line, useShow } from './parts';
+import { HealthAsk } from '../health/HealthAsk';
+import { hasHealthAnswers, healthOk, healthPatch } from '../health/consent';
+import { appNow } from '../device/clock';
+import { Ask, Group, Lands, Tap, line, useShow } from './parts';
 
 // Settings, from the interactive design (#settings). A tap saves at once; the bodyweight saves when you
 // leave its box or the page.
@@ -37,6 +40,7 @@ export function Settings({ coach, store, data, error, who, onBack, onAccount, on
   const [open, setOpen] = useState(null);
   const [picks, setPicks] = useState({}); // how often each was changed: its new value lands
   const [flips, setFlips] = useState(0); // the units changed: your bodyweight lands in its new one
+  const [health, setHealth] = useState(null); // 'on': the question again | 'off': delete the answers?
   const { scroll, onScroll, show, stop } = useShow();
   const rows = useRef({}).current;
   const typed = useRef(null);
@@ -50,6 +54,8 @@ export function Settings({ coach, store, data, error, who, onBack, onAccount, on
   const leave = useRef(null);
   leave.current = saveBw;
   useEffect(() => () => { if (typed.current != null) leave.current(); }, []);
+  const healthOff = () => store.putProfile(healthPatch(false, appNow())); // the store deletes the answers with it
+  const flipHealth = (on) => { if (on) setHealth('on'); else if (hasHealthAnswers(data)) setHealth('off'); else healthOff(); };
   const timer = (patch) => store.putProfile({ timer: { ...tm, ...patch } });
   const putGear = (patch) => store.putProfile({ gear: { ...(pr.gear || {}), [unit]: { ...((pr.gear || {})[unit] || {}), ...patch } } });
   const setUnit = (u) => {
@@ -106,6 +112,7 @@ export function Settings({ coach, store, data, error, who, onBack, onAccount, on
         </Side>
         <Side title="Scored as"><Choice items={[['M', 'Men'], ['F', 'Women']]} value={pr.sex === 'F' ? 'F' : 'M'} onPick={(v) => store.putProfile({ sex: v })} label="Scored as" prefix="set-sex-" style={{ width: 156 }} /></Side>
         <Side title="Units"><Choice items={[['kg', 'kg'], ['lb', 'lb']]} value={unit} onPick={setUnit} label="Units" prefix="units-" style={{ width: 156 }} /></Side>
+        <Flip title="Health answers" on={healthOk(pr)} onPick={flipHealth} testID="set-health" />
       </Group>
       <Group title="Gym" style={{ marginTop: 12 }}>
         {fold('bar', 'Bar', BARS[unit].map((v) => [v, String(v)]), gear.bar, `${gear.bar} ${unit}`, (v) => putGear({ bar: v }), 'set-bar-', true)}
@@ -121,6 +128,8 @@ export function Settings({ coach, store, data, error, who, onBack, onAccount, on
       <View style={{ marginTop: 12 }}>
         <Tap onPress={onTransfer} say="Import and export" testID="settings-impx" style={{ ...line, minHeight: 64 }}><T s={16} w={600}>Import and export</T><Go /></Tap>
       </View>
+      {health === 'on' ? <HealthAsk store={store} onDone={() => setHealth(null)} /> : null}
+      {health === 'off' ? <Ask title="Turn off health answers?" text="Your sleep, soreness, energy and pain answers are deleted. This can’t be undone." label="Turn off and delete" onYes={(close) => { healthOff(); close(); }} onClosed={() => setHealth(null)} testID="health-off" yesID="health-off-yes" /> : null}
     </Page>
   );
 }

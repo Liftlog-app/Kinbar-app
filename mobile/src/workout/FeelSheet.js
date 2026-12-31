@@ -5,6 +5,7 @@ import Svg, { Path } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Card, Label, Line, Row } from '../home/parts';
 import { isRough } from '../coach/today';
+import { healthNo } from '../health/consent';
 import { boxOf } from '../device/box';
 import { buzz } from '../device/haptics';
 import { OUT4 } from '../onboard/frame';
@@ -42,10 +43,11 @@ export function feelPatch(date, v) {
 
 // Ask at Start? Every time a workout starts, from Home and from the Workout tab (Nheil 2026-12-27:
 // asked once a day, it looked like only Home had it). Not before a Free session on Kinbar's plan
-// (PRD 2026-12-13), nor on your own program, which the answers don't change.
+// (PRD 2026-12-13), nor on your own program, which the answers don't change, nor after a no to
+// health answers (src/health). Someone who hasn't been asked for those is asked first.
 export function shouldAskFeel(coach, free = false) {
   const p = coach.prog() || {};
-  return !(p.own || (free && p.kinbar));
+  return !(p.own || (free && p.kinbar) || healthNo(coach.__data().profile));
 }
 // What the page opens with: today's answers if you gave them already, else a normal day.
 export function feelNow(r) {

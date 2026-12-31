@@ -81,6 +81,7 @@ const edge = [
   { id: 'e-p3', title: 'Pain 4 to 6', sub: 'Right knee, 3 of 5', run: () => A.pain(3) },
   { id: 'e-p5', title: 'Pain 7 to 10', sub: 'Right knee, 5 of 5', run: () => A.pain(5) },
   { id: 'e-p0', title: 'No pain', run: () => A.pain(0) },
+  { id: 'e-ask', title: 'Health question not asked yet', run: () => A.unasked() },
   { id: 'e-r1', title: 'Low readiness', run: () => A.feel(1) },
   { id: 'e-r3', title: 'A bit low readiness', run: () => A.feel(3) },
   { id: 'e-r5', title: 'High readiness', run: () => A.feel(5) },

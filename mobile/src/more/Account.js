@@ -1,8 +1,11 @@
 import React, { useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useAccount, useAccountState, wipedData } from '../account';
+import { clearLeftovers } from '../account/leftovers';
 import { appNow } from '../device/clock';
 import { buzz } from '../device/haptics';
+import Storage from '../device/storage';
+import { PRIVACY_URL, openWeb } from '../device/web';
 import { C, T } from '../onboard/parts';
 import { GoRow, Page } from '../plan/parts';
 import { Card, Push } from '../home/parts';
@@ -68,6 +71,7 @@ export function Account({ store, say, onBack, onWiped }) {
   const wipe = () => work('wipe', async () => {
     resetRestTimer(null);
     await store.replaceAll(wipedData(store.get(), appNow()), { quiet: false });
+    await clearLeftovers(Storage);
     onWiped();
   });
   const open = (k) => { setErr(''); setAsk(k); };
@@ -98,7 +102,7 @@ export function Account({ store, say, onBack, onWiped }) {
         <View style={{ flex: 1 }} />
         <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 8, paddingTop: 32 }}>
           <Link label="Terms" onPress={() => say('The terms aren’t written yet')} testID="account-terms" />
-          <Link label="Privacy" onPress={() => say('The privacy policy isn’t written yet')} testID="account-privacy" />
+          <Link label="Privacy" onPress={async () => { if (!(await openWeb(PRIVACY_URL))) say('Couldn’t open it. Go to kinbar.app/privacy.html'); }} testID="account-privacy" />
         </View>
       </View>
       {ask === 'out' ? <Ask title="Log out before backing up?" text="Your latest changes stay on this phone. They back up when you log in again." label="Log out anyway" kind="quiet" onYes={(close) => close(() => work('out', leave))} onClosed={shut} testID="logout-ask" yesID="logout-confirm" /> : null}

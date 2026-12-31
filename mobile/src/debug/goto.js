@@ -8,6 +8,7 @@ import { appNow } from '../device/clock';
 import { createCoach } from '../coach';
 import { ownDraft } from './lifters';
 import { pause } from './drive';
+import { healthOk } from '../health/consent';
 
 const pr = (d) => d.profile || {};
 const some = (d) => Object.values(d.sessions || {}).some((x) => x && !x.live && x.ex);
@@ -83,7 +84,8 @@ export const PAGES = [
     ['Squat page', { who: 'train', need: any, path: [...home, 'max-Squat', '…lift-page'] }],
     ['Bench press page', { who: 'train', need: any, path: [...home, 'max-Bench', '…lift-page'] }],
     ['Deadlift page', { who: 'train', need: any, path: [...home, 'max-Deadlift', '…lift-page'] }],
-    ['Pain check', { who: 'train', need: any, path: [...home, 'pain-row', '…pain-check'] }],
+    ['Pain check', { who: 'train', need: (d) => any(d) && healthOk(pr(d)), path: [...home, 'pain-row', '…pain-check'] }],
+    ['Use your health answers? (pop-up)', { who: 'train', need: any, path: [() => require('./acts').unasked(), ...home, 'pain-row', '…health-ask'] }],
     ['How did the meet go? (pop-up)', { who: 'after', need: never, path: [...home, '…ask-sheet'] }],
     ['Meet day card', { who: 'meetday', need: never, path: home }],
     ['Back after a break', { who: 'missed', need: never, path: home }],
@@ -95,6 +97,7 @@ export const PAGES = [
   ['Workout', [
     ['Workout tab', { who: 'train', need: any, path: ['tab-Workout', '…wk-home'] }],
     ['How are you today? (readiness)', { who: 'train', need: never, path: ['tab-Workout', 'wk-p-start', '…feel-sheet'] }],
+    ['Use your health answers?, at Start', { who: 'train', need: never, path: [() => require('./acts').unasked(), 'tab-Workout', 'wk-p-start', '…health-ask'] }],
     ['Readiness, lighter day', { who: 'train', need: never, path: rough }],
     ['Start, from readiness', { who: 'train', need: never, path: start }],
     ['Start a lighter day', { who: 'train', need: never, path: [...rough, 'feel-start', '…workout-session'] }],

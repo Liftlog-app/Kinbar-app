@@ -9,6 +9,7 @@ jest.mock('expo-sqlite/kv-store', () => {
     setItem: async (k, v) => void mem.set(k, v),
     removeItem: async (k) => void mem.delete(k),
     clear: async () => mem.clear(),
+    getAllKeys: async () => [...mem.keys()],
   };
   return { __esModule: true, default: api, Storage: api, AsyncStorage: api };
 });
@@ -144,5 +145,7 @@ globalThis.__kinbarNoSetup = true;
 // The app opens on the login; tests of everything behind it start logged in (account.test.js and
 // onboarding.test.js pass their own account).
 globalThis.__kinbarNoLogin = true;
+// Everyone has agreed to health answers; health.test.js asks the question.
+globalThis.__kinbarHealthOk = true;
 // Setup starts on kilograms; a phone set to the United States starts on pounds.
 globalThis.__kinbarLocale = 'en-GB';
