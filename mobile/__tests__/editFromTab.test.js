@@ -39,6 +39,8 @@ test('today: Cancel changes nothing, Update asks and Undo takes it back', async 
   await press('wk-edit');
   expect(has('day-edit')).toBe(true);
   expect(has('plan-screen')).toBe(false);
+  // The plan's own lifts have a lock, the ones you can change don't.
+  expect(s.queryAllByTestId(/^ed-.*-lock$/).map((e) => e.props.testID)).toEqual(['ed-Deadlift-lock', 'ed-Larsen press-lock']);
   await press('edit-cancel');
   expect(has('day-edit')).toBe(false);
   expect(front()).toBe(card);
@@ -84,6 +86,7 @@ test('your own program: its day opens, and saves', async () => {
   const was = JSON.stringify(profile().program);
   await press('wk-edit');
   expect(has('edit-lifts')).toBe(true);
+  expect(s.queryAllByTestId(/^ed-.*-lock$/).length).toBe(0);
   await press(more());
   await press('edit-update', 900);
   expect(has('edit-lifts')).toBe(false);
