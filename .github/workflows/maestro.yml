@@ -52,7 +52,10 @@ jobs:
             mobile/android
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: emulator-android-1-${{ hashFiles('mobile/package-lock.json', 'mobile/package.json', 'mobile/app.config.js', 'mobile/metro.config.js', 'mobile/assets/*.png') }}
+            ~/.cache/ccache
+          key: emulator-android-2-${{ hashFiles('mobile/package-lock.json', 'mobile/package.json', 'mobile/app.config.js', 'mobile/metro.config.js', 'mobile/assets/*.png') }}
+      # Gradle compiles the C++ parts again even when nothing changed; ccache makes that quick.
+      - run: sudo apt-get install -y -q ccache
       - if: steps.android.outputs.cache-hit != 'true'
         run: npm ci --no-audit --no-fund
       - name: Generate the Android project
@@ -62,7 +65,17 @@ jobs:
         run: npx expo prebuild --platform android --no-install
       - name: Build the app for the emulator
         working-directory: mobile/android
-        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=x86_64
+        env:
+          CMAKE_C_COMPILER_LAUNCHER: ccache
+          CMAKE_CXX_COMPILER_LAUNCHER: ccache
+          CCACHE_DIR: /home/runner/.cache/ccache
+          CCACHE_COMPILERCHECK: content
+          CCACHE_NOHASHDIR: "1"
+          CCACHE_SLOPPINESS: pch_defines,time_macros,include_file_mtime,include_file_ctime
+          CCACHE_MAXSIZE: 1G
+        run: |
+          ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=x86_64
+          ccache -s
       - uses: actions/upload-artifact@v4
         with:
           name: emulator-apk

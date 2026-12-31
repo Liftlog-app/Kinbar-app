@@ -13,6 +13,9 @@ if [ -z "${CI:-}" ]; then
 fi
 mkdir -p "$out"
 adb install -r "$apk" || exit 1
+# A just-started emulator is slow, and "Pixel Launcher isn't responding" then covers Kinbar. Android
+# keeps such pop-ups to itself; if Kinbar itself stops, the check still fails, because it is gone.
+[ -n "${CI:-}" ] && adb shell settings put global hide_error_dialogs 1
 adb logcat -c || true
 export MAESTRO_CLI_NO_ANALYTICS=1 MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED=true
 maestro test --no-ansi --format junit --output "$out/report.xml" --test-output-dir "$out" .maestro
@@ -38,6 +41,6 @@ for f in files[-1:]: walk(json.load(open(f)))
 if not files: print('no screen was saved; files:', glob.glob(sys.argv[1] + '/**/*', recursive=True)[:60])
 PY
   echo "--- the app's own lines"
-  grep -E 'AndroidRuntime|ReactNative|SoLoader|unknown:|DEBUG  *:|ANR in|Kinbar|com.nheil' "$out/logcat.txt" | grep -v ' Maestro ' | tail -60
+  grep -E 'AndroidRuntime|ReactNative|SoLoader|unknown:|DEBUG  *:|ANR in|Kinbar|com.nheil' "$out/logcat.txt" | grep -vE ' Maestro |ViewManagerPropertyUpdater' | tail -60
 fi
 exit $code
