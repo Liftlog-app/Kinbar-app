@@ -5,7 +5,7 @@ appId: com.nheil.kinbar.V2
 ---
 - launchApp:
     clearState: true
-# A just-started emulator is slow, and "Pixel Launcher isn't responding" can then cover Kinbar.
+# maestro.sh switches the emulator's launcher off; if its "isn't responding" pop-up is up already, close it.
 # Only the launcher's pop-up is sent away: if Kinbar itself stops responding, the check fails.
 - repeat:
     times: 6
@@ -18,7 +18,7 @@ appId: com.nheil.kinbar.V2
             visible: Pixel Launcher isn't responding
           commands:
             - tapOn:
-                id: android:id/aerr_wait
+                id: android:id/aerr_close
                 optional: true
 - extendedWaitUntil:
     visible:

@@ -13,6 +13,12 @@ if [ -z "${CI:-}" ]; then
 fi
 mkdir -p "$out"
 adb install -r "$apk" || exit 1
+# On a just-started emulator the home screen app hangs, and "Pixel Launcher isn't responding" covers
+# Kinbar. Nothing here needs it, so it is switched off. Never on a phone.
+if [ -n "${CI:-}" ]; then
+  adb shell pm disable-user --user 0 com.google.android.apps.nexuslauncher
+  adb shell am force-stop com.google.android.apps.nexuslauncher
+fi
 adb logcat -c || true
 export MAESTRO_CLI_NO_ANALYTICS=1 MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED=true
 maestro test --no-ansi --format junit --output "$out/report.xml" --test-output-dir "$out" .maestro
