@@ -20,6 +20,7 @@ import { Day, Days, LeaveSheet, Week } from '../program/Builder';
 import { Programs } from '../program/Programs';
 import { afterMeetPatch, lifeModel, ownMeetDone } from './life';
 import { planOf } from './view';
+import { planPage } from './page';
 import { num } from '../home/today';
 import { AttemptsScreen, ResultsScreen } from '../meet/MeetScreens';
 
@@ -32,22 +33,33 @@ import { AttemptsScreen, ResultsScreen } from '../meet/MeetScreens';
 const NAMES = { settings: 'Plan settings', next: 'Next block', programs: 'Your programs', days: 'Days a week' };
 const OWN = ['days', 'build', 'bday']; // the builder's pages: they show the draft
 const draftFor = (p) => { const d = draftOf(p); return { d, was: JSON.stringify(d), pid: p.pid, bi: 0 }; };
+// One day of it, opened on its own: Update there saves the program.
+const soloDraft = (p, d) => { const x = draftOf(p); return { ...draftFor(p), bi: d.bi, di: d.di, solo: true, day: { d: x, di: d.di, mark: JSON.stringify(x) } }; };
 // What takes a patch back.
 const before = (pr, patch) => Object.fromEntries(Object.keys(patch).map((k) => [k, pr[k]]));
 
 // from: the Workout card's bar, which travels. shots: the attempts on that card, which travel too. first: what a page opens on after Undo. home: it stands over another tab than Workout, which it
 // is called by (Meets), and opens out of `grow`. onCover: the
-// tab behind is hidden. onReveal(news): it is about to be seen again; news is what it should say.
-export function PlanFlow({ coach, data, store, clock, today, start, from, shots, first, home, grow, front, onBack, onDay, onCover, onReveal }) {
+// tab behind is hidden. day: start is 'day', the pencil on the Workout tab: the editor of that day of
+// this week, and back to the tab. onReveal(news): it is about to be seen again; news is what it should say.
+export function PlanFlow({ coach, data, store, clock, today, start: asked, from, shots, first, day, home, grow, front, onBack, onDay, onCover, onReveal }) {
   const pad = useRef(null); // the number pad of the attempts and the results: Back closes it first
   const guard = useRef(null); // Edit a day asks before it lets you go
   const pr = coach.__data().profile || {};
   const own = isOwn(pr.program); // a program you built is running
   const none = !own && !planOf(pr); // an older kind of program: only Your programs
+  // A day that can't be changed (any more) opens the plan instead.
+  const [only] = useState(() => {
+    if (asked !== 'day') return null;
+    const v = planPage(coach, today, clock());
+    const d = v && v.week(v.cur).days.find((x) => x.k === day && x.edit);
+    return d ? { week: v.cur + 1, k: d.k, name: d.name, now: d.now, here: d.here, live: d.live, W: d.W, bi: d.bi, di: d.di } : null;
+  });
+  const start = asked === 'day' && !only ? undefined : asked;
   // The program being built or changed: { d, was (as it was, for "changed"), pid (null: a new one),
   // bi (the block shown), di and solo (a day opened from the plan page), from,
   // day: { d, di, mark } the program as it was when the day opened, for Cancel }.
-  const [work, setWork] = useState(() => (start === 'edit' && own ? draftFor(pr.program) : null));
+  const [work, setWork] = useState(() => (own && only ? soloDraft(pr.program, only) : start === 'edit' && own ? draftFor(pr.program) : null));
   const dirty = !!work && JSON.stringify(work.d) !== work.was;
   const [leave, setLeave] = useState(false);
   const ask = (p) => {
@@ -57,7 +69,7 @@ export function PlanFlow({ coach, data, store, clock, today, start, from, shots,
     if (dirty) setLeave(true);
     return dirty;
   };
-  const first1 = start === 'setup' ? null : start === 'edit' && own ? ['build', { meet: true }] : none ? ['programs'] : [start && start !== 'edit' ? start : 'plan', { how: grow ? 'grow' : !start && from ? 'bar' : start === 'results' ? 'fade' : 'rise', from: grow, shots }];
+  const first1 = start === 'setup' ? null : only ? [own ? 'bday' : 'day', { day: only, fly: from }] : start === 'edit' && own ? ['build', { meet: true }] : none ? ['programs'] : [start && start !== 'edit' ? start : 'plan', { how: grow ? 'grow' : !start && from ? 'bar' : start === 'results' ? 'fade' : 'rise', from: grow, shots }];
   const nav = usePages({ first: first1, front, ask, onBack, onCover, onReveal });
   const { pages, setPages, top, push, pop, back: goBack, say, toast, count } = nav;
   const tabs = useTabSpace();
@@ -242,7 +254,7 @@ export function PlanFlow({ coach, data, store, clock, today, start, from, shots,
     if (d.live) onDay(d.k);
     else if (own) {
       if (busy(pr.program.pid)) return;
-      setWork({ ...draftFor(pr.program), bi: d.bi, di: d.di, solo: true, day: opened(draftOf(pr.program), d.di) });
+      setWork(soloDraft(pr.program, d));
       push('bday', { fly });
     }
     else push('day', { day: d, fly });
@@ -270,9 +282,11 @@ export function PlanFlow({ coach, data, store, clock, today, start, from, shots,
           say={say}
           hush={toast.hide}
           onBack={(text, undo) => {
+            if (!i) return pop('tab', text ? { text, undo } : undefined);
             pop();
             if (text) say(text, undo);
             else toast.hide();
+            return undefined;
           }}
         />
       );

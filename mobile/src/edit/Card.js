@@ -27,6 +27,15 @@ export function Photo({ coach, name }) {
 }
 const Flip = () => <Svg width={10} height={12} viewBox="0 0 10 12"><Path d="M2 4.2L5 1.4l3 2.8M2 7.8l3 2.8 3-2.8" fill="none" stroke={C.ink} strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" /></Svg>;
 
+// Your plan sets this lift's weight and reps.
+const Lock = () => <Svg width={14} height={16} viewBox="0 0 14 16"><Path d="M4 7V4.5a3 3 0 0 1 6 0V7" fill="none" stroke={C.soft} strokeWidth={1.8} strokeLinecap="round" /><Path d="M3 7h8a1.5 1.5 0 0 1 1.5 1.5v5A1.5 1.5 0 0 1 11 15H3a1.5 1.5 0 0 1-1.5-1.5v-5A1.5 1.5 0 0 1 3 7z" fill={C.soft} /></Svg>;
+// A number you can't change stands in the same box as one you can, in grey.
+const Locked = ({ t, testID }) => (
+  <View style={[{ height: 36, borderRadius: 10, borderWidth: 1, borderColor: EDGE, backgroundColor: FIELD, paddingHorizontal: 4 }, center]}>
+    <T s={16} w={600} c={C.mute} num="tabular" maxFontSizeMultiplier={1.2} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} testID={testID}>{t}</T>
+  </View>
+);
+
 // A grey pill with a thumb-sized target.
 function Pill({ onPress, off, label, testID, style, children }) {
   const [down, setDown] = useState(false);
@@ -39,14 +48,13 @@ function Pill({ onPress, off, label, testID, style, children }) {
 
 // pad: { k, end, f, txt, fresh } while a box of this lift is typed in.
 function Row({ i, id, name, s, k, cols, pad, on, rowRef, still }) {
-  const fixed = !cols.some((c) => c.edit);
   const now = pad && pad.k === k;
-  const h = fixed ? 32 : 44;
+  const h = 44;
   return (
     <Animated.View ref={rowRef} layout={still ? undefined : MOVE} collapsable={false} testID={`${id}-row-${k}`} style={{ height: h, flexDirection: 'row', alignItems: 'center', gap: 8, marginHorizontal: -8, paddingHorizontal: 8, borderRadius: 12, backgroundColor: now ? '#242424' : 'transparent' }}>
       <T w={600} c={C.soft} center num="proportional" maxFontSizeMultiplier={1.2} style={{ width: NO }}>{k + 1}</T>
       {cols.map((c) => {
-        if (!c.edit) return <Pressable key={c.f} accessible={false} onPress={on.plain} style={{ flex: 1, height: h, justifyContent: 'center' }}><T s={16} c={C.soft} center num="tabular" maxFontSizeMultiplier={1.2} numberOfLines={1} testID={`${id}-${c.f}-${k}-v`}>{c.f === 'w' ? s.text : s.r}</T></Pressable>;
+        if (!c.edit) return <Pressable key={c.f} accessible={false} onPress={on.plain} style={{ flex: 1, height: h, justifyContent: 'center' }}><Locked t={c.f === 'w' ? s.text : s.r} testID={`${id}-${c.f}-${k}-v`} /></Pressable>;
         const here = pad && pad.f === c.f && k >= pad.k && k <= pad.end;
         const ed = here && k === pad.k;
         const { t, soft } = here && !pad.fresh && pad.txt !== '' ? { t: pad.txt, soft: false } : cellText(s, c.f);
@@ -100,6 +108,7 @@ export const LiftCard = React.memo(function LiftCard({ coach, l, i, n, note, pad
   });
   const dim = useAnimatedStyle(() => ({ opacity: press.get() }));
   const many = l.sets.length;
+  const locked = !l.cols.some((c) => c.edit);
   const name = rowName(l.n);
   const id = `ed-${l.n}`;
   const word = (t) => <T key={t} s={12} c={C.mute} center maxFontSizeMultiplier={1.2} numberOfLines={1} style={{ flex: 1 }}>{t}</T>;
@@ -116,14 +125,17 @@ export const LiftCard = React.memo(function LiftCard({ coach, l, i, n, note, pad
               <Pressable
                 onPress={() => on.name(i)}
                 accessibilityRole="button"
-                accessibilityLabel={`${name}, how to${n > 1 ? '. Hold and drag to reorder' : ''}`}
+                accessibilityLabel={`${name}${locked ? ', your plan sets the weight and reps' : ''}, how to${n > 1 ? '. Hold and drag to reorder' : ''}`}
                 accessibilityActions={[...(i ? [{ name: 'moveUp', label: 'Move up' }] : []), ...(i < n - 1 ? [{ name: 'moveDown', label: 'Move down' }] : [])]}
                 onAccessibilityAction={(e) => { const d = { moveUp: -1, moveDown: 1 }[e.nativeEvent.actionName]; if (d && i + d >= 0 && i + d < n) on.move(i, i + d); }}
                 testID={`${id}-name`}
                 style={{ flex: 1, minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 12 }}
               >
                 <Photo coach={coach} name={l.n} />
-                <T s={16} w={700} lh={21} style={{ flex: 1 }}>{name}</T>
+                <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  <T s={16} w={700} lh={21} style={{ flexShrink: 1 }}>{name}</T>
+                  {locked ? <View testID={`${id}-lock`}><Lock /></View> : null}
+                </View>
               </Pressable>
               <Pressable onPress={() => { buzz(10); on.menu(i); }} accessibilityRole="button" accessibilityLabel={`Options, ${name}`} testID={`${id}-menu`} style={({ pressed }) => [{ width: 44, height: 44, marginRight: -12, borderRadius: 22, backgroundColor: pressed ? C.chip : 'transparent' }, center]}><Dots /></Pressable>
             </Animated.View>
@@ -137,9 +149,9 @@ export const LiftCard = React.memo(function LiftCard({ coach, l, i, n, note, pad
               ) : word(c.head)))}
             </View>
             {l.top ? (
-              <View testID={`${id}-top`} style={{ height: 32, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+              <View testID={`${id}-top`} style={{ height: 44, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <T w={600} c={C.soft} center maxFontSizeMultiplier={1.2} style={{ width: NO }}>Top</T>
-                {l.cols.map((c) => <T key={c.f} s={16} c={C.soft} center num="tabular" maxFontSizeMultiplier={1.2} style={{ flex: 1 }}>{c.f === 'w' ? l.top.text : l.top.r}</T>)}
+                {l.cols.map((c) => <Pressable key={c.f} accessible={false} onPress={on.plain} style={{ flex: 1, height: 44, justifyContent: 'center' }}><Locked t={c.f === 'w' ? l.top.text : l.top.r} /></Pressable>)}
               </View>
             ) : null}
             {l.sets.map((s, k) => <Row key={k} i={i} id={id} name={name} s={s} k={k} cols={l.cols} pad={pad} on={on} rowRef={rows(`${l.n}|${k}`)} still={still} />)}

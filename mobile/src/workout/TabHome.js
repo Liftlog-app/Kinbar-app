@@ -7,6 +7,9 @@ import { Card, Label, Push } from '../home/parts';
 import { useTabSpace } from '../navigation/GlassTabBar';
 import { C, T, useStable } from '../onboard/parts';
 import { AfterCard, LifeCard } from '../plan/LifeCards';
+import { planLive } from '../plan/settings';
+import { planOf } from '../plan/view';
+import { isOwn } from '../program/own';
 import { FreeLive, FreeRow, PlanCard, Title, Toast, WeekCard } from './TabCards';
 import { useToast } from './LiftOrder';
 import { tabModel, weekModel } from './tab';
@@ -59,13 +62,21 @@ export const TabHome = React.memo(function TabHome({ coach, data, store, now, fr
   const scroll = useRef(null);
   const page = useStable(onPage);
   const openPlan = useStable((bar) => onPage(undefined, { from: bar }));
+  // The pencil on a day of this week: the editor opens straight on that day.
+  const own = isOwn(coach.prog());
+  const canEdit = own || !!planOf(coach.__data().profile || {});
+  const editDay = useStable((k, box) => {
+    if (own && planLive(coach)) return toast.show('Finish your workout first');
+    return onPage('day', { day: k, from: box && box.y > 40 ? { x: box.x, y: box.y, s: 28 } : null });
+  });
   // Something changed on a page of the plan: it says so here, and Undo brings that page back.
   useLayoutEffect(() => {
     if (!news) return;
     if (scroll.current && scroll.current.scrollTo) scroll.current.scrollTo({ y: 0, animated: false });
     toast.show(news.text, 'Undo', () => {
       toast.hide();
-      store.putProfile(news.undo);
+      if (typeof news.undo === 'function') news.undo();
+      else store.putProfile(news.undo);
       if (news.page) onPage(news.page, { first: news.first });
     });
   }, [news]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -87,7 +98,7 @@ export const TabHome = React.memo(function TabHome({ coach, data, store, now, fr
   ) : null;
   const main = m.free ? <FreeLive key="free" free={m.free} onLive={onLive} />
     : m.life && !m.week ? <LifeCard key={`life-${m.life.kind}`} life={m.life} coach={coach} store={store} today={m.today} front={front} onStart={onSession} onPage={page} onWeek={setWeek} onStrike={strike} say={(text, undo) => toast.show(text, 'Undo', () => { toast.hide(); undo(); })} />
-    : shown ? <WeekCard key="week" week={shown} coach={coach} now={now} fresh={isFresh && front ? fresh : null} onMoved={onFresh} onStart={(k, at) => onSession(k, true, at)} onLive={onLive} onSee={onSee} onGoOn={onGoOn} main={press} onMain={setLabel} onSize={(e) => { place.current.card = e.nativeEvent.layout.y + e.nativeEvent.layout.height; check(); }} />
+    : shown ? <WeekCard key="week" week={shown} coach={coach} now={now} fresh={isFresh && front ? fresh : null} onMoved={onFresh} onStart={(k, at) => onSession(k, true, at)} onLive={onLive} onSee={onSee} onGoOn={onGoOn} onEdit={canEdit ? editDay : null} main={press} onMain={setLabel} onSize={(e) => { place.current.card = e.nativeEvent.layout.y + e.nativeEvent.layout.height; check(); }} />
     : (
       <Card key="none" testID="wk-up-next">
         <Label>{broken ? 'Workout' : 'No plan yet'}</Label>
