@@ -85,11 +85,6 @@ jobs:
 
   check:
     needs: build
-    # Temporary, to see how reliable it is: five emulators at once. Taken out before merging.
-    strategy:
-      fail-fast: false
-      matrix:
-        copy: [1, 2, 3, 4, 5]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
@@ -131,6 +126,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
         with:
-          name: maestro-results-${{ matrix.copy }}
+          name: maestro-results
           path: maestro-results
           retention-days: 14
