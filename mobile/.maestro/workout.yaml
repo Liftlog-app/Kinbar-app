@@ -53,28 +53,53 @@ name: Train a workout
     id: rest-left
 - takeScreenshot: 06-resting
 
-# The rest with the big button, which logs the plan's weight, reps and RPE. On a slow emulator the
-# rest can run out by itself, so Skip is tapped only while it is there. The clocks never stand still,
-# so a tap doesn't wait long for the screen to settle.
+# On a slow emulator the rest can run out by itself, so Skip is tapped only while it is there.
+- runFlow:
+    when:
+      visible:
+        id: rest-skip
+    commands:
+      - tapOn:
+          id: rest-skip
+          optional: true
+          waitToSettleTimeoutMs: 500
+
+# Leave the workout, turn the rest timer off in Settings, and come back: the set is still there.
+# (While a rest counts down the screen never stands still, and every step then takes 10 seconds.)
+- tapOn:
+    id: focus-exit
+- tapOn:
+    id: tab-More
+- tapOn:
+    id: more-settings
+- scrollUntilVisible:
+    element:
+      id: set-rest-auto
+    centerElement: true
+- tapOn:
+    id: set-rest-auto
+- takeScreenshot: 07-settings
+- tapOn:
+    id: tab-Workout
+- tapOn:
+    id: wk-live
+- extendedWaitUntil:
+    visible:
+      id: list-sets
+      text: 1 of 13 sets
+    timeout: 20000
+
+# The rest with the big button, which logs the plan's weight, reps and RPE.
 - repeat:
     times: 12
     commands:
-      - runFlow:
-          when:
-            visible:
-              id: rest-skip
-          commands:
-            - tapOn:
-                id: rest-skip
-                optional: true
-                waitToSettleTimeoutMs: 500
       - tapOn:
           id: log-next
           waitToSettleTimeoutMs: 500
 - assertVisible:
     id: list-sets
     text: 13 of 13 sets
-- takeScreenshot: 07-all-sets-logged
+- takeScreenshot: 08-all-sets-logged
 - tapOn:
     id: finish
 
@@ -86,7 +111,7 @@ name: Train a workout
 - assertVisible:
     id: finish-facts
     text: .*13 sets.*
-- takeScreenshot: 08-summary
+- takeScreenshot: 09-summary
 - scrollUntilVisible:
     element:
       id: finish-next-name
@@ -94,7 +119,7 @@ name: Train a workout
 - assertVisible:
     id: finish-next-when
     text: Thursday
-- takeScreenshot: 09-summary-next
+- takeScreenshot: 10-summary-next
 - tapOn:
     id: finish-done
 
@@ -107,9 +132,9 @@ name: Train a workout
 - assertVisible:
     id: wk-up-cap
     text: Up next · Thursday
-- takeScreenshot: 10-next-session
+- takeScreenshot: 11-next-session
 - tapOn:
     id: tab-Home
 - assertVisible:
     id: total
-- takeScreenshot: 11-home-after
+- takeScreenshot: 12-home-after
