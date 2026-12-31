@@ -18,4 +18,13 @@ export MAESTRO_CLI_NO_ANALYTICS=1 MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED=tru
 maestro test --no-ansi --format junit --output "$out/report.xml" --test-output-dir "$out" .maestro
 code=$?
 adb logcat -d > "$out/logcat.txt" || true
+# Why it failed, in the log itself: what is on the screen now, and what the app and Android said.
+if [ $code -ne 0 ]; then
+  echo "--- in front"
+  adb shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp'
+  echo "--- on the screen"
+  adb exec-out uiautomator dump /dev/tty 2>/dev/null | grep -oE '(text|content-desc|resource-id)="[^"]+"|bounds="[^"]+"' | paste -sd' ' | sed 's/ \(resource-id\|text\)=/\n\1=/g' | head -80
+  echo "--- the app's own lines"
+  grep -E 'AndroidRuntime|ReactNative|SoLoader|unknown:|DEBUG  *:|ANR in|Kinbar|com.nheil' "$out/logcat.txt" | tail -80
+fi
 exit $code
