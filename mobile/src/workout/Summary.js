@@ -198,8 +198,8 @@ export const Summary = React.memo(function Summary({ m, end, changes, data, onKe
     </Card>
   ) : m.next ? (
     <Card key="next" testID="finish-next">
-      <Row><Label>Next</Label><T c={C.mute}>{m.next.when}</T></Row>
-      <Title>{m.next.name}</Title>
+      <Row><Label>Next</Label><T c={C.mute} testID="finish-next-when">{m.next.when}</T></Row>
+      <Title testID="finish-next-name">{m.next.name}</Title>
       {m.next.line ? <Soft c={C.ink}>{m.next.line}</Soft> : null}
     </Card>
   ) : null;

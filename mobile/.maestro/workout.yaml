@@ -1,0 +1,140 @@
+# The core loop: start a workout, log every set with an RPE, finish, and the next session is set up.
+# The lifter is always on a Tuesday (Deadlift · bench variation, 13 sets) in week 6 of a meet plan.
+appId: com.nheil.kinbar.V2
+name: Train a workout
+---
+- runFlow:
+    file: helpers/test-lifter.yaml
+    env:
+      LIFTER: train
+- takeScreenshot: 01-home
+
+- tapOn:
+    id: tab-Workout
+- assertVisible:
+    id: wk-p-next-name
+    text: Deadlift · bench variation
+- takeScreenshot: 02-workout-tab
+- tapOn:
+    id: wk-p-start
+
+- assertVisible:
+    id: feel-head
+    text: "Today: as planned"
+- takeScreenshot: 03-readiness
+- tapOn:
+    id: feel-start
+
+- extendedWaitUntil:
+    visible:
+      id: list-sets
+      text: 0 of 13 sets
+    timeout: 20000
+- takeScreenshot: 04-log
+
+# The first set with an RPE typed on the number pad, one harder than the plan's 6.
+- tapOn:
+    id: cell-e-0-0
+    waitToSettleTimeoutMs: 500
+- tapOn:
+    id: key-7
+    waitToSettleTimeoutMs: 500
+- takeScreenshot: 05-typing-rpe
+- tapOn:
+    id: key-done
+    waitToSettleTimeoutMs: 500
+- assertVisible:
+    id: list-sets
+    text: 1 of 13 sets
+- assertVisible:
+    id: val-e-0-0
+    text: "7"
+- assertVisible:
+    id: rest-left
+- takeScreenshot: 06-resting
+
+# On a slow emulator the rest can run out by itself, so Skip is tapped only while it is there.
+- runFlow:
+    when:
+      visible:
+        id: rest-skip
+    commands:
+      - tapOn:
+          id: rest-skip
+          optional: true
+          waitToSettleTimeoutMs: 500
+
+# Leave the workout, turn the rest timer off in Settings, and come back: the set is still there.
+# (While a rest counts down the screen never stands still, and every step then takes 10 seconds.)
+- tapOn:
+    id: focus-exit
+- tapOn:
+    id: tab-More
+- tapOn:
+    id: more-settings
+- scrollUntilVisible:
+    element:
+      id: set-rest-auto
+    centerElement: true
+- tapOn:
+    id: set-rest-auto
+- takeScreenshot: 07-settings
+- tapOn:
+    id: tab-Workout
+- tapOn:
+    id: wk-live
+- extendedWaitUntil:
+    visible:
+      id: list-sets
+      text: 1 of 13 sets
+    timeout: 20000
+
+# The rest with the big button, which logs the plan's weight, reps and RPE.
+- repeat:
+    times: 12
+    commands:
+      - tapOn:
+          id: log-next
+          waitToSettleTimeoutMs: 500
+- assertVisible:
+    id: list-sets
+    text: 13 of 13 sets
+- takeScreenshot: 08-all-sets-logged
+- tapOn:
+    id: finish
+
+- extendedWaitUntil:
+    visible:
+      id: finish-title
+      text: Deadlift · bench variation
+    timeout: 20000
+- assertVisible:
+    id: finish-facts
+    text: .*13 sets.*
+- takeScreenshot: 09-summary
+- scrollUntilVisible:
+    element:
+      id: finish-next-name
+      text: Heavy squat · bench
+- assertVisible:
+    id: finish-next-when
+    text: Thursday
+- takeScreenshot: 10-summary-next
+- tapOn:
+    id: finish-done
+
+# Back on the Workout tab, the next session is up.
+- extendedWaitUntil:
+    visible:
+      id: wk-p-next-name
+      text: Heavy squat · bench
+    timeout: 20000
+- assertVisible:
+    id: wk-up-cap
+    text: Up next · Thursday
+- takeScreenshot: 11-next-session
+- tapOn:
+    id: tab-Home
+- assertVisible:
+    id: total
+- takeScreenshot: 12-home-after

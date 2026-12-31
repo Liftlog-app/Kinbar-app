@@ -1,0 +1,131 @@
+name: Kinbar app check (Maestro)
+
+# Installs the PR's app on an Android emulator and uses it like a lifter would, with the checks in
+# mobile/.maestro. Free and self-run: no Maestro Cloud, no account, no secrets. The app is the test
+# app (com.nheil.kinbar.V2), whose debug menu gets past the login with a pretend account; the store
+# app has no debug menu (the store-bundle job in mobile.yml checks that).
+# Screenshots of every screen visited are in the run's "maestro-results" download.
+on:
+  pull_request:
+    paths: ["mobile/**", ".github/workflows/maestro.yml"]
+  # On main too: only what main saved can be reused by every PR.
+  push:
+    branches: [main]
+    paths: ["mobile/**", ".github/workflows/maestro.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: maestro-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # On its own, so the emulator job can run again without building the app again.
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      # The Android side (React Native, Skia and so on) takes most of the time and rarely changes.
+      # While nothing it is made from changed, the last one is reused and Gradle only bundles
+      # Kinbar's own code again.
+      - name: Get the Android parts from last time
+        id: android
+        uses: actions/cache@v4
+        with:
+          path: |
+            mobile/node_modules
+            mobile/android
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ~/.cache/ccache
+          key: emulator-android-2-${{ hashFiles('mobile/package-lock.json', 'mobile/package.json', 'mobile/app.config.js', 'mobile/metro.config.js', 'mobile/assets/*.png') }}
+      # Gradle compiles the C++ parts again even when nothing changed; ccache makes that quick.
+      - run: sudo apt-get install -y -q ccache
+      - if: steps.android.outputs.cache-hit != 'true'
+        run: npm ci --no-audit --no-fund
+      - name: Generate the Android project
+        if: steps.android.outputs.cache-hit != 'true'
+        env:
+          CI: "1"
+        run: npx expo prebuild --platform android --no-install
+      - name: Build the app for the emulator
+        working-directory: mobile/android
+        env:
+          CMAKE_C_COMPILER_LAUNCHER: ccache
+          CMAKE_CXX_COMPILER_LAUNCHER: ccache
+          CCACHE_DIR: /home/runner/.cache/ccache
+          CCACHE_COMPILERCHECK: content
+          CCACHE_NOHASHDIR: "1"
+          CCACHE_SLOPPINESS: pch_defines,time_macros,include_file_mtime,include_file_ctime
+          CCACHE_MAXSIZE: 1G
+        run: |
+          ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=x86_64
+          ccache -s
+      - uses: actions/upload-artifact@v4
+        with:
+          name: emulator-apk
+          path: mobile/android/app/build/outputs/apk/release/app-release.apk
+          retention-days: 3
+          if-no-files-found: error
+
+  check:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      MAESTRO_VERSION: 2.14.0
+      MAESTRO_SHA256: 8ec4d45b57d8fe1cabac5063fba93fe8badd1b0768a01918be2c192b28b96500
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: emulator-apk
+          path: apk
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Install Maestro
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/maestro.zip" "https://github.com/mobile-dev-inc/maestro/releases/download/cli-$MAESTRO_VERSION/maestro.zip"
+          echo "$MAESTRO_SHA256  $RUNNER_TEMP/maestro.zip" | sha256sum -c
+          unzip -q "$RUNNER_TEMP/maestro.zip" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/maestro/bin" >> "$GITHUB_PATH"
+      - name: Let the emulator use the processor directly (KVM)
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Run the checks on an emulator
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          cores: 4
+          ram-size: 4096M
+          disable-animations: true
+          emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: mobile/scripts/maestro.sh "$GITHUB_WORKSPACE/apk/app-release.apk" "$GITHUB_WORKSPACE/maestro-results"
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with:
+          name: maestro-results
+          path: maestro-results
+          retention-days: 14

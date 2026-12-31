@@ -1,0 +1,56 @@
+# Opens Kinbar in the debug menu's test mode with a ready-made lifter: a pretend account and server,
+# so no login is needed. The store app has no debug menu, so none of this works there.
+# LIFTER: an id from src/debug/lifters.js.
+appId: com.nheil.kinbar.V2
+---
+- launchApp:
+    clearState: true
+# maestro.sh switches the emulator's launcher off; if its "isn't responding" pop-up is up already, close it.
+# Only the launcher's pop-up is sent away: if Kinbar itself stops responding, the check fails.
+- repeat:
+    times: 6
+    while:
+      notVisible:
+        id: login-build-hold
+    commands:
+      - runFlow:
+          when:
+            visible: Pixel Launcher isn't responding
+          commands:
+            - tapOn:
+                id: android:id/aerr_close
+                optional: true
+- extendedWaitUntil:
+    visible:
+      id: login-build-hold
+    timeout: 90000
+- longPressOn:
+    id: login-build-hold
+- tapOn:
+    id: debug-enter
+# The app starts again in test mode.
+- extendedWaitUntil:
+    visible:
+      id: debug-tag
+    timeout: 60000
+- tapOn:
+    id: debug-tag
+- scrollUntilVisible:
+    element:
+      id: debug-s-lifters
+- tapOn:
+    id: debug-s-lifters
+- scrollUntilVisible:
+    element:
+      id: debug-i-l-${LIFTER}
+- tapOn:
+    id: debug-i-l-${LIFTER}
+# It trains the lifter up to today first.
+- extendedWaitUntil:
+    visible:
+      id: tab-Workout
+    timeout: 120000
+- extendedWaitUntil:
+    notVisible:
+      id: debug-busy
+    timeout: 30000
