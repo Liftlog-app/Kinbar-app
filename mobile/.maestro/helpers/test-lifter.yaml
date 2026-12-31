@@ -5,6 +5,21 @@ appId: com.nheil.kinbar.V2
 ---
 - launchApp:
     clearState: true
+# A just-started emulator is slow, and "Pixel Launcher isn't responding" can then cover Kinbar.
+# Only the launcher's pop-up is sent away: if Kinbar itself stops responding, the check fails.
+- repeat:
+    times: 6
+    while:
+      notVisible:
+        id: login-build-hold
+    commands:
+      - runFlow:
+          when:
+            visible: Pixel Launcher isn't responding
+          commands:
+            - tapOn:
+                id: android:id/aerr_wait
+                optional: true
 - extendedWaitUntil:
     visible:
       id: login-build-hold

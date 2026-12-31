@@ -13,9 +13,6 @@ if [ -z "${CI:-}" ]; then
 fi
 mkdir -p "$out"
 adb install -r "$apk" || exit 1
-# A just-started emulator is slow, and "Pixel Launcher isn't responding" then covers Kinbar. Android
-# keeps such pop-ups to itself; if Kinbar itself stops, the check still fails, because it is gone.
-[ -n "${CI:-}" ] && adb shell settings put global hide_error_dialogs 1
 adb logcat -c || true
 export MAESTRO_CLI_NO_ANALYTICS=1 MAESTRO_CLI_ANALYSIS_NOTIFICATION_DISABLED=true
 maestro test --no-ansi --format junit --output "$out/report.xml" --test-output-dir "$out" .maestro
