@@ -20,6 +20,8 @@ import { Toast } from '../workout/TabCards';
 import { useToast } from '../workout/LiftOrder';
 import { heroModel } from './logic';
 import { PainCheck } from '../body/PainCheck';
+import { HealthAsk } from '../health/HealthAsk';
+import { healthOk } from '../health/consent';
 import { recentMeet } from '../meet/model';
 import { MeetCard } from '../meet/MeetCards';
 import { useTabSpace } from '../navigation/GlassTabBar';
@@ -90,6 +92,8 @@ export function HomeScreen({ now = appNow }) {
   const [askOff, setAskOff] = useState(false); // the meet question was closed for now
   const toast = useToast(5000);
   const [painOpen, setPainOpen] = useState(false);
+  const [painOk, setPainOk] = useState(false); // health answers agreed to (src/health)
+  const openPain = () => { setPainOk(healthOk(store.get().profile)); setPainOpen(true); };
   // Setup: on its own until a plan is made; again from Build your plan.
   const [setupOpen, setSetupOpen] = useState(false);
   const firstRun = needsSetup(data);
@@ -182,7 +186,7 @@ export function HomeScreen({ now = appNow }) {
       onBuild={() => setSetupOpen(true)}
       onSee={openSee}
       onNext={() => nav.navigate('Workout')}
-      onPain={() => setPainOpen(true)}
+      onPain={openPain}
     />
   );
   const inner = win.width - 48 - 32;
@@ -210,14 +214,15 @@ export function HomeScreen({ now = appNow }) {
           ) : null}
           {cards}
           {m.bare ? null : <LiftsCard lifts={m.lifts} unit={m.unit} gains={m.done && m.done.gains} moment={moment} onOpen={openLift} isNew={m.state === 'new'} />}
-          {m.bare ? null : <BodyCards ready={m.ready} painLine={m.painLine} onPain={() => setPainOpen(true)} />}
+          {m.bare ? null : <BodyCards ready={m.ready} painLine={m.painLine} onPain={openPain} />}
         </Animated.View>
       </ScrollView>
       <Toast toast={toast.toast} bottom={tabSpace} />
       {dust ? <Chalk dust={dust} t={dustT} w={win.width} h={win.height} /> : null}
       {lift ? <LiftPage page={lift} onClosed={() => setLift(null)} /> : null}
       {see ? <SummaryModal m={see.m} onGoOn={canGoOn(coach, see.id, now()) ? () => goOnWith(see.id) : null} onClosed={() => setSee(null)} /> : null}
-      {painOpen ? <PainCheck coach={coach} store={store} onClose={() => setPainOpen(false)} /> : null}
+      {painOpen && !painOk ? <HealthAsk store={store} onDone={(said) => { if (said !== 'yes') setPainOpen(false); setPainOk(said === 'yes'); }} /> : null}
+      {painOpen && painOk ? <PainCheck coach={coach} store={store} onClose={() => setPainOpen(false)} /> : null}
       {life && life.kind === 'ask' && !askOff && !firstRun ? <MeetAskSheet coach={coach} store={store} today={td} meet={life.meet} own={!!life.own} onPage={openPage} onClose={() => setAskOff(true)} /> : null}
       {firstRun || setupOpen ? (
         <PlanSetup

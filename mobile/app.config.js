@@ -28,6 +28,9 @@ module.exports = {
     android: {
       package: id,
       versionCode: build,
+      // Kinbar has its own backup. Google's would keep a copy of the phone's data, health answers
+      // included, that comes back after someone deletes it (privacy policy).
+      allowBackup: false,
       adaptiveIcon: {
         backgroundColor: '#0A0A0B',
         backgroundImage: './assets/android-icon-background.png',

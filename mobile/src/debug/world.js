@@ -99,6 +99,7 @@ async function wake() {
     getItem: (k) => box.getItem(k),
     setItem: (k, v) => (mine.on ? box.setItem(k, v) : Promise.resolve()),
     removeItem: (k) => (mine.on ? box.removeItem(k) : Promise.resolve()),
+    getAllKeys: () => box.getAllKeys(),
   };
   cloud = createCloud({
     saved: parse(await box.getItem(CLOUD)),

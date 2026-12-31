@@ -44,6 +44,8 @@ import { isBuilder } from '../program/builder';
 import { CuesSheet } from './CuesSheet';
 import { addEdits, weekNow } from '../plan/settings';
 import { isComp, keepEdits, planKeep } from '../plan/edits';
+import { HealthAsk } from '../health/HealthAsk';
+import { healthAsked } from '../health/consent';
 import { NORMAL, ReadyPage, feelNow, feelPatch, shouldAskFeel } from './FeelSheet';
 import { useNewDay } from '../device/newDay';
 import { useKeepAwakeWhile } from '../device/keepAwake';
@@ -593,6 +595,7 @@ function WorkoutSession({ now = appNow, restTimer, startK = null, autoStart = fa
   // lime covers the screen; closing the questions starts nothing.
   const still = useStill();
   const [feelOpen, setFeelOpen] = useState(false);
+  const [asking, setAsking] = useState(false); // "Use your health answers?", over readiness
   const [flood, setFlood] = useState(null); // { from, kg, lift }
   const entered = useRef(false); // the workout came in under the lime
   const answer = useRef(null);
@@ -647,9 +650,14 @@ function WorkoutSession({ now = appNow, restTimer, startK = null, autoStart = fa
   }, [flood]); // eslint-disable-line react-hooks/exhaustive-deps
   function beginStart() {
     if (!focusNow().open && shouldAskFeel(coach, !!routine)) {
+      setAsking(!healthAsked(data.profile));
       setFeelOpen(true);
       return;
     }
+    plainStart();
+  }
+  // Starts without questions.
+  function plainStart() {
     const c = cards.find((x) => !x.skipped);
     go(at && (at.button || at.card), c && { n: c.x.n, w: +(c.rows[0].w !== '' ? c.rows[0].w : c.rows[0].phW) });
   }
@@ -662,6 +670,14 @@ function WorkoutSession({ now = appNow, restTimer, startK = null, autoStart = fa
     const known = r && (ready.trims || !v || !isRough(v));
     go(from, r && { n: r.n || R[0].n, w: known ? (lite ? r.lite.w : r.w) : 0 });
   }
+  // Yes: readiness is under it. No: straight to the workout. Closed without an answer: nothing starts.
+  const healthDone = (said) => {
+    setAsking(false);
+    if (said === 'no') {
+      answer.current = {}; // the coach reads the profile again, without the answers
+      plainStart();
+    } else if (!said) closeReady();
+  };
   const closeReady = () => {
     if (flood) return;
     if (readyRef.current) readyRef.current.leave(onCancel);
@@ -1375,6 +1391,7 @@ function WorkoutSession({ now = appNow, restTimer, startK = null, autoStart = fa
               <ReadyPage model={ready} was={feelNow(coach.readyToday())} dayName={dn} onStart={feelAnswer} onSkip={(from) => feelAnswer(null, false, from)} onClose={closeReady} />
             </Grow>
           ) : null}
+          {asking && feelOpen ? <HealthAsk store={store} inside onDone={healthDone} /> : null}
           {focusView}
           {still ? null : <StartFx ref={fx} intro={intro} />}
         </Modal>

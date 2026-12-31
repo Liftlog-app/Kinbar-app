@@ -6,6 +6,7 @@ import Svg, { Path } from 'react-native-svg';
 import { fonts, useTheme } from '../theme';
 import { Feather } from '../components';
 import { tap } from '../device/haptics';
+import { PRIVACY_URL, openWeb } from '../device/web';
 import { agree, agreed } from './age';
 import { Sheet } from './frame';
 import { NOW, ease, fadeIn, fadeOut, flatPts, graphPt, CURVE } from './geo';
@@ -311,7 +312,7 @@ export const Login = React.forwardRef(function Login({ onLogin, onCode, onIn, on
               {emailOn() ? <Btn kind="quiet" label="Continue with email" onPress={() => ask(() => go('email'))} testID="login-email" style={{ marginTop: 12 }} /> : null}
               <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 24, marginTop: 4 }}>
                 <Link label="Terms" onPress={() => onToast('The terms aren’t written yet')} testID="login-terms" />
-                <Link label="Privacy Policy" onPress={() => onToast('The privacy policy isn’t written yet')} testID="login-privacy" />
+                <Link label="Privacy Policy" onPress={async () => { if (!(await openWeb(PRIVACY_URL))) onToast('Couldn’t open it. Go to kinbar.app/privacy.html'); }} testID="login-privacy" />
               </View>
             </Animated.View>
           </View>

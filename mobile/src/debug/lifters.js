@@ -12,6 +12,7 @@ import { afterMeetPatch } from '../plan/life';
 import { defaults, setupPatch } from '../setup/model';
 import { attemptsModel, blankResult, resultPatch } from '../meet/model';
 import { localUnit } from '../onboard/Onboarding';
+import { healthPatch } from '../health/consent';
 import { rng, trainUntil } from './sim';
 
 export const at = (iso, h = 10, m = 0) => new Date(`${iso}T${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:00`).getTime();
@@ -177,5 +178,7 @@ function toLifter([id, title, sub, build]) {
 export async function makeLifter(id, { today, unit, onStep }) {
   const l = [...LIFTERS, ...MORE_LIFTERS].find((x) => x.id === id);
   const { data, at: when } = await l.build({ today, unit: unit || localUnit(), onStep });
-  return { data, at: when, who: l.title };
+  // They said yes to health answers, so readiness opens straight away.
+  const agreed = data.profile ? { ...data, profile: { ...data.profile, ...healthPatch(true, when) } } : data;
+  return { data: agreed, at: when, who: l.title };
 }

@@ -1,6 +1,7 @@
 import { convertUnits } from './units';
 import { STORAGE_KEY, emptyData, normalize, parse, profileDefaults } from './shape';
 import { appNow } from '../device/clock';
+import { scrubHealth } from '../health/consent';
 
 // On-device store for the saved data. Same shape and same rules as the HTML app:
 // the whole { profile, sessions, pAt, del } object is saved under one key after every
@@ -26,7 +27,7 @@ export function createStore({ storage, now = () => appNow(), key = STORAGE_KEY }
   };
 
   function set(next) {
-    state = next;
+    state = scrubHealth(next);
     emit();
   }
 
@@ -131,7 +132,7 @@ export function createStore({ storage, now = () => appNow(), key = STORAGE_KEY }
   // Replace everything (restore from a backup, or the result of mergeData). quiet keeps
   // pAt as given instead of treating the new profile as a fresh edit, like the HTML app.
   function replaceAll(data, { quiet = true } = {}) {
-    state = normalize(data);
+    state = scrubHealth(normalize(data));
     if (quiet) profSnap = JSON.stringify(state.profile);
     emit();
     return persist(quiet);

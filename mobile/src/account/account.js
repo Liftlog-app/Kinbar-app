@@ -1,6 +1,8 @@
 import { mergeData, sameData } from '../data/merge';
 import { emptyData, normalize, parse } from '../data/shape';
+import { keepHealthNo } from '../health/consent';
 import { ApiError } from './api';
+import { clearLeftovers } from './leftovers';
 import { appNow } from '../device/clock';
 
 // Accounts and cloud backup (build 22). The phone's store stays the source of truth: every
@@ -144,7 +146,7 @@ export function createAccount({ store, storage, api, google, now = () => appNow(
   // the meantime can be lost.
   function take({ data, newest }) {
     const mine = store.get();
-    const next = normalize(mergeData(mine, data, now()));
+    const next = normalize(keepHealthNo(mergeData(mine, data, now()), mine, data));
     const marks = { ...meta.marks, w: { ...meta.marks.w } };
     for (const [id, doc] of Object.entries(data.sessions)) if (next.sessions[id] === doc) marks.w[id] = sig(doc);
     for (const [id, at] of Object.entries(data.del)) if (next.del[id] === at) marks.w[id] = `d${at}`;
@@ -392,6 +394,7 @@ export function createAccount({ store, storage, api, google, now = () => appNow(
     clearTimeout(timer);
     await store.replaceAll(emptyData(), { quiet: true });
     if (uid) await storage.removeItem(asideKey(uid)).catch(() => {});
+    await clearLeftovers(storage);
     meta = { session: null, owner: null, marks: { w: {} }, cursor: null, last: 0 };
     error = null;
     await save();
