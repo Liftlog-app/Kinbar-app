@@ -23,8 +23,21 @@ if [ $code -ne 0 ]; then
   echo "--- in front"
   adb shell dumpsys window | grep -E 'mCurrentFocus|mFocusedApp'
   echo "--- on the screen"
-  adb exec-out uiautomator dump /dev/tty 2>/dev/null | grep -oE '(text|content-desc|resource-id)="[^"]+"|bounds="[^"]+"' | paste -sd' ' | sed 's/ \(resource-id\|text\)=/\n\1=/g' | head -80
+  python3 - "$out" <<'PY'
+import glob, json, sys
+files = sorted(glob.glob(sys.argv[1] + '/**/screen-hierarchy/*.json', recursive=True))
+def walk(n):
+    if isinstance(n, dict):
+        a = n.get('attributes') or {}
+        i, t = a.get('resource-id') or '', a.get('text') or a.get('accessibilityText') or ''
+        if i or t: print(f"{i:28} {t[:60]!r:64} {a.get('bounds', '')}")
+        for v in n.values(): walk(v)
+    elif isinstance(n, list):
+        for v in n: walk(v)
+for f in files[-1:]: walk(json.load(open(f)))
+if not files: print('no screen was saved; files:', glob.glob(sys.argv[1] + '/**/*', recursive=True)[:60])
+PY
   echo "--- the app's own lines"
-  grep -E 'AndroidRuntime|ReactNative|SoLoader|unknown:|DEBUG  *:|ANR in|Kinbar|com.nheil' "$out/logcat.txt" | tail -80
+  grep -E 'AndroidRuntime|ReactNative|SoLoader|unknown:|DEBUG  *:|ANR in|Kinbar|com.nheil' "$out/logcat.txt" | grep -v ' Maestro ' | tail -60
 fi
 exit $code

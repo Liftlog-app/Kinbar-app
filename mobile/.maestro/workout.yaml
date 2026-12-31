@@ -47,7 +47,7 @@ name: Train a workout
     id: val-e-0-0
     text: "7"
 - assertVisible:
-    id: rest-bar
+    id: rest-left
 - takeScreenshot: 06-resting
 - tapOn:
     id: rest-skip
@@ -83,13 +83,11 @@ name: Train a workout
 - takeScreenshot: 08-summary
 - scrollUntilVisible:
     element:
+      id: finish-next-name
       text: Heavy squat · bench
-      childOf:
-        id: finish-next
 - assertVisible:
+    id: finish-next-when
     text: Thursday
-    childOf:
-      id: finish-next
 - takeScreenshot: 09-summary-next
 - tapOn:
     id: finish-done
@@ -107,5 +105,5 @@ name: Train a workout
 - tapOn:
     id: tab-Home
 - assertVisible:
-    id: screen-Home
+    id: total
 - takeScreenshot: 11-home-after
